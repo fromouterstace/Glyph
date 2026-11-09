@@ -79,3 +79,12 @@ not prove the serving policy would refuse an accidentally packaged private file.
 
 **How to apply:** Pair read-only live probes with isolated existing-file fixtures
 and public-resource success controls before claiming a file-exposure boundary.
+
+Do not assume every Node/web global exists in the external execution sandbox.
+
+**Why:** Its impure runtime provided `fetch` but not `AbortSignal`; using
+`AbortSignal.timeout` made every probe fail before a network request was sent.
+
+**How to apply:** Check required runtime capabilities before batching probes,
+use supported request-budget mechanisms, and distinguish probe-tool failures
+from application or network failures.
