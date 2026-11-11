@@ -14,6 +14,18 @@ const publishedHeaders = {
   'strict-transport-security': 'max-age=63072000; includeSubDomains',
 };
 
+test('smoke fails if the conversation endpoint accepts anonymous access', async () => {
+  const path =
+    '/api/glyph/messages/00000000-0000-4000-8000-000000000000/conversation/0';
+  await assert.rejects(
+    runSmoke({
+      base: 'http://127.0.0.1:1234',
+      fetchImpl: fixture(new Map([[path, () => Response.json({ items: [] })]])),
+    }),
+    /401/,
+  );
+});
+
 function fixture(overrides = new Map(), calls = [], published = false) {
   return async (input, options = {}) => {
     const { pathname } = new URL(input);

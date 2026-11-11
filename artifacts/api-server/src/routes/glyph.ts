@@ -18,6 +18,8 @@ import {
   ListMessagesResponse,
   ListActivityQueryParams,
   GetMessageResponse,
+  GetMessageConversationParams,
+  GetMessageConversationResponse,
   GetOverviewResponse,
   ListActivityResponse,
   ListMessageEventsParams,
@@ -64,6 +66,10 @@ import {
 import glyphAttachmentsRouter from './glyph-attachments';
 import { resolveTrackingOrigin } from '../lib/tracking-origin';
 import { logSafeError } from '../lib/logger';
+import {
+  conversationIdentity,
+  getConversationMessages,
+} from '../lib/conversation-queries';
 import {
   claimDraftForSend,
   confirmSentMessage,
@@ -159,6 +165,26 @@ router.get('/glyph/messages', async (req, res): Promise<void> => {
     ),
   );
 });
+router.get(
+  '/glyph/messages/:id/conversation/:offset',
+  async (req, res): Promise<void> => {
+    const parsed = GetMessageConversationParams.safeParse(req.params);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid conversation page' });
+      return;
+    }
+    const page = await getConversationMessages(
+      userId(req)!,
+      parsed.data.id,
+      parsed.data.offset,
+    );
+    if (!page) {
+      res.status(404).json({ error: 'Email not found' });
+      return;
+    }
+    res.json(GetMessageConversationResponse.parse(page));
+  },
+);
 router.get('/glyph/messages/:id', async (req, res): Promise<void> => {
   const id = String(req.params.id);
   const ownerId = userId(req);
@@ -167,17 +193,18 @@ router.get('/glyph/messages/:id', async (req, res): Promise<void> => {
     res.status(404).json({ error: 'Email not found' });
     return;
   }
-  const [summary, links, clicksByUrl] = await Promise.all([
+  const [summary, links, clicksByUrl, conversation] = await Promise.all([
     messageSignalSummary(id),
     db
       .select()
       .from(glyphLinks)
       .where(and(eq(glyphLinks.messageId, id), isNull(glyphLinks.retiredAt))),
     messageLinkClickCounts(id),
+    conversationIdentity(ownerId!, id),
   ]);
   res.json(
     GetMessageResponse.parse({
-      message: publicMessage(message, summary),
+      message: { ...publicMessage(message, summary), ...conversation },
       links: links.map((l) => ({
         id: l.id,
         url: l.url,

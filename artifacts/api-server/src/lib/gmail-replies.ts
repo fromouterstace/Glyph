@@ -7,6 +7,10 @@ import {
   type MailboxContext,
 } from './gmail';
 import { createHeaderReader, scanHeaderPage } from './reply-header-scan';
+import { storeLabelMessage } from './gmail-label-storage';
+import type { LabelMessage } from './gmail-label-parser';
+import { storeConversationHeaders } from './conversation-storage';
+import { syncConversationHeaders } from './conversation-sync';
 import {
   headerValue,
   matchReply,
@@ -98,6 +102,8 @@ async function scanReplies(
     },
   );
   try {
+    const conversationSync = await syncConversationHeaders(ownerId);
+    result.replyCheckPartial = conversationSync.mayHaveMore;
     const originals = await db
       .select()
       .from(glyphMessages)
@@ -206,6 +212,44 @@ async function recordReplies(
   for (const candidate of candidates) {
     const original = matchReply(candidate, originals, mailbox.email);
     if (!original) continue;
+    const [stored] = await db
+      .select({ id: glyphMessages.id })
+      .from(glyphMessages)
+      .where(
+        and(
+          eq(glyphMessages.ownerId, ownerId),
+          eq(glyphMessages.gmailId, candidate.id),
+        ),
+      )
+      .limit(1);
+    if (stored) {
+      await storeConversationHeaders(
+        ownerId,
+        stored.id,
+        candidate.payload?.headers ?? [],
+      );
+    } else {
+      // Persist correspondence as well as the signal; only fetch bodies after a reference match.
+      const response = await userGmailRequest(
+        ownerId,
+        `/messages/${encodeURIComponent(candidate.id)}?format=full`,
+        {},
+        mailbox.identity,
+      );
+      if (!response.ok)
+        throw new Error(
+          `Gmail reply import failed (${response.status}). Retry sync.`,
+        );
+      const full = (await response.json()) as LabelMessage;
+      if (
+        full.id !== candidate.id ||
+        matchReply(full, originals, mailbox.email)?.id !== original.id
+      )
+        throw new Error(
+          'Gmail reply content did not match its verified references. Retry sync.',
+        );
+      await storeLabelMessage(ownerId, mailbox, full);
+    }
     const fingerprint = createHash('sha256')
       .update(
         `reply:${mailbox.replyIdentity ?? mailbox.identity}:${ownerId}:${candidate.id}`,

@@ -7,6 +7,7 @@ import {
 } from './gmail';
 import { matchesNativeSend, type SentCandidate } from './native-verification';
 import { confirmSentMessage } from './message-lifecycle';
+import { storeConversationHeaders } from './conversation-storage';
 const scans = new Map<
   string,
   { at: number; result: { confirmed: number; pending: number } }
@@ -97,6 +98,11 @@ async function scanNative(ownerId: string, mailbox: MailboxContext) {
           ?.find((header) => header.name.toLowerCase() === 'message-id')
           ?.value.trim(),
       });
+      await storeConversationHeaders(
+        ownerId,
+        message.id,
+        candidate.payload?.headers ?? [],
+      );
       if (changed) confirmed++;
       matched.add(message.id);
     }

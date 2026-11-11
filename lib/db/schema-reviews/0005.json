@@ -1,0 +1,17 @@
+{
+  "version": 5,
+  "phase": "expand",
+  "reason": "Add owner-bound reference evidence and conversation membership without changing existing message identities or tracking events.",
+  "compatibility": "A new table and a unique owner/message key expand the schema without deleting or changing existing rows. Old instances ignore the evidence table. New instances require the expansion before serving message lists. The SQL review uses a unique index while Drizzle exports an equivalent unique constraint; review Publish's actual diff and lock requirements.",
+  "recovery": "Rehearsed with generated DDL and synthetic messages in isolated PostgreSQL schemas through scripts/tests/conversations.integration.test.mjs. Existing data remains unchanged by the expansion. Roll back application code and retain the additive table/key. This is not evidence of a production backup restore; production schema application remains exclusively Replit Publish.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e133e84efd50e8a71fbc3012356182c4a2cd3a8e861fee64ad22c4327b2ea477",
+    "lib/db/src/schema/glyph-attachments.ts": "6edd814bbfe4c12e2be7f3c0b4d95429f6928cdf8a22275af4773304214ae830",
+    "lib/db/src/schema/glyph-contacts.ts": "8b467d8cdadae3a6addc010b4367f2451bf4c8313f736c194e09a8db92358197",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "f15aee971f8f7d5ce5277c9153239266431fc2e5bd2ac7c93b8375af4593028f",
+    "lib/db/src/schema/index.ts": "e992502d22cfa43348f19e36a3e6595cf613c472f673005311f1e2760bd31bcb"
+  },
+  "planSha256": "639bb3b292eed3197e26402189490badae3ef91b6bd2bc23d116c61cc936674b"
+}

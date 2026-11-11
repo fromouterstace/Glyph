@@ -37,6 +37,8 @@ type EmailListPanelProps = {
   status: MessageStatus;
   onStatusChange: (status: MessageStatus) => void;
   selected?: string;
+  /** Conversation of the selected message, so an older member still highlights its representative row. */
+  selectedConversationId?: string;
   isSignedIn: boolean;
   offset: number;
   onOffsetChange: (offset: number) => void;
@@ -52,6 +54,7 @@ export function EmailListPanel(props: EmailListPanelProps) {
     status,
     onStatusChange,
     selected,
+    selectedConversationId,
     isSignedIn,
     offset,
     onOffsetChange,
@@ -98,6 +101,7 @@ export function EmailListPanel(props: EmailListPanelProps) {
         list={list}
         rows={rows}
         selected={selected}
+        selectedConversationId={selectedConversationId}
         isSignedIn={isSignedIn}
         hasActiveFilters={hasActiveFilters}
         onCompose={onCompose}
@@ -122,6 +126,7 @@ function MessageListState({
   list,
   rows,
   selected,
+  selectedConversationId,
   isSignedIn,
   hasActiveFilters,
   onCompose,
@@ -129,6 +134,7 @@ function MessageListState({
   list: MessageListQuery;
   rows: Message[];
   selected?: string;
+  selectedConversationId?: string;
   isSignedIn: boolean;
   hasActiveFilters: boolean;
   onCompose: () => void;
@@ -175,68 +181,108 @@ function MessageListState({
       />
     );
   }
-  return <MessageRows rows={rows} selected={selected} />;
+  return (
+    <MessageRows
+      rows={rows}
+      selected={selected}
+      selectedConversationId={selectedConversationId}
+    />
+  );
+}
+
+export function isRowSelected(
+  message: Message,
+  selected?: string,
+  selectedConversationId?: string,
+) {
+  if (selected && message.id === selected) return true;
+  return Boolean(
+    selectedConversationId &&
+    message.conversationId &&
+    message.conversationId === selectedConversationId,
+  );
 }
 
 function MessageRows({
   rows,
   selected,
+  selectedConversationId,
 }: {
   rows: Message[];
   selected?: string;
+  selectedConversationId?: string;
 }) {
   return (
     <ul className="max-h-[70dvh] divide-y divide-border overflow-y-auto">
-      {rows.map((message) => (
-        <li key={message.id}>
-          <Link
-            href={`/emails/${message.id}`}
-            data-testid={`row-email-${message.id}`}
-            className={cn(
-              'flex gap-3 px-3 py-3 transition-colors hover:bg-muted/50',
-              selected === message.id &&
-                'bg-muted shadow-[inset_2px_0_0_hsl(var(--primary))]',
-            )}
-          >
-            <Avatar
-              name={message.recipientName}
-              email={message.recipientEmail}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="truncate text-sm font-medium">
-                  {message.recipientName || message.recipientEmail}
-                </span>
-                {isImported(message) && <ImportedTag compact />}
-                {message.deliverySource === 'gmail' && (
-                  <span className="rounded-sm bg-secondary px-1 font-mono text-[9px] uppercase text-muted-foreground">
-                    gmail
-                  </span>
-                )}
-                <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
-                  {ago(message.sentAt ?? message.createdAt)}
-                </span>
-              </div>
-              <div className="truncate text-xs text-foreground/80">
-                {message.subject}
-              </div>
-              {!isImported(message) && (
-                <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
-                  {(message.deliverySource !== 'gmail' ||
-                    message.status === 'sent') &&
-                    message.status !== 'sent' && (
-                      <StatusPill status={message.status} />
-                    )}
-                  {(message.status !== 'draft' ||
-                    message.deliverySource === 'gmail') && (
-                    <MessageEngagement m={message} compact />
-                  )}
-                </div>
+      {rows.map((message) => {
+        const active = isRowSelected(message, selected, selectedConversationId);
+        const count = message.conversationMessageCount ?? 1;
+        const latest =
+          message.lastCommunicationAt ?? message.sentAt ?? message.createdAt;
+        return (
+          <li key={message.id}>
+            <Link
+              href={`/emails/${message.id}`}
+              data-testid={`row-email-${message.id}`}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex gap-3 px-3 py-3 transition-colors hover:bg-muted/50',
+                active && 'bg-muted shadow-[inset_2px_0_0_hsl(var(--primary))]',
               )}
-            </div>
-          </Link>
-        </li>
-      ))}
+            >
+              <Avatar
+                name={message.recipientName}
+                email={message.recipientEmail}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-sm font-medium">
+                    {message.recipientName || message.recipientEmail}
+                  </span>
+                  {isImported(message) && <ImportedTag compact />}
+                  {message.deliverySource === 'gmail' && (
+                    <span className="rounded-sm bg-secondary px-1 font-mono text-[9px] uppercase text-muted-foreground">
+                      gmail
+                    </span>
+                  )}
+                  {count > 1 && (
+                    <span
+                      data-testid={`text-conversation-count-${message.id}`}
+                      title={`${count} messages in this conversation`}
+                      className="shrink-0 rounded-sm border border-border px-1 font-mono text-[9px] tabular-nums text-muted-foreground"
+                    >
+                      {count}
+                    </span>
+                  )}
+                  <time
+                    dateTime={latest}
+                    data-testid={`text-latest-${message.id}`}
+                    className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground"
+                  >
+                    {ago(latest)}
+                  </time>
+                </div>
+                <div className="truncate text-xs text-foreground/80">
+                  {message.subject}
+                </div>
+                {!isImported(message) && (
+                  <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
+                    {(message.deliverySource !== 'gmail' ||
+                      message.status === 'sent') &&
+                      message.status !== 'sent' && (
+                        <StatusPill status={message.status} />
+                      )}
+                    {(message.status !== 'draft' ||
+                      message.deliverySource === 'gmail') && (
+                      <MessageEngagement m={message} compact />
+                    )}
+                  </div>
+                )}
+              </div>
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }

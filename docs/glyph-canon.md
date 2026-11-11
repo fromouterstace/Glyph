@@ -1,3 +1,12 @@
+# Email conversation invariants
+
+Email lists group owner-scoped correspondence using mailbox-sourced RFC message
+references, never matching subjects or names. Correspondence is chronological;
+conversations sort by their latest message, not their latest tracking request.
+Each message retains its original signal history and URL. See
+[conversation rules and rollout](email-conversations.md) for missing ancestors,
+bounded historical header recovery, ownership enforcement and release safety.
+
 # Glyph product, engineering, and safety canon
 
 ## Labeled Gmail correspondence and contacts

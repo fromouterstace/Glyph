@@ -182,7 +182,7 @@ paths:
           }
       responses:
         '200':
-          description: Bounded, ordered page of the authenticated owner's messages
+          description: Owner-scoped conversations, ordered by latest correspondence; filters match any member and counts refer to conversations.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MessagePage' }
@@ -232,6 +232,25 @@ paths:
       responses:
         '204': { description: Draft deleted }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/messages/{id}/conversation/{offset}:
+    get:
+      operationId: getMessageConversation
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - {
+            name: offset,
+            in: path,
+            required: true,
+            schema: { type: integer, minimum: 0, maximum: 10000 },
+          }
+      responses:
+        '200':
+          description: Chronological, bounded correspondence for an owned message, with per-message tracking retained.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessagePage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Email not found }
   /glyph/messages/{id}/events/{offset}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -751,6 +770,10 @@ components:
         ]
       properties:
         id: { type: string }
+        conversationId: { type: string }
+        conversationMessageCount: { type: integer, minimum: 1 }
+        lastCommunicationAt: { type: string }
+        senderEmail: { type: string }
         recipientEmail: { type: string }
         recipientName: { type: string }
         toEmails:

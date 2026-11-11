@@ -97,7 +97,9 @@ test('database-access preflight rejects the privileged fixture owner', async () 
   const { rows } = await sql('SELECT current_schema() AS schema');
   const result = await inspectDatabaseAccess(database, rows[0].schema);
   assert.equal(result.safe, false);
-  assert.equal(result.tableCount, 12);
+  const catalog = await sql(`SELECT count(*)::int AS total FROM pg_tables
+    WHERE schemaname=current_schema()`);
+  assert.equal(result.tableCount, catalog.rows[0].total);
   assert.ok(result.issues.includes('table_owner'));
   assert.ok(result.issues.includes('can_delete'));
   assert.ok(result.issues.includes('can_truncate'));
@@ -220,7 +222,9 @@ test('repeated pixel loads are separate events, not deduplicated into one open',
   assert.equal(await count(message), 2);
 });
 
-test('a concurrent pixel burst is capped while every request still receives the image', async () => {
+test('a concurrent pixel burst is capped while every request still receives the image', async (t) => {
+  // A burst crossing a real fixed-window boundary can legitimately admit more.
+  t.mock.method(Date, 'now', () => Date.UTC(2026, 0, 1, 12));
   const message = await messageFixture(sql);
   const requests = Array.from(
     { length: TRACKING_BUDGETS.open.windowLimit + 8 },

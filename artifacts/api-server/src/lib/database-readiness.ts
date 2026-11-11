@@ -25,6 +25,8 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   b.message_id, b.kind, b.window_bucket, b.window_count, b.day_bucket, b.day_count, b.updated_at,
   contacts.id, contacts.owner_id, contacts.first_name, contacts.last_name,
   contacts.email, contacts.email_suffix, contacts.created_at,
+  threads.message_id, threads.owner_id, threads.conversation_id,
+  threads.reference_ids, threads.sender_email, threads.headers_checked,
   imports.owner_id, imports.mailbox_identity, imports.page_token, imports.status, imports.last_synced_at,
   d.id, d.owner_id, d.message_id, d.event_id, d.type, d.consent_at,
   d.mailbox, d.status, d.rfc_message_id, d.gmail_id, d.created_at, d.updated_at
@@ -36,6 +38,7 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_settings pref ON false
   LEFT JOIN glyph_tracking_budgets b ON false
   LEFT JOIN glyph_contacts contacts ON false
+  LEFT JOIN glyph_message_threads threads ON false
   LEFT JOIN glyph_label_imports imports ON false
   LEFT JOIN glyph_deliveries d ON false LIMIT 0`;
 
@@ -45,6 +48,9 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
 // Delivery SQL and Drizzle fixtures use different generated constraint names;
 // check those key columns and reference semantics instead of name aliases.
 const integritySql = `SELECT required.name FROM (VALUES
+  ('primary', 'glyph_message_threads_pkey', 'glyph_message_threads', '', ''),
+  ('unique_columns', 'glyph_messages_owner_id_unique', 'glyph_messages', 'owner_id,id', ''),
+  ('foreign_pair', 'glyph_thread_owner_message_fk', 'glyph_message_threads', 'owner_id,message_id', 'glyph_messages'),
   ('primary', 'glyph_messages_pkey', 'glyph_messages', '', ''),
   ('primary', 'glyph_contacts_pkey', 'glyph_contacts', '', ''),
   ('primary', 'glyph_label_imports_pkey', 'glyph_label_imports', '', ''),
@@ -74,6 +80,27 @@ const integritySql = `SELECT required.name FROM (VALUES
   ('check', 'glyph_tracking_budgets_counts_check', 'glyph_tracking_budgets', '', '')
 ) AS required(kind, name, table_name, expected, reference_table)
 WHERE CASE required.kind
+  WHEN 'foreign_pair' THEN NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_class tbl ON tbl.oid = c.conrelid
+    JOIN pg_class ref ON ref.oid = c.confrelid
+    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+    WHERE ns.nspname = current_schema()
+      AND tbl.relname = required.table_name
+      AND ref.relname = required.reference_table
+      AND ref.relnamespace = tbl.relnamespace
+      AND c.contype = 'f' AND c.convalidated AND c.confdeltype = 'a'
+      AND ARRAY(
+        SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum, position)
+        JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = k.attnum
+        ORDER BY k.position
+      ) = string_to_array(required.expected, ',')
+      AND ARRAY(
+        SELECT a.attname::text FROM unnest(c.confkey) WITH ORDINALITY AS k(attnum, position)
+        JOIN pg_attribute a ON a.attrelid = ref.oid AND a.attnum = k.attnum
+        ORDER BY k.position
+      ) = ARRAY['owner_id', 'id']
+  )
   WHEN 'primary' THEN NOT EXISTS (
     SELECT 1 FROM pg_constraint c
     JOIN pg_class tbl ON tbl.oid = c.conrelid

@@ -1395,6 +1395,109 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDeleteMessageMutationOptions(options), queryClient);
     }
 
+export const getGetMessageConversationUrl = (id: string,
+    offset: number,) => {
+
+
+
+
+  return `/api/glyph/messages/${id}/conversation/${offset}`
+}
+
+export const getMessageConversation = async (id: string,
+    offset: number, options?: Parameters<typeof customFetch>[1]): Promise<MessagePage> => {
+
+  return customFetch<MessagePage>(getGetMessageConversationUrl(id,offset),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMessageConversationQueryKey = (id: string,
+    offset: number,) => {
+    return [
+    `/api/glyph/messages/${id}/conversation/${offset}`
+    ] as const;
+    }
+
+
+export const getGetMessageConversationQueryOptions = <TData = Awaited<ReturnType<typeof getMessageConversation>>, TError = ErrorType<UnauthorizedResponse | void>>(id: string,
+    offset: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMessageConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMessageConversationQueryKey(id,offset);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMessageConversation>>> = ({ signal }) => getMessageConversation(id,offset, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && offset !== null && offset !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMessageConversation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMessageConversationQueryResult = NonNullable<Awaited<ReturnType<typeof getMessageConversation>>>
+export type GetMessageConversationQueryError = ErrorType<UnauthorizedResponse | void>
+
+
+export function useGetMessageConversation<TData = Awaited<ReturnType<typeof getMessageConversation>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string,
+    offset: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMessageConversation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMessageConversation>>,
+          TError,
+          Awaited<ReturnType<typeof getMessageConversation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMessageConversation<TData = Awaited<ReturnType<typeof getMessageConversation>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string,
+    offset: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMessageConversation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMessageConversation>>,
+          TError,
+          Awaited<ReturnType<typeof getMessageConversation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMessageConversation<TData = Awaited<ReturnType<typeof getMessageConversation>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string,
+    offset: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMessageConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMessageConversation<TData = Awaited<ReturnType<typeof getMessageConversation>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string,
+    offset: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMessageConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMessageConversationQueryOptions(id,offset,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListMessageEventsUrl = (id: string,
     offset: number,) => {
 

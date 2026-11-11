@@ -3,6 +3,7 @@ import { and, eq, or, sql } from 'drizzle-orm';
 import { db, glyphContacts, glyphMessages } from '@workspace/db';
 import { newToken, type MailboxContext } from './gmail';
 import { parseLabelMessage, type LabelMessage } from './gmail-label-parser';
+import { storeConversationHeaders } from './conversation-storage';
 
 export async function storeLabelMessage(
   ownerId: string,
@@ -10,6 +11,7 @@ export async function storeLabelMessage(
   message: LabelMessage,
 ) {
   const parsed = parseLabelMessage(message, mailbox.email);
+  let messageId = '';
   await db.transaction(async (tx) => {
     // Serialize import deduplication for this owner, including concurrent instances.
     await tx.execute(
@@ -28,12 +30,13 @@ export async function storeLabelMessage(
         ),
       )
       .limit(1);
+    messageId = existing?.id ?? randomUUID();
     if (!existing)
       await tx
         .insert(glyphMessages)
         .values({
           ...parsed.values,
-          id: randomUUID(),
+          id: messageId,
           ownerId,
           gmailId: message.id,
           pixelToken: newToken(),
@@ -67,4 +70,9 @@ export async function storeLabelMessage(
           },
         });
   });
+  await storeConversationHeaders(
+    ownerId,
+    messageId,
+    message.payload?.headers ?? [],
+  );
 }

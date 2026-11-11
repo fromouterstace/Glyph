@@ -72,6 +72,7 @@ for (const [method, path] of [
   ['GET', '/messages'],
   ['HEAD', '/messages'],
   ['GET', '/messages/fake-id'],
+  ['GET', '/messages/fake-id/conversation/0'],
   ['GET', '/activity'],
   ['GET', '/contacts'],
   ['GET', '/contacts/missing-contact'],

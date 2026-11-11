@@ -37,6 +37,7 @@ import {
 } from '@/components/email-list-panel';
 import { MessageWorkflowActions } from '@/components/message-workflow-actions';
 import { SignalHistory } from '@/components/signal-history';
+import { ConversationTrail } from '@/components/conversation-trail';
 import { errorText, usePoll, useInvalidateAll, useSession } from '@/lib/glyph';
 import { HISTORY_PAGE_SIZE } from '@/lib/history-pagination';
 import { useToast } from '@/hooks/use-toast';
@@ -72,6 +73,16 @@ export default function Emails() {
     query: { refetchInterval: poll, queryKey: getListMessagesQueryKey(p) },
   });
   const readOnly = !isSignedIn;
+  // Shares the Detail query cache; only used to resolve the selected conversation.
+  const selectedDetail = useGetMessage(selected ?? '', {
+    query: {
+      enabled: Boolean(selected),
+      queryKey: getGetMessageQueryKey(selected ?? ''),
+    },
+  });
+  const selectedConversationId = selected
+    ? selectedDetail.data?.message.conversationId
+    : undefined;
 
   return (
     <div className="space-y-6">
@@ -113,6 +124,7 @@ export default function Emails() {
             setOffset(0);
           }}
           selected={selected}
+          selectedConversationId={selectedConversationId}
           isSignedIn={isSignedIn}
           offset={offset}
           onOffsetChange={setOffset}
@@ -259,6 +271,8 @@ function Detail({ id }: { id: string }) {
           <SignalHistory id={id} message={m} />
         </div>
       </div>
+
+      <ConversationTrail key={id} id={id} />
 
       <ComposeDialog open={edit} onOpenChange={setEdit} message={m} />
       <AlertDialog open={confirmDel} onOpenChange={setConfirmDel}>

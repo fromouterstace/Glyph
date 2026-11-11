@@ -571,7 +571,10 @@ test('Sent and reply scans use the owner mailbox even when Google message IDs ov
     const url = new URL(target);
     const draft = drafts.get(owner);
     const original = originals.get(owner);
-    if (url.searchParams.get('format') === 'full')
+    if (
+      url.searchParams.get('format') === 'full' &&
+      url.pathname.endsWith('/overlapping-sent-id')
+    )
       return json({
         id: 'overlapping-sent-id',
         internalDate: String(draft.created.getTime() + 1000),
@@ -589,7 +592,7 @@ test('Sent and reply scans use the owner mailbox even when Google message IDs ov
           ],
         },
       });
-    if (url.searchParams.get('format') === 'metadata')
+    if (url.pathname.endsWith('/overlapping-reply-id'))
       return json({
         id: 'overlapping-reply-id',
         internalDate: String(draft.created.getTime() + 2000),
@@ -629,6 +632,17 @@ test('Sent and reply scans use the owner mailbox even when Google message IDs ov
     expect(replies.rows.map((row) => row.message_id)).toEqual([
       originals.get(owner).id,
     ]);
+    const thread = await h.request(
+      `/messages/${originals.get(owner).id}/conversation/0`,
+      { user: owner },
+    );
+    const correspondence = await thread.json();
+    expect(correspondence.items).toHaveLength(2);
+    expect(
+      correspondence.items.every(
+        (m) => m.conversationId === correspondence.items[0].conversationId,
+      ),
+    ).toBe(true);
   }
 });
 

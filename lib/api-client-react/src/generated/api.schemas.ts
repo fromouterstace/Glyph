@@ -279,6 +279,11 @@ export interface Attachment {
 
 export interface Message {
   id: string;
+  conversationId?: string;
+  /** @minimum 1 */
+  conversationMessageCount?: number;
+  lastCommunicationAt?: string;
+  senderEmail?: string;
   recipientEmail: string;
   recipientName: string;
   toEmails?: string[];

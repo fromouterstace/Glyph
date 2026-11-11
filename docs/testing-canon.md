@@ -1,3 +1,13 @@
+# Conversation regression boundaries
+
+Keep conversation evidence, service integration, and UI suites in mandatory
+discovery. Cover unrelated matching subjects, missing/late ancestors, owner
+separation, concurrent imports, deterministic chronology, filtering before
+pagination, and original-message tracking retention. Negative smoke and HTTP
+checks must reject anonymous conversation reads. Preserve the existing
+50/100/150/200-line budgets; neither test counts nor passing suites prove a
+numerical regression probability.
+
 # Glyph testing canon and regression gates
 
 ## Database change safety

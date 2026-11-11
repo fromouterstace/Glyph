@@ -6,6 +6,7 @@ import {
   integer,
   index,
   uniqueIndex,
+  unique,
   primaryKey,
   check,
   jsonb,
@@ -48,6 +49,7 @@ export const glyphMessages = pgTable(
   },
   (t) => [
     index('glyph_messages_owner_idx').on(t.ownerId, t.createdAt, t.id),
+    unique('glyph_messages_owner_id_unique').on(t.ownerId, t.id),
     index('glyph_messages_attachments_idx').using('gin', t.attachments),
     uniqueIndex('glyph_native_compose_idx').on(t.ownerId, t.nativeComposeKey),
   ],

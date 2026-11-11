@@ -286,6 +286,7 @@ export const ListMessagesQueryParams = zod.object({
   "offset": zod.coerce.number().int().min(listMessagesQueryOffsetMin).max(listMessagesQueryOffsetMax).default(listMessagesQueryOffsetDefault)
 })
 
+
 export const listMessagesResponsePaginationLimitMax = 100;
 
 export const listMessagesResponsePaginationOffsetMin = 0;
@@ -298,6 +299,10 @@ export const listMessagesResponsePaginationTotalMin = 0;
 export const ListMessagesResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.string(),
+  "conversationId": zod.string().optional(),
+  "conversationMessageCount": zod.int().min(1).optional(),
+  "lastCommunicationAt": zod.string().optional(),
+  "senderEmail": zod.string().optional(),
   "recipientEmail": zod.string(),
   "recipientName": zod.string(),
   "toEmails": zod.array(zod.string()).optional(),
@@ -372,8 +377,15 @@ export const CreateMessageBody = zod.object({
   "trackClicks": zod.boolean()
 })
 
+
+
+
 export const CreateMessageResponse = zod.object({
   "id": zod.string(),
+  "conversationId": zod.string().optional(),
+  "conversationMessageCount": zod.int().min(1).optional(),
+  "lastCommunicationAt": zod.string().optional(),
+  "senderEmail": zod.string().optional(),
   "recipientEmail": zod.string(),
   "recipientName": zod.string(),
   "toEmails": zod.array(zod.string()).optional(),
@@ -405,9 +417,16 @@ export const GetMessageParams = zod.object({
   "id": zod.coerce.string()
 })
 
+
+
+
 export const GetMessageResponse = zod.object({
   "message": zod.object({
   "id": zod.string(),
+  "conversationId": zod.string().optional(),
+  "conversationMessageCount": zod.int().min(1).optional(),
+  "lastCommunicationAt": zod.string().optional(),
+  "senderEmail": zod.string().optional(),
   "recipientEmail": zod.string(),
   "recipientName": zod.string(),
   "toEmails": zod.array(zod.string()).optional(),
@@ -485,8 +504,15 @@ export const UpdateMessageBody = zod.object({
   "trackClicks": zod.boolean()
 })
 
+
+
+
 export const UpdateMessageResponse = zod.object({
   "id": zod.string(),
+  "conversationId": zod.string().optional(),
+  "conversationMessageCount": zod.int().min(1).optional(),
+  "lastCommunicationAt": zod.string().optional(),
+  "senderEmail": zod.string().optional(),
   "recipientEmail": zod.string(),
   "recipientName": zod.string(),
   "toEmails": zod.array(zod.string()).optional(),
@@ -519,6 +545,67 @@ export const DeleteMessageParams = zod.object({
 })
 
 export const DeleteMessageResponse = zod.void()
+
+
+export const getMessageConversationPathOffsetMin = 0;
+export const getMessageConversationPathOffsetMax = 10000;
+
+
+
+export const GetMessageConversationParams = zod.object({
+  "id": zod.coerce.string(),
+  "offset": zod.coerce.number().int().min(getMessageConversationPathOffsetMin).max(getMessageConversationPathOffsetMax)
+})
+
+
+export const getMessageConversationResponsePaginationLimitMax = 100;
+
+export const getMessageConversationResponsePaginationOffsetMin = 0;
+export const getMessageConversationResponsePaginationOffsetMax = 10000;
+
+export const getMessageConversationResponsePaginationTotalMin = 0;
+
+
+
+export const GetMessageConversationResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "conversationId": zod.string().optional(),
+  "conversationMessageCount": zod.int().min(1).optional(),
+  "lastCommunicationAt": zod.string().optional(),
+  "senderEmail": zod.string().optional(),
+  "recipientEmail": zod.string(),
+  "recipientName": zod.string(),
+  "toEmails": zod.array(zod.string()).optional(),
+  "ccEmails": zod.array(zod.string()).optional(),
+  "bccEmails": zod.array(zod.string()).optional(),
+  "subject": zod.string(),
+  "body": zod.string(),
+  "bodyHtml": zod.string().nullish(),
+  "attachments": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "size": zod.int(),
+  "contentType": zod.string()
+})).optional(),
+  "trackOpens": zod.boolean(),
+  "trackClicks": zod.boolean(),
+  "status": zod.enum(['draft', 'sending', 'sent', 'failed', 'uncertain']),
+  "createdAt": zod.string(),
+  "sentAt": zod.string().nullable(),
+  "opens": zod.int(),
+  "clicks": zod.int(),
+  "replies": zod.int(),
+  "lastActivityAt": zod.string().nullable(),
+  "deliverySource": zod.enum(['web', 'gmail', 'import']).optional()
+})),
+  "pagination": zod.object({
+  "limit": zod.int().min(1).max(getMessageConversationResponsePaginationLimitMax),
+  "offset": zod.int().min(getMessageConversationResponsePaginationOffsetMin).max(getMessageConversationResponsePaginationOffsetMax),
+  "total": zod.int().min(getMessageConversationResponsePaginationTotalMin),
+  "hasMore": zod.boolean()
+})
+})
 
 
 export const listMessageEventsPathOffsetMin = 0;
@@ -567,8 +654,15 @@ export const SendMessageParams = zod.object({
   "id": zod.coerce.string()
 })
 
+
+
+
 export const SendMessageResponse = zod.object({
   "id": zod.string(),
+  "conversationId": zod.string().optional(),
+  "conversationMessageCount": zod.int().min(1).optional(),
+  "lastCommunicationAt": zod.string().optional(),
+  "senderEmail": zod.string().optional(),
   "recipientEmail": zod.string(),
   "recipientName": zod.string(),
   "toEmails": zod.array(zod.string()).optional(),

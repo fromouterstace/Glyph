@@ -1,4 +1,5 @@
 - [Email tracking accuracy](email-tracking-accuracy.md) — engagement signals must not be presented as verified reading or recipient identity.
+- [Email conversation rules](email-conversations.md) — group by owner-scoped message references, never subjects; keep original tracking histories.
 - [Gmail-native product scope](gmail-native-product.md) — Gmail's browser compose is the primary workflow, not a standalone composer.
 - [Provider-independent replies](provider-independent-replies.md) — service-neutral matching; reconnects must preserve reply deduplication.
 - [Editable form lifetimes](form-state-lifecycle.md) — preserve edits during polling; reset forms and confirmations when message identity changes.

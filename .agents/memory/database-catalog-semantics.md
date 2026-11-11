@@ -14,3 +14,15 @@ miss a same-named constraint protecting the wrong columns.
 **How to apply:** When extending database readiness or comparing schema catalogs,
 verify semantics in both the reviewed-SQL and generated-fixture environments.
 Keep broken-definition negative controls, not only missing-name tests.
+
+Do not treat a successful Drizzle process exit as proof that development schema
+application completed.
+
+**Why:** Drizzle reported a composite-foreign-key dependency-ordering error and
+an interactive-prompt failure while returning exit code zero. A table was created
+before its referenced uniqueness key, leaving a partially applied expansion.
+
+**How to apply:** Review tool output and verify actual catalog/readiness
+semantics after schema application. Never select truncation to resolve an
+additive uniqueness change. Production application remains owned by Publish;
+never introduce startup DDL or custom production migration scripts.

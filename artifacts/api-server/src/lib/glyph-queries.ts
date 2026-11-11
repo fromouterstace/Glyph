@@ -4,7 +4,6 @@ import {
   eq,
   gte,
   ilike,
-  inArray,
   isNotNull,
   isNull,
   lt,
@@ -14,16 +13,11 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { db, glyphEvents, glyphMessages } from '@workspace/db';
-import { publicEvent, publicMessage } from './message-presentation';
-import type { MessageSignalSummary } from './message-presentation';
+import { publicEvent } from './message-presentation';
+export { messageSignalSummary } from './message-signal-queries';
+import { listConversationHeads } from './conversation-queries';
 
 const PAGE_SIZE = 50;
-const EMPTY_SIGNALS: MessageSignalSummary = {
-  opens: 0,
-  clicks: 0,
-  replies: 0,
-  lastActivityAt: null,
-};
 
 function pagination(
   limit: number,
@@ -78,24 +72,6 @@ function messageConditions(
   return and(...conditions)!;
 }
 
-async function messageSignalSummaries(messageIds: string[]) {
-  if (!messageIds.length) return new Map<string, MessageSignalSummary>();
-  const rows = await db
-    .select({
-      messageId: glyphEvents.messageId,
-      opens: sql<number>`count(*) filter (where ${glyphEvents.type} = 'open' and ${glyphEvents.automated} = false)::int`,
-      clicks: sql<number>`count(*) filter (where ${glyphEvents.type} = 'click' and ${glyphEvents.automated} = false)::int`,
-      replies: sql<number>`count(*) filter (where ${glyphEvents.type} = 'reply' and ${glyphEvents.automated} = false)::int`,
-      lastActivityAt: sql<Date | string | null>`max(${glyphEvents.occurredAt})`,
-    })
-    .from(glyphEvents)
-    .where(inArray(glyphEvents.messageId, messageIds))
-    .groupBy(glyphEvents.messageId);
-  return new Map<string, MessageSignalSummary>(
-    rows.map((row) => [row.messageId, row]),
-  );
-}
-
 export async function listOwnerMessages(
   ownerId: string,
   params: {
@@ -106,25 +82,7 @@ export async function listOwnerMessages(
   },
 ) {
   const where = messageConditions(ownerId, params.search, params.status);
-  const [{ total = 0 } = {}] = await db
-    .select({ total: sql<number>`count(*)::int` })
-    .from(glyphMessages)
-    .where(where);
-  const messages = await db
-    .select()
-    .from(glyphMessages)
-    .where(where)
-    .orderBy(desc(glyphMessages.createdAt), desc(glyphMessages.id))
-    .limit(params.limit)
-    .offset(params.offset);
-  const summaries = await messageSignalSummaries(messages.map((m) => m.id));
-  const items = messages.map((message) =>
-    publicMessage(message, summaries.get(message.id) ?? EMPTY_SIGNALS),
-  );
-  return {
-    items,
-    pagination: pagination(params.limit, params.offset, total, items.length),
-  };
+  return listConversationHeads(ownerId, where, params.limit, params.offset);
 }
 
 export async function getOwnerOverview(ownerId: string) {
@@ -298,19 +256,6 @@ export async function listMessageEvents(
     items,
     pagination: pagination(PAGE_SIZE, offset, total, items.length),
   };
-}
-
-export async function messageSignalSummary(messageId: string) {
-  const [summary] = await db
-    .select({
-      opens: sql<number>`count(*) filter (where ${glyphEvents.type} = 'open' and ${glyphEvents.automated} = false)::int`,
-      clicks: sql<number>`count(*) filter (where ${glyphEvents.type} = 'click' and ${glyphEvents.automated} = false)::int`,
-      replies: sql<number>`count(*) filter (where ${glyphEvents.type} = 'reply' and ${glyphEvents.automated} = false)::int`,
-      lastActivityAt: sql<Date | string | null>`max(${glyphEvents.occurredAt})`,
-    })
-    .from(glyphEvents)
-    .where(eq(glyphEvents.messageId, messageId));
-  return summary ?? EMPTY_SIGNALS;
 }
 
 export async function messageLinkClickCounts(messageId: string) {

@@ -179,7 +179,7 @@ test('reply metadata cache and reply events do not cross mailbox identities', as
     edge.proxy.mock.calls.filter(([, path]) =>
       path.includes('/messages/shared-reply-id?'),
     ),
-  ).toHaveLength(2);
+  ).toHaveLength(4);
   for (const message of [messageA, messageB]) {
     const result = await h.sql(
       'SELECT COUNT(*)::int AS count FROM glyph_events WHERE message_id=$1 AND type=$2',

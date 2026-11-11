@@ -42,6 +42,7 @@ const protectedReads = [
   '/system/access',
   '/system/summary',
   '/messages/00000000-0000-4000-8000-000000000000',
+  '/messages/00000000-0000-4000-8000-000000000000/conversation/0',
   '/attachments/00000000-0000-4000-8000-000000000000',
 ];
 

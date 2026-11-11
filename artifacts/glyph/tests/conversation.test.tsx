@@ -1,0 +1,172 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { AnchorHTMLAttributes } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Message } from '@workspace/api-client-react';
+
+const hook = vi.fn();
+vi.mock('@workspace/api-client-react', () => ({
+  useGetMessageConversation: (...args: unknown[]) => hook(...args),
+  getGetMessageConversationQueryKey: (id: string, offset: number) => [
+    `/api/glyph/messages/${id}/conversation`,
+    offset,
+  ],
+}));
+vi.mock('@/lib/glyph', () => ({
+  usePoll: () => false,
+  errorText: (e: unknown) => String((e as Error)?.message ?? e),
+  stamp: (iso: string) => iso,
+  ago: (iso: string) => iso,
+  initials: (name: string) => name.slice(0, 2),
+}));
+vi.mock('@/components/email-body', () => ({
+  EmailBody: ({ message }: { message: Message }) => (
+    <pre data-testid="text-body">{message.body}</pre>
+  ),
+}));
+vi.mock('wouter', () => ({
+  Link: ({
+    href,
+    children,
+    ...props
+  }: AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+import { ConversationTrail } from '../src/components/conversation-trail';
+import {
+  EmailListPanel,
+  type MessageListQuery,
+} from '../src/components/email-list-panel';
+
+afterEach(cleanup);
+beforeEach(() => hook.mockReset());
+
+const base: Message = {
+  id: 'm1',
+  recipientEmail: 'r@example.invalid',
+  recipientName: 'Rhea',
+  subject: 'Quarterly',
+  body: 'first',
+  trackOpens: true,
+  trackClicks: true,
+  status: 'sent',
+  createdAt: '2026-01-01T10:00:00.000Z',
+  sentAt: '2026-01-01T10:00:00.000Z',
+  opens: 2,
+  clicks: 0,
+  replies: 0,
+  lastActivityAt: null,
+};
+const later: Message = {
+  ...base,
+  id: 'm2',
+  body: '<img src=x onerror=alert(1)>',
+  senderEmail: 'me@example.invalid',
+  sentAt: '2026-01-03T10:00:00.000Z',
+  opens: 0,
+};
+
+function page(
+  items: Message[],
+  total = items.length,
+  hasMore = false,
+  offset = 0,
+) {
+  return {
+    isLoading: false,
+    isError: false,
+    data: { items, pagination: { limit: 50, offset, total, hasMore } },
+    refetch: vi.fn(),
+  };
+}
+
+describe('ConversationTrail', () => {
+  it('renders chronologically with original-message links and safe bodies', () => {
+    hook.mockReturnValue(page([later, base]));
+    render(<ConversationTrail id="m1" />);
+    const items = screen.getAllByTestId(/^conversation-item-/);
+    expect(items.map((i) => i.dataset.testid)).toEqual([
+      'conversation-item-m1',
+      'conversation-item-m2',
+    ]);
+    expect(
+      screen.getByTestId('link-conversation-message-m2').getAttribute('href'),
+    ).toBe('/emails/m2');
+    expect(screen.queryByTestId('link-conversation-message-m1')).toBeNull();
+    expect(screen.getByTestId('text-conversation-sender-m2').textContent).toBe(
+      'me@example.invalid',
+    );
+    expect(screen.getByTestId('text-conversation-total').textContent).toBe(
+      '2 messages',
+    );
+    expect(document.querySelector('img')).toBeNull();
+    expect(hook).toHaveBeenCalledWith('m1', 0, expect.anything());
+  });
+
+  it('shows error with retry and empty state', () => {
+    const q = {
+      isLoading: false,
+      isError: true,
+      error: new Error('boom'),
+      refetch: vi.fn(),
+    };
+    hook.mockReturnValue(q);
+    render(<ConversationTrail id="m1" />);
+    expect(screen.getByText(/boom/)).toBeTruthy();
+    cleanup();
+    hook.mockReturnValue(page([]));
+    render(<ConversationTrail id="m1" />);
+    expect(screen.getByText('No linked correspondence')).toBeTruthy();
+  });
+
+  it('paginates by offset', () => {
+    hook.mockReturnValue(page([base], 120, true));
+    render(<ConversationTrail id="m1" />);
+    fireEvent.click(screen.getByTestId('button-next-messages'));
+    expect(hook).toHaveBeenLastCalledWith('m1', 50, expect.anything());
+  });
+});
+
+describe('EmailListPanel conversations', () => {
+  it('highlights representative for selected older member and shows count/latest', () => {
+    const rep: Message = {
+      ...later,
+      conversationId: 'c1',
+      conversationMessageCount: 3,
+      lastCommunicationAt: '2026-01-05T08:00:00.000Z',
+    };
+    const other: Message = { ...base, id: 'm9', conversationId: 'c2' };
+    render(
+      <EmailListPanel
+        list={page([rep, other]) as unknown as MessageListQuery}
+        search=""
+        onSearchChange={vi.fn()}
+        status="all"
+        onStatusChange={vi.fn()}
+        selected="m1"
+        selectedConversationId="c1"
+        isSignedIn
+        offset={0}
+        onOffsetChange={vi.fn()}
+        hasActiveFilters={false}
+        onCompose={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByTestId('row-email-m2').getAttribute('aria-current'),
+    ).toBe('page');
+    expect(
+      screen.getByTestId('row-email-m9').getAttribute('aria-current'),
+    ).toBeNull();
+    expect(screen.getByTestId('text-conversation-count-m2').textContent).toBe(
+      '3',
+    );
+    expect(screen.queryByTestId('text-conversation-count-m9')).toBeNull();
+    expect(screen.getByTestId('text-latest-m2').getAttribute('dateTime')).toBe(
+      '2026-01-05T08:00:00.000Z',
+    );
+  });
+});
