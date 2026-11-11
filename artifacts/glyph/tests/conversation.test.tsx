@@ -1,14 +1,26 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import type { AnchorHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Message } from '@workspace/api-client-react';
 import emailsSource from '../src/pages/emails.tsx?raw';
 
 const hook = vi.fn();
+const eventsHook = vi.fn();
 vi.mock('@workspace/api-client-react', () => ({
   useGetMessageConversation: (...args: unknown[]) => hook(...args),
   getGetMessageConversationQueryKey: (id: string, offset: number) => [
     `/api/glyph/messages/${id}/conversation`,
+    offset,
+  ],
+  useListMessageEvents: (...args: unknown[]) => eventsHook(...args),
+  getListMessageEventsQueryKey: (id: string, offset: number) => [
+    `/api/glyph/messages/${id}/events`,
     offset,
   ],
 }));
@@ -43,7 +55,10 @@ import {
 } from '../src/components/email-list-panel';
 
 afterEach(cleanup);
-beforeEach(() => hook.mockReset());
+beforeEach(() => {
+  hook.mockReset();
+  eventsHook.mockReset();
+});
 
 const base: Message = {
   id: 'm1',
@@ -143,6 +158,64 @@ describe('ConversationTrail', () => {
     render(<ConversationTrail id="m1" />);
     fireEvent.click(screen.getByTestId('button-next-messages'));
     expect(hook).toHaveBeenLastCalledWith('m1', 50, expect.anything());
+  });
+});
+
+function activityPage(id: string, offset: number) {
+  return {
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+    data: {
+      items: [
+        {
+          id: `${id}-${offset}`,
+          type: 'click',
+          occurredAt: '2026-01-04T10:00:00.000Z',
+          source: 'Unverified client request',
+          automated: false,
+          url: `https://example.invalid/${id}/${offset}`,
+        },
+      ],
+      pagination: { limit: 50, offset, total: 51, hasMore: offset === 0 },
+    },
+  };
+}
+
+describe('Per-message conversation activity', () => {
+  it('loads original events on demand without showing the reply events', () => {
+    hook.mockReturnValue(page([base, later]));
+    eventsHook.mockImplementation(activityPage);
+    render(<ConversationTrail id="m2" />);
+    expect(eventsHook).not.toHaveBeenCalled();
+    const toggle = screen.getByTestId('button-message-activity-m1');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const original = within(screen.getByTestId('conversation-activity-m1'));
+    expect(original.getByTestId('event-m1-0')).toBeTruthy();
+    expect(original.getByText('https://example.invalid/m1/0')).toBeTruthy();
+    expect(screen.queryByTestId('conversation-activity-m2')).toBeNull();
+    expect(eventsHook).toHaveBeenCalledWith('m1', 0, expect.anything());
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('conversation-activity-m1')).toBeNull();
+  });
+
+  it('paginates each message independently and keeps original event IDs', () => {
+    hook.mockReturnValue(page([base, later]));
+    eventsHook.mockImplementation(activityPage);
+    render(<ConversationTrail id="m2" />);
+    for (const id of ['m1', 'm2'])
+      fireEvent.click(screen.getByTestId(`button-message-activity-${id}`));
+    const original = within(screen.getByTestId('conversation-activity-m1'));
+    fireEvent.click(original.getByTestId('button-next-signals'));
+    expect(original.getByTestId('event-m1-50')).toBeTruthy();
+    expect(original.queryByTestId('event-m1-0')).toBeNull();
+    const reply = within(screen.getByTestId('conversation-activity-m2'));
+    expect(reply.getByTestId('event-m2-0')).toBeTruthy();
+    expect(reply.queryByTestId('event-m1-50')).toBeNull();
+    expect(eventsHook).toHaveBeenCalledWith('m1', 50, expect.anything());
+    expect(eventsHook).toHaveBeenCalledWith('m2', 0, expect.anything());
   });
 });
 

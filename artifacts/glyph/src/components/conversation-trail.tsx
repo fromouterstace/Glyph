@@ -10,6 +10,7 @@ import { EmailBody } from '@/components/email-body';
 import { MessageEngagement } from '@/components/engagement';
 import { HistoryPagination } from '@/components/history-pagination';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SignalHistory } from '@/components/signal-history';
 import { errorText, stamp, usePoll } from '@/lib/glyph';
 import { cn } from '@/lib/utils';
 
@@ -147,6 +148,36 @@ function ConversationEntry({ m, current }: { m: Message; current: boolean }) {
       <div className="text-sm">
         <EmailBody message={m} />
       </div>
+      <ConversationActivity message={m} />
     </li>
+  );
+}
+
+function ConversationActivity({ message }: { message: Message }) {
+  const [expanded, setExpanded] = useState(false);
+  const regionId = `conversation-activity-${message.id}`;
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={regionId}
+        data-testid={`button-message-activity-${message.id}`}
+        className="rounded-sm border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
+        onClick={() => setExpanded((value) => !value)}
+      >
+        {expanded ? 'Hide activity' : 'Show activity'}
+      </button>
+      {expanded && (
+        <section
+          id={regionId}
+          aria-label={`Activity for ${message.subject}`}
+          className="mt-3 border border-border"
+          data-testid={regionId}
+        >
+          <SignalHistory id={message.id} message={message} />
+        </section>
+      )}
+    </div>
   );
 }
