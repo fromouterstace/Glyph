@@ -10,6 +10,7 @@ import {
   assertNoSchemaExecution,
   assertImmutable,
   assertExpandOnly,
+  assertReviewedShapeTransition,
   assertShape,
 } from './lib/database-safety.mjs';
 
@@ -140,6 +141,34 @@ test('development push rejects production, missing target and force flags before
   );
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Production uses Publish only/);
+});
+
+test('the unpublished normalization exception cannot permit unrelated or future removals', () => {
+  const before = {
+    glyph_messages: { id: 'text!', owner_id: 'text!', body: 'text!' },
+    glyph_message_threads: { message_id: 'text!', owner_id: 'text!' },
+  };
+  const after = structuredClone(before);
+  delete after.glyph_message_threads.owner_id;
+  const review = { version: 6, phase: 'normalize-unpublished' };
+  assert.doesNotThrow(() =>
+    assertReviewedShapeTransition(before, after, review),
+  );
+  for (const record of [
+    { version: 7, phase: 'normalize-unpublished' },
+    { version: 6, phase: 'expand' },
+  ])
+    assert.throws(() => assertReviewedShapeTransition(before, after, record));
+  const destructive = structuredClone(after);
+  delete destructive.glyph_messages.body;
+  assert.throws(() =>
+    assertReviewedShapeTransition(before, destructive, review),
+  );
+  delete after.glyph_messages.owner_id;
+  assert.throws(() => assertReviewedShapeTransition(before, after, review));
+  assert.throws(() =>
+    assertSafePlan('ALTER TABLE glyph_message_threads DROP COLUMN owner_id;'),
+  );
 });
 
 test('runtime and deployment DDL and migration commands are blocked', () => {

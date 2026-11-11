@@ -14,3 +14,16 @@ list separated replies from their original correspondence.
 **How to apply:** Preserve these boundaries in imports, synchronization, list
 pagination, and conversation rendering. Matching a conversation never establishes
 who loaded a tracking pixel or proves that a human opened the email.
+
+Derive conversation metadata ownership from its referenced message, not a
+second stored owner value.
+
+**Why:** A duplicated owner needed a new composite unique key. The migration
+generator attempted its foreign key before that key and blocked publishing;
+deriving ownership from the existing message key also removes the chance of
+inconsistent owner values.
+
+**How to apply:** Anchor all reads and mutations on authenticated, owner-scoped
+messages. Scope conversation-key updates through the owner's message IDs;
+keys alone are not authorization boundaries. Keep the foreign key to the
+message identity and exercise collisions across owners in tests.

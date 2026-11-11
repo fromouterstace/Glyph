@@ -37,8 +37,13 @@ export function assertSafePlan(sql) {
 export function assertReview(record, previousVersion) {
   if (
     record.version !== previousVersion + 1 ||
-    !['baseline', 'expand'].includes(record.phase) ||
-    (record.version > 1 && record.phase !== 'expand') ||
+    !(
+      ['baseline', 'expand'].includes(record.phase) ||
+      (record.version === 6 && record.phase === 'normalize-unpublished')
+    ) ||
+    (record.version > 1 &&
+      record.phase !== 'expand' &&
+      !(record.version === 6 && record.phase === 'normalize-unpublished')) ||
     !record.reason?.trim() ||
     !record.compatibility?.trim() ||
     !record.recovery?.trim() ||
@@ -92,6 +97,26 @@ export function assertExpandOnly(previous, next) {
         throw new Error('Removal, rename, type or nullability change blocked.');
     }
   }
+}
+
+// One explicitly approved normalization of a table absent from production.
+// This does not authorize DROP SQL, other removals, or future contractions.
+export function assertReviewedShapeTransition(previous, next, record) {
+  const before = structuredClone(previous);
+  if (record.version === 6 && record.phase === 'normalize-unpublished') {
+    if (
+      before.glyph_message_threads?.owner_id !== 'text!' ||
+      next.glyph_message_threads?.owner_id !== undefined ||
+      next.glyph_message_threads?.message_id !== 'text!' ||
+      next.glyph_messages?.owner_id !== 'text!' ||
+      next.glyph_messages?.id !== 'text!'
+    )
+      throw new Error(
+        'Unpublished ownership normalization does not match review.',
+      );
+    delete before.glyph_message_threads.owner_id;
+  }
+  assertExpandOnly(before, next);
 }
 
 export function assertShape(expected, actual) {

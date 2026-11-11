@@ -1,0 +1,17 @@
+{
+  "version": 6,
+  "phase": "normalize-unpublished",
+  "reason": "Derive conversation ownership from the message's existing primary key rather than duplicating its owner in a not-yet-published metadata table.",
+  "compatibility": "Production has no conversation evidence table and no composite message unique key. The new table references the existing message primary key; all owner-scoped reads and writes verify ownership through glyph_messages. The approved development-only normalization removes an empty table's redundant owner column and the unused composite unique key. The production schema diff must contain no removal of either object.",
+  "recovery": "Rehearse the resulting generated diff and owner-isolation cases in an isolated PostgreSQL schema. Preserve all message and engagement records. Reverting the application leaves the additive conversation table in place. Do not interpret this as a production backup restore.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "6edd814bbfe4c12e2be7f3c0b4d95429f6928cdf8a22275af4773304214ae830",
+    "lib/db/src/schema/glyph-contacts.ts": "8b467d8cdadae3a6addc010b4367f2451bf4c8313f736c194e09a8db92358197",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "f3bc5273c0a07d7ed5cce7a439eb8061eb280cf485e2725fd514f36d3db9b778",
+    "lib/db/src/schema/index.ts": "e992502d22cfa43348f19e36a3e6595cf613c472f673005311f1e2760bd31bcb"
+  },
+  "planSha256": "6b1b6d362d4423d1b2ae05c1ff99ed3ab617cdb5b0d6f3bee2593d8435649471"
+}

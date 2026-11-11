@@ -12,10 +12,7 @@ export async function syncConversationHeaders(ownerId: string) {
     .from(glyphMessages)
     .leftJoin(
       glyphMessageThreads,
-      and(
-        eq(glyphMessageThreads.messageId, glyphMessages.id),
-        eq(glyphMessageThreads.ownerId, ownerId),
-      ),
+      eq(glyphMessageThreads.messageId, glyphMessages.id),
     )
     .where(
       and(

@@ -19,11 +19,7 @@ const key = sql<string>`coalesce(${glyphMessageThreads.conversationId}, ${glyphM
 const time = sql<Date>`coalesce(${glyphMessages.sentAt}, ${glyphMessages.createdAt})`;
 const join = eq(glyphMessages.id, glyphMessageThreads.messageId);
 const owned = (ownerId: string) =>
-  and(
-    eq(glyphMessages.ownerId, ownerId),
-    isNull(glyphMessages.archivedAt),
-    sql`(${glyphMessageThreads.ownerId} is null or ${glyphMessageThreads.ownerId} = ${ownerId})`,
-  )!;
+  and(eq(glyphMessages.ownerId, ownerId), isNull(glyphMessages.archivedAt))!;
 
 export async function listConversationHeads(
   ownerId: string,

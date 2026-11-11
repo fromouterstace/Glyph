@@ -8,7 +8,7 @@ import {
   assertSafePlan,
   assertNoSchemaExecution,
   assertImmutable,
-  assertExpandOnly,
+  assertReviewedShapeTransition,
   assertShape,
 } from './lib/database-safety.mjs';
 
@@ -34,7 +34,7 @@ for (const [index, name] of reviews.entries()) {
       'utf8',
     ),
   );
-  assertExpandOnly(lastShape, shape);
+  assertReviewedShapeTransition(lastShape, shape, record);
   lastShape = shape;
   if (name !== `${String(record.version).padStart(4, '0')}.json`)
     throw new Error('Schema review filename/version mismatch.');

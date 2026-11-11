@@ -49,10 +49,7 @@ async function linkConversation(
     .from(glyphMessages)
     .leftJoin(
       glyphMessageThreads,
-      and(
-        eq(glyphMessageThreads.messageId, glyphMessages.id),
-        eq(glyphMessageThreads.ownerId, ownerId),
-      ),
+      eq(glyphMessageThreads.messageId, glyphMessages.id),
     )
     .where(
       and(
@@ -78,7 +75,6 @@ async function linkConversation(
       .insert(glyphMessageThreads)
       .values({
         messageId: row.id,
-        ownerId,
         conversationId,
       })
       .onConflictDoNothing();
@@ -87,7 +83,13 @@ async function linkConversation(
     .set({ conversationId })
     .where(
       and(
-        eq(glyphMessageThreads.ownerId, ownerId),
+        inArray(
+          glyphMessageThreads.messageId,
+          tx
+            .select({ id: glyphMessages.id })
+            .from(glyphMessages)
+            .where(eq(glyphMessages.ownerId, ownerId)),
+        ),
         inArray(glyphMessageThreads.conversationId, ids),
       ),
     );
@@ -108,7 +110,13 @@ async function linkConversation(
     .where(
       and(
         eq(glyphMessageThreads.messageId, messageId),
-        eq(glyphMessageThreads.ownerId, ownerId),
+        inArray(
+          glyphMessageThreads.messageId,
+          tx
+            .select({ id: glyphMessages.id })
+            .from(glyphMessages)
+            .where(eq(glyphMessages.ownerId, ownerId)),
+        ),
       ),
     );
 }

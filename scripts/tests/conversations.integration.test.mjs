@@ -108,10 +108,65 @@ test('conversation reads and stored metadata cannot cross owner boundaries', asy
   });
   await expect(
     h.sql(
-      'INSERT INTO glyph_message_threads(message_id,owner_id,conversation_id) VALUES($1,$2,$1)',
-      [original.id, b],
+      'INSERT INTO glyph_message_threads(message_id,conversation_id) VALUES($1,$1)',
+      ['missing-message'],
     ),
-  ).rejects.toThrow();
+  ).rejects.toMatchObject({ code: '23503' });
+});
+test('conversation metadata uses the existing message primary key, not a new owner key', async () => {
+  const catalog = await h.sql(`SELECT
+    (SELECT count(*)::int FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid
+      WHERE t.relnamespace=to_regnamespace(current_schema())
+      AND t.relname='glyph_messages' AND c.contype='u'
+      AND pg_get_constraintdef(c.oid)='UNIQUE (owner_id, id)') AS new_parent_keys,
+    (SELECT count(*)::int FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid
+      WHERE t.relnamespace=to_regnamespace(current_schema())
+      AND t.relname='glyph_message_threads' AND c.contype='f'
+      AND c.convalidated AND c.confdeltype='a'
+      AND pg_get_constraintdef(c.oid) LIKE 'FOREIGN KEY (message_id) REFERENCES glyph_messages(id)%') AS message_fks,
+    (SELECT count(*)::int FROM information_schema.columns
+      WHERE table_schema=current_schema() AND table_name='glyph_message_threads'
+      AND column_name='owner_id') AS duplicate_owner_columns`);
+  expect(catalog.rows[0]).toEqual({
+    new_parent_keys: 0,
+    message_fks: 1,
+    duplicate_owner_columns: 0,
+  });
+});
+test('colliding conversation keys never expose or merge another owners messages', async () => {
+  const a = h.identity();
+  const b = h.identity();
+  const original = await record(a, 'owner-root@mail.invalid');
+  const foreign = await record(b, 'foreign-root@mail.invalid');
+  // Simulate a key collision using privileged fixture SQL, not an API input.
+  await h.sql(
+    'UPDATE glyph_message_threads SET conversation_id=$1 WHERE message_id=$2',
+    [original.id, foreign.id],
+  );
+  const child = await record(a, 'owner-child@mail.invalid', [
+    'owner-root@mail.invalid',
+  ]);
+  const thread = await page(a, `/messages/${original.id}/conversation/0`);
+  expect(new Set(thread.items.map((m) => m.id))).toEqual(
+    new Set([original.id, child.id]),
+  );
+  const foreignThread = await page(b, `/messages/${foreign.id}/conversation/0`);
+  expect(foreignThread.items.map((m) => m.id)).toEqual([foreign.id]);
+  const before = await h.sql(
+    'SELECT * FROM glyph_message_threads WHERE message_id=$1',
+    [foreign.id],
+  );
+  await storeConversationHeaders(a, foreign.id, [
+    { name: 'Message-ID', value: '<forged@mail.invalid>' },
+  ]);
+  expect(
+    (
+      await h.sql('SELECT * FROM glyph_message_threads WHERE message_id=$1', [
+        foreign.id,
+      ])
+    ).rows,
+  ).toEqual(before.rows);
+  expect(before.rows[0]).not.toHaveProperty('owner_id');
 });
 test('filters match older members without hiding the newest conversation member', async () => {
   const owner = h.identity();
@@ -161,8 +216,8 @@ test('conversation pagination retains all messages and archived records stay out
   for (let i = 0; i < 52; i++) {
     const m = await messageFixture(h.sql, { ownerId: owner });
     await h.sql(
-      'INSERT INTO glyph_message_threads(message_id,owner_id,conversation_id) VALUES($1,$2,$3)',
-      [m.id, owner, root.id],
+      'INSERT INTO glyph_message_threads(message_id,conversation_id) VALUES($1,$2)',
+      [m.id, root.id],
     );
   }
   const a = await page(owner, `/messages/${root.id}/conversation/0`);
