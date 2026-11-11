@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
   db,
@@ -8,9 +9,16 @@ import {
 } from '@workspace/db';
 import { requireMailboxOwner, userGmailRequest, newToken } from './gmail';
 import { replyEnvelope, replySubject } from './web-reply-headers';
-import type { MessageHeaders } from './reply-matching';
 import { storeConversationHeaders } from './conversation-storage';
 import { conversationEvidence } from './conversation-evidence';
+
+const gmailMetadata = z.object({
+  id: z.string(),
+  threadId: z.string().trim().min(1).max(200),
+  payload: z.object({
+    headers: z.array(z.object({ name: z.string(), value: z.string() })),
+  }),
+});
 
 export class WebReplyError extends Error {
   constructor(
@@ -62,17 +70,18 @@ async function gmailHeaders(ownerId: string, message: GlyphMessage) {
       502,
       'Gmail could not load the original message. Retry without sending.',
     );
-  const data = (await response.json()) as {
-    id?: string;
-    threadId?: string;
-    payload?: { headers?: MessageHeaders };
-  };
-  if (data.id !== message.gmailId || !data.threadId || !data.payload?.headers)
+  const parsed = gmailMetadata.safeParse(
+    await response.json().catch(() => null),
+  );
+  if (!parsed.success || parsed.data.id !== message.gmailId)
     throw new WebReplyError(
       502,
       'Gmail returned incomplete or mismatched reply metadata.',
     );
-  return { headers: data.payload.headers, threadId: data.threadId };
+  return {
+    headers: parsed.data.payload.headers,
+    threadId: parsed.data.threadId,
+  };
 }
 
 export async function createWebReply(

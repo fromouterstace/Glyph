@@ -41,11 +41,32 @@ test('smoke fails if reply drafting accepts anonymous writes', async () => {
   );
 });
 
+for (const header of ['authorization', 'x-owner-id', 'x-test-user']) {
+  test(`reply smoke detects an authentication bypass using ${header}`, async () => {
+    const path = '/api/glyph/messages/smoke-missing-message/reply';
+    const fetchImpl = fixture(
+      new Map([
+        [
+          path,
+          (options) =>
+            options.headers?.[header]
+              ? Response.json({ id: 'unsafe' }, { status: 201 })
+              : Response.json({ error: 'Sign in' }, { status: 401 }),
+        ],
+      ]),
+    );
+    await assert.rejects(
+      runSmoke({ base: 'http://127.0.0.1:1234', fetchImpl }),
+      /401/,
+    );
+  });
+}
+
 function fixture(overrides = new Map(), calls = [], published = false) {
   return async (input, options = {}) => {
     const { pathname } = new URL(input);
     calls.push(pathname);
-    if (overrides.has(pathname)) return overrides.get(pathname)();
+    if (overrides.has(pathname)) return overrides.get(pathname)(options);
     if (sensitivePublicPaths.includes(pathname))
       return new Response(options.method === 'HEAD' ? null : 'Not found', {
         status: 404,

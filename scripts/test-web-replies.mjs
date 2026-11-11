@@ -133,3 +133,99 @@ test('actual MIME carries standard folded references and rejects header injectio
     /Unsafe reply header/,
   );
 });
+
+test('outgoing Cc fallback deduplicates visible recipients and never reintroduces self', () => {
+  const all = replyEnvelope(
+    headers({
+      From: 'owner@example.invalid',
+      To: 'OWNER@example.invalid',
+      Cc: 'copy@example.invalid, COPY@example.invalid, owner@example.invalid',
+    }),
+    'OWNER@example.invalid',
+    true,
+  );
+  assert.deepEqual(all.toEmails, ['copy@example.invalid']);
+  assert.deepEqual(all.ccEmails, []);
+  const received = replyEnvelope(
+    headers({
+      'Reply-To': 'invalid-address',
+      To: 'AUTHOR@example.invalid, other@example.invalid',
+      Cc: 'Other@example.invalid, owner@example.invalid',
+    }),
+    'owner@example.invalid',
+    true,
+  );
+  assert.deepEqual(received.toEmails, ['author@example.invalid']);
+  assert.deepEqual(received.ccEmails, ['other@example.invalid']);
+});
+
+test('self-directed or ambiguous From headers fail rather than guessing a recipient', () => {
+  for (const from of [
+    'owner@example.invalid',
+    'one@example.invalid, two@example.invalid',
+  ])
+    assert.throws(
+      () =>
+        replyEnvelope(
+          headers({
+            From: from,
+            To: 'owner@example.invalid',
+            Cc: '',
+          }),
+          'owner@example.invalid',
+          true,
+        ),
+      /safe reply recipient|verified sender/,
+    );
+});
+
+test('reply recipient cap accepts 100 visible addresses and refuses 101', () => {
+  const cc = Array.from({ length: 98 }, (_, i) => `copy${i}@example.invalid`);
+  const all = replyEnvelope(
+    headers({ Cc: cc.join(',') }),
+    'owner@example.invalid',
+    true,
+  );
+  // The fixture's other To recipient counts toward the same cap.
+  assert.equal(all.toEmails.length + all.ccEmails.length, 100);
+  assert.throws(
+    () =>
+      replyEnvelope(
+        headers({
+          Cc: [...cc, 'overflow@example.invalid'].join(','),
+        }),
+        'owner@example.invalid',
+        true,
+      ),
+    /No safe reply recipient/,
+  );
+  assert.equal(
+    replyEnvelope(
+      headers({
+        Cc: [...cc, 'overflow@example.invalid'].join(','),
+      }),
+      'owner@example.invalid',
+      false,
+    ).toEmails.length,
+    1,
+  );
+});
+
+test('long ancestry keeps the immediate parent last and the most recent 100 references', () => {
+  const ancestors = Array.from(
+    { length: 105 },
+    (_, i) => `old${i}@mail.invalid`,
+  );
+  const result = replyEnvelope(
+    headers({
+      References: ancestors.map((id) => `<${id}>`).join(' '),
+    }),
+    'owner@example.invalid',
+    false,
+  );
+  assert.equal(result.referenceIds.length, 100);
+  assert.equal(result.referenceIds[0], 'old6@mail.invalid');
+  assert.equal(result.referenceIds.at(-1), 'root@mail.invalid');
+  assert.equal(replySubject('x'.repeat(196)).length, 200);
+  assert.equal(replySubject('rE: ' + 'x'.repeat(196)).length, 200);
+});

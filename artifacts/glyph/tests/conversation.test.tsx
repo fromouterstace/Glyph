@@ -37,8 +37,21 @@ vi.mock('@/components/email-body', () => ({
   ),
 }));
 vi.mock('@/components/message-reply-actions', () => ({
-  MessageReplyActions: () => null,
-  ReplyDraftComposer: () => null,
+  MessageReplyActions: ({
+    message,
+    onDraft,
+  }: {
+    message: Message;
+    onDraft: (draft: Message) => void;
+  }) => (
+    <button onClick={() => onDraft({ ...message, id: 'reply-draft' })}>
+      Reply fixture {message.id}
+    </button>
+  ),
+  ReplyDraftComposer: ({ draft }: { draft: Message | null }) =>
+    draft ? (
+      <input aria-label="Reply fixture editor" defaultValue={draft.body} />
+    ) : null,
 }));
 vi.mock('wouter', () => ({
   Link: ({
@@ -116,6 +129,38 @@ describe('Conversation-first page layout', () => {
     expect(signals).toBeGreaterThan(summary);
     expect(source.match(/<ConversationTrail key=/g)).toHaveLength(1);
   });
+});
+
+it('keeps typed reply edits when actual conversation polling replaces entries or errors', () => {
+  hook.mockReturnValue(page([base]));
+  const view = render(<ConversationTrail id="m1" />);
+  fireEvent.click(screen.getByText('Reply fixture m1'));
+  fireEvent.change(screen.getByLabelText('Reply fixture editor'), {
+    target: { value: 'Keep my unsaved reply' },
+  });
+  for (const refreshed of [
+    page([later]),
+    { ...page([]), isLoading: true },
+    { ...page([]), isError: true, error: new Error('Offline') },
+    page([base, later]),
+  ]) {
+    hook.mockReturnValue(refreshed);
+    view.rerender(<ConversationTrail id="m1" />);
+    expect(
+      (screen.getByLabelText('Reply fixture editor') as HTMLInputElement).value,
+    ).toBe('Keep my unsaved reply');
+  }
+});
+
+it('resets a reply session on the page’s keyed identity change and round trip', () => {
+  hook.mockReturnValue(page([base, later]));
+  const view = render(<ConversationTrail key="m1" id="m1" />);
+  fireEvent.click(screen.getByText('Reply fixture m1'));
+  expect(screen.getByLabelText('Reply fixture editor')).toBeTruthy();
+  view.rerender(<ConversationTrail key="m2" id="m2" />);
+  expect(screen.queryByLabelText('Reply fixture editor')).toBeNull();
+  view.rerender(<ConversationTrail key="m1" id="m1" />);
+  expect(screen.queryByLabelText('Reply fixture editor')).toBeNull();
 });
 
 describe('ConversationTrail', () => {

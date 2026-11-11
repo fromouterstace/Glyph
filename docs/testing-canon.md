@@ -231,6 +231,30 @@ controlled account access. Preserve unsaved drafts; do not force-reload tabs.
 
 ### Web-composer regression protection
 
+#### Threaded Reply and Reply all
+
+The reply unit, UI and service suites are mandatory discovery boundaries, not
+just files matched by a broad glob. `web-reply-headers` is also a required source
+in the risk-weighted coverage report. Deleting a suite, excluding it from a
+runner or omitting that source from coverage must fail; negative controls
+exercise these failures. See [the threaded-reply audit](threaded-reply-regression-audit.md)
+for the verified scope and remaining evidence gaps.
+
+Keep regression cases for recipient caps/self-exclusion/Bcc privacy, RFC/MIME
+ancestry, multi-generation replies, fresh tracking identity, no inherited
+attachments, forged ownership/context, malformed Gmail JSON/types, archived or
+changed parents, concurrent sends, and uncertain sends without automatic retries.
+Exercise the actual conversation component through polling, loading/error states
+and keyed identity round trips; a stand-in fixture alone cannot prove its
+editable-session lifetime.
+
+Reply smoke uses an unauthenticated POST against a nonexistent fixture ID, then
+repeats it with an invalid bearer token, spoofed owner/test headers and both.
+Every response must be a JSON 401. No authenticated draft or email is created.
+Negative controls must detect a bypass of any of those credential boundaries.
+The complete release chain must propagate **each** quality, integration, HTTP
+and smoke failure; checking only the smoke command is insufficient.
+
 `pnpm check:composer` is a fail-closed **discovery inventory**, not a substitute
 for executing tests. It asks both real Vitest configurations which files they
 discover and requires the composer lifecycle, rich editor, private attachments,
@@ -249,9 +273,10 @@ retrying a confirmed send yields one provider submission and one persisted Sent
 event, with rich content retained after reload. Existing atomic-claim cases
 cover concurrent draft edits and concurrent sends.
 
-Smoke now checks anonymous message-detail and attachment downloads as well as
-the list/settings endpoints. These use nonexistent fixture IDs and GET only;
-they cannot send mail, upload files, or generate customer engagement. Smoke
+Smoke checks anonymous message-detail and attachment downloads as well as
+the list/settings endpoints. Read probes use GET and nonexistent fixture IDs;
+the reply probes above use denied POSTs. They cannot send mail, upload files,
+or generate customer engagement. Smoke
 checks HTML/asset delivery and unauthenticated boundaries, **not** execution of
 the composer, authenticated delivery, or recipient-side Gmail behavior.
 

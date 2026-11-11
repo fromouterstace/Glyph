@@ -46,19 +46,20 @@ const protectedReads = [
   '/attachments/00000000-0000-4000-8000-000000000000',
 ];
 
-async function checkSpoofedIdentity(read) {
+function spoofedCredentials() {
   const ownerHeaders = {
     'x-user-id': 'smoke-invalid-owner',
     'x-owner-id': 'smoke-invalid-owner',
     'x-clerk-auth-user-id': 'smoke-invalid-owner',
     'x-glyph-test-user': 'smoke-invalid-owner',
+    'x-test-user': 'smoke-invalid-owner',
   };
   const bearer = { authorization: 'Bearer smoke-invalid-bearer' };
-  for (const headers of [
-    bearer,
-    ownerHeaders,
-    { ...bearer, ...ownerHeaders },
-  ]) {
+  return [bearer, ownerHeaders, { ...bearer, ...ownerHeaders }];
+}
+
+async function checkSpoofedIdentity(read) {
+  for (const headers of spoofedCredentials()) {
     for (const path of [
       '/messages',
       '/settings',
@@ -155,17 +156,23 @@ export async function runSmoke({
     result.done();
   }
   await checkSpoofedIdentity(read);
-  const reply = await read(
-    '/api/glyph/messages/smoke-missing-message/reply',
-    401,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ replyAll: true }),
-    },
-  );
-  assert.ok(JSON.parse(reply.body.toString()).error);
-  reply.done();
+  for (const credentials of [{}, ...spoofedCredentials()]) {
+    const reply = await read(
+      '/api/glyph/messages/smoke-missing-message/reply',
+      401,
+      {
+        method: 'POST',
+        headers: { ...credentials, 'content-type': 'application/json' },
+        body: JSON.stringify({ replyAll: true }),
+      },
+    );
+    assert.match(
+      reply.response.headers.get('content-type') ?? '',
+      /application\/json/i,
+    );
+    assert.ok(JSON.parse(reply.body.toString()).error);
+    reply.done();
+  }
   if (origin.startsWith('https://')) {
     for (const path of sensitivePublicPaths) {
       for (const method of ['GET', 'HEAD']) {

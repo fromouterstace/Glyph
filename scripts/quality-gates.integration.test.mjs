@@ -172,29 +172,36 @@ test('coverage gate actually rejects an uncovered branch in a negative control',
   );
 });
 
-test('the complete release gate executes smoke and propagates its failure', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'glyph-smoke-gate-'));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const executable = join(directory, 'pnpm');
-  await writeFile(
-    executable,
-    '#!/bin/sh\ncase "$*" in check:smoke) exit 23;; *) exit 0;; esac\n',
-  );
-  await chmod(executable, 0o755);
-  const { scripts } = JSON.parse(
-    await readFile(new URL('../package.json', import.meta.url), 'utf8'),
-  );
-  const result = spawnSync('sh', ['-c', scripts['check:all']], {
-    env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
-    encoding: 'utf8',
-    timeout: 5_000,
+for (const stage of [
+  'check',
+  'check:integration',
+  'check:http',
+  'check:smoke',
+]) {
+  test(`the complete release gate propagates a ${stage} failure`, async (t) => {
+    const directory = await mkdtemp(join(tmpdir(), 'glyph-smoke-gate-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const executable = join(directory, 'pnpm');
+    await writeFile(
+      executable,
+      `#!/bin/sh\ncase "$*" in ${stage}) exit 23;; *) exit 0;; esac\n`,
+    );
+    await chmod(executable, 0o755);
+    const { scripts } = JSON.parse(
+      await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+    );
+    const result = spawnSync('sh', ['-c', scripts['check:all']], {
+      env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
+      encoding: 'utf8',
+      timeout: 5_000,
+    });
+    assert.equal(
+      result.status,
+      23,
+      `A removed or ignored ${stage} gate must not pass.`,
+    );
   });
-  assert.equal(
-    result.status,
-    23,
-    'A removed or ignored smoke gate must not pass.',
-  );
-});
+}
 
 test('the UI test entrypoint overrides inherited production mode', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'glyph-test-mode-'));

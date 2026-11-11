@@ -16,6 +16,7 @@ export const criticalModules = [
   'email-content',
   'html-links',
   'web-recipients',
+  'web-reply-headers',
   'system-admin',
   'gmail-label-parser',
 ];
@@ -53,6 +54,7 @@ export const requiredUnitSuites = [
   'test-tracking-origin.mjs',
   'test-tracking-pixel.mjs',
   'test-web-recipients.mjs',
+  'test-web-replies.mjs',
 ];
 
 export function assertUnitInventory(files) {

@@ -14,9 +14,13 @@ const state = vi.hoisted(() => ({
   invalidate: vi.fn(),
   navigate: vi.fn(),
   signedIn: true,
+  pending: false,
 }));
 vi.mock('@workspace/api-client-react', () => ({
-  useCreateReplyDraft: () => ({ mutateAsync: state.create, isPending: false }),
+  useCreateReplyDraft: () => ({
+    mutateAsync: state.create,
+    isPending: state.pending,
+  }),
 }));
 vi.mock('@/lib/glyph', () => ({
   useSession: () => ({ isSignedIn: state.signedIn }),
@@ -77,6 +81,7 @@ beforeEach(() => {
   state.invalidate.mockReset();
   state.navigate.mockReset();
   state.signedIn = true;
+  state.pending = false;
 });
 
 it.each([false, true])(
@@ -115,6 +120,19 @@ it('reports failed preparation without opening a misleading new-message composer
   );
   expect(screen.queryByTestId('reply-composer')).toBeNull();
   expect(state.navigate).not.toHaveBeenCalled();
+});
+
+it('disables both reply actions while preparation is pending', () => {
+  state.pending = true;
+  render(<ReplyFixture />);
+  for (const mode of ['reply', 'reply-all']) {
+    const button = screen.getByTestId(
+      `button-${mode}-original`,
+    ) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+  }
+  expect(state.create).not.toHaveBeenCalled();
 });
 
 it('retains the open composer if polling removes its original entry', async () => {
