@@ -107,6 +107,7 @@ for (const [method, path] of [
   ['PATCH', '/messages/unowned'],
   ['DELETE', '/messages/unowned'],
   ['POST', '/messages/unowned/send'],
+  ['POST', '/messages/unowned/reply'],
   ['POST', '/activity/read'],
   ['POST', '/system/session'],
   ['POST', '/gmail/authorization'],

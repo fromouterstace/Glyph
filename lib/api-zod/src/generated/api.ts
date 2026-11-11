@@ -8,6 +8,55 @@
 import * as zod from 'zod';
 
 
+export const createReplyDraftPathIdMax = 200;
+
+
+
+export const CreateReplyDraftParams = zod.object({
+  "id": zod.coerce.string().max(createReplyDraftPathIdMax)
+})
+
+export const CreateReplyDraftBody = zod.object({
+  "replyAll": zod.boolean()
+})
+
+
+
+
+export const CreateReplyDraftResponse = zod.object({
+  "id": zod.string(),
+  "conversationId": zod.string().optional(),
+  "conversationMessageCount": zod.int().min(1).optional(),
+  "lastCommunicationAt": zod.string().optional(),
+  "senderEmail": zod.string().optional(),
+  "isReply": zod.boolean().optional(),
+  "recipientEmail": zod.string(),
+  "recipientName": zod.string(),
+  "toEmails": zod.array(zod.string()).optional(),
+  "ccEmails": zod.array(zod.string()).optional(),
+  "bccEmails": zod.array(zod.string()).optional(),
+  "subject": zod.string(),
+  "body": zod.string(),
+  "bodyHtml": zod.string().nullish(),
+  "attachments": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "size": zod.int(),
+  "contentType": zod.string()
+})).optional(),
+  "trackOpens": zod.boolean(),
+  "trackClicks": zod.boolean(),
+  "status": zod.enum(['draft', 'sending', 'sent', 'failed', 'uncertain']),
+  "createdAt": zod.string(),
+  "sentAt": zod.string().nullable(),
+  "opens": zod.int(),
+  "clicks": zod.int(),
+  "replies": zod.int(),
+  "lastActivityAt": zod.string().nullable(),
+  "deliverySource": zod.enum(['web', 'gmail', 'import']).optional()
+})
+
+
 export const listContactsQueryOffsetDefault = 0;
 export const listContactsQueryOffsetMin = 0;
 export const listContactsQueryOffsetMax = 1000000;
@@ -303,6 +352,7 @@ export const ListMessagesResponse = zod.object({
   "conversationMessageCount": zod.int().min(1).optional(),
   "lastCommunicationAt": zod.string().optional(),
   "senderEmail": zod.string().optional(),
+  "isReply": zod.boolean().optional(),
   "recipientEmail": zod.string(),
   "recipientName": zod.string(),
   "toEmails": zod.array(zod.string()).optional(),
@@ -386,6 +436,7 @@ export const CreateMessageResponse = zod.object({
   "conversationMessageCount": zod.int().min(1).optional(),
   "lastCommunicationAt": zod.string().optional(),
   "senderEmail": zod.string().optional(),
+  "isReply": zod.boolean().optional(),
   "recipientEmail": zod.string(),
   "recipientName": zod.string(),
   "toEmails": zod.array(zod.string()).optional(),
@@ -427,6 +478,7 @@ export const GetMessageResponse = zod.object({
   "conversationMessageCount": zod.int().min(1).optional(),
   "lastCommunicationAt": zod.string().optional(),
   "senderEmail": zod.string().optional(),
+  "isReply": zod.boolean().optional(),
   "recipientEmail": zod.string(),
   "recipientName": zod.string(),
   "toEmails": zod.array(zod.string()).optional(),
@@ -513,6 +565,7 @@ export const UpdateMessageResponse = zod.object({
   "conversationMessageCount": zod.int().min(1).optional(),
   "lastCommunicationAt": zod.string().optional(),
   "senderEmail": zod.string().optional(),
+  "isReply": zod.boolean().optional(),
   "recipientEmail": zod.string(),
   "recipientName": zod.string(),
   "toEmails": zod.array(zod.string()).optional(),
@@ -574,6 +627,7 @@ export const GetMessageConversationResponse = zod.object({
   "conversationMessageCount": zod.int().min(1).optional(),
   "lastCommunicationAt": zod.string().optional(),
   "senderEmail": zod.string().optional(),
+  "isReply": zod.boolean().optional(),
   "recipientEmail": zod.string(),
   "recipientName": zod.string(),
   "toEmails": zod.array(zod.string()).optional(),
@@ -663,6 +717,7 @@ export const SendMessageResponse = zod.object({
   "conversationMessageCount": zod.int().min(1).optional(),
   "lastCommunicationAt": zod.string().optional(),
   "senderEmail": zod.string().optional(),
+  "isReply": zod.boolean().optional(),
   "recipientEmail": zod.string(),
   "recipientName": zod.string(),
   "toEmails": zod.array(zod.string()).optional(),

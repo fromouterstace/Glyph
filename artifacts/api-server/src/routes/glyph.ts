@@ -30,6 +30,9 @@ import {
   GetSettingsResponse,
   UpdateSettingsResponse,
   GetConnectionResponse,
+  CreateReplyDraftParams,
+  CreateReplyDraftBody,
+  CreateReplyDraftResponse,
 } from '@workspace/api-zod';
 import { defaultSettings } from '../lib/glyph-data';
 import { publicMessage } from '../lib/message-presentation';
@@ -42,11 +45,9 @@ import {
   messageSignalSummary,
 } from '../lib/glyph-queries';
 import {
-  extractUrls,
   findSentMessage,
   userGmailRequest,
   userMailboxEmail,
-  mimeMessage,
   newToken,
   ownsMailbox,
   safeMailboxOwnership,
@@ -55,14 +56,9 @@ import {
   getTrustedRequestOrigin,
   isSameTrustedOrigin,
 } from '../middlewares/clerkProxyMiddleware';
-import { trackedEmailHtml } from '../lib/email-content';
 import { webRecipients } from '../lib/web-recipients';
-import { messageHtml, richLinkUrls } from '../lib/email-html';
-import {
-  attachmentMetadata,
-  readAttachment,
-  withComposerLock,
-} from '../lib/attachments';
+import { messageHtml } from '../lib/email-html';
+import { attachmentMetadata, withComposerLock } from '../lib/attachments';
 import glyphAttachmentsRouter from './glyph-attachments';
 import { resolveTrackingOrigin } from '../lib/tracking-origin';
 import { logSafeError } from '../lib/logger';
@@ -74,6 +70,8 @@ import {
   claimDraftForSend,
   confirmSentMessage,
 } from '../lib/message-lifecycle';
+import { createWebReply, WebReplyError } from '../lib/web-replies';
+import { prepareWebSend } from '../lib/prepare-web-send';
 
 const router = Router();
 const userId = (req: Request) => getAuth(req).userId;
@@ -109,7 +107,10 @@ const ownMessage = async (ownerId: string, id: string) => {
 const responseMessage = async (id: string, ownerId: string) => {
   const m = await ownMessage(ownerId, id);
   if (!m) throw new Error('Message not found');
-  return publicMessage(m, await messageSignalSummary(id));
+  return {
+    ...publicMessage(m, await messageSignalSummary(id)),
+    ...(await conversationIdentity(ownerId, id)),
+  };
 };
 
 router.use('/glyph', async (req, res, next): Promise<void> => {
@@ -233,6 +234,31 @@ router.get(
     res.json(ListMessageEventsResponse.parse(page));
   },
 );
+router.post('/glyph/messages/:id/reply', async (req, res): Promise<void> => {
+  const params = CreateReplyDraftParams.safeParse(req.params);
+  const input = CreateReplyDraftBody.safeParse(req.body);
+  if (!params.success || !input.success) {
+    res
+      .status(400)
+      .json({ error: 'Choose Reply or Reply all for a valid message.' });
+    return;
+  }
+  const ownerId = userId(req)!;
+  try {
+    const id = await createWebReply(
+      ownerId,
+      params.data.id,
+      input.data.replyAll,
+    );
+    res
+      .status(201)
+      .json(CreateReplyDraftResponse.parse(await responseMessage(id, ownerId)));
+  } catch (error) {
+    if (!(error instanceof WebReplyError)) throw error;
+    res.status(error.status).json({ error: error.message });
+  }
+});
+
 router.post('/glyph/messages', async (req, res): Promise<void> => {
   const parsed = CreateMessageBody.safeParse(req.body);
   if (!parsed.success || /[\r\n]/.test(parsed.data?.recipientEmail ?? '')) {
@@ -290,6 +316,13 @@ router.patch('/glyph/messages/:id', async (req, res): Promise<void> => {
   }
   if (!['draft', 'failed'].includes(row.status)) {
     res.status(409).json({ error: 'Only unsent drafts can be edited.' });
+    return;
+  }
+  const identity = await conversationIdentity(ownerId, id);
+  if (identity.isReply && parsed.data.subject !== row.subject) {
+    res.status(409).json({
+      error: 'Keep the reply subject unchanged to preserve the Gmail thread.',
+    });
     return;
   }
   const { attachmentIds, bodyHtml, ...fields } = parsed.data;
@@ -392,6 +425,12 @@ router.post('/glyph/messages/:id/send', async (req, res): Promise<void> => {
     return;
   }
   const from = await userMailboxEmail(ownerId);
+  if (!message.subject.trim() || !message.body.trim()) {
+    res
+      .status(400)
+      .json({ error: 'Add a subject and reply body before sending.' });
+    return;
+  }
   const settings = await settingsFor(ownerId);
   const requestOrigin = req.get('origin');
   let base: string;
@@ -405,37 +444,15 @@ router.post('/glyph/messages/:id/send', async (req, res): Promise<void> => {
     res.status(409).json({ error: (error as Error).message });
     return;
   }
-  const urls = [
-    ...new Set([
-      ...extractUrls(message.body),
-      ...richLinkUrls(message.bodyHtml),
-    ]),
-  ].slice(0, 100);
-  const links = message.trackClicks
-    ? urls.map((url) => ({
-        id: randomUUID(),
-        messageId: id,
-        url,
-        token: newToken(),
-      }))
-    : [];
-  const html = trackedEmailHtml(message, base, links);
-  const attachments = [];
-  for (const file of message.attachments)
-    attachments.push(await readAttachment(ownerId, file.id));
-  const raw = mimeMessage({
-    from,
-    to: message.recipientEmail,
-    toEmails: message.toEmails,
-    ccEmails: message.ccEmails,
-    bccEmails: message.bccEmails,
-    subject: message.subject,
-    body: message.body,
-    html,
-    attachments,
-    rfcMessageId: message.rfcMessageId,
-  });
-  const claimed = await claimDraftForSend(message, links);
+  let prepared;
+  try {
+    prepared = await prepareWebSend(message, from, base);
+  } catch (error) {
+    if (!(error instanceof WebReplyError)) throw error;
+    res.status(error.status).json({ error: error.message });
+    return;
+  }
+  const claimed = await claimDraftForSend(message, prepared.links);
   if (!claimed) {
     res.status(409).json({
       error:
@@ -447,7 +464,7 @@ router.post('/glyph/messages/:id/send', async (req, res): Promise<void> => {
     const result = await userGmailRequest(ownerId, '/messages/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ raw }),
+      body: JSON.stringify(prepared.payload),
     });
     if (!result.ok) {
       // Only explicit client rejections are safe to treat as unsent. Server errors remain uncertain.

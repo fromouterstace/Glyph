@@ -53,6 +53,7 @@ import type {
   NativeTracking,
   Overview,
   ReadinessStatus,
+  ReplyDraftInput,
   Settings,
   SettingsInput,
   SystemAccess,
@@ -86,6 +87,89 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getCreateReplyDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/messages/${id}/reply`
+}
+
+export const createReplyDraft = async (id: string,
+    replyDraftInput: ReplyDraftInput, options?: Parameters<typeof customFetch>[1]): Promise<Message> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Message>(getCreateReplyDraftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(replyDraftInput)
+  }
+);}
+
+
+
+
+
+export const getCreateReplyDraftMutationKey = () => ['createReplyDraft'] as const;
+
+export const getCreateReplyDraftMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReplyDraft>>, TError,CreateReplyDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createReplyDraft>>, TError,CreateReplyDraftMutationVariables, TContext> => {
+
+const mutationKey = getCreateReplyDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createReplyDraft>>, CreateReplyDraftMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createReplyDraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateReplyDraftMutationResult = NonNullable<Awaited<ReturnType<typeof createReplyDraft>>>
+    export type CreateReplyDraftMutationBody = BodyType<ReplyDraftInput>
+    export type CreateReplyDraftMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type CreateReplyDraftMutationVariables = {id: string;data: BodyType<ReplyDraftInput>}
+
+    export const useCreateReplyDraft = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReplyDraft>>, TError,CreateReplyDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createReplyDraft>>,
+        TError,
+        CreateReplyDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateReplyDraftMutationOptions(options), queryClient);
+    }
 
 export const getListContactsUrl = (params?: ListContactsParams,) => {
   const normalizedParams = new URLSearchParams();

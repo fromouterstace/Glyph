@@ -36,6 +36,10 @@ vi.mock('@/components/email-body', () => ({
     <pre data-testid="text-body">{message.body}</pre>
   ),
 }));
+vi.mock('@/components/message-reply-actions', () => ({
+  MessageReplyActions: () => null,
+  ReplyDraftComposer: () => null,
+}));
 vi.mock('wouter', () => ({
   Link: ({
     href,

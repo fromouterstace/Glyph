@@ -57,6 +57,20 @@ type ComposeDialogProps = {
   onSaved?: (m: Message) => void;
 };
 
+function composerContext(
+  message: Message | null | undefined,
+  draftId: string | null,
+) {
+  return {
+    reply: message?.isReply,
+    title: message?.isReply
+      ? 'Reply in conversation'
+      : draftId
+        ? 'Edit draft'
+        : 'New tracked email',
+  };
+}
+
 export function ComposeDialog(props: ComposeDialogProps) {
   const { user, isLoaded } = useUser();
   if (!props.open) return null;
@@ -94,6 +108,7 @@ function ComposeSession({
     initialComposerForm(message, settings),
   );
   const [draftId, setDraftId] = useState<string | null>(message?.id ?? null);
+  const context = composerContext(message, draftId);
   const [recipients, setRecipients] = useState(() =>
     initialRecipients(message),
   );
@@ -220,7 +235,7 @@ function ComposeSession({
         <DialogContent className="max-h-[90dvh] max-w-2xl gap-0 overflow-y-auto rounded-md border-border bg-card p-0">
           <DialogHeader className="border-b border-border bg-background/60 px-5 py-4 text-left">
             <DialogTitle className="font-display text-xl font-bold">
-              {draftId ? 'Edit draft' : 'New tracked email'}
+              {context.title}
             </DialogTitle>
             <DialogDescription className="text-xs">
               Send one shared message to multiple To, Cc and Bcc recipients.
@@ -257,6 +272,7 @@ function ComposeSession({
               <Input
                 data-testid="input-subject"
                 value={form.subject}
+                readOnly={context.reply}
                 onChange={(e) => set('subject', e.target.value)}
                 placeholder="Subject"
                 className="border-0 bg-transparent font-medium shadow-none focus-visible:ring-0"

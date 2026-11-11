@@ -52,6 +52,7 @@ export * from './overview';
 export * from './pagination';
 export * from './readinessStatus';
 export * from './readinessStatusStatus';
+export * from './replyDraftInput';
 export * from './settings';
 export * from './settingsInput';
 export * from './systemAccess';

@@ -151,12 +151,17 @@ export async function conversationIdentity(ownerId: string, id: string) {
     .select({
       conversationId: key,
       senderEmail: glyphMessageThreads.senderEmail,
+      referenceIds: glyphMessageThreads.referenceIds,
     })
     .from(glyphMessages)
     .leftJoin(glyphMessageThreads, join)
     .where(and(owned(ownerId), eq(glyphMessages.id, id)))
     .limit(1);
   return row
-    ? { conversationId: row.conversationId, senderEmail: row.senderEmail ?? '' }
+    ? {
+        conversationId: row.conversationId,
+        senderEmail: row.senderEmail ?? '',
+        isReply: Boolean(row.referenceIds?.length),
+      }
     : {};
 }

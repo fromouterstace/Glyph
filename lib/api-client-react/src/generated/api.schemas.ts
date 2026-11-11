@@ -250,6 +250,10 @@ export interface SystemSummary {
   recentAdminAccessDenials: string[];
 }
 
+export interface ReplyDraftInput {
+  replyAll: boolean;
+}
+
 export type MessageStatus = typeof MessageStatus[keyof typeof MessageStatus];
 
 
@@ -284,6 +288,7 @@ export interface Message {
   conversationMessageCount?: number;
   lastCommunicationAt?: string;
   senderEmail?: string;
+  isReply?: boolean;
   recipientEmail: string;
   recipientName: string;
   toEmails?: string[];

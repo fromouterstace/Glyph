@@ -11,6 +11,31 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /glyph/messages/{id}/reply:
+    post:
+      operationId: createReplyDraft
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReplyDraftInput' }
+      responses:
+        '201':
+          description: New owner-scoped reply draft with persistent verified threading
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { description: Invalid reply request }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Message not found for this owner }
+        '409': { description: Message cannot be replied to safely }
+        '502': { description: Gmail reply metadata is unavailable }
   /glyph/contacts:
     get:
       operationId: listContacts
@@ -721,6 +746,11 @@ components:
         recentAdminAccessDenials:
           type: array
           items: { type: string, format: date-time }
+    ReplyDraftInput:
+      type: object
+      required: [replyAll]
+      properties:
+        replyAll: { type: boolean }
     MessageInput:
       type: object
       required:
@@ -774,6 +804,7 @@ components:
         conversationMessageCount: { type: integer, minimum: 1 }
         lastCommunicationAt: { type: string }
         senderEmail: { type: string }
+        isReply: { type: boolean }
         recipientEmail: { type: string }
         recipientName: { type: string }
         toEmails:

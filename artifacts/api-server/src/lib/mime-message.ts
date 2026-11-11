@@ -33,6 +33,8 @@ export function mimeMessage(input: {
   body: string;
   html: string;
   rfcMessageId: string;
+  inReplyTo?: string;
+  references?: string[];
   attachments?: MimeAttachment[];
 }): string {
   const boundary = `glyph_${randomBytes(24).toString('hex')}`;
@@ -44,6 +46,14 @@ export function mimeMessage(input: {
     )
   )
     throw new Error('Unsafe address header');
+  const references = input.references ?? [];
+  if (
+    references.length > 100 ||
+    [...references, ...(input.inReplyTo ? [input.inReplyTo] : [])].some(
+      (id) => !/^[^<>\s]+@[^<>\s]+$/.test(id) || Buffer.byteLength(id) > 900,
+    )
+  )
+    throw new Error('Unsafe reply header');
   const lines = [
     `From: ${input.from}`,
     recipients.to.length
@@ -55,6 +65,10 @@ export function mimeMessage(input: {
     ...(recipients.bcc.length ? [addressHeader('Bcc', recipients.bcc)] : []),
     `Subject: =?UTF-8?B?${Buffer.from(input.subject).toString('base64')}?=`,
     `Message-ID: <${input.rfcMessageId}>`,
+    ...(input.inReplyTo ? [`In-Reply-To: <${input.inReplyTo}>`] : []),
+    ...(references.length
+      ? [`References: ${references.map((id) => `<${id}>`).join('\r\n ')}`]
+      : []),
     `Date: ${new Date().toUTCString()}`,
     'MIME-Version: 1.0',
   ];

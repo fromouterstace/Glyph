@@ -16,6 +16,7 @@ export interface Message {
   conversationMessageCount?: number;
   lastCommunicationAt?: string;
   senderEmail?: string;
+  isReply?: boolean;
   recipientEmail: string;
   recipientName: string;
   toEmails?: string[];

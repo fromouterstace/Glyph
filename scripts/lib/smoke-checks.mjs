@@ -155,6 +155,17 @@ export async function runSmoke({
     result.done();
   }
   await checkSpoofedIdentity(read);
+  const reply = await read(
+    '/api/glyph/messages/smoke-missing-message/reply',
+    401,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ replyAll: true }),
+    },
+  );
+  assert.ok(JSON.parse(reply.body.toString()).error);
+  reply.done();
   if (origin.startsWith('https://')) {
     for (const path of sensitivePublicPaths) {
       for (const method of ['GET', 'HEAD']) {

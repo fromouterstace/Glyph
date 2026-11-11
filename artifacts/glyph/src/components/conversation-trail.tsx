@@ -11,6 +11,10 @@ import { MessageEngagement } from '@/components/engagement';
 import { HistoryPagination } from '@/components/history-pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SignalHistory } from '@/components/signal-history';
+import {
+  MessageReplyActions,
+  ReplyDraftComposer,
+} from '@/components/message-reply-actions';
 import { errorText, stamp, usePoll } from '@/lib/glyph';
 import { cn } from '@/lib/utils';
 
@@ -33,6 +37,7 @@ export function chronological(items: Message[]) {
 export function ConversationTrail({ id }: { id: string }) {
   const poll = usePoll();
   const [offset, setOffset] = useState(0);
+  const [replyDraft, setReplyDraft] = useState<Message | null>(null);
   const q = useGetMessageConversation(id, offset, {
     query: {
       refetchInterval: poll,
@@ -82,7 +87,12 @@ export function ConversationTrail({ id }: { id: string }) {
       ) : (
         <ol className="relative">
           {items.map((m) => (
-            <ConversationEntry key={m.id} m={m} current={m.id === id} />
+            <ConversationEntry
+              key={m.id}
+              m={m}
+              current={m.id === id}
+              onReply={setReplyDraft}
+            />
           ))}
         </ol>
       )}
@@ -98,11 +108,20 @@ export function ConversationTrail({ id }: { id: string }) {
           capMessage="Browsing stops at the offset limit; every message stays stored."
         />
       )}
+      <ReplyDraftComposer draft={replyDraft} onDraftChange={setReplyDraft} />
     </section>
   );
 }
 
-function ConversationEntry({ m, current }: { m: Message; current: boolean }) {
+function ConversationEntry({
+  m,
+  current,
+  onReply,
+}: {
+  m: Message;
+  current: boolean;
+  onReply: (draft: Message) => void;
+}) {
   return (
     <li
       data-testid={`conversation-item-${m.id}`}
@@ -149,6 +168,7 @@ function ConversationEntry({ m, current }: { m: Message; current: boolean }) {
         <EmailBody message={m} />
       </div>
       <ConversationActivity message={m} />
+      <MessageReplyActions message={m} onDraft={onReply} />
     </li>
   );
 }

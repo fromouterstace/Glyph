@@ -26,6 +26,21 @@ test('smoke fails if the conversation endpoint accepts anonymous access', async 
   );
 });
 
+test('smoke fails if reply drafting accepts anonymous writes', async () => {
+  const path = '/api/glyph/messages/smoke-missing-message/reply';
+  await assert.rejects(
+    runSmoke({
+      base: 'http://127.0.0.1:1234',
+      fetchImpl: fixture(
+        new Map([
+          [path, () => Response.json({ id: 'unsafe' }, { status: 201 })],
+        ]),
+      ),
+    }),
+    /401/,
+  );
+});
+
 function fixture(overrides = new Map(), calls = [], published = false) {
   return async (input, options = {}) => {
     const { pathname } = new URL(input);
@@ -187,7 +202,7 @@ test('a HEAD-only policy regression on a deep link fails complete HTTPS smoke', 
   );
 });
 
-test('smoke checks pages, assets, download and anonymous APIs using only safe reads', async () => {
+test('smoke checks pages, assets, download and denies anonymous mailbox access', async () => {
   const calls = [];
   const reports = [];
   await runSmoke({

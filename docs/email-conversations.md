@@ -20,7 +20,39 @@
   matching older member may therefore return the latest member as the list
   representative. The individual message URL continues to open its own details.
 - Archived messages stay stored but are excluded from displayed conversations.
-  Drafts remain separate until actual sent-message headers establish a link.
+  Ordinary drafts remain separate until actual sent-message headers establish a
+  link. Explicit reply drafts inherit verified parent references and appear in
+  that conversation as unsent drafts; this does not create a Sent event.
+
+## Web composer replies
+
+- Each confirmed message offers Reply and Reply all. The server loads the
+  original through the same owner's Gmail transport before creating a new draft.
+- Received replies honor Reply-To, otherwise From. Follow-ups to sent messages
+  use the original To recipients. Reply all adds visible To/Cc participants,
+  excluding the connected mailbox and duplicates. Bcc is never copied.
+- Reply bodies start empty with no inherited attachments or tracking tokens.
+  The existing rich editor, uploads, save/reopen, preview-origin restrictions,
+  recipient review and send confirmation remain in use.
+- The reply subject is preserved on both client and server for Gmail threading.
+  Existing conversation metadata persists the verified reference chain; no new
+  schema or production DDL is needed.
+- Before claiming a send, resolve the original's owner-scoped Gmail thread ID.
+  MIME carries In-Reply-To and References, and the Gmail send payload carries
+  threadId. A missing parent or unavailable/mismatched metadata fails unsent,
+  rather than silently sending an unrelated message. Uncertain sends retain
+  their context and are never automatically resent.
+- Unit, component and isolated HTTP/database service tests cover recipients,
+  Bcc privacy, MIME injection, draft persistence, subject locking, threading,
+  owner isolation, provider failure, and duplicate-send prevention. The smoke
+  gate and its negative control reject anonymous reply-draft creation.
+- A signed-in browser check with synthetic API fixtures exercised Reply all,
+  bold formatting, save/navigation/reopen, recipient retention and the locked
+  subject at desktop and 390px mobile width. All send attempts were blocked;
+  none occurred. This proves the UI journey, not real Gmail delivery. Isolated
+  service tests exercise the actual Express/database/MIME flow with a mocked
+  owner-bound Gmail transport. Verify real Gmail threading after publishing
+  only with explicit authorization to send to controlled test inboxes.
 
 ## Data and synchronization
 

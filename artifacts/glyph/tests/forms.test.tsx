@@ -120,6 +120,37 @@ const message = {
   lastActivityAt: null,
 };
 const field = (id: string) => screen.getByTestId(id) as HTMLInputElement;
+it('reopens a reply draft with its recipients, rich body and locked thread subject', async () => {
+  const draft = {
+    ...message,
+    subject: 'Re: Original',
+    isReply: true,
+    bodyHtml: '<b>Original body</b>',
+    ccEmails: ['copy@example.org'],
+    bccEmails: [],
+  };
+  mocks.update.mockResolvedValue(draft);
+  render(<ComposeDialog open onOpenChange={vi.fn()} message={draft} />);
+  expect(screen.getByText('Reply in conversation')).toBeTruthy();
+  expect(field('input-subject').readOnly).toBe(true);
+  expect(field('input-subject').value).toBe('Re: Original');
+  expect(field('input-cc-emails').value).toBe('copy@example.org');
+  expect(field('input-body').getAttribute('data-html')).toBe(
+    '<b>Original body</b>',
+  );
+  fireEvent.click(screen.getByTestId('button-save-draft'));
+  await waitFor(() =>
+    expect(mocks.update).toHaveBeenCalledWith({
+      id: draft.id,
+      data: expect.objectContaining({
+        subject: draft.subject,
+        bodyHtml: draft.bodyHtml,
+      }),
+    }),
+  );
+  expect(mocks.send).not.toHaveBeenCalled();
+});
+
 it('blocks review for mismatched tracking settings without blocking draft saving or losing edits on recovery', () => {
   mocks.settings.trackingBaseUrl = 'https://different.example';
   const view = render(
