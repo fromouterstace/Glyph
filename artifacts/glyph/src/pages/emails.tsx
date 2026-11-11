@@ -225,6 +225,11 @@ function Detail({ id }: { id: string }) {
 
   return (
     <div className="rise">
+      <ConversationTrail key={id} id={id} />
+
+      <div className="border-t border-border px-5 pt-4 font-mono text-[10px] uppercase tracking-wider text-muted-foreground md:px-6">
+        Selected message details and tracking
+      </div>
       <div className="border-b border-border p-5 md:p-6">
         <MessageSummary m={m} awaiting={awaiting} />
         <MessageWorkflowActions
@@ -271,8 +276,6 @@ function Detail({ id }: { id: string }) {
           <SignalHistory id={id} message={m} />
         </div>
       </div>
-
-      <ConversationTrail key={id} id={id} />
 
       <ComposeDialog open={edit} onOpenChange={setEdit} message={m} />
       <AlertDialog open={confirmDel} onOpenChange={setConfirmDel}>

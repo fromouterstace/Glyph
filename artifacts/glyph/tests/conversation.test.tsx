@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { AnchorHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Message } from '@workspace/api-client-react';
+import emailsSource from '../src/pages/emails.tsx?raw';
 
 const hook = vi.fn();
 vi.mock('@workspace/api-client-react', () => ({
@@ -82,6 +83,21 @@ function page(
     refetch: vi.fn(),
   };
 }
+
+describe('Conversation-first page layout', () => {
+  it('keeps correspondence above selected-message details in the page layout', () => {
+    const source = emailsSource;
+    const conversation = source.indexOf('<ConversationTrail key={id}');
+    const details = source.indexOf('Selected message details and tracking');
+    const summary = source.indexOf('<MessageSummary m={m}');
+    const signals = source.indexOf('<SignalHistory id={id}');
+    expect(conversation).toBeGreaterThan(-1);
+    expect(details).toBeGreaterThan(conversation);
+    expect(summary).toBeGreaterThan(details);
+    expect(signals).toBeGreaterThan(summary);
+    expect(source.match(/<ConversationTrail key=/g)).toHaveLength(1);
+  });
+});
 
 describe('ConversationTrail', () => {
   it('renders chronologically with original-message links and safe bodies', () => {
