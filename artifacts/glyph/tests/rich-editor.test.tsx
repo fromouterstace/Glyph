@@ -45,6 +45,19 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
+it('opens read-only message links safely and preserves separate lines', () => {
+  render(
+    <RichEmailPreview html='<div>test</div><div><br><a href="https://example.org/offer">link</a></div>' />,
+  );
+  const link = screen.getByRole('link', { name: 'link' });
+  expect(link.getAttribute('href')).toBe('https://example.org/offer');
+  expect(link.getAttribute('rel')).toContain('noopener');
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect(link.closest('p')).not.toBe(screen.getByText('test').closest('p'));
+  expect(screen.getByRole('document').querySelector('br')).not.toBeNull();
+  // Read-only ProseMirror leaves native anchor navigation to the browser.
+  expect(fireEvent.click(link)).toBe(true);
+});
 it('renders saved formatting read-only and follows fresh server content without an editing toolbar', () => {
   const view = render(
     <RichEmailPreview html="<p><strong>Saved formatting</strong></p>" />,

@@ -1,3 +1,5 @@
+import { gmailDisplayHtml } from './gmail-display-html';
+
 export type LabelPayload = {
   mimeType?: string;
   headers?: { name: string; value: string }[];
@@ -127,6 +129,7 @@ export function parseLabelMessage(message: LabelMessage, ownEmail: string) {
       bccEmails: bcc.map((c) => c.email),
       subject: decodeWords(header('subject')).slice(0, 1000),
       body: messageText(message.payload),
+      bodyHtml: gmailDisplayHtml(message.payload),
       rfcMessageId: header('message-id').trim() || `${message.id}@gmail.import`,
       sentAt,
     },

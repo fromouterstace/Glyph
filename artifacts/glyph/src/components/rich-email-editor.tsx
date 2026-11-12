@@ -69,7 +69,7 @@ export function normalizeLinkUrl(raw: string): string | null {
   }
 }
 
-function buildExtensions() {
+function buildExtensions(preview = false) {
   return [
     StarterKit.configure({
       heading: false,
@@ -79,7 +79,7 @@ function buildExtensions() {
       blockquote: false,
       strike: false,
       link: {
-        openOnClick: false,
+        openOnClick: preview,
         autolink: true,
         protocols: ['http', 'https', 'mailto'],
         HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' },
@@ -454,7 +454,7 @@ const CONTENT_CSS = `
 
 export function RichEmailPreview({ html }: { html: string }) {
   const editor = useEditor({
-    extensions: buildExtensions(),
+    extensions: buildExtensions(true),
     content: html,
     editable: false,
     immediatelyRender: true,

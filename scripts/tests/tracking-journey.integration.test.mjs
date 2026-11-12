@@ -28,6 +28,65 @@ afterAll(async () => {
   await h?.close();
 });
 
+test('native sync repairs verified sent HTML without creating engagement or duplicating Sent', async () => {
+  const owner = h.identity();
+  const m = await messageFixture(h.sql, {
+    ownerId: owner,
+    source: 'gmail',
+    status: 'sent',
+  });
+  const gmailId = `display-${fixtureId()}`;
+  const token = fixtureId().replaceAll('-', '').padStart(48, '0');
+  await h.sql('UPDATE glyph_messages SET gmail_id=$2 WHERE id=$1', [
+    m.id,
+    gmailId,
+  ]);
+  await h.sql(
+    'INSERT INTO glyph_links(id,message_id,token,url) VALUES($1,$2,$3,$4)',
+    [fixtureId(), m.id, token, 'https://example.invalid/offer'],
+  );
+  const stored = (
+    await h.sql('SELECT * FROM glyph_messages WHERE id=$1', [m.id])
+  ).rows[0];
+  edge.proxy.mockImplementation((integration, path) => {
+    if (path.includes(`/messages/${gmailId}?`))
+      return json({
+        id: gmailId,
+        internalDate: String(new Date(stored.created_at).getTime() + 1000),
+        payload: {
+          mimeType: 'text/html',
+          headers: [
+            { name: 'From', value: mailbox },
+            { name: 'To', value: stored.recipient_email },
+          ],
+          body: {
+            data: Buffer.from(
+              `<div>test</div><div><a href="https://glyph.rocks/api/glyph/l/${token}">link</a></div><div class="glyph-native-footer"><a href="https://glyph.rocks/gmail?glyph=${stored.pixel_token}">Sent with Glyph</a><img src="https://glyph.rocks/api/glyph/t/${stored.pixel_token}.gif"></div>`,
+            ).toString('base64url'),
+          },
+        },
+      });
+    if (path.includes('/messages?'))
+      return json({ messages: [{ id: gmailId }] });
+    return defaultProvider(integration, path);
+  });
+  const before = (
+    await h.sql('SELECT * FROM glyph_events WHERE message_id=$1', [m.id])
+  ).rows;
+  const { syncNative } =
+    await import('../../artifacts/api-server/src/lib/gmail-native.ts');
+  expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 0 });
+  const response = await h.request(`/messages/${m.id}`, { user: owner });
+  const body = (await response.json()).message.bodyHtml;
+  expect(body).toContain('<div>test</div>');
+  expect(body).toContain('href="https://example.invalid/offer"');
+  expect(body).not.toMatch(/img|glyph\.rocks|Sent with Glyph/);
+  expect(
+    (await h.sql('SELECT * FROM glyph_events WHERE message_id=$1', [m.id]))
+      .rows,
+  ).toEqual(before);
+});
+
 for (const source of ['web', 'gmail']) {
   test(`a ${source} link HEAD returns metadata without engagement or Gmail reads`, async () => {
     const message = await messageFixture(h.sql, {

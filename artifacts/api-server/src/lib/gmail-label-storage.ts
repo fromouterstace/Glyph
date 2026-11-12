@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { db, glyphContacts, glyphMessages } from '@workspace/db';
 import { newToken, type MailboxContext } from './gmail';
 import { parseLabelMessage, type LabelMessage } from './gmail-label-parser';
@@ -45,12 +45,23 @@ export async function storeLabelMessage(
           status: 'sent',
           trackOpens: false,
           trackClicks: false,
-          bodyHtml: null,
           attachments: [],
         })
         .onConflictDoNothing({
           target: [glyphMessages.ownerId, glyphMessages.nativeComposeKey],
         });
+    if (existing && parsed.values.bodyHtml !== null)
+      await tx
+        .update(glyphMessages)
+        .set({ bodyHtml: parsed.values.bodyHtml })
+        .where(
+          and(
+            eq(glyphMessages.id, existing.id),
+            eq(glyphMessages.ownerId, ownerId),
+            eq(glyphMessages.deliverySource, 'import'),
+            isNull(glyphMessages.bodyHtml),
+          ),
+        );
     if (parsed.contacts.length)
       await tx
         .insert(glyphContacts)

@@ -262,7 +262,14 @@ function Detail({ id }: { id: string }) {
                     data-testid={`row-link-${l.id}`}
                   >
                     <Link2 className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate font-mono">{l.url}</span>
+                    <a
+                      href={/^https?:\/\//i.test(l.url) ? l.url : undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="truncate font-mono text-primary underline underline-offset-2"
+                    >
+                      {l.url}
+                    </a>
                     <span className="ml-auto shrink-0 font-mono tabular-nums text-primary">
                       {l.clicks}
                     </span>

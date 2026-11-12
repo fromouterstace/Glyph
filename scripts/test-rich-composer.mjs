@@ -7,10 +7,66 @@ import {
 } from '../artifacts/api-server/src/lib/email-html.ts';
 import { trackedEmailHtml } from '../artifacts/api-server/src/lib/email-content.ts';
 import { mimeMessage } from '../artifacts/api-server/src/lib/mime-message.ts';
+import { gmailDisplayHtml } from '../artifacts/api-server/src/lib/gmail-display-html.ts';
 import {
   validateAttachmentInput,
   validateAttachmentTotal,
 } from '../artifacts/api-server/src/lib/composer-policy.ts';
+
+function gmailHtml(html) {
+  return {
+    mimeType: 'text/html',
+    body: { data: Buffer.from(html).toString('base64url') },
+  };
+}
+
+test('Gmail display preserves blocks and safe links, removes pixels, footer and active content', () => {
+  const html = gmailDisplayHtml(
+    gmailHtml(
+      '<div>test</div><div><br><a href="https://glyph.rocks/api/glyph/l/owned">link</a></div><div class="glyph-native-footer">Sent with Glyph<img src="https://glyph.rocks/api/glyph/t/p.gif"></div><script>bad()</script><img src="https://example.org/image"><a href="javascript:bad()">unsafe</a>',
+    ),
+    [{ token: 'owned', url: 'https://example.org/offer' }],
+  );
+  assert.match(
+    html,
+    /<div>test<\/div><div><br\s*\/?><a href="https:\/\/example.org\/offer">link<\/a><\/div>/,
+  );
+  assert.doesNotMatch(
+    html,
+    /img|script|javascript|glyph\.rocks|Sent with Glyph|bad/,
+  );
+});
+
+test('Gmail display does not activate unknown tracking links and finds nested HTML alternatives', () => {
+  const payload = {
+    parts: [
+      {
+        mimeType: 'text/plain',
+        body: { data: Buffer.from('testlink').toString('base64url') },
+      },
+      {
+        parts: [
+          gmailHtml(
+            '<p><a href="https://glyph.rocks/api/glyph/l/foreign">foreign</a><a href="/relative">relative</a><a href="mailto:a@example.org">mail</a></p>',
+          ),
+        ],
+      },
+    ],
+  };
+  const html = gmailDisplayHtml(payload);
+  assert.match(html, /<a>foreign<\/a><a>relative<\/a>/);
+  assert.match(html, /href="mailto:a@example.org"/);
+  assert.equal(gmailDisplayHtml(undefined), null);
+  assert.equal(gmailDisplayHtml({ mimeType: 'text/plain' }), null);
+});
+
+test('Gmail display rejects oversized and deeply nested content instead of truncating markup', () => {
+  assert.equal(gmailDisplayHtml(gmailHtml('x'.repeat(500_001))), null);
+  assert.equal(gmailDisplayHtml(gmailHtml('x'.repeat(50_001))), null);
+  let payload = gmailHtml('<p>hidden</p>');
+  for (let i = 0; i < 10; i++) payload = { parts: [payload] };
+  assert.equal(gmailDisplayHtml(payload), null);
+});
 
 test('rich email preserves supported formatting and strips active content and remote images', () => {
   const clean = messageHtml(

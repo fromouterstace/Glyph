@@ -1,5 +1,10 @@
-import { and, eq } from 'drizzle-orm';
-import { db, glyphMessages } from '@workspace/db';
+import { and, desc, eq, isNull, or } from 'drizzle-orm';
+import {
+  db,
+  glyphLinks,
+  glyphMessages,
+  type GlyphMessage,
+} from '@workspace/db';
 import {
   userGmailRequest,
   requireMailboxOwner,
@@ -8,6 +13,7 @@ import {
 import { matchesNativeSend, type SentCandidate } from './native-verification';
 import { confirmSentMessage } from './message-lifecycle';
 import { storeConversationHeaders } from './conversation-storage';
+import { gmailDisplayHtml } from './gmail-display-html';
 const scans = new Map<
   string,
   { at: number; result: { confirmed: number; pending: number } }
@@ -49,9 +55,18 @@ async function scanNative(ownerId: string, mailbox: MailboxContext) {
       and(
         eq(glyphMessages.ownerId, ownerId),
         eq(glyphMessages.deliverySource, 'gmail'),
-        eq(glyphMessages.status, 'draft'),
+        isNull(glyphMessages.archivedAt),
+        or(
+          eq(glyphMessages.status, 'draft'),
+          and(eq(glyphMessages.status, 'sent'), isNull(glyphMessages.bodyHtml)),
+        ),
       ),
-    );
+    )
+    .orderBy(glyphMessages.status, desc(glyphMessages.createdAt))
+    .limit(100);
+  const draftCount = pending.filter(
+    (message) => message.status === 'draft',
+  ).length;
   if (!pending.length) return { confirmed: 0, pending: 0 };
   const list = await userGmailRequest(
     ownerId,
@@ -64,29 +79,20 @@ async function scanNative(ownerId: string, mailbox: MailboxContext) {
   let confirmed = 0;
   const matched = new Set<string>();
   for (const row of rows.messages ?? []) {
-    const candidateKey = `${mailbox.identity}:${row.id}`;
-    const cached = candidateCache.get(candidateKey);
-    let candidate: SentCandidate;
-    if (cached && Date.now() - cached.at < 300_000)
-      candidate = cached.candidate;
-    else {
-      const result = await userGmailRequest(
-        ownerId,
-        `/messages/${encodeURIComponent(row.id)}?format=full`,
-        {},
-        mailbox.identity,
-      );
-      if (!result.ok) continue;
-      candidate = (await result.json()) as SentCandidate;
-      if (candidateCache.size > 200) candidateCache.clear();
-      candidateCache.set(candidateKey, { at: Date.now(), candidate });
-    }
+    const candidate = await sentCandidate(ownerId, mailbox, row.id);
+    if (!candidate) continue;
     for (const message of pending) {
       if (
         matched.has(message.id) ||
+        (message.status === 'sent' && message.gmailId !== candidate.id) ||
         !matchesNativeSend(candidate, message, mailbox.email)
       )
         continue;
+      await retainDisplayHtml(ownerId, message, candidate);
+      if (message.status === 'sent') {
+        matched.add(message.id);
+        continue;
+      }
       const millis = Number(candidate.internalDate);
       const sentAt = Number.isFinite(millis) ? new Date(millis) : new Date();
       const changed = await confirmSentMessage(message, {
@@ -108,5 +114,49 @@ async function scanNative(ownerId: string, mailbox: MailboxContext) {
     }
     if (matched.size === pending.length) break;
   }
-  return { confirmed, pending: pending.length - matched.size };
+  return { confirmed, pending: draftCount - confirmed };
+}
+
+async function sentCandidate(
+  ownerId: string,
+  mailbox: MailboxContext,
+  id: string,
+): Promise<SentCandidate | null> {
+  const key = `${mailbox.identity}:${id}`;
+  const cached = candidateCache.get(key);
+  if (cached && Date.now() - cached.at < 300_000) return cached.candidate;
+  const result = await userGmailRequest(
+    ownerId,
+    `/messages/${encodeURIComponent(id)}?format=full`,
+    {},
+    mailbox.identity,
+  );
+  if (!result.ok) return null;
+  const candidate = (await result.json()) as SentCandidate;
+  if (candidateCache.size > 200) candidateCache.clear();
+  candidateCache.set(key, { at: Date.now(), candidate });
+  return candidate;
+}
+
+async function retainDisplayHtml(
+  ownerId: string,
+  message: GlyphMessage,
+  candidate: SentCandidate,
+) {
+  const links = await db
+    .select({ token: glyphLinks.token, url: glyphLinks.url })
+    .from(glyphLinks)
+    .where(eq(glyphLinks.messageId, message.id));
+  const bodyHtml = gmailDisplayHtml(candidate.payload, links);
+  if (bodyHtml === null) return;
+  await db
+    .update(glyphMessages)
+    .set({ bodyHtml })
+    .where(
+      and(
+        eq(glyphMessages.id, message.id),
+        eq(glyphMessages.ownerId, ownerId),
+        isNull(glyphMessages.bodyHtml),
+      ),
+    );
 }
