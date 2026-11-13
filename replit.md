@@ -3,6 +3,7 @@
 Gmail-connected sales email tracking: a glyph is the tracking pixel; tracked links and an engagement feed report pixel-load, link-click, and reply signals—not verified human reads.
 
 [`README.md`](README.md) is the product and setup introduction. The canon below governs durable decisions; neither introductory copy nor dated audits override it.
+Use [`docs/index.md`](docs/index.md) for documentation authority and [`docs/safety-status.md`](docs/safety-status.md) for implemented versus unverified safeguards.
 
 ## Required product and safety canon
 
@@ -16,7 +17,9 @@ Gmail-connected sales email tracking: a glyph is the tracking pixel; tracked lin
 
 - Use the configured `artifacts/api-server: API Server` workflow to run the API server on its managed port.
 - `pnpm run typecheck` — full typecheck across all packages
-- `PORT=3000 BASE_PATH=/ pnpm build` — full quality gates followed by production artifact builds
+- `PORT=3000 BASE_PATH=/ pnpm build` — fast quality gate followed by production artifact builds, not complete release acceptance
+- `pnpm check:all` — full local quality/integration/HTTP/smoke/runtime chain; needs the running local proxy, development/CI PostgreSQL and valid Clerk test configuration
+- `pnpm check:docs` — offline maintained-command and local documentation-link checks
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `GLYPH_DATABASE_TARGET=development pnpm --filter @workspace/db run push` — reviewed development connection only, never production. Requires current versioned schema review. No force push; post-merge does not automatically mutate the schema.
 - Production schema application is owned exclusively by Replit Publish. Follow `docs/database-safety.md`; no custom production migration runners, deploy DDL, or startup DDL.

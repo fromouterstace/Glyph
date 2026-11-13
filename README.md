@@ -28,14 +28,15 @@ is not.
 
 ### What comes with it
 
-| Capability                    | What it actually does                                                                                                               |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Gmail-native composition**  | Add tracking explicitly from the desktop browser extension. Gmail still sends the message.                                          |
-| **Your own Gmail connection** | Each Glyph user can authorize one Gmail mailbox matching a verified email on their Glyph account.                                   |
-| **Messages and activity**     | Persist sent confirmations, eligible pixel loads, link requests, and matched replies in PostgreSQL.                                 |
-| **Contacts with context**     | Import correspondence from the Gmail `Glyph` label, create contacts, and open their correspondence and signal history.              |
-| **A secondary rich composer** | Format text, attach private files, and review To/Cc/Bcc recipients before an explicit web send.                                     |
-| **Opt-in alerts**             | Browser notifications while the connection is active; server email alerts for eligible open/click signals while the API is running. |
+| Capability                    | What it actually does                                                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Gmail-native composition**  | Add tracking explicitly from the desktop browser extension. Gmail still sends the message.                                                                               |
+| **Your own Gmail connection** | Each Glyph user can authorize one Gmail mailbox matching a verified email on their Glyph account.                                                                        |
+| **Messages and activity**     | Persist sent confirmations, eligible pixel loads, link requests, and matched replies in PostgreSQL.                                                                      |
+| **Contacts with context**     | Import correspondence from the Gmail `Glyph` label, create contacts, and open their correspondence and signal history.                                                   |
+| **A secondary rich composer** | Format text, attach private files, and review To/Cc/Bcc recipients before an explicit web send.                                                                          |
+| **Opt-in alerts**             | Browser notifications while the connection is active; server email alerts for eligible open/click signals while the API is running.                                      |
+| **Companies and contacts**    | Group stored contacts by business email domain, show last stored communication and open manually saved social profiles. No automatic social discovery or embedded feeds. |
 
 ## The honest fine print
 
@@ -155,16 +156,21 @@ production deletion lock.
 
 ## Earn the green check
 
-| Command                                                                  | What it establishes                                                                                                             |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm check`                                                             | Schema-review safety, lint, formatting, types, mandatory discovery, tests, selected critical-source coverage and gate controls. |
-| `pnpm check:integration`                                                 | Isolated PostgreSQL, service-boundary and process-recovery tests. Requires a development/test database.                         |
-| `pnpm check:http`                                                        | Authentication and tracking HTTP contracts against the running app.                                                             |
-| `pnpm check:smoke`                                                       | Read-only route, asset, extension-download, anonymous-API and readiness checks.                                                 |
-| `pnpm check:all`                                                         | All of the above; requires the running app and test database.                                                                   |
-| `PORT=3000 BASE_PATH=/ pnpm build`                                       | The fast quality gate followed by production artifact builds—not the full live release acceptance check.                        |
-| `pnpm check:database-access`                                             | Read-only inspection of the selected connection's privileges; unsafe roles fail. It does not alter permissions.                 |
-| `pnpm check:published https://glyph.rocks https://glyph-mail.replit.app` | Post-publish HTTP/security-header acceptance checks on the canonical origin and compatibility alias.                            |
+See the [documentation map](docs/index.md) and
+[safeguard status](docs/safety-status.md) for authority and evidence boundaries.
+
+| Command                                                                  | What it establishes                                                                                                                             |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                                             | Schema-review safety, lint, formatting, types, mandatory discovery, tests, selected critical-source coverage and gate controls.                 |
+| `pnpm check:integration`                                                 | Isolated PostgreSQL, service-boundary and process-recovery tests. Requires a development/test database.                                         |
+| `pnpm check:http`                                                        | Authentication and tracking HTTP contracts against the running app.                                                                             |
+| `pnpm check:smoke`                                                       | Route, asset, download, readiness and unauthenticated read/write-denial probes; no authorized customer writes.                                  |
+| `pnpm check:docs`                                                        | Offline local-link, maintained root-command and documentation-index checks.                                                                     |
+| `pnpm check:runtime`                                                     | Fresh production web, real API auth and HTTP/smoke in an isolated development/CI schema. Requires Clerk test keys; refuses a production parent. |
+| `pnpm check:all`                                                         | Complete local chain including runtime; requires the running local proxy, development/CI database and valid Clerk test configuration.           |
+| `PORT=3000 BASE_PATH=/ pnpm build`                                       | The fast quality gate followed by production artifact builds—not the full live release acceptance check.                                        |
+| `pnpm check:database-access`                                             | Read-only inspection of the selected connection's privileges; unsafe roles fail. It does not alter permissions.                                 |
+| `pnpm check:published https://glyph.rocks https://glyph-mail.replit.app` | Post-publish HTTP/security-header acceptance checks on the canonical origin and compatibility alias.                                            |
 
 Tests follow the **50 / 100 / 150 / 200** maximum lines per test function:
 unit / contract / integration / end-to-end. Name the rule, arrange the smallest

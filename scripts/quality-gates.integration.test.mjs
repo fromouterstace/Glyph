@@ -268,6 +268,28 @@ test('the fast gate propagates a composer inventory failure before running tests
   assert.equal(result.status, 23);
 });
 
+test('a documentation failure stops the real fast gate before lint and tests', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'glyph-docs-preflight-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const executable = join(directory, 'pnpm');
+  const marker = join(directory, 'later-stage');
+  await writeFile(
+    executable,
+    `#!/bin/sh\ncase "$*" in check:database) exit 0;; check:docs) exit 23;; *) touch "${marker}"; exit 0;; esac\n`,
+  );
+  await chmod(executable, 0o755);
+  const { scripts } = JSON.parse(
+    await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  );
+  const result = spawnSync('sh', ['-c', scripts.check], {
+    env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  assert.equal(result.status, 23);
+  await assert.rejects(access(marker), { code: 'ENOENT' });
+});
+
 test('every integration-stage failure prevents a green chained database gate', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'glyph-integration-gate-'));
   t.after(() => rm(directory, { recursive: true, force: true }));

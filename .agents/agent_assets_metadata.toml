@@ -14,3 +14,17 @@ mtime_ms = 1794541166928
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/ed7ac714-8761-467c-879f-780cf3b01cf3/3c1482a2-83ce-4bec-a026-1510abcc88fe"
 storage_version_token = "1794541182445983"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "-wBO2ZgYQmIgRCPJh3BvG"
+uri = "file://docs/documentation-audit-2026-11-12.md"
+type = "text"
+title = "Canon and safety documentation audit"
+description = "Corrected claims, new authority/evidence guides, mandatory documentation checks and verification results."
+logical_id = "9552c5d9-8f05-40b0-8a47-ffc9a94aa9d9"
+content_hash = "sha256:a1ee1ae86fe4a5840ec0bff6cef1d0fcefb5cd3047b1194bcad29a8931d16076"
+size = 2744
+mtime_ms = 1794541955896
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/9552c5d9-8f05-40b0-8a47-ffc9a94aa9d9/d1bc69ef-f6a9-4168-a107-9e0f76d0fdf0"
+storage_version_token = "1794541998324025"
+content_type = "text/markdown"

@@ -1,4 +1,9 @@
-# Email conversation invariants
+# Glyph product, engineering, and safety canon
+
+Use the [documentation map](index.md) to locate maintained contracts and
+[safeguard status](safety-status.md) to distinguish policy from proven enforcement.
+
+## Email conversation invariants
 
 Email lists group owner-scoped correspondence using mailbox-sourced RFC message
 references, never matching subjects or names. Correspondence is chronological;
@@ -6,8 +11,6 @@ conversations sort by their latest message, not their latest tracking request.
 Each message retains its original signal history and URL. See
 [conversation rules and rollout](email-conversations.md) for missing ancestors,
 bounded historical header recovery, ownership enforcement and release safety.
-
-# Glyph product, engineering, and safety canon
 
 ## Labeled Gmail correspondence and contacts
 
@@ -328,7 +331,8 @@ regression checks are specified in [web-composer.md](web-composer.md).
 DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
   camera/microphone/geolocation, and no-store documents. Duplicate critical CSP
   directives must fail verification. Hashed assets may retain immutable caching.
-- Release safetyrails: run read-only `pnpm check:published` against both verified
+- Release safetyrails: run anonymous delivery and denied-write probes through
+  `pnpm check:published` against both verified
   HTTPS origins. Every app document must pass GET and HEAD policies; public
   responses must retain at least one year of edge HSTS. An unhealthy primary must
   not skip the alias, and either failure must fail the overall result. Retain
@@ -350,8 +354,9 @@ DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
   provider mocks. They must refuse to run destructive fixture setup against
   production. Never seed, clean, backfill, or reset production records as a test.
 - Do not send real email, request a customer's pixel, change production records or
-  schemas, alter Clerk configuration, publish, or print a secret unless the user
-  explicitly authorizes that specific action. A local HTTP/GIF success and a
+  schemas, alter Clerk configuration or publish unless the user explicitly
+  authorizes that specific action. Never print or log secrets, even when an
+  operational action is approved. A local HTTP/GIF success and a
   simulated connector response do not prove Google's live image proxy fetched the
   published pixel.
 - Use a deliberate controlled sender/recipient release smoke check for real Gmail,
@@ -452,13 +457,17 @@ DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
   once per coherent change. Never silently skip, quarantine, or weaken a flaky
   safety test to restore a green check.
 
-## 8. Required review checklist
+## Companies and social profiles
 
 Company views follow [the Companies contract](companies.md): derive exact
 business-domain groups from the owner's contacts, exclude recognized public
 mailbox providers, label suggested websites, and never invent company identities
 or social profiles. Last-contact dates use stored communication, not engagement.
 Social links open the saved external profile in a new tab; no feed is embedded.
+Links are manually supplied and are not independently verified. No automatic
+social-profile discovery, social API feed or TikTok support is implemented.
+
+## 8. Required review checklist
 
 Before merging or publishing a behavior change, verify:
 
@@ -475,7 +484,8 @@ Before merging or publishing a behavior change, verify:
   browser-closed limitations fail safely and truthfully?
 - Are schema/API/extension/generated-client contracts and the relevant tests
   updated? Does the required-source inventory include any newly critical module?
-- Did the applicable check, integration, HTTP, and build gates pass? Is any real
+- Did documentation, quality, integration, HTTP, smoke, runtime and build checks
+  applicable to the change pass? Is any real
   provider behavior still an explicit, honestly documented release-smoke item?
 
 ## 9. Canon change control

@@ -6,7 +6,8 @@
   database query or Clerk login handshake. Keep the startup probe on this path.
 - `/api/readyz`: public, no-store readiness JSON. It returns 200 with
   `{ "status": "ready" }` only after a PostgreSQL query parses the critical
-  message/event/link tables. Failure or draining returns 503 with only
+  selected critical columns and catalog invariants across application tables.
+  Failure or draining returns 503 with only
   `{ "status": "not_ready" }`; connection details and account data are excluded.
 - The readiness query scans no rows. It has a one-second wall-clock deadline,
   a one-second query timeout, coalesced concurrent callers and a one-second
@@ -15,8 +16,14 @@
 - Readiness does not establish every schema column, Gmail authorization,
   browser notification availability or a real recipient image fetch.
 - `pnpm check:smoke [verified-HTTPS-origin]` requires readiness, page/asset/ZIP
-  delivery, anonymous account-read rejection and invalid-token tracking behavior.
-  It is safe for a public published app and never requests a real pixel token.
+  delivery, anonymous/forged-identity account-read rejection, unauthenticated
+  POST/PATCH rejection and invalid-token tracking behavior. Denied writes use
+  synthetic missing identifiers and must return 401; no authenticated customer
+  write or real pixel request is authorized.
+- `pnpm check:runtime` verifies fresh production web output with actual API
+  middleware, an isolated development/CI schema and ephemeral local servers.
+  It requires valid Clerk test keys, refuses a production parent process and
+  never proves published TLS, successful sign-in or live Gmail delivery.
 
 ## Graceful shutdown and recovery
 
@@ -39,8 +46,9 @@ It verifies:
 2. SIGINT shuts down an idle API and pool cleanly.
 3. SIGTERM waits for an actual pixel event INSERT blocked by a database lock;
    after unlock, the response completes and exactly one open event is committed.
-4. A deadline interrupts a permanently blocked request, exits nonzero and does
-   not manufacture an event.
+4. A deadline bounds a permanently blocked request and exits nonzero. It does
+   not establish that PostgreSQL rolled back every in-flight statement; interrupted
+   writes remain uncertain and require idempotent reconciliation.
 5. A committed send claim survives SIGKILL and restart. Controlled confirmation
    records exactly one Sent event, not an inferred open.
 
@@ -58,15 +66,17 @@ claim browser-closed push delivery.
 ## Scheduled external monitoring
 
 `.github/workflows/production-smoke.yml` is configured for minute 7, 22, 37 and 52
-of every hour, plus manual dispatch. It uses only Node built-ins and anonymous
-read-only HTTP. Each run retains timestamped evidence for 14 days. Failure opens
+of every hour, plus manual dispatch. It uses Node built-ins for anonymous
+delivery/read probes and unauthenticated denied-write probes, never authorized
+customer changes. Each run retains timestamped evidence for 14 days. Failure opens
 one marked GitHub issue; recovery comments on and closes that issue. The final
 workflow status remains failed on an unhealthy probe, including a missing target.
 GitHub issue/workflow subscribers receive notifications according to their own
 settings; actual notification receipt has not been verified.
 
-**Activation is not automatic in this workspace.** No GitHub repository remote
-is configured. To activate:
+**Activation is not established by the checked-in workflow.** Verify the current
+repository remote, permissions and scheduler state rather than relying on an old
+workspace observation. To activate:
 
 1. Commit/push the workflow and scripts to the intended GitHub repository's
    default branch through the normal approved source-control flow.

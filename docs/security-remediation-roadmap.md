@@ -1,5 +1,12 @@
 # Glyph security remediation roadmap
 
+## Evidence boundary
+
+Finding/status entries below retain their recorded dates. Use
+[safeguard status](safety-status.md) and the [documentation map](index.md) for
+current policy and evidence requirements. Do not treat an old “verified” or
+“not published” entry as a fresh statement about the deployed app.
+
 **Latest observed posture:** See the
 [2026-11-08 security/HTTPS audit](security-https-audit-2026-11-08.md).
 The verification section below is the historical 2026-11-05 snapshot, not a

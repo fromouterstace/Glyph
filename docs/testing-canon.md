@@ -1,4 +1,8 @@
-# Conversation regression boundaries
+# Glyph testing canon and regression gates
+
+See the [documentation map](index.md) and [safeguard evidence boundaries](safety-status.md).
+
+## Conversation regression boundaries
 
 Companies add mandatory domain/profile unit coverage, profile UI suites and
 owner-isolated PostgreSQL service coverage. Smoke must deny anonymous and
@@ -12,8 +16,6 @@ pagination, and original-message tracking retention. Negative smoke and HTTP
 checks must reject anonymous conversation reads. Preserve the existing
 50/100/150/200-line budgets; neither test counts nor passing suites prove a
 numerical regression probability.
-
-# Glyph testing canon and regression gates
 
 The [November 12 application coverage audit](test-coverage-audit-2026-11-12.md)
 records route-discovered authentication probes, required isolated alert-queue
@@ -122,7 +124,8 @@ lazy entries outside the initial static import graph. Loading occurs inside the
 sign-in gate; the app shell remains available while a page loads.
 After this manifest gate, `scripts/check-built-assets.mjs` traverses the real
 compiled asset graph and validates extension ZIP integrity and runtime files.
-The same graph/package validators run in read-only smoke against HTTP responses.
+The same graph/package validators run in anonymous delivery smoke against HTTP
+responses; separate synthetic unauthenticated write probes must be denied.
 `artifacts/glyph/tests/protected-page.test.tsx` covers deferred loading,
 failure recovery and navigation. Chunk failures offer a manual reload rather
 than automatically reloading a tab that may hold unsaved work.
@@ -178,6 +181,15 @@ separate explicit gate because an autonomous unit run must not require a server.
 They are included in `check:all`, not silently treated as CI-passing unit tests.
 
 ## Repeatable commands
+
+`pnpm check:docs` is mandatory in `pnpm check` and validates local links,
+maintained root-command references and documentation indexing without network
+or database access. `pnpm check:runtime` is also mandatory in `check:all`:
+it requires development/disposable CI PostgreSQL and valid Clerk test keys,
+refuses a production parent and verifies fresh web output with actual API auth.
+The full chain additionally requires the running local app/proxy for the
+separate `check:http` and `check:smoke` stages; a bundle-only build is not release
+acceptance.
 
 | Command                            | Purpose                                                                                                                                                                      | Dependencies                                               |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -386,7 +398,10 @@ Use `pnpm check:smoke https://YOUR-PUBLISHED-ORIGIN` with the current URL return
 by publishing metadata. Remote targets must use HTTPS, without credentials,
 query strings or subpaths. The default is the local proxy on port 80.
 
-This command issues only anonymous GETs and, for HTTPS documents, HEADs. It uses
+This command checks anonymous GETs and, for HTTPS documents, HEADs. It also sends
+unauthenticated POST/PATCH denial probes with synthetic missing message/company
+identifiers and invalid credentials; they must return 401. It performs no
+authorized customer writes and does not authorize any live send. It uses
 deliberately invalid tracking
 tokens, so it cannot create customer engagement or follow a customer link. It
 checks bounded PostgreSQL/critical-table readiness, HTML policies, the reachable

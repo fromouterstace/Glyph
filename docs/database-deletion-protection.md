@@ -31,8 +31,10 @@ It does not grant or revoke privileges, inspect customer rows, execute approved
 operations, install an approval workflow, or change the runtime connection. A
 successful report is evidence about the tested connection and these direct
 privilege paths—not proof of complete database security or tenant isolation.
-The configured development connection is privileged and currently **fails**
-this check. It must not be described as a protected runtime connection.
+During the recorded permission audit the development connection was privileged
+and **failed** this check. Re-run the catalog preflight before describing any
+current connection as protected; this documentation audit did not inspect
+live database privileges.
 
 The gate's unit suite is mandatory in test discovery and critical-source
 coverage. PostgreSQL integration tests create a unique NOLOGIN writer inside an
@@ -49,8 +51,9 @@ current code activates the requested deletion lock.
 
 ## Retained-state conversion in the workspace
 
-The additive review adds nullable archive/retirement timestamps. Development
-has received this expansion; production has not been changed by this work.
+The retained-state rollout added nullable archive/retirement timestamps in
+development. That rollout record is not current production-schema evidence;
+verify the actual published schema and revision before claiming activation.
 
 - Removing an unsent web draft archives its row. Active message, activity and
   contact readers omit it; stale edits and send claims cannot modify/send it.
@@ -81,8 +84,9 @@ runtime override so an integration test cannot accidentally select it.
 Neither setting provisions a PostgreSQL role or removes other credentials from
 the process. In particular, a privileged managed `DATABASE_URL` remaining in the
 web environment would still be a credential-exposure boundary to resolve.
-No restricted runtime credential has been installed and the requirement flag
-has not been enabled for production.
+This implementation did not provision a restricted runtime credential or enable
+the production requirement flag. Verify the current deployment separately;
+configuration support and isolated-role tests do not establish activation.
 
 ## Prerequisites before activation
 
@@ -108,6 +112,8 @@ Reference:
 [How Publish updates your production database](https://docs.replit.com/features/data-and-storage/publish-database-changes).
 
 ## Verification recorded
+
+The following is historical rollout evidence, not a fresh production check.
 
 - The targeted run passed 25 PostgreSQL tests and four permission-policy unit/
   CLI tests, including actual denied DELETE, TRUNCATE and DROP operations.

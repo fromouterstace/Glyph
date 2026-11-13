@@ -7,7 +7,8 @@ dropping objects and destructive schema changes require protection and both
 designated approvers for any exception. See
 [deletion protection](database-deletion-protection.md) for the exact policy,
 permission preflight, proven isolated-role tests and outstanding activation
-prerequisites. This policy is **not yet enforced on the deployed database**.
+prerequisites. Production enforcement is **not established by this canon or
+the checked-in gates**; it requires independently verified activation.
 
 ## Scope and supported production path
 

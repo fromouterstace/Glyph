@@ -1,0 +1,58 @@
+# Glyph documentation map
+
+## Authority and change control
+
+1. [Product and safety canon](glyph-canon.md) governs intended behavior.
+2. The specific contracts below define each feature's limits and safety rules.
+3. Code, schemas, tests and observed responses establish implementation evidence.
+   If they conflict with the canon, investigate and update the implementation,
+   contract and tests together; do not silently choose whichever is convenient.
+4. Runbooks describe procedures, not authorization to perform them.
+5. Dated audits preserve historical observations, not current deployment proof.
+
+Start with the [README](../README.md) for product/setup and
+[workspace instructions](../replit.md) for implementation work.
+
+## Maintained contracts and operating guidance
+
+- [Product and engineering canon](glyph-canon.md)
+- [Testing canon and command requirements](testing-canon.md)
+- [Safeguard status and evidence boundaries](safety-status.md)
+- [Database safety and Publish review](database-safety.md)
+- [Deletion policy and unfinished activation](database-deletion-protection.md)
+- [Operations, monitoring and release observations](operations-runbook.md)
+- [Company identity, contacts and external social profiles](companies.md)
+- [Conversation grouping and historical recovery](email-conversations.md)
+- [Gmail label imports and contacts](gmail-label-import.md)
+- [Per-user Gmail OAuth](gmail-per-user-oauth.md)
+- [Secondary web composer and attachments](web-composer.md)
+- [Production HTML security delivery](html-security-header-delivery.md)
+
+## Evidence and outstanding work
+
+[The safeguard status table](safety-status.md) distinguishes local mechanisms,
+deployment prerequisites and unresolved evidence. It does not certify production.
+The [security remediation roadmap](security-remediation-roadmap.md) preserves
+dated finding details; verify their current state before treating an entry as
+open or closed.
+
+Files named `*-audit*.md`, `*-verification.md`, `test-gap-closure.md`,
+`test-stack-audit.md`, `quality-audit.md` and `refactor-audit.md` are evidence
+snapshots, not stronger authority than the maintained contracts. Dates, test
+counts and statements such as “not published” describe the recorded run only.
+The latest [coverage audit](test-coverage-audit-2026-11-12.md) and
+[documentation audit](documentation-audit-2026-11-12.md) record their own scope.
+
+## Keeping documentation accurate
+
+Run `pnpm check:docs` after changing documentation or root commands. It checks
+local Markdown link targets, root `pnpm` script names in maintained command
+examples, and that this index reaches the maintained documents. It performs no
+network requests, credential operations or database access. It does not verify
+external URLs, heading fragments, factual claims, remote configuration or
+production readiness; those need review and dated evidence.
+
+When a product or safety contract changes, update the relevant contract,
+README/setup instructions, operating procedure, API/schema and tests together.
+Keep unknowns explicit. Never turn a policy, a configuration flag, a passing
+fixture or an old audit into a claim that production enforcement is active.
