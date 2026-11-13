@@ -25,6 +25,7 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   b.message_id, b.kind, b.window_bucket, b.window_count, b.day_bucket, b.day_count, b.updated_at,
   contacts.id, contacts.owner_id, contacts.first_name, contacts.last_name,
   contacts.email, contacts.email_suffix, contacts.created_at,
+  companies.owner_id, companies.domain, companies.name, companies.website, companies.social_links,
   threads.message_id, threads.conversation_id,
   threads.reference_ids, threads.sender_email, threads.headers_checked,
   imports.owner_id, imports.mailbox_identity, imports.page_token, imports.status, imports.last_synced_at,
@@ -38,6 +39,7 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_settings pref ON false
   LEFT JOIN glyph_tracking_budgets b ON false
   LEFT JOIN glyph_contacts contacts ON false
+  LEFT JOIN glyph_companies companies ON false
   LEFT JOIN glyph_message_threads threads ON false
   LEFT JOIN glyph_label_imports imports ON false
   LEFT JOIN glyph_deliveries d ON false LIMIT 0`;
@@ -52,6 +54,7 @@ const integritySql = `SELECT required.name FROM (VALUES
   ('foreign_pair', 'glyph_threads_message_fk', 'glyph_message_threads', 'message_id', 'glyph_messages'),
   ('primary', 'glyph_messages_pkey', 'glyph_messages', '', ''),
   ('primary', 'glyph_contacts_pkey', 'glyph_contacts', '', ''),
+  ('primary', 'glyph_companies_owner_id_domain_pk', 'glyph_companies', '', ''),
   ('primary', 'glyph_label_imports_pkey', 'glyph_label_imports', '', ''),
   ('index', 'glyph_contacts_owner_email_idx', 'glyph_contacts', '', ''),
   ('primary', 'glyph_events_pkey', 'glyph_events', '', ''),

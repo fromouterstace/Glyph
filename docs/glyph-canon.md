@@ -454,6 +454,12 @@ DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
 
 ## 8. Required review checklist
 
+Company views follow [the Companies contract](companies.md): derive exact
+business-domain groups from the owner's contacts, exclude recognized public
+mailbox providers, label suggested websites, and never invent company identities
+or social profiles. Last-contact dates use stored communication, not engagement.
+Social links open the saved external profile in a new tab; no feed is embedded.
+
 Before merging or publishing a behavior change, verify:
 
 - Does the implementation preserve Gmail-native sending and the

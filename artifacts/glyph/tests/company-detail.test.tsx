@@ -1,0 +1,90 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup } from '@testing-library/react';
+import type { Company } from '@workspace/api-client-react';
+
+const h = vi.hoisted(() => ({
+  company: null as unknown,
+  opts: null as {
+    mutation: {
+      onError: (error: unknown) => void;
+      onSuccess: () => void;
+    };
+  } | null,
+  mutate: vi.fn(),
+}));
+vi.mock('@workspace/api-client-react', async (orig) => ({
+  ...(await orig<object>()),
+  useGetSettings: () => ({ data: { readOnly: false } }),
+  useGetCompany: () => ({
+    data: {
+      company: h.company,
+      contacts: [],
+      totalContacts: 0,
+      contactOffset: 0,
+      contactLimit: 50,
+    },
+    isFetching: false,
+  }),
+  useUpdateCompany: (o: NonNullable<typeof h.opts>) => (
+    (h.opts = o),
+    { mutate: h.mutate, isPending: false }
+  ),
+}));
+vi.mock('@/lib/glyph', async (orig) => ({
+  ...(await orig<object>()),
+  useSession: () => ({ isLoaded: true, isSignedIn: true }),
+  usePoll: () => 10_000,
+}));
+vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+import { CompanyLoader } from '../src/pages/company-detail';
+
+const base: Company = {
+  domain: 'harbor.example',
+  name: 'harbor.example',
+  website: 'https://harbor.example',
+  websiteSuggested: true,
+  socialLinks: [],
+  contactCount: 1,
+  lastCommunicationAt: null,
+  daysSinceLastCommunication: 4,
+};
+afterEach(cleanup);
+
+describe('company edit flow', () => {
+  it('sends trimmed payload, keeps edits on failure and polling, invalidates on success', () => {
+    h.company = base;
+    const qc = new QueryClient();
+    const inv = vi.spyOn(qc, 'invalidateQueries');
+    const ui = () => (
+      <QueryClientProvider client={qc}>
+        <CompanyLoader domain="harbor.example" />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(ui());
+    fireEvent.click(screen.getByTestId('button-edit-company'));
+    fireEvent.change(screen.getByTestId('input-company-name'), {
+      target: { value: ' Harbor Freight ' },
+    });
+    fireEvent.click(screen.getByTestId('button-save-company'));
+    expect(h.mutate).toHaveBeenCalledWith({
+      domain: 'harbor.example',
+      data: { name: 'Harbor Freight', website: '', socialLinks: [] },
+    });
+    act(() =>
+      h.opts!.mutation.onError({ status: 400, data: { error: 'Bad link' } }),
+    );
+    expect(screen.getByTestId('text-company-error').textContent).toBe(
+      'Bad link',
+    );
+    h.company = { ...base, name: 'Polled Name' };
+    rerender(ui());
+    expect(
+      (screen.getByTestId('input-company-name') as HTMLInputElement).value,
+    ).toBe(' Harbor Freight ');
+    act(() => h.opts!.mutation.onSuccess());
+    expect(inv).toHaveBeenCalled();
+    expect(screen.queryByTestId('form-company')).toBeNull();
+  });
+});

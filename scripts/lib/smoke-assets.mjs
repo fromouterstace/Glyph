@@ -67,7 +67,12 @@ export function moduleAssets(source, parent) {
     .filter((url) => url.origin === parent.origin);
 }
 
-export const CONTACT_FEATURE_CHUNKS = ['contacts', 'contact-detail'];
+export const CONTACT_FEATURE_CHUNKS = [
+  'contacts',
+  'contact-detail',
+  'companies',
+  'company-detail',
+];
 
 export async function checkSmokeAssets(
   entries,

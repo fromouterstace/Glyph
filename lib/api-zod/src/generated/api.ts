@@ -57,6 +57,139 @@ export const CreateReplyDraftResponse = zod.object({
 })
 
 
+export const listCompaniesQueryOffsetDefault = 0;
+export const listCompaniesQueryOffsetMin = 0;
+export const listCompaniesQueryOffsetMax = 1000000;
+
+export const listCompaniesQuerySearchMax = 200;
+
+
+
+export const ListCompaniesQueryParams = zod.object({
+  "offset": zod.coerce.number().int().min(listCompaniesQueryOffsetMin).max(listCompaniesQueryOffsetMax).default(listCompaniesQueryOffsetDefault),
+  "search": zod.coerce.string().max(listCompaniesQuerySearchMax).optional()
+})
+
+export const listCompaniesResponseCompaniesItemSocialLinksItemUrlMax = 500;
+
+
+
+export const ListCompaniesResponse = zod.object({
+  "companies": zod.array(zod.object({
+  "domain": zod.string(),
+  "name": zod.string(),
+  "website": zod.string(),
+  "websiteSuggested": zod.boolean(),
+  "socialLinks": zod.array(zod.object({
+  "platform": zod.enum(['linkedin', 'x', 'facebook', 'instagram', 'youtube']),
+  "url": zod.string().min(1).max(listCompaniesResponseCompaniesItemSocialLinksItemUrlMax)
+})),
+  "contactCount": zod.int(),
+  "lastCommunicationAt": zod.coerce.date().nullable(),
+  "daysSinceLastCommunication": zod.int().nullable()
+})),
+  "total": zod.int(),
+  "offset": zod.int(),
+  "limit": zod.int()
+})
+
+
+export const getCompanyPathDomainMax = 253;
+
+
+
+export const GetCompanyParams = zod.object({
+  "domain": zod.coerce.string().max(getCompanyPathDomainMax)
+})
+
+export const getCompanyQueryOffsetDefault = 0;
+export const getCompanyQueryOffsetMin = 0;
+export const getCompanyQueryOffsetMax = 1000000;
+
+
+
+export const GetCompanyQueryParams = zod.object({
+  "offset": zod.coerce.number().int().min(getCompanyQueryOffsetMin).max(getCompanyQueryOffsetMax).default(getCompanyQueryOffsetDefault)
+})
+
+export const getCompanyResponseCompanySocialLinksItemUrlMax = 500;
+
+
+
+export const GetCompanyResponse = zod.object({
+  "company": zod.object({
+  "domain": zod.string(),
+  "name": zod.string(),
+  "website": zod.string(),
+  "websiteSuggested": zod.boolean(),
+  "socialLinks": zod.array(zod.object({
+  "platform": zod.enum(['linkedin', 'x', 'facebook', 'instagram', 'youtube']),
+  "url": zod.string().min(1).max(getCompanyResponseCompanySocialLinksItemUrlMax)
+})),
+  "contactCount": zod.int(),
+  "lastCommunicationAt": zod.coerce.date().nullable(),
+  "daysSinceLastCommunication": zod.int().nullable()
+}),
+  "contacts": zod.array(zod.object({
+  "id": zod.string(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "email": zod.string(),
+  "emailSuffix": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "totalContacts": zod.int(),
+  "contactOffset": zod.int(),
+  "contactLimit": zod.int()
+})
+
+
+export const updateCompanyPathDomainMax = 253;
+
+
+
+export const UpdateCompanyParams = zod.object({
+  "domain": zod.coerce.string().max(updateCompanyPathDomainMax)
+})
+
+export const updateCompanyBodyNameMax = 200;
+
+export const updateCompanyBodyWebsiteMax = 500;
+
+export const updateCompanyBodySocialLinksItemUrlMax = 500;
+
+export const updateCompanyBodySocialLinksMax = 5;
+
+
+
+export const UpdateCompanyBody = zod.object({
+  "name": zod.string().min(1).max(updateCompanyBodyNameMax),
+  "website": zod.string().max(updateCompanyBodyWebsiteMax),
+  "socialLinks": zod.array(zod.object({
+  "platform": zod.enum(['linkedin', 'x', 'facebook', 'instagram', 'youtube']),
+  "url": zod.string().min(1).max(updateCompanyBodySocialLinksItemUrlMax)
+})).max(updateCompanyBodySocialLinksMax)
+})
+
+export const updateCompanyResponseSocialLinksItemUrlMax = 500;
+
+
+
+export const UpdateCompanyResponse = zod.object({
+  "domain": zod.string(),
+  "name": zod.string(),
+  "website": zod.string(),
+  "websiteSuggested": zod.boolean(),
+  "socialLinks": zod.array(zod.object({
+  "platform": zod.enum(['linkedin', 'x', 'facebook', 'instagram', 'youtube']),
+  "url": zod.string().min(1).max(updateCompanyResponseSocialLinksItemUrlMax)
+})),
+  "contactCount": zod.int(),
+  "lastCommunicationAt": zod.coerce.date().nullable(),
+  "daysSinceLastCommunication": zod.int().nullable()
+})
+
+
 export const listContactsQueryOffsetDefault = 0;
 export const listContactsQueryOffsetMin = 0;
 export const listContactsQueryOffsetMax = 1000000;

@@ -4,6 +4,7 @@ import glyphNativeRouter from './glyph-native';
 import glyphSystemRouter from './glyph-system';
 import glyphGmailRouter from './glyph-gmail';
 import glyphContactsRouter from './glyph-contacts';
+import glyphCompaniesRouter from './glyph-companies';
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(glyphGmailRouter);
 router.use(glyphRouter);
 router.use(glyphNativeRouter);
 router.use(glyphContactsRouter);
+router.use(glyphCompaniesRouter);
 
 export default router;

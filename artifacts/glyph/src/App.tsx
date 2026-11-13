@@ -36,6 +36,8 @@ const GmailPage = lazy(() => import('@/pages/gmail'));
 const SystemPage = lazy(() => import('@/pages/system'));
 const ContactsPage = lazy(() => import('@/pages/contacts'));
 const ContactDetailPage = lazy(() => import('@/pages/contact-detail'));
+const CompaniesPage = lazy(() => import('@/pages/companies'));
+const CompanyDetailPage = lazy(() => import('@/pages/company-detail'));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -259,6 +261,8 @@ const GmailRoute = wrap(GmailPage);
 const SystemRoute = wrap(SystemPage);
 const ContactsRoute = wrap(ContactsPage);
 const ContactDetailRoute = wrap(ContactDetailPage);
+const CompaniesRoute = wrap(CompaniesPage);
+const CompanyDetailRoute = wrap(CompanyDetailPage);
 
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const [location] = useLocation();
@@ -304,6 +308,8 @@ function ClerkProviderWithRoutes() {
               <Route path="/emails/:id" component={EmailsRoute} />
               <Route path="/contacts" component={ContactsRoute} />
               <Route path="/contacts/:id" component={ContactDetailRoute} />
+              <Route path="/companies" component={CompaniesRoute} />
+              <Route path="/companies/:domain" component={CompanyDetailRoute} />
               <Route path="/activity" component={ActivityRoute} />
               <Route path="/settings" component={SettingsRoute} />
               <Route path="/gmail" component={GmailRoute} />

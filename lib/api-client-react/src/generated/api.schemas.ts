@@ -5,6 +5,58 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type CompanySocialLinkPlatform = typeof CompanySocialLinkPlatform[keyof typeof CompanySocialLinkPlatform];
+
+
+export const CompanySocialLinkPlatform = {
+  linkedin: 'linkedin',
+  x: 'x',
+  facebook: 'facebook',
+  instagram: 'instagram',
+  youtube: 'youtube',
+} as const;
+
+export interface CompanySocialLink {
+  platform: CompanySocialLinkPlatform;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  url: string;
+}
+
+export interface CompanyProfileInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  /** @maxLength 500 */
+  website: string;
+  /** @maxItems 5 */
+  socialLinks: CompanySocialLink[];
+}
+
+export interface Company {
+  domain: string;
+  name: string;
+  website: string;
+  websiteSuggested: boolean;
+  socialLinks: CompanySocialLink[];
+  contactCount: number;
+  /** @nullable */
+  lastCommunicationAt: string | null;
+  /** @nullable */
+  daysSinceLastCommunication: number | null;
+}
+
+export interface CompanyPage {
+  companies: Company[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
 export interface Contact {
   id: string;
   firstName: string;
@@ -12,6 +64,14 @@ export interface Contact {
   email: string;
   emailSuffix: string;
   createdAt: string;
+}
+
+export interface CompanyDetail {
+  company: Company;
+  contacts: Contact[];
+  totalContacts: number;
+  contactOffset: number;
+  contactLimit: number;
 }
 
 export interface ContactPage {
@@ -469,6 +529,24 @@ export type UnauthorizedResponse = {
 
 export type ForbiddenResponse = {
   error: string;
+};
+
+export type ListCompaniesParams = {
+  /**
+   * @minimum 0
+   * @maximum 1000000
+   */
+  offset?: number;
+  /** @maxLength 200 */
+  search?: string;
+};
+
+export type GetCompanyParams = {
+  /**
+   * @minimum 0
+   * @maximum 1000000
+   */
+  offset?: number;
 };
 
 export type ListContactsParams = {

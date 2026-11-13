@@ -41,6 +41,50 @@ test('smoke fails if reply drafting accepts anonymous writes', async () => {
   );
 });
 
+test('company smoke fails if a profile edit accepts anonymous writes', async () => {
+  const path = '/api/glyph/companies/smoke-company.example';
+  await assert.rejects(
+    runSmoke({
+      base: 'http://127.0.0.1:1234',
+      fetchImpl: fixture(
+        new Map([
+          [
+            path,
+            (options) =>
+              options.method === 'PATCH'
+                ? Response.json({ name: 'unsafe' })
+                : Response.json({ error: 'Sign in' }, { status: 401 }),
+          ],
+        ]),
+      ),
+    }),
+    /401/,
+  );
+});
+
+for (const header of ['authorization', 'x-owner-id', 'x-test-user']) {
+  test(`company profile smoke detects a write bypass using ${header}`, async () => {
+    const path = '/api/glyph/companies/smoke-company.example';
+    await assert.rejects(
+      runSmoke({
+        base: 'http://127.0.0.1:1234',
+        fetchImpl: fixture(
+          new Map([
+            [
+              path,
+              (options) =>
+                options.method === 'PATCH' && options.headers?.[header]
+                  ? Response.json({ name: 'unsafe' })
+                  : Response.json({ error: 'Sign in' }, { status: 401 }),
+            ],
+          ]),
+        ),
+      }),
+      /401/,
+    );
+  });
+}
+
 for (const header of ['authorization', 'x-owner-id', 'x-test-user']) {
   test(`reply smoke detects an authentication bypass using ${header}`, async () => {
     const path = '/api/glyph/messages/smoke-missing-message/reply';

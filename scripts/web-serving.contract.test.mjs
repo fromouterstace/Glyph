@@ -61,6 +61,10 @@ test('missing assets, API routes, source maps, hidden files and encoded traversa
     '/assets/package.json',
     '/server.mjs',
     '/missing.zip',
+    '/companies/.env',
+    '/companies/example.com/private.js',
+    '/companies/example.com/.git/config',
+    '/companies/bad..domain',
   ]) {
     for (const method of ['GET', 'HEAD']) {
       const response = await web.fetch(path, { method });

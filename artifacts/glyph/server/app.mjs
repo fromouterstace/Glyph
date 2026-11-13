@@ -12,6 +12,18 @@ const publicRootFiles = new Set([
   '/glyph-extension.zip',
 ]);
 
+// Domains are route identifiers here, not filenames or arbitrary static paths.
+function companyDocumentPath(path) {
+  const domain = /^\/companies\/([^/]+)\/?$/.exec(path)?.[1];
+  return (
+    domain &&
+    domain.length <= 253 &&
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(
+      domain,
+    )
+  );
+}
+
 // Production only. Vite still owns Preview, including Replit's preview iframe.
 export const documentHeaders = Object.freeze({
   'Content-Security-Policy':
@@ -50,7 +62,7 @@ export function createProductionApp({
       /^\/api(?:\/|$)/i.test(path) ||
       /(?:^|\/)\./.test(path) ||
       path.includes('\\') ||
-      path.endsWith('.map')
+      (path.endsWith('.map') && !companyDocumentPath(path))
     ) {
       res.status(404).end();
       return;
@@ -83,7 +95,10 @@ export function createProductionApp({
       res.status(405).set('Allow', 'GET, HEAD').end();
       return;
     }
-    if (/^\/assets(?:\/|$)/.test(req.path) || extname(req.path)) {
+    if (
+      /^\/assets(?:\/|$)/.test(req.path) ||
+      (extname(req.path) && !companyDocumentPath(decodeURIComponent(req.path)))
+    ) {
       res.status(404).end();
       return;
     }

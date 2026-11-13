@@ -36,6 +36,63 @@ paths:
         '404': { description: Message not found for this owner }
         '409': { description: Message cannot be replied to safely }
         '502': { description: Gmail reply metadata is unavailable }
+  /glyph/companies:
+    get:
+      operationId: listCompanies
+      parameters:
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
+        - in: query
+          name: search
+          schema: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Owner-scoped business domains derived from contacts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/companies/{domain}:
+    get:
+      operationId: getCompany
+      parameters:
+        - in: path
+          name: domain
+          required: true
+          schema: { type: string, maxLength: 253 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
+      responses:
+        '200':
+          description: Company profile and a page of the owner's points of contact
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Business domain not found for this owner }
+    patch:
+      operationId: updateCompany
+      parameters:
+        - in: path
+          name: domain
+          required: true
+          schema: { type: string, maxLength: 253 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyProfileInput' }
+      responses:
+        '200':
+          description: Saved company profile; blank website restores domain suggestion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Company' }
+        '400': { description: Invalid profile or unsafe URL }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Business domain not found for this owner }
   /glyph/contacts:
     get:
       operationId: listContacts
@@ -541,6 +598,68 @@ components:
             properties:
               error: { type: string }
   schemas:
+    CompanySocialLink:
+      type: object
+      required: [platform, url]
+      properties:
+        platform:
+          { type: string, enum: [linkedin, x, facebook, instagram, youtube] }
+        url: { type: string, minLength: 1, maxLength: 500 }
+    CompanyProfileInput:
+      type: object
+      required: [name, website, socialLinks]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        website: { type: string, maxLength: 500 }
+        socialLinks:
+          type: array
+          maxItems: 5
+          items: { $ref: '#/components/schemas/CompanySocialLink' }
+    Company:
+      type: object
+      required:
+        [
+          domain,
+          name,
+          website,
+          websiteSuggested,
+          socialLinks,
+          contactCount,
+          lastCommunicationAt,
+          daysSinceLastCommunication,
+        ]
+      properties:
+        domain: { type: string }
+        name: { type: string }
+        website: { type: string }
+        websiteSuggested: { type: boolean }
+        socialLinks:
+          type: array
+          items: { $ref: '#/components/schemas/CompanySocialLink' }
+        contactCount: { type: integer }
+        lastCommunicationAt: { type: [string, 'null'], format: date-time }
+        daysSinceLastCommunication: { type: [integer, 'null'] }
+    CompanyPage:
+      type: object
+      required: [companies, total, offset, limit]
+      properties:
+        companies:
+          type: array
+          items: { $ref: '#/components/schemas/Company' }
+        total: { type: integer }
+        offset: { type: integer }
+        limit: { type: integer }
+    CompanyDetail:
+      type: object
+      required: [company, contacts, totalContacts, contactOffset, contactLimit]
+      properties:
+        company: { $ref: '#/components/schemas/Company' }
+        contacts:
+          type: array
+          items: { $ref: '#/components/schemas/Contact' }
+        totalContacts: { type: integer }
+        contactOffset: { type: integer }
+        contactLimit: { type: integer }
     Contact:
       type: object
       required: [id, firstName, lastName, email, emailSuffix, createdAt]

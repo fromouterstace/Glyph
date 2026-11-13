@@ -13,6 +13,7 @@ import {
   Menu,
   X,
   Users,
+  Building2,
 } from 'lucide-react';
 import {
   useListActivity,
@@ -118,6 +119,7 @@ const nav = [
   { href: '/gmail', label: 'Gmail', icon: Puzzle },
   { href: '/emails', label: 'Emails', icon: Mail },
   { href: '/contacts', label: 'Contacts', icon: Users },
+  { href: '/companies', label: 'Companies', icon: Building2 },
   { href: '/activity', label: 'Activity', icon: Radio, badge: true },
   { href: '/settings', label: 'Settings', icon: Settings2 },
 ];

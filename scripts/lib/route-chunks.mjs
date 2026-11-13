@@ -8,6 +8,8 @@ export const protectedPages = [
   'gmail',
   'contacts',
   'contact-detail',
+  'companies',
+  'company-detail',
   'system',
 ].map((page) => `src/pages/${page}.tsx`);
 

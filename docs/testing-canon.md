@@ -1,5 +1,10 @@
 # Conversation regression boundaries
 
+Companies add mandatory domain/profile unit coverage, profile UI suites and
+owner-isolated PostgreSQL service coverage. Smoke must deny anonymous and
+spoofed company reads and profile writes; readiness must include company storage.
+See [Companies](companies.md) for semantics and release limitations.
+
 Keep conversation evidence, service integration, and UI suites in mandatory
 discovery. Cover unrelated matching subjects, missing/late ancestors, owner
 separation, concurrent imports, deterministic chronology, filtering before

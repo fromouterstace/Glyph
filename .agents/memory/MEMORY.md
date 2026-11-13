@@ -18,3 +18,4 @@
 - [Managed auth environments](managed-auth-environments.md) — verify missing mail in the right database; managed accounts-domain TLS and proxy auth are distinct.
 - [Database catalog semantics](database-catalog-semantics.md) — reviewed SQL and Drizzle fixtures can use different constraint names; verify key/reference semantics.
 - [Database deletion policy](database-deletion-policy.md) — block physical deletion/destructive changes, allow normal updates; exceptions need both designated approvers.
+- [Company social profiles](company-social-scope.md) — the user chose external profile tabs rather than embedded social feeds.

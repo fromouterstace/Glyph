@@ -24,6 +24,8 @@ export const pages = [
   '/gmail',
   '/contacts',
   '/contacts/smoke-missing-contact',
+  '/companies',
+  '/companies/smoke-company.example',
   '/system',
   '/sign-in',
   '/sign-up',
@@ -37,6 +39,8 @@ const protectedReads = [
   '/connection',
   '/contacts',
   '/contacts/smoke-missing-contact',
+  '/companies',
+  '/companies/smoke-company.example',
   '/label-import',
   '/gmail/authorization',
   '/system/access',
@@ -64,6 +68,7 @@ async function checkSpoofedIdentity(read) {
       '/messages',
       '/settings',
       '/contacts',
+      '/companies',
       '/system/summary',
     ]) {
       const result = await read(`/api/glyph${path}`, 401, { headers });
@@ -157,21 +162,30 @@ export async function runSmoke({
   }
   await checkSpoofedIdentity(read);
   for (const credentials of [{}, ...spoofedCredentials()]) {
-    const reply = await read(
-      '/api/glyph/messages/smoke-missing-message/reply',
-      401,
+    for (const probe of [
       {
+        path: '/api/glyph/messages/smoke-missing-message/reply',
         method: 'POST',
-        headers: { ...credentials, 'content-type': 'application/json' },
-        body: JSON.stringify({ replyAll: true }),
+        body: { replyAll: true },
       },
-    );
-    assert.match(
-      reply.response.headers.get('content-type') ?? '',
-      /application\/json/i,
-    );
-    assert.ok(JSON.parse(reply.body.toString()).error);
-    reply.done();
+      {
+        path: '/api/glyph/companies/smoke-company.example',
+        method: 'PATCH',
+        body: { name: 'Smoke', website: '', socialLinks: [] },
+      },
+    ]) {
+      const reply = await read(probe.path, 401, {
+        method: probe.method,
+        headers: { ...credentials, 'content-type': 'application/json' },
+        body: JSON.stringify(probe.body),
+      });
+      assert.match(
+        reply.response.headers.get('content-type') ?? '',
+        /application\/json/i,
+      );
+      assert.ok(JSON.parse(reply.body.toString()).error);
+      reply.done();
+    }
   }
   if (origin.startsWith('https://')) {
     for (const path of sensitivePublicPaths) {

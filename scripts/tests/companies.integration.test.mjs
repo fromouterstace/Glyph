@@ -1,0 +1,338 @@
+import { beforeAll, afterAll, beforeEach, expect, test } from 'vitest';
+import {
+  serviceHarness,
+  edge,
+  defaultProvider,
+  gmailConnections,
+} from './helpers/service-harness.mjs';
+import { fixtureId, messageFixture } from '../lib/database-fixture.mjs';
+
+let h;
+beforeAll(async () => {
+  h = await serviceHarness();
+});
+beforeEach(() => {
+  edge.now += 180_000;
+  edge.proxy.mockImplementation(defaultProvider);
+  edge.connections.mockResolvedValue(gmailConnections());
+});
+afterAll(async () => {
+  await h?.close();
+});
+
+async function contact(owner, email, suffix = email.split('@')[1]) {
+  const id = fixtureId();
+  await h.sql(
+    'INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix) VALUES($1,$2,$3,$4,$5,$6)',
+    [id, owner, 'Known', 'Contact', email, suffix],
+  );
+  return id;
+}
+const profile = {
+  name: 'Example Company',
+  website: 'https://example.com/',
+  socialLinks: [
+    { platform: 'linkedin', url: 'https://www.linkedin.com/company/example' },
+  ],
+};
+
+test('company routes require authentication including profile writes', async () => {
+  for (const path of ['/companies', '/companies/example.com'])
+    expect((await h.request(path)).status).toBe(401);
+  expect(
+    (
+      await h.request('/companies/example.com', {
+        method: 'PATCH',
+        body: profile,
+      })
+    ).status,
+  ).toBe(401);
+});
+
+test('business contacts form exact owner-scoped groups and consumer addresses stay separate', async () => {
+  const owner = h.identity();
+  const id = await contact(owner, 'a@example.com');
+  await contact(owner, 'b@example.com', 'EXAMPLE.COM');
+  await contact(owner, 'c@gmail.com');
+  await contact(owner, 'd@sub.example.com');
+  await contact(owner, 'fake@example.net', 'example.com');
+  await contact(h.identity(), 'foreign@example.com');
+  const page = await (await h.request('/companies', { user: owner })).json();
+  expect(page.companies.map((c) => [c.domain, c.contactCount])).toEqual([
+    ['example.com', 2],
+    ['sub.example.com', 1],
+  ]);
+  const detail = await (
+    await h.request('/companies/example.com', { user: owner })
+  ).json();
+  expect(detail.contacts.map((c) => c.id)).toContain(id);
+  expect(detail.totalContacts).toBe(2);
+  expect(detail.company).toMatchObject({
+    name: 'example.com',
+    website: 'https://example.com',
+    websiteSuggested: true,
+    socialLinks: [],
+    lastCommunicationAt: null,
+  });
+  expect(detail.contacts.every((c) => !('ownerId' in c))).toBe(true);
+});
+
+test('profile edits persist per owner and can reset the suggested site and clear socials', async () => {
+  const owner = h.identity(),
+    other = h.identity();
+  await contact(owner, 'a@example.com');
+  await contact(other, 'b@example.com');
+  expect(
+    (
+      await h.request('/companies/example.com', {
+        user: owner,
+        method: 'PATCH',
+        body: { ...profile, ownerId: other },
+      })
+    ).status,
+  ).toBe(200);
+  const mine = await (
+    await h.request('/companies/example.com', { user: owner })
+  ).json();
+  const theirs = await (
+    await h.request('/companies/example.com', { user: other })
+  ).json();
+  expect(mine.company).toMatchObject({ ...profile, websiteSuggested: false });
+  expect(theirs.company).toMatchObject({
+    name: 'example.com',
+    socialLinks: [],
+  });
+  const reset = await (
+    await h.request('/companies/example.com', {
+      user: owner,
+      method: 'PATCH',
+      body: { name: 'Example', website: '', socialLinks: [] },
+    })
+  ).json();
+  expect(reset).toMatchObject({
+    name: 'Example',
+    websiteSuggested: true,
+    socialLinks: [],
+  });
+  const search = await (
+    await h.request('/companies?search=Example', { user: owner })
+  ).json();
+  expect(search.companies[0].name).toBe('Example');
+});
+
+test('unknown and foreign-only company domains cannot be read or edited', async () => {
+  const owner = h.identity();
+  await contact(h.identity(), 'foreign@example.com');
+  for (const domain of ['example.com', 'missing.com', 'gmail.com']) {
+    expect(
+      (await h.request(`/companies/${domain}`, { user: owner })).status,
+    ).toBe(404);
+    expect(
+      (
+        await h.request(`/companies/${domain}`, {
+          user: owner,
+          method: 'PATCH',
+          body: profile,
+        })
+      ).status,
+    ).toBe(404);
+  }
+  expect(
+    (
+      await h.sql(
+        'SELECT count(*)::int AS count FROM glyph_companies WHERE owner_id=$1',
+        [owner],
+      )
+    ).rows[0].count,
+  ).toBe(0);
+});
+
+test('last contact uses stored communication, not pixel loads, link requests, drafts or another owner', async () => {
+  const owner = h.identity();
+  await contact(owner, 'person@example.com');
+  const m = await messageFixture(h.sql, {
+    ownerId: owner,
+    recipientEmail: 'person@example.com',
+    status: 'sent',
+  });
+  const last = new Date(edge.now - 5 * 86_400_000);
+  await h.sql(
+    'UPDATE glyph_messages SET recipient_email=$2,to_emails=$3,sent_at=$4 WHERE id=$1',
+    [m.id, 'person@example.com', ['person@example.com'], last],
+  );
+  for (const type of ['open', 'click'])
+    await h.sql(
+      'INSERT INTO glyph_events(id,message_id,type,source,occurred_at,fingerprint) VALUES($1,$2,$3,$4,$5,$1)',
+      [fixtureId(), m.id, type, 'unverified', new Date(edge.now)],
+    );
+  const draft = await messageFixture(h.sql, {
+    ownerId: owner,
+    status: 'draft',
+  });
+  await h.sql('UPDATE glyph_messages SET recipient_email=$2 WHERE id=$1', [
+    draft.id,
+    'person@example.com',
+  ]);
+  const foreign = await messageFixture(h.sql, {
+    ownerId: h.identity(),
+    status: 'sent',
+  });
+  await h.sql(
+    'UPDATE glyph_messages SET recipient_email=$2,sent_at=$3 WHERE id=$1',
+    [foreign.id, 'person@example.com', new Date(edge.now)],
+  );
+  const data = await (
+    await h.request('/companies/example.com', { user: owner })
+  ).json();
+  expect(data.company).toMatchObject({
+    lastCommunicationAt: last.toISOString(),
+    daysSinceLastCommunication: 5,
+  });
+});
+
+test('recorded replies count as communication without attributing them to a specific POC', async () => {
+  const owner = h.identity();
+  await contact(owner, 'person@example.com');
+  const m = await messageFixture(h.sql, { ownerId: owner, status: 'sent' });
+  const last = new Date(edge.now - 86_400_000);
+  await h.sql(
+    'UPDATE glyph_messages SET recipient_email=$2,sent_at=$3 WHERE id=$1',
+    [m.id, 'person@example.com', new Date(edge.now - 5 * 86_400_000)],
+  );
+  await h.sql(
+    'INSERT INTO glyph_events(id,message_id,type,source,occurred_at,fingerprint) VALUES($1,$2,$3,$4,$5,$1)',
+    [fixtureId(), m.id, 'reply', 'matched references', last],
+  );
+  const data = await (
+    await h.request('/companies/example.com', { user: owner })
+  ).json();
+  expect(data.company).toMatchObject({
+    lastCommunicationAt: last.toISOString(),
+    daysSinceLastCommunication: 1,
+  });
+});
+
+test('profile validation blocks unsafe links, duplicate platforms and whitespace-only names without changing stored data', async () => {
+  const owner = h.identity();
+  await contact(owner, 'person@example.com');
+  for (const body of [
+    { ...profile, name: ' ' },
+    { ...profile, website: 'javascript:bad()' },
+    {
+      ...profile,
+      socialLinks: [{ platform: 'linkedin', url: 'https://evil.com/profile' }],
+    },
+    {
+      ...profile,
+      socialLinks: [profile.socialLinks[0], profile.socialLinks[0]],
+    },
+  ])
+    expect(
+      (
+        await h.request('/companies/example.com', {
+          user: owner,
+          method: 'PATCH',
+          body,
+        })
+      ).status,
+    ).toBe(400);
+  expect(
+    (
+      await h.sql(
+        'SELECT count(*)::int AS count FROM glyph_companies WHERE owner_id=$1',
+        [owner],
+      )
+    ).rows[0].count,
+  ).toBe(0);
+});
+
+test('company and POC pagination are stable, complete and owner-scoped with escaped search', async () => {
+  const owner = h.identity();
+  for (let i = 0; i < 51; i++)
+    await contact(owner, `person${String(i).padStart(2, '0')}@example.com`);
+  const first = await (
+    await h.request('/companies/example.com', { user: owner })
+  ).json();
+  const second = await (
+    await h.request('/companies/example.com?offset=50', { user: owner })
+  ).json();
+  expect([
+    first.contacts.length,
+    second.contacts.length,
+    second.totalContacts,
+  ]).toEqual([50, 1, 51]);
+  expect(
+    new Set([...first.contacts, ...second.contacts].map((c) => c.id)).size,
+  ).toBe(51);
+  expect(
+    (await h.request('/companies?offset=-1', { user: owner })).status,
+  ).toBe(400);
+  expect(
+    (await (await h.request('/companies?search=%25', { user: owner })).json())
+      .total,
+  ).toBe(0);
+});
+
+test('database rejects malformed company profiles while the composite key allows separate owners', async () => {
+  const owner = h.identity();
+  const insert =
+    'INSERT INTO glyph_companies(owner_id,domain,name,social_links) VALUES($1,$2,$3,$4)';
+  await expect(
+    h.sql(insert, [owner, 'example.com', ' ', '[]']),
+  ).rejects.toThrow();
+  await expect(
+    h.sql(insert, [owner, 'example.com', 'Example', '{}']),
+  ).rejects.toThrow();
+  await expect(
+    h.sql(insert, [owner, 'EXAMPLE.COM', 'Example', '[]']),
+  ).rejects.toThrow();
+  await h.sql(insert, [owner, 'example.com', 'Example', '[]']);
+  await h.sql(insert, [h.identity(), 'example.com', 'Other', '[]']);
+  await expect(
+    h.sql(insert, [owner, 'example.com', 'Duplicate', '[]']),
+  ).rejects.toThrow();
+});
+
+test('company list pages cover all grouped domains without borrowing another owner’s companies', async () => {
+  const owner = h.identity();
+  await h.sql(
+    `INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix)
+     SELECT $1 || '-' || n, $1, 'Known', 'Contact', 'person@company' || lpad(n::text,2,'0') || '.com', 'company' || lpad(n::text,2,'0') || '.com'
+     FROM generate_series(1,51) n`,
+    [owner],
+  );
+  await contact(h.identity(), 'other@foreign.com');
+  const first = await (await h.request('/companies', { user: owner })).json();
+  const next = await (
+    await h.request('/companies?offset=50', { user: owner })
+  ).json();
+  expect([first.companies.length, next.companies.length, next.total]).toEqual([
+    50, 1, 51,
+  ]);
+  expect(
+    new Set([...first.companies, ...next.companies].map((c) => c.domain)).size,
+  ).toBe(51);
+});
+
+test('company correspondence includes Cc and Bcc but excludes archived history', async () => {
+  const owner = h.identity();
+  await contact(owner, 'person@example.com');
+  const m = await messageFixture(h.sql, { ownerId: owner });
+  const last = new Date(edge.now - 2 * 86_400_000);
+  await h.sql(
+    'UPDATE glyph_messages SET cc_emails=$2,bcc_emails=$3,sent_at=$4 WHERE id=$1',
+    [m.id, ['PERSON@EXAMPLE.COM'], ['person@example.com'], last],
+  );
+  const archived = await messageFixture(h.sql, { ownerId: owner });
+  await h.sql(
+    'UPDATE glyph_messages SET recipient_email=$2,sent_at=$3,archived_at=$3 WHERE id=$1',
+    [archived.id, 'person@example.com', new Date(edge.now)],
+  );
+  const data = await (
+    await h.request('/companies/example.com', { user: owner })
+  ).json();
+  expect(data.company).toMatchObject({
+    daysSinceLastCommunication: 2,
+    lastCommunicationAt: last.toISOString(),
+  });
+});
