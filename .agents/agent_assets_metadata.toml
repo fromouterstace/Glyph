@@ -42,3 +42,17 @@ mtime_ms = 1794543248948
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/caaff3cd-a4ab-4e53-87ce-3a92f5da2b9a/ef735858-6041-45fb-9f4c-b204a0cfe6a6"
 storage_version_token = "1794543289245862"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "NIpX8YfC4VRJYXUvJlAqH"
+uri = "file://docs/server-health-audit-2026-11-12.md"
+type = "text"
+title = "Server health audit"
+description = "Read-only server health findings, production latency and listener-warning evidence, workspace resource checks, TLS limitations, and prioritized next steps."
+logical_id = "59e5df33-6c6f-4e56-a890-5a24ad6fd97f"
+content_hash = "sha256:1705780161ad66dad28721368ef22bfdd97a11ae2d598536a82aa1b8b4e7124b"
+size = 11044
+mtime_ms = 1794544522396
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/59e5df33-6c6f-4e56-a890-5a24ad6fd97f/4afe0513-4cdd-4d61-9465-8fb3238d13c6"
+storage_version_token = "1794544549966663"
+content_type = "text/markdown"
