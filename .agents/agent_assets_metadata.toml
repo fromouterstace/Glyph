@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "C2fb6esaE63XpxWmw-6Lj"
+uri = "file://docs/test-coverage-audit-2026-11-12.md"
+type = "text"
+title = "Application regression coverage audit"
+description = "Gaps closed, enforced 50/100/150/200 test budgets, verification results and remaining production/CI limitations."
+logical_id = "ed7ac714-8761-467c-879f-780cf3b01cf3"
+content_hash = "sha256:e2897e18d60956450fa2256c44cde4e0ba4386a16528db4662f066fc7fb140a9"
+size = 8121
+mtime_ms = 1794541166928
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/ed7ac714-8761-467c-879f-780cf3b01cf3/3c1482a2-83ce-4bec-a026-1510abcc88fe"
+storage_version_token = "1794541182445983"
+content_type = "text/markdown"

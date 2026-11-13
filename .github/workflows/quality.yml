@@ -48,3 +48,9 @@ jobs:
         run: pnpm build
       - name: PostgreSQL contracts and real tracking-route persistence
         run: pnpm check:integration
+      - name: Fresh production web with real authentication HTTP and smoke gates
+        env:
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
+        run: pnpm check:runtime

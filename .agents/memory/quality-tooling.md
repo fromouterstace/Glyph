@@ -88,3 +88,25 @@ Do not assume every Node/web global exists in the external execution sandbox.
 **How to apply:** Check required runtime capabilities before batching probes,
 use supported request-budget mechanisms, and distinguish probe-tool failures
 from application or network failures.
+
+Database-backed tests must establish an isolated schema before seeding or
+mutating anything, even when every identifier is synthetic.
+
+**Why:** A legacy persistence suite used ordinary application tables and
+physical row deletion for cleanup. Synthetic IDs alone do not protect shared
+development data or respect retained-state policies.
+
+**How to apply:** Use disposable, schema-scoped fixtures and teardown. Never
+rely on owner filters as the only test isolation boundary, and never run fixture
+DDL against production.
+
+Runtime smoke evidence must be tied to the code revision being released.
+
+**Why:** A running Preview can serve an older process or different serving
+behavior than the fresh production web bundle; passing requests against it can
+miss a release-only regression.
+
+**How to apply:** Keep existing-workspace smoke distinct from isolated
+fresh-build delivery verification. Preserve real authentication, and fail
+explicitly when required test credentials are unavailable rather than mocking
+identity to make a release gate green.

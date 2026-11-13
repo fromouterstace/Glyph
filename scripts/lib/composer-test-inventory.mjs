@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 // silently pass after one of them is deleted or excluded from discovery.
 export const composerSuites = {
   ui: [
+    'artifacts/glyph/tests/companies-list.test.tsx',
     'artifacts/glyph/tests/company-profile.test.tsx',
     'artifacts/glyph/tests/company-detail.test.tsx',
     'artifacts/glyph/tests/company-validation.test.tsx',
@@ -56,15 +57,20 @@ export const requiredRunners = {
     'casing.contract.test.mjs',
     'web-serving.contract.test.mjs',
     'contact-navigation.contract.test.mjs',
+    'company-navigation.contract.test.mjs',
+    'runtime-gates.contract.test.mjs',
   ],
   'test:integration': [
     'database.integration.test.mjs',
     'test:services',
     'test:process',
+    'test:alert-queue',
   ],
+  'test:alert-queue': ['test-alert-queue.integration.test.mjs'],
   'test:process': ['server-process.integration.test.mjs'],
   'test:services': ['vitest.integration.config.mts'],
   'test:tracking-http': ['test-tracking-http.mjs'],
+  'test:runtime': ['runtime-check.mjs'],
   'test:gmail-extension': [
     'test-gmail-extension.mjs',
     'test-gmail-background.mjs',

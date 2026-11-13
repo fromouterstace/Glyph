@@ -177,6 +177,7 @@ for (const stage of [
   'check:integration',
   'check:http',
   'check:smoke',
+  'check:runtime',
 ]) {
   test(`the complete release gate propagates a ${stage} failure`, async (t) => {
     const directory = await mkdtemp(join(tmpdir(), 'glyph-smoke-gate-'));
@@ -284,7 +285,12 @@ test('every integration-stage failure prevents a green chained database gate', a
   const { scripts } = JSON.parse(
     await readFile(new URL('./package.json', import.meta.url), 'utf8'),
   );
-  const boundaries = ['database', 'test:services', 'test:process'];
+  const boundaries = [
+    'database',
+    'test:alert-queue',
+    'test:services',
+    'test:process',
+  ];
   for (const [index, boundary] of boundaries.entries()) {
     const result = spawnSync('sh', ['-c', scripts['test:integration']], {
       env: {

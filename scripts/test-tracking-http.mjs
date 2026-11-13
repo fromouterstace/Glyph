@@ -1,6 +1,8 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { waitForHealth } from './lib/health-probe.mjs';
+import { readdir, readFile } from 'node:fs/promises';
+import { privateRouteCases } from './lib/private-route-discovery.mjs';
 
 // These checks never target production or request a real customer's pixel.
 const base = process.env.GLYPH_HTTP_BASE_URL || 'http://127.0.0.1:80';
@@ -67,66 +69,50 @@ test('readiness publicly establishes bounded database readiness without exposing
   assert.deepEqual(await response.json(), { status: 'ready' });
 });
 
-for (const [method, path] of [
-  ['GET', '/overview'],
-  ['GET', '/messages'],
-  ['HEAD', '/messages'],
-  ['GET', '/messages/fake-id'],
-  ['GET', '/messages/fake-id/conversation/0'],
-  ['GET', '/activity'],
-  ['GET', '/contacts'],
-  ['GET', '/contacts/missing-contact'],
-  ['GET', '/label-import'],
-  ['POST', '/label-import'],
-  ['GET', '/settings'],
-  ['GET', '/connection'],
-  ['GET', '/gmail/authorization'],
-  ['GET', '/gmail/oauth/callback?state=invalid&code=invalid'],
-  ['GET', '/system/access'],
-  ['GET', '/system/summary'],
-  ['POST', '/native/sync'],
-]) {
-  test(`anonymous ${method} ${path} is rejected before accessing account data`, async () => {
-    const response = await request(`${base}/api/glyph${path}`, {
-      method,
-      redirect: 'manual',
-      headers: {
-        accept: 'application/json',
-        origin: base,
-        'content-type': 'application/json',
-      },
-      ...(method === 'POST' ? { body: '{}' } : {}),
+const routeDirectory = new URL(
+  '../artifacts/api-server/src/routes/',
+  import.meta.url,
+);
+const routeSources = await Promise.all(
+  (await readdir(routeDirectory))
+    .filter((name) => name.endsWith('.ts'))
+    .map((name) => readFile(new URL(name, routeDirectory), 'utf8')),
+);
+const routes = privateRouteCases(routeSources);
+assert.ok(
+  routes.length >= 30,
+  'Private route discovery unexpectedly lost coverage',
+);
+const credentials = [
+  ['anonymous', {}],
+  ['invalid bearer', { authorization: 'Bearer invalid-token' }],
+  [
+    'forged owner',
+    { 'x-owner-id': 'spoofed-owner', 'x-test-user': 'spoofed-owner' },
+  ],
+  [
+    'combined forgery',
+    { authorization: 'Bearer invalid-token', 'x-owner-id': 'spoofed-owner' },
+  ],
+];
+for (const { method, path } of routes) {
+  for (const [kind, headers] of credentials) {
+    test(`${kind} ${method} ${path} cannot access private routes`, async () => {
+      const response = await request(`${base}/api${path}`, {
+        method,
+        redirect: 'manual',
+        headers: {
+          ...headers,
+          accept: 'application/json',
+          'content-type': 'application/json',
+          origin: base,
+        },
+        ...(!['GET', 'HEAD'].includes(method) ? { body: '{}' } : {}),
+      });
+      assert.equal(response.status, 401);
+      assert.equal(response.headers.get('location'), null);
     });
-    assert.equal(response.status, 401);
-    assert.equal(response.headers.get('location'), null);
-  });
-}
-
-for (const [method, path] of [
-  ['POST', '/messages'],
-  ['PATCH', '/messages/unowned'],
-  ['DELETE', '/messages/unowned'],
-  ['POST', '/messages/unowned/send'],
-  ['POST', '/messages/unowned/reply'],
-  ['POST', '/activity/read'],
-  ['POST', '/system/session'],
-  ['POST', '/gmail/authorization'],
-  ['DELETE', '/gmail/authorization'],
-  ['PATCH', '/settings'],
-]) {
-  test(`anonymous ${method} ${path} is rejected before any write`, async () => {
-    const response = await request(`${base}/api/glyph${path}`, {
-      method,
-      redirect: 'manual',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/json',
-        origin: base,
-      },
-      body: '{}',
-    });
-    assert.equal(response.status, 401);
-  });
+  }
 }
 
 for (const accept of ['image/*', '*/*', 'text/html']) {

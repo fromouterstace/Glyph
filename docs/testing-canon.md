@@ -15,6 +15,12 @@ numerical regression probability.
 
 # Glyph testing canon and regression gates
 
+The [November 12 application coverage audit](test-coverage-audit-2026-11-12.md)
+records route-discovered authentication probes, required isolated alert-queue
+tests, Companies directory/navigation coverage and fresh-build runtime verification.
+Maintain the same 50/100/150/200 budgets; do not confuse selected coverage with
+whole-app certainty.
+
 ## Database change safety
 
 `pnpm check:database` runs before quality/build and in post-merge. CI additionally
@@ -192,9 +198,13 @@ entrypoint explicitly selects test mode, with a negative control for inherited
 production mode. HTTP contracts wait up to 15 seconds for healthy API JSON before
 their assertions; they do not retry a failed security or persistence assertion.
 The Replit `release` validation runs `pnpm check:all` before building both
-production artifacts. GitHub Actions runs the fast build gate and PostgreSQL
-integration suite; running-app HTTP contracts remain in the configured Replit
-gate because they require a running API with Clerk configuration.
+production artifacts. `check:all` also requires `pnpm check:runtime`, which
+builds current web output and runs real API HTTP contracts plus compiled-asset
+smoke against isolated PostgreSQL and ephemeral local servers.
+GitHub Actions now runs this runtime gate after fast builds and PostgreSQL
+integration. Valid Clerk test keys must be configured in GitHub secrets; missing
+keys fail explicitly, never disable authentication. Remote secret availability
+and branch protection remain separate unverified prerequisites.
 
 GitHub Actions runs gated builds and PostgreSQL integration on pull requests and
 main pushes using a disposable PostgreSQL service. This workflow activates when

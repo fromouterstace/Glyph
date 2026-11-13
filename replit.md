@@ -8,6 +8,7 @@ Gmail-connected sales email tracking: a glyph is the tracking pixel; tracked lin
 
 - Read [`docs/glyph-canon.md`](docs/glyph-canon.md) before changing product behavior, ownership, Gmail/extension permissions, event data, tracking origins, security, or test policy.
 - `docs/testing-canon.md` defines the enforced test gates; `docs/test-gap-closure.md` records their scope and current limits. Treat dated audit reports as historical, not as current behavior guarantees.
+- `pnpm check:runtime` verifies fresh production web output with actual API auth in an isolated test schema. It requires valid Clerk test configuration; never bypass auth or target production to make it pass.
 - Track remediation status in [`docs/security-remediation-roadmap.md`](docs/security-remediation-roadmap.md). [`docs/security-audit-2026-11-05.md`](docs/security-audit-2026-11-05.md) is a dated historical audit snapshot, not evidence that findings remain unfixed or that production has been remediated.
 - Preserve Gmail-native Send, verified-mailbox and owner isolation, stable same-origin production tracking, database-backed activity, and truthful non-human-readable signal labels. Never infer pixel opens from clicks or replies, hardcode sample activity, log personal email content/secrets, send live test email, or edit production data without specific user authorization.
 
