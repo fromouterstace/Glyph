@@ -7,6 +7,32 @@ import { assertDocumentSecurity } from './lib/document-security.mjs';
 import { assertExtensionArchive } from './lib/extension-archive.mjs';
 import { pages } from './lib/smoke-checks.mjs';
 
+test('web startup probe is JSON, uncached and independent of SPA routing', async (t) => {
+  const manifest = await readFile(
+    new URL(
+      '../artifacts/glyph/.replit-artifact/artifact.toml',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  assert.match(
+    manifest,
+    /\[services\.production\.health\.startup\]\s+path = "\/healthz"/,
+  );
+  const web = await productionWebFixture(t, '/glyph/');
+  const response = await web.fetch('/glyph/healthz');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { status: 'ok' });
+  const head = await web.fetch('/glyph/healthz', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+  assert.equal(
+    (await web.fetch('/glyph/healthz', { method: 'POST' })).status,
+    405,
+  );
+});
+
 test('real production GET and HEAD document responses carry every security policy on both hosts', async (t) => {
   const web = await productionWebFixture(t);
   for (const host of ['glyph.rocks', 'glyph-mail.replit.app']) {

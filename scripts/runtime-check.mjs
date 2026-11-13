@@ -71,7 +71,11 @@ async function main() {
     await once(server, 'listening');
     const base = `http://127.0.0.1:${server.address().port}`;
     await command(['test:tracking-http'], { GLYPH_HTTP_BASE_URL: base });
-    await runSmoke({ base, requireContactChunks: true });
+    await runSmoke({
+      base,
+      requireContactChunks: true,
+      requireWebHealth: true,
+    });
     const response = await fetch(`${base}/companies/smoke-company.example`);
     assertDocumentSecurity(
       response.headers,

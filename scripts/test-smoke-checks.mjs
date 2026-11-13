@@ -154,6 +154,33 @@ function fixture(overrides = new Map(), calls = [], published = false) {
   };
 }
 
+test('release smoke requires genuine uncached web-health JSON rather than a SPA fallback', async () => {
+  const good = () =>
+    Response.json(
+      { status: 'ok' },
+      { headers: { 'cache-control': 'no-store' } },
+    );
+  await runSmoke({
+    base: 'http://127.0.0.1:1234',
+    requireWebHealth: true,
+    fetchImpl: fixture(new Map([['/healthz', good]])),
+  });
+  for (const bad of [
+    () => new Response('<html>SPA fallback</html>'),
+    () => Response.json({ status: 'broken' }),
+    () => Response.json({ status: 'ok' }),
+    () => new Response('', { status: 503 }),
+  ]) {
+    await assert.rejects(
+      runSmoke({
+        base: 'http://127.0.0.1:1234',
+        requireWebHealth: true,
+        fetchImpl: fixture(new Map([['/healthz', bad]])),
+      }),
+    );
+  }
+});
+
 test('HTTPS smoke validates every document with GET and HEAD without skipping API and download checks', async () => {
   const calls = [];
   const heads = [];

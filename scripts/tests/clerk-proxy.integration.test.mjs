@@ -142,6 +142,7 @@ test('Clerk upstream proxy URL preserves each verified production origin', () =>
     for (const host of ['glyph-mail.replit.app', 'glyph.rocks']) {
       const forwarded = new Map();
       let destroyed = false;
+      const response = makeResponse();
       options.on.proxyReq(
         {
           setHeader: (name, value) => forwarded.set(name, value),
@@ -156,7 +157,9 @@ test('Clerk upstream proxy URL preserves each verified production origin', () =>
             'x-forwarded-proto': 'https',
           },
         },
+        response.response,
       );
+      response.response.end();
       expect(destroyed).toBe(false);
       expect(forwarded.get('Clerk-Proxy-Url')).toBe(
         `https://${host}/api/__clerk`,
@@ -257,7 +260,7 @@ test('aborted upstream and proxy timeout produce bounded, controlled errors', as
 
   const options = clerkProxyOptions('test-only-placeholder');
   expect(options.proxyTimeout).toBe(10_000);
-  expect(options.timeout).toBe(15_000);
+  expect(options.timeout).toBeUndefined();
   const timedOut = makeResponse();
   options.on.error(
     Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }),

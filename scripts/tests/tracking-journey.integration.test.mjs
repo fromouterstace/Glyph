@@ -76,6 +76,9 @@ test('native sync repairs verified sent HTML without creating engagement or dupl
   const { syncNative } =
     await import('../../artifacts/api-server/src/lib/gmail-native.ts');
   expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 0 });
+  expect(
+    edge.proxy.mock.calls.some(([, path]) => path.includes('/messages?')),
+  ).toBe(false);
   const response = await h.request(`/messages/${m.id}`, { user: owner });
   const body = (await response.json()).message.bodyHtml;
   expect(body).toContain('<div>test</div>');

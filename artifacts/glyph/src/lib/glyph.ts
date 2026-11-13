@@ -1,4 +1,6 @@
 import { useAuth } from '@clerk/react';
+import { useSyncExternalStore } from 'react';
+import { sessionHealth } from './session-health';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetOverviewQueryKey,
@@ -12,13 +14,22 @@ export const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export function useSession() {
   const { isLoaded, isSignedIn } = useAuth();
-  return { isLoaded, isSignedIn: !!isSignedIn };
+  const rejected = useSyncExternalStore(
+    sessionHealth.subscribe,
+    sessionHealth.getSnapshot,
+    sessionHealth.getSnapshot,
+  );
+  return {
+    isLoaded,
+    isSignedIn: !!isSignedIn,
+    canRequest: !!isSignedIn && !rejected,
+  };
 }
 
 /** Poll every 10s only when an authenticated session exists. */
 export function usePoll() {
-  const { isSignedIn } = useSession();
-  return isSignedIn ? 10_000 : (false as const);
+  const { canRequest } = useSession();
+  return canRequest ? 10_000 : (false as const);
 }
 
 export function useInvalidateAll() {

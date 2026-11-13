@@ -26,6 +26,7 @@ import type {
 } from 'http';
 import type { RequestHandler } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
+import { armProxyDeadline } from '../lib/proxy-deadline';
 
 const CLERK_FAPI = 'https://frontend-api.clerk.dev';
 export const CLERK_PROXY_PATH = '/api/__clerk';
@@ -210,12 +211,14 @@ export function clerkProxyOptions(
     target: CLERK_FAPI,
     changeOrigin: true,
     proxyTimeout: 10_000,
-    timeout: 15_000,
     selfHandleResponse: true,
     pathRewrite: (path: string) =>
       path.replace(new RegExp(`^${CLERK_PROXY_PATH}`), ''),
     on: {
-      proxyReq: (proxyReq, req) => {
+      proxyReq: (proxyReq, req, res) => {
+        // httpxy's `timeout` option adds an anonymous listener to req.socket
+        // on every request, accumulating across HTTP keep-alive reuse.
+        armProxyDeadline(req, res);
         const origin = getTrustedRequestOrigin(req);
         if (!origin) {
           proxyReq.destroy();

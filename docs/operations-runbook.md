@@ -25,6 +25,53 @@
   It requires valid Clerk test keys, refuses a production parent process and
   never proves published TLS, successful sign-in or live Gmail delivery.
 
+### Web startup and slow-operation diagnostics
+
+The production HTML service has a separate `/healthz` JSON liveness endpoint,
+including under a configured base path. Its startup probe uses that endpoint;
+the API startup probe remains `/api/healthz`. Neither performs authentication
+or provider calls. An HTML SPA fallback is not valid health evidence. Fresh
+runtime and published smoke require real, uncached web-health JSON; Preview
+continues to use Vite and is not required to implement the production web probe.
+
+API logs identify `service: api`; web lifecycle records identify `service: web`,
+PID, timestamp and explicit startup/drain/deadline outcomes. Correlate these with
+the deployment revision and probe producer before attributing platform
+healthcheck diagnostics to customer HTTP failures. A SIGTERM is not by itself
+an outage or evidence that an audit request caused a restart.
+
+Slow or failed import/native-scan operations emit fixed operation/outcome and
+phase-duration fields, never owner IDs, email bodies, provider URLs or tokens.
+Listener warnings are sampled at most once per minute with sanitized module/file
+locations and a suppressed-warning count. Raw error messages, socket objects and
+request arguments are excluded. Do not raise listener limits to suppress a
+warning; exercise actual socket reuse and fix listener ownership.
+
+Completed label imports have a bounded five-minute, identity-scoped ID cache.
+Hits still require a fresh mailbox check and an owner-scoped stored-import row.
+New, failed, expired or reconnected imports perform normal reads and ownership
+revalidation; no Gmail write is retried. Native HTML recovery uses known message
+IDs when no send reconciliation is pending, rather than scanning unrelated Sent
+messages.
+
+An application API 401 pauses background controllers/polling and shows explicit
+recovery without clearing drafts or signing anyone out. Read retries exclude
+all 4xx; provider 403/429 must not be mistaken for expired application sessions.
+This does not intercept or suppress Clerk SDK session-token requests: upstream
+404s remain 404s, and resolving the original SDK refresh pattern still requires
+production observation. User/session identity changes reset the pause.
+
+After the user publishes, run:
+
+```sh
+pnpm check:published https://glyph.rocks https://glyph-mail.replit.app
+```
+
+Then compare equivalent production windows for import/native p95 and mean,
+listener warnings, rejected session-token traffic and probe/drain events.
+Workspace tests do not prove a production p95 reduction, elimination of SDK
+refresh failures or the cause of earlier platform healthcheck failures.
+
 ## Graceful shutdown and recovery
 
 SIGTERM or SIGINT immediately marks readiness false and stops accepting new

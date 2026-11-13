@@ -49,6 +49,8 @@ export function createProductionApp({
     next();
   });
   const router = express.Router();
+  // A dedicated probe avoids confusing document/auth routing with process health.
+  router.get('/healthz', (_req, res) => res.json({ status: 'ok' }));
   // /api belongs to its separate service. Never disguise a routing failure as HTML.
   router.use((req, res, next) => {
     let path;

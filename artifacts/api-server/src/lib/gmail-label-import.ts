@@ -1,5 +1,5 @@
-import { and, eq } from 'drizzle-orm';
-import { db, glyphLabelImports } from '@workspace/db';
+import { and, eq, inArray } from 'drizzle-orm';
+import { db, glyphLabelImports, glyphMessages } from '@workspace/db';
 import {
   requireMailboxOwner,
   userGmailRequest,
@@ -7,8 +7,27 @@ import {
 } from './gmail';
 import { storeLabelMessage } from './gmail-label-storage';
 import type { LabelMessage } from './gmail-label-parser';
+import { operationTiming } from './operation-timing';
 
 const flights = new Map<string, Promise<unknown>>();
+// Only successful, fully stored imports qualify. No message content is cached.
+// Identity-scoped and short-lived so reconnects and legacy HTML repair still work.
+const completed = new Map<string, number>();
+const completedTtlMs = 5 * 60_000;
+async function importedIds(ownerId: string, ids: string[]) {
+  if (!ids.length) return new Set<string | null>();
+  const rows = await db
+    .select({ gmailId: glyphMessages.gmailId })
+    .from(glyphMessages)
+    .where(
+      and(
+        eq(glyphMessages.ownerId, ownerId),
+        eq(glyphMessages.deliverySource, 'import'),
+        inArray(glyphMessages.gmailId, ids),
+      ),
+    );
+  return new Set(rows.map((row) => row.gmailId));
+}
 const isCoolingDown = (
   state: { mailboxIdentity: string; lastSyncedAt: Date | null } | undefined,
   identity: string,
@@ -72,17 +91,59 @@ async function prepareLabelScan(
     });
 }
 
-async function importPage(ownerId: string) {
-  const mailbox = await requireMailboxOwner(ownerId);
+async function importOne(
+  ownerId: string,
+  mailbox: MailboxContext,
+  id: string,
+  labelId: string,
+  timing: ReturnType<typeof operationTiming>,
+) {
+  const message = await timing.measure('provider', () =>
+    gmailJson<LabelMessage>(
+      ownerId,
+      mailbox,
+      `/messages/${encodeURIComponent(id)}?format=full`,
+    ),
+  );
+  if (
+    !message.labelIds?.includes(labelId) ||
+    message.labelIds.includes('DRAFT')
+  )
+    return;
+  // Revalidate after remote reads, before committing private mailbox data.
+  const current = await timing.measure('mailbox', () =>
+    requireMailboxOwner(ownerId),
+  );
+  if (current.identity !== mailbox.identity)
+    throw new Error('Gmail connection changed during label import.');
+  await timing.measure('storage', () =>
+    storeLabelMessage(ownerId, mailbox, message),
+  );
+  if (completed.size >= 2_000) completed.clear();
+  completed.set(
+    `${ownerId}:${mailbox.identity}:${id}`,
+    Date.now() + completedTtlMs,
+  );
+}
+
+async function importPage(
+  ownerId: string,
+  timing: ReturnType<typeof operationTiming>,
+) {
+  const mailbox = await timing.measure('mailbox', () =>
+    requireMailboxOwner(ownerId),
+  );
   const [old] = await db
     .select()
     .from(glyphLabelImports)
     .where(eq(glyphLabelImports.ownerId, ownerId));
   if (isCoolingDown(old, mailbox.identity)) return labelImportStatus(ownerId);
-  const labels = await gmailJson<{ labels?: { id: string; name: string }[] }>(
-    ownerId,
-    mailbox,
-    '/labels',
+  const labels = await timing.measure('provider', () =>
+    gmailJson<{ labels?: { id: string; name: string }[] }>(
+      ownerId,
+      mailbox,
+      '/labels',
+    ),
   );
   const matches = (labels.labels ?? []).filter(
     (l) => l.name.toLowerCase() === 'glyph',
@@ -98,25 +159,19 @@ async function importPage(ownerId: string) {
   });
   if (old?.mailboxIdentity === mailbox.identity && old.pageToken)
     params.set('pageToken', old.pageToken);
-  const page = await gmailJson<{
-    messages?: { id: string }[];
-    nextPageToken?: string;
-  }>(ownerId, mailbox, `/messages?${params}`);
+  const page = await timing.measure('provider', () =>
+    gmailJson<{
+      messages?: { id: string }[];
+      nextPageToken?: string;
+    }>(ownerId, mailbox, `/messages?${params}`),
+  );
+  const ids = (page.messages ?? []).map((row) => row.id);
+  const imported = await importedIds(ownerId, ids);
   for (const row of page.messages ?? []) {
-    const message = await gmailJson<LabelMessage>(
-      ownerId,
-      mailbox,
-      `/messages/${encodeURIComponent(row.id)}?format=full`,
-    );
-    if (
-      !message.labelIds?.includes(matches[0].id) ||
-      message.labelIds.includes('DRAFT')
-    )
+    const key = `${ownerId}:${mailbox.identity}:${row.id}`;
+    if (imported.has(row.id) && (completed.get(key) ?? 0) > Date.now())
       continue;
-    // Check the binding after remote reads, before committing private mailbox data.
-    if ((await requireMailboxOwner(ownerId)).identity !== mailbox.identity)
-      throw new Error('Gmail connection changed during label import.');
-    await storeLabelMessage(ownerId, mailbox, message);
+    await importOne(ownerId, mailbox, row.id, matches[0].id, timing);
   }
   await db
     .update(glyphLabelImports)
@@ -137,10 +192,14 @@ async function importPage(ownerId: string) {
 export async function syncLabelImport(ownerId: string) {
   const existing = flights.get(ownerId);
   if (existing) return existing;
-  const job = importPage(ownerId);
+  const timing = operationTiming('label_import');
+  let ok = false;
+  const job = importPage(ownerId, timing);
   flights.set(ownerId, job);
   try {
-    return await job;
+    const result = await job;
+    ok = true;
+    return result;
   } catch (error) {
     await db
       .update(glyphLabelImports)
@@ -148,6 +207,7 @@ export async function syncLabelImport(ownerId: string) {
       .where(eq(glyphLabelImports.ownerId, ownerId));
     throw error;
   } finally {
+    timing.finish(ok);
     flights.delete(ownerId);
   }
 }

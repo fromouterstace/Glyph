@@ -3,6 +3,7 @@ import pino, { type Logger } from 'pino';
 const isProduction = process.env.NODE_ENV === 'production';
 
 export const logger = pino({
+  base: { pid: process.pid, service: 'api' },
   level: process.env.LOG_LEVEL ?? 'info',
   redact: [
     'req.headers.authorization',

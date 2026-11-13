@@ -33,7 +33,7 @@ PORT = "26253"
 BASE_PATH = "/"
 
 [services.production.health.startup]
-path = "/"
+path = "/healthz"
 
 [services.env]
 PORT = "26253"

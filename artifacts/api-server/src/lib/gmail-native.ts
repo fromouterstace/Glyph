@@ -14,6 +14,7 @@ import { matchesNativeSend, type SentCandidate } from './native-verification';
 import { confirmSentMessage } from './message-lifecycle';
 import { storeConversationHeaders } from './conversation-storage';
 import { gmailDisplayHtml } from './gmail-display-html';
+import { operationTiming } from './operation-timing';
 const scans = new Map<
   string,
   { at: number; result: { confirmed: number; pending: number } }
@@ -35,19 +36,53 @@ export async function syncNative(ownerId: string, freshSignal = false) {
     return previous.result;
   const running = inFlight.get(identityKey);
   if (running) return running;
-  const task = scanNative(ownerId, mailbox);
+  const timing = operationTiming('native_sync');
+  let ok = false;
+  const task = scanNative(ownerId, mailbox, timing);
   inFlight.set(identityKey, task);
   try {
     const result = await task;
+    ok = true;
     if (scans.size > 1000) scans.clear();
     scans.set(identityKey, { at: Date.now(), result });
     return result;
   } finally {
+    timing.finish(ok);
     inFlight.delete(identityKey);
   }
 }
 
-async function scanNative(ownerId: string, mailbox: MailboxContext) {
+async function candidateIds(
+  ownerId: string,
+  mailbox: MailboxContext,
+  pending: GlyphMessage[],
+) {
+  const needsSendCheck = pending.some((message) => message.status === 'draft');
+  const ids = needsSendCheck
+    ? []
+    : pending
+        .filter((message) => message.status === 'sent' && message.gmailId)
+        .slice(0, 25)
+        .map((message) => message.gmailId!);
+  if (needsSendCheck) {
+    const list = await userGmailRequest(
+      ownerId,
+      '/messages?q=in%3Asent%20newer_than%3A7d&maxResults=25',
+      {},
+      mailbox.identity,
+    );
+    if (!list.ok) throw new Error(`Gmail Sent check failed (${list.status})`);
+    const rows = (await list.json()) as { messages?: { id: string }[] };
+    ids.push(...(rows.messages ?? []).map((row) => row.id));
+  }
+  return [...new Set(ids)];
+}
+
+async function scanNative(
+  ownerId: string,
+  mailbox: MailboxContext,
+  timing: ReturnType<typeof operationTiming>,
+) {
   const pending = await db
     .select()
     .from(glyphMessages)
@@ -68,18 +103,15 @@ async function scanNative(ownerId: string, mailbox: MailboxContext) {
     (message) => message.status === 'draft',
   ).length;
   if (!pending.length) return { confirmed: 0, pending: 0 };
-  const list = await userGmailRequest(
-    ownerId,
-    '/messages?q=in%3Asent%20newer_than%3A7d&maxResults=25',
-    {},
-    mailbox.identity,
+  const ids = await timing.measure('provider', () =>
+    candidateIds(ownerId, mailbox, pending),
   );
-  if (!list.ok) throw new Error(`Gmail Sent check failed (${list.status})`);
-  const rows = (await list.json()) as { messages?: { id: string }[] };
   let confirmed = 0;
   const matched = new Set<string>();
-  for (const row of rows.messages ?? []) {
-    const candidate = await sentCandidate(ownerId, mailbox, row.id);
+  for (const id of ids) {
+    const candidate = await timing.measure('provider', () =>
+      sentCandidate(ownerId, mailbox, id),
+    );
     if (!candidate) continue;
     for (const message of pending) {
       if (
@@ -88,7 +120,9 @@ async function scanNative(ownerId: string, mailbox: MailboxContext) {
         !matchesNativeSend(candidate, message, mailbox.email)
       )
         continue;
-      await retainDisplayHtml(ownerId, message, candidate);
+      await timing.measure('storage', () =>
+        retainDisplayHtml(ownerId, message, candidate),
+      );
       if (message.status === 'sent') {
         matched.add(message.id);
         continue;

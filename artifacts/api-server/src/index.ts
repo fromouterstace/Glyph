@@ -4,6 +4,7 @@ import { pool } from '@workspace/db';
 import { startManagedServer } from './lib/server-lifecycle';
 import { startAlertWorker } from './lib/glyph-alerts';
 import { startLabelImportWorker } from './lib/gmail-label-worker';
+import { observeRuntimeWarnings } from './lib/runtime-warnings';
 
 const rawPort = process.env['PORT'];
 
@@ -21,6 +22,7 @@ if (Number.isNaN(port) || port <= 0) {
 
 let stopAlerts = () => {};
 let stopImports = () => {};
+const stopWarnings = observeRuntimeWarnings(logger);
 const { server } = startManagedServer({
   app,
   port,
@@ -28,6 +30,7 @@ const { server } = startManagedServer({
   closeDependencies: async () => {
     stopAlerts();
     stopImports();
+    stopWarnings();
     await pool.end();
   },
 });

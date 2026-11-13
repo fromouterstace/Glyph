@@ -1,5 +1,23 @@
 # Glyph testing canon and regression gates
 
+## Server reliability regression boundaries
+
+The required unit inventory includes proxy-deadline cleanup/expiry, sampled
+warning privacy, operation timing and session-health retry policy. Critical
+coverage includes the real proxy deadline and the browser session-health store.
+The service inventory includes real HTTP keep-alive reuse through the auth proxy;
+thirty requests must keep a stable socket listener count and preserve upstream
+404 bodies. Import tests cover successful-cache hits, expiry, failure recovery
+and owner isolation. UI coverage exercises the actual query client and confirms
+that a 401 stops polling without clearing cached correspondence or unsaved edits.
+
+The production web contract and fresh runtime smoke verify uncached JSON
+liveness rather than accepting a 200 SPA document. Published smoke requires
+that boundary on both registered origins. Keep the existing 50/100/150/200-line
+unit/contract/integration/end-to-end test-body budgets and discovery negative
+controls. These checks do not prove production latency, provider-session
+recovery or continuous availability; post-publish telemetry remains necessary.
+
 See the [documentation map](index.md) and [safeguard evidence boundaries](safety-status.md).
 
 ## Conversation regression boundaries

@@ -32,6 +32,16 @@ test('request logs keep method and trace ID when a URL is unavailable', () => {
   });
 });
 
+test('session-token diagnostics preserve route/status correlation without session identifiers', () => {
+  assert.equal(
+    serializeRequestLog({
+      method: 'POST',
+      url: '/api/__clerk/v1/client/sessions/private-session/tokens?private=query',
+    }).url,
+    '/api/__clerk/v1/client/sessions/[redacted]/tokens',
+  );
+});
+
 test('response logs expose only the HTTP status', () => {
   assert.deepEqual(serializeResponseLog({ statusCode: 429 }), {
     statusCode: 429,

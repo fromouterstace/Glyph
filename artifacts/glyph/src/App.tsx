@@ -7,11 +7,9 @@ import {
 } from 'react';
 import { ClerkProvider, Show, useClerk } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
-import {
-  QueryClient,
-  QueryClientProvider,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { sessionHealth } from '@/lib/session-health';
+import { createAppQueryClient } from '@/lib/query-client';
 import {
   Switch,
   Route,
@@ -39,9 +37,7 @@ const ContactDetailPage = lazy(() => import('@/pages/contact-detail'));
 const CompaniesPage = lazy(() => import('@/pages/companies'));
 const CompanyDetailPage = lazy(() => import('@/pages/company-detail'));
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
-});
+const queryClient = createAppQueryClient();
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -183,10 +179,14 @@ function ClerkQueryClientCacheInvalidator() {
   const { addListener } = useClerk();
   const qc = useQueryClient();
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
+  const prevSessionIdRef = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
-    const unsubscribe = addListener(({ user }) => {
+    const unsubscribe = addListener(({ user, session }) => {
       const userId = user?.id ?? null;
+      const sessionId = session?.id ?? null;
+      if (prevSessionIdRef.current !== sessionId) sessionHealth.reset();
+      prevSessionIdRef.current = sessionId;
       if (
         prevUserIdRef.current !== undefined &&
         prevUserIdRef.current !== userId

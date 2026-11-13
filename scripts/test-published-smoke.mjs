@@ -121,6 +121,8 @@ test('the real CLI probes both origins and exits nonzero for headerless document
     globalThis.fetch = async (input) => {
       const path = new URL(input).pathname;
       if (path === '/api/healthz') return Response.json({ status: 'ok' });
+      if (path === '/healthz') return Response.json(
+        { status: 'ok' }, { headers: { 'cache-control': 'no-store' } });
       if (path === '/api/readyz') return Response.json(
         { status: 'ready' }, { headers: { 'cache-control': 'no-store' } });
       return new Response('<html><div id="root"></div></html>',

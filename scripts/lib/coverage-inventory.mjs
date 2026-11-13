@@ -6,6 +6,7 @@ export const criticalSources = [
     (name) => `../artifacts/api-server/src/lib/${name}.ts`,
   ),
   '../artifacts/glyph/src/lib/tracking-origin.ts',
+  '../artifacts/glyph/src/lib/session-health.ts',
 ];
 
 export function assertCoverageInventory(lcov, cwd) {

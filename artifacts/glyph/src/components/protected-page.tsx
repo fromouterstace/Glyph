@@ -3,6 +3,7 @@ import { useLocation } from 'wouter';
 import { AuthGate } from './auth-gate';
 import { Shell } from './shell';
 import { ErrorBoundary } from './error-boundary';
+import { SessionRecoveryNotice } from './session-recovery-notice';
 
 function PageFailure() {
   return (
@@ -28,6 +29,7 @@ export function ProtectedPage({ children }: { children: ReactNode }) {
   return (
     <AuthGate>
       <Shell>
+        <SessionRecoveryNotice />
         <ErrorBoundary resetKey={location} FallbackComponent={PageFailure}>
           <Suspense
             fallback={

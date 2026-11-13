@@ -200,3 +200,38 @@ test('contacts enrich names without duplicating already tracked messages', async
       .firstName,
   ).toBe('Ada');
 });
+
+test('completed imports avoid repeated full reads, refresh after TTL and remain owner-scoped', async () => {
+  provider({ ids: Array.from({ length: 25 }, (_, i) => `cached-${i}`) });
+  const a = h.identity();
+  const b = h.identity();
+  const fullReads = () =>
+    edge.proxy.mock.calls.filter(([, path]) => path.includes('/messages/'))
+      .length;
+  await h.request('/label-import', { user: a, method: 'POST' });
+  const initial = fullReads();
+  edge.now += 60_000;
+  await h.request('/label-import', { user: a, method: 'POST' });
+  expect(fullReads()).toBe(initial);
+  await h.request('/label-import', { user: b, method: 'POST' });
+  expect(fullReads()).toBe(initial + 25);
+  edge.now += 5 * 60_000;
+  await h.request('/label-import', { user: a, method: 'POST' });
+  expect(fullReads()).toBe(initial + 50);
+  expect(
+    (await h.sql('SELECT id FROM glyph_messages WHERE owner_id=$1', [a])).rows,
+  ).toHaveLength(25);
+});
+
+test('failed imports are not marked complete and can recover without losing records', async () => {
+  provider({ fail: true });
+  const user = h.identity();
+  expect(
+    (await h.request('/label-import', { user, method: 'POST' })).status,
+  ).toBe(502);
+  provider();
+  expect(
+    (await h.request('/label-import', { user, method: 'POST' })).status,
+  ).toBe(200);
+  expect((await (await h.request('/contacts', { user })).json()).total).toBe(1);
+});

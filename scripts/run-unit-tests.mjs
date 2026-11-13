@@ -31,6 +31,7 @@ const result = spawnSync(
     '--test-coverage-lines=95',
     '--test-coverage-branches=90',
     '--test-coverage-functions=100',
+    '--test-coverage-include=**/glyph/src/lib/session-health.ts',
     ...criticalModules.map(
       (name) => `--test-coverage-include=**/lib/${name}.ts`,
     ),

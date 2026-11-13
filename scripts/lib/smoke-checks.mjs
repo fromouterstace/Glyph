@@ -87,6 +87,7 @@ export async function runSmoke({
   fetchImpl = fetch,
   report = () => {},
   requireContactChunks = false,
+  requireWebHealth = false,
 }) {
   const origin = smokeOrigin(base);
   await waitForHealth({ base: origin, fetchImpl });
@@ -120,6 +121,12 @@ export async function runSmoke({
   assert.deepEqual(JSON.parse(readiness.body.toString()), { status: 'ready' });
   assert.equal(readiness.response.headers.get('cache-control'), 'no-store');
   readiness.done();
+  if (requireWebHealth) {
+    const webHealth = await read('/healthz', 200);
+    assert.deepEqual(JSON.parse(webHealth.body.toString()), { status: 'ok' });
+    assert.equal(webHealth.response.headers.get('cache-control'), 'no-store');
+    webHealth.done();
+  }
   let shell;
   for (const path of pages) {
     const result = await read(path, 200);

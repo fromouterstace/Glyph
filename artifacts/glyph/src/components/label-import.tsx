@@ -99,7 +99,7 @@ export function importProblem(
 
 /** One shared controller, mounted in Shell. Imports on open and every 60s, never overlapping. */
 export function LabelImportController() {
-  const { isSignedIn } = useSession();
+  const { canRequest } = useSession();
   const { userId } = useAuth();
   const qc = useQueryClient();
   const refresh = useRefreshAfterImport();
@@ -111,11 +111,11 @@ export function LabelImportController() {
     mutateRef.current = mutateAsync;
   });
   useGetLabelImport({
-    query: { enabled: isSignedIn, queryKey: getGetLabelImportQueryKey() },
+    query: { enabled: canRequest, queryKey: getGetLabelImportQueryKey() },
   });
 
   useEffect(() => {
-    if (!isSignedIn) return;
+    if (!canRequest) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const run = async () => {
@@ -136,7 +136,7 @@ export function LabelImportController() {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [isSignedIn, userId, qc]);
+  }, [canRequest, userId, qc]);
 
   return null;
 }
