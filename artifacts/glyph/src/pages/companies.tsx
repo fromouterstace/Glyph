@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import {
   getListCompaniesQueryKey,
   useListCompanies,
   type ListCompaniesParams,
-  type CompanyPage,
 } from '@workspace/api-client-react';
 import { EmptyState, ErrorState, SectionHead } from '@/components/bits';
 import {
@@ -15,29 +13,15 @@ import {
   sinceLabel,
 } from '@/components/company-profile';
 import { errorText, usePoll, useSession } from '@/lib/glyph';
+import { useDirectorySearch } from '@/hooks/use-directory-search';
+import { DirectoryPagination } from '@/components/directory-pagination';
 
 const PAGE = 50;
-
-function pageMeta(data?: CompanyPage) {
-  return { total: data?.total ?? 0, limit: data?.limit || PAGE };
-}
 
 export default function CompaniesPage() {
   const { isSignedIn } = useSession();
   const poll = usePoll();
-  const [input, setInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [offset, setOffset] = useState(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const onSearch = (v: string) => {
-    setInput(v);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      setSearch(v.trim().slice(0, 200));
-      setOffset(0);
-    }, 300);
-  };
+  const { input, search, offset, setOffset, onSearch } = useDirectorySearch();
 
   const params: ListCompaniesParams = search ? { offset, search } : { offset };
   const q = useListCompanies(params, {
@@ -49,7 +33,8 @@ export default function CompaniesPage() {
     },
   });
   const data = q.data;
-  const { total, limit } = pageMeta(data);
+  const total = data?.total ?? 0;
+  const limit = data?.limit || PAGE;
 
   return (
     <div className="rise space-y-6">
@@ -156,32 +141,15 @@ export default function CompaniesPage() {
           </ul>
         )}
         {data && total > 0 && (
-          <div className="flex items-center justify-between border-t border-border px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
-            <span data-testid="text-companies-range">
-              {offset + 1}-{Math.min(offset + data.companies.length, total)} of{' '}
-              {total}
-            </span>
-            <div className="flex gap-1">
-              <button
-                data-testid="button-companies-prev"
-                disabled={offset === 0 || q.isFetching}
-                onClick={() => setOffset(Math.max(0, offset - limit))}
-                aria-label="Previous page"
-                className="rounded-sm border border-border p-1.5 hover:border-foreground/40 disabled:opacity-40"
-              >
-                <ChevronLeft className="size-3.5" />
-              </button>
-              <button
-                data-testid="button-companies-next"
-                disabled={offset + limit >= total || q.isFetching}
-                onClick={() => setOffset(offset + limit)}
-                aria-label="Next page"
-                className="rounded-sm border border-border p-1.5 hover:border-foreground/40 disabled:opacity-40"
-              >
-                <ChevronRight className="size-3.5" />
-              </button>
-            </div>
-          </div>
+          <DirectoryPagination
+            scope="companies"
+            offset={offset}
+            limit={limit}
+            total={total}
+            shown={data.companies.length}
+            busy={q.isFetching}
+            onOffset={setOffset}
+          />
         )}
       </div>
     </div>

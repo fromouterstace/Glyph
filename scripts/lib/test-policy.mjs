@@ -26,6 +26,7 @@ export const criticalModules = [
 // must not silently reduce the suite that produces a green report.
 export const requiredUnitSuites = [
   'test-documentation-policy.mjs',
+  'test-source-structure.mjs',
   'test-alerts.mjs',
   'test-private-route-discovery.mjs',
   'test-company-policy.mjs',

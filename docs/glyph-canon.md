@@ -469,6 +469,14 @@ social-profile discovery, social API feed or TikTok support is implemented.
 
 ## 8. Required review checklist
 
+Maintainability is a safety concern: run `pnpm check:structure`, preserve the
+existing complexity/depth limits and consolidate genuinely identical behavior
+without hiding domain rules in generic frameworks. Do not classify generated
+public exports, manifest/CLI entrypoints or active compatibility paths as dead
+merely because a text search finds no direct app import. When a test-only facade
+is obsolete, move its safety assertions to the shipped service/query boundary
+before removing it; do not remove tests to make an audit green.
+
 Before merging or publishing a behavior change, verify:
 
 - Does the implementation preserve Gmail-native sending and the

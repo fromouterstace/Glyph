@@ -44,6 +44,27 @@ async function addEvent(sql, message, type, occurredAt) {
   );
 }
 
+test('actual message summaries exclude scanners and other messages rather than relying on an unused presenter', async () => {
+  const f = await twoOwners();
+  const sibling = await messageFixture(h.sql, { ownerId: f.owner });
+  await addEvent(h.sql, f.own, 'open', '2026-01-01T00:00:00Z');
+  await addEvent(h.sql, f.own, 'click', '2026-01-02T00:00:00Z');
+  await addEvent(h.sql, sibling, 'reply', '2026-01-03T00:00:00Z');
+  await h.sql(
+    `INSERT INTO glyph_events(id,message_id,type,source,fingerprint,automated,occurred_at)
+     VALUES ($1,$2,'reply','fixture',$3,true,'2026-01-04T00:00:00Z')`,
+    [fixtureId(), f.own.id, fixtureId()],
+  );
+  const response = await h.request(`/messages/${f.own.id}`, { user: f.owner });
+  expect(response.status).toBe(200);
+  const { message } = await response.json();
+  expect([message.opens, message.clicks, message.replies]).toEqual([1, 1, 0]);
+  expect(message.lastActivityAt).toBe('2026-01-04T00:00:00.000Z');
+  expect(
+    (await h.request(`/messages/${f.own.id}`, { user: f.other })).status,
+  ).toBe(404);
+});
+
 test('anonymous account reads require authentication before returning user data', async () => {
   const f = await twoOwners();
   for (const path of [

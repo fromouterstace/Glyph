@@ -290,6 +290,28 @@ test('a documentation failure stops the real fast gate before lint and tests', a
   await assert.rejects(access(marker), { code: 'ENOENT' });
 });
 
+test('an orphan-source failure stops the fast gate before lint and tests', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'glyph-structure-preflight-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const executable = join(directory, 'pnpm');
+  const marker = join(directory, 'later-stage');
+  await writeFile(
+    executable,
+    `#!/bin/sh\ncase "$*" in check:database|check:docs) exit 0;; check:structure) exit 23;; *) touch "${marker}"; exit 0;; esac\n`,
+  );
+  await chmod(executable, 0o755);
+  const { scripts } = JSON.parse(
+    await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  );
+  const result = spawnSync('sh', ['-c', scripts.check], {
+    env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  assert.equal(result.status, 23);
+  await assert.rejects(access(marker), { code: 'ENOENT' });
+});
+
 test('every integration-stage failure prevents a green chained database gate', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'glyph-integration-gate-'));
   t.after(() => rm(directory, { recursive: true, force: true }));

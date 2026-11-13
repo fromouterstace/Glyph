@@ -42,6 +42,8 @@ snapshots, not stronger authority than the maintained contracts. Dates, test
 counts and statements such as “not published” describe the recorded run only.
 The latest [coverage audit](test-coverage-audit-2026-11-12.md) and
 [documentation audit](documentation-audit-2026-11-12.md) record their own scope.
+The [simplification audit](simplification-audit-2026-11-12.md) records the
+reachability/complexity methodology, removals and remaining limits.
 
 ## Keeping documentation accurate
 

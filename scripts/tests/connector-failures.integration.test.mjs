@@ -75,17 +75,17 @@ test('an invalid mailbox profile fails explicitly and is not cached', async () =
   edge.proxy
     .mockResolvedValueOnce(json({}))
     .mockResolvedValue(json({ emailAddress: 'sender@example.invalid' }));
-  await expect(gmail.mailboxEmail()).rejects.toThrow(
+  await expect(gmail.mailboxContext()).rejects.toThrow(
     'did not return an account email',
   );
-  expect(await gmail.mailboxEmail()).toBe('sender@example.invalid');
-  await gmail.mailboxEmail();
+  expect((await gmail.mailboxContext()).email).toBe('sender@example.invalid');
+  await gmail.mailboxContext();
   expect(edge.proxy).toHaveBeenCalledTimes(2);
 });
 
 test('a failed provider profile is not treated as a connected mailbox', async () => {
   edge.proxy.mockResolvedValue(json({}, 503));
-  await expect(gmail.mailboxEmail()).rejects.toThrow(
+  await expect(gmail.mailboxContext()).rejects.toThrow(
     'connection unavailable (503)',
   );
   expect(edge.proxy).toHaveBeenCalledTimes(1);

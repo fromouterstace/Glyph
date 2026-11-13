@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import {
   getListContactsQueryKey,
   useListContacts,
@@ -10,24 +9,13 @@ import {
 import { Avatar, EmptyState, ErrorState, SectionHead } from '@/components/bits';
 import { LabelImportPanel } from '@/components/label-import';
 import { errorText, stamp } from '@/lib/glyph';
+import { useDirectorySearch } from '@/hooks/use-directory-search';
+import { DirectoryPagination } from '@/components/directory-pagination';
 
 const PAGE = 50;
 
 export default function ContactsPage() {
-  const [input, setInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [offset, setOffset] = useState(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const onSearch = (v: string) => {
-    setInput(v);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      setSearch(v.trim().slice(0, 200));
-      setOffset(0);
-    }, 300);
-  };
+  const { input, search, offset, setOffset, onSearch } = useDirectorySearch();
 
   const params: ListContactsParams = search ? { offset, search } : { offset };
   const q = useListContacts(params, {
@@ -158,7 +146,8 @@ export default function ContactsPage() {
         )}
 
         {data && total > 0 && (
-          <Pager
+          <DirectoryPagination
+            scope="contacts"
             offset={offset}
             limit={limit}
             total={total}
@@ -167,50 +156,6 @@ export default function ContactsPage() {
             onOffset={setOffset}
           />
         )}
-      </div>
-    </div>
-  );
-}
-
-function Pager({
-  offset,
-  limit,
-  total,
-  shown,
-  busy,
-  onOffset,
-}: {
-  offset: number;
-  limit: number;
-  total: number;
-  shown: number;
-  busy: boolean;
-  onOffset: (n: number) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between border-t border-border px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
-      <span data-testid="text-contacts-range">
-        {offset + 1}-{Math.min(offset + shown, total)} of {total}
-      </span>
-      <div className="flex gap-1">
-        <button
-          data-testid="button-contacts-prev"
-          disabled={offset === 0 || busy}
-          onClick={() => onOffset(Math.max(0, offset - limit))}
-          aria-label="Previous page"
-          className="rounded-sm border border-border p-1.5 hover:border-foreground/40 disabled:opacity-40"
-        >
-          <ChevronLeft className="size-3.5" />
-        </button>
-        <button
-          data-testid="button-contacts-next"
-          disabled={offset + limit >= total || busy}
-          onClick={() => onOffset(offset + limit)}
-          aria-label="Next page"
-          className="rounded-sm border border-border p-1.5 hover:border-foreground/40 disabled:opacity-40"
-        >
-          <ChevronRight className="size-3.5" />
-        </button>
       </div>
     </div>
   );

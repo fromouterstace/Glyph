@@ -114,10 +114,6 @@ export async function mailboxContext(
   }
 }
 
-export async function mailboxEmail(): Promise<string> {
-  return (await mailboxContext()).email;
-}
-
 async function legacyMailboxForOwner(
   userId: string,
   forceProfile: boolean,

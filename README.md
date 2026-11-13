@@ -172,6 +172,10 @@ See the [documentation map](docs/index.md) and
 | `pnpm check:database-access`                                             | Read-only inspection of the selected connection's privileges; unsafe roles fail. It does not alter permissions.                                 |
 | `pnpm check:published https://glyph.rocks https://glyph-mail.replit.app` | Post-publish HTTP/security-header acceptance checks on the canonical origin and compatibility alias.                                            |
 
+The fast gate also runs `pnpm check:structure` to reject unreachable Glyph source
+files. Its [audit](docs/simplification-audit-2026-11-12.md) explains the conservative
+import-graph scope and preserved compatibility paths.
+
 Tests follow the **50 / 100 / 150 / 200** maximum lines per test function:
 unit / contract / integration / end-to-end. Name the rule, arrange the smallest
 realistic fixture, act, and assert the invariant. No skipped safety tests, no

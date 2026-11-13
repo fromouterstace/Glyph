@@ -182,6 +182,13 @@ They are included in `check:all`, not silently treated as CI-passing unit tests.
 
 ## Repeatable commands
 
+`pnpm check:structure` rejects unreachable Glyph production sources using
+compiler-resolved app/test/config roots. Opaque production imports require
+explicit graph support. This conservative gate does not classify every unused
+export or generated library API; see the
+[simplification audit](simplification-audit-2026-11-12.md). Its failure must stop
+the quality/build chain rather than becoming an advisory warning.
+
 `pnpm check:docs` is mandatory in `pnpm check` and validates local links,
 maintained root-command references and documentation indexing without network
 or database access. `pnpm check:runtime` is also mandatory in `check:all`:

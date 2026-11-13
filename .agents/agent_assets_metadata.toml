@@ -28,3 +28,17 @@ mtime_ms = 1794541955896
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/9552c5d9-8f05-40b0-8a47-ffc9a94aa9d9/d1bc69ef-f6a9-4168-a107-9e0f76d0fdf0"
 storage_version_token = "1794541998324025"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "-AuhEzLJEEr0rbDWcXula"
+uri = "file://docs/simplification-audit-2026-11-12.md"
+type = "text"
+title = "Complexity and dead-code audit"
+description = "Removals, shared directory logic, new orphan-source gate, full verification evidence and explicit audit limits."
+logical_id = "caaff3cd-a4ab-4e53-87ce-3a92f5da2b9a"
+content_hash = "sha256:d14f2a8c6e3ed6b81150c4e752d8643864f89f216ec8f4fae2d9003535769d46"
+size = 5427
+mtime_ms = 1794543248948
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/caaff3cd-a4ab-4e53-87ce-3a92f5da2b9a/ef735858-6041-45fb-9f4c-b204a0cfe6a6"
+storage_version_token = "1794543289245862"
+content_type = "text/markdown"

@@ -110,3 +110,14 @@ miss a release-only regression.
 fresh-build delivery verification. Preserve real authentication, and fail
 explicitly when required test credentials are unavailable rather than mocking
 identity to make a release gate green.
+
+Do not retain obsolete production helpers solely because tests still import them.
+
+**Why:** An accurate in-memory presentation test exercised a facade the app no
+longer called, while actual message signal totals came from SQL. Its passing
+assertions were not evidence for the shipped aggregation boundary.
+
+**How to apply:** Trace production callers when auditing tested-only exports.
+Move identity, attribution and scanner-exclusion assertions to the actual
+service/query boundary before removing the obsolete helper. Preserve public
+library, CLI, manifest and compatibility entrypoints even without app imports.

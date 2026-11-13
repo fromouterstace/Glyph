@@ -17,29 +17,8 @@ function isoTimestamp(value: Date | string | null) {
 
 export function publicMessage(
   message: GlyphMessage,
-  eventsOrSummary: GlyphEvent[] | MessageSignalSummary,
+  summary: MessageSignalSummary,
 ) {
-  const summary = Array.isArray(eventsOrSummary)
-    ? eventsOrSummary
-        .filter((event) => event.messageId === message.id)
-        .reduce<MessageSignalSummary>(
-          (result, event) => {
-            if (!event.automated) {
-              if (event.type === 'open') result.opens++;
-              if (event.type === 'click') result.clicks++;
-              if (event.type === 'reply') result.replies++;
-            }
-            if (
-              !result.lastActivityAt ||
-              event.occurredAt > result.lastActivityAt
-            ) {
-              result.lastActivityAt = event.occurredAt;
-            }
-            return result;
-          },
-          { opens: 0, clicks: 0, replies: 0, lastActivityAt: null },
-        )
-    : eventsOrSummary;
   const groups = recipientGroups(message);
   const count = new Set(Object.values(groups).flat()).size;
   return {
@@ -91,28 +70,5 @@ export function publicEvent(event: GlyphEvent, message: GlyphMessage) {
     automated: event.automated,
     source: event.source,
     read: event.read,
-  };
-}
-
-/** Index once so presenting an inbox does not scan its full history per row. */
-export function presentOwnerData(
-  messages: GlyphMessage[],
-  events: GlyphEvent[],
-) {
-  const byId = new Map(messages.map((message) => [message.id, message]));
-  const grouped = new Map<string, GlyphEvent[]>();
-  const publicEvents = events.map((event) => {
-    const message = byId.get(event.messageId);
-    if (!message) throw new Error('Engagement event has no owned message');
-    const group = grouped.get(event.messageId) ?? [];
-    group.push(event);
-    grouped.set(event.messageId, group);
-    return publicEvent(event, message);
-  });
-  return {
-    messages: messages.map((message) =>
-      publicMessage(message, grouped.get(message.id) ?? []),
-    ),
-    events: publicEvents,
   };
 }
