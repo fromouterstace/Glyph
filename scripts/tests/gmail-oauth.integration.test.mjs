@@ -406,6 +406,62 @@ test('extension preparation rejects another Gmail From account and cannot access
   ).toBe(404);
 });
 
+test('healthy Gmail reads avoid locking transactions while writes retain their existing path', async () => {
+  const owner = await connect(account());
+  const { db } = await import('@workspace/db');
+  const { userGmailRequest } =
+    await import('../../artifacts/api-server/src/lib/gmail.ts');
+  const transaction = vi.spyOn(db, 'transaction');
+  const before = calls.length;
+  try {
+    for (let index = 0; index < 10; index++)
+      expect((await userGmailRequest(owner, '/messages')).status).toBe(200);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(calls.slice(before)).toHaveLength(10);
+    expect(
+      calls.slice(before).every((call) => call.target.endsWith('/messages')),
+    ).toBe(true);
+    await userGmailRequest(owner, '/messages/send', {
+      method: 'POST',
+      body: '{}',
+    });
+    expect(transaction).toHaveBeenCalledTimes(1);
+  } finally {
+    transaction.mockRestore();
+  }
+});
+
+test('read fast path rechecks disconnection and generation without serving a cached credential', async () => {
+  const owner = await connect(account());
+  const { personalGmailRequest } =
+    await import('../../artifacts/api-server/src/lib/gmail-oauth-transport.ts');
+  const old = (
+    await h.sql(
+      'SELECT generation FROM glyph_gmail_connections WHERE owner_id=$1',
+      [owner],
+    )
+  ).rows[0].generation;
+  expect((await personalGmailRequest(owner, old, '/messages')).status).toBe(
+    200,
+  );
+  await connect(owner);
+  const before = calls.length;
+  await expect(personalGmailRequest(owner, old, '/messages')).rejects.toThrow(
+    'disconnected or changed',
+  );
+  expect(calls).toHaveLength(before);
+  await h.sql(
+    'UPDATE glyph_gmail_connections SET encrypted_tokens=NULL WHERE owner_id=$1',
+    [owner],
+  );
+  const { userGmailRequest } =
+    await import('../../artifacts/api-server/src/lib/gmail.ts');
+  await expect(userGmailRequest(owner, '/messages')).rejects.toThrow(
+    'unavailable',
+  );
+  expect(calls).toHaveLength(before);
+});
+
 test('token refresh is serialized, reconnect preserves reply identity, and revoked grants never fall back', async () => {
   const owner = await connect(account());
   const { userGmailRequest } =

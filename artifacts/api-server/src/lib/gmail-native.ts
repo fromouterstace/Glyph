@@ -29,25 +29,39 @@ const candidateCache = new Map<
 >();
 
 export async function syncNative(ownerId: string, freshSignal = false) {
-  const mailbox = await requireMailboxOwner(ownerId);
+  const timing = operationTiming('native_sync');
+  let ok = false;
+  try {
+    const result = await ownedSync(ownerId, freshSignal, timing);
+    ok = true;
+    return result;
+  } finally {
+    timing.finish(ok);
+  }
+}
+
+async function ownedSync(
+  ownerId: string,
+  freshSignal: boolean,
+  timing: ReturnType<typeof operationTiming>,
+) {
+  const mailbox = await timing.measure('mailbox', () =>
+    requireMailboxOwner(ownerId),
+  );
   const identityKey = `${mailbox.identity}:${ownerId}`;
   const previous = scans.get(identityKey);
   if (previous && Date.now() - previous.at < (freshSignal ? 5_000 : 25_000))
     return previous.result;
   const running = inFlight.get(identityKey);
   if (running) return running;
-  const timing = operationTiming('native_sync');
-  let ok = false;
   const task = scanNative(ownerId, mailbox, timing);
   inFlight.set(identityKey, task);
   try {
     const result = await task;
-    ok = true;
     if (scans.size > 1000) scans.clear();
     scans.set(identityKey, { at: Date.now(), result });
     return result;
   } finally {
-    timing.finish(ok);
     inFlight.delete(identityKey);
   }
 }

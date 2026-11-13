@@ -1,7 +1,7 @@
 # Production reliability verification — November 13, 2026 UTC
 
-**Verdict: the reliability update is not evidenced as live. All four original
-findings remain open.** No publishing, infrastructure changes, credential changes,
+**Initial verdict at 05:48Z: the reliability update was not evidenced as live.
+All four original findings remained open.** No publishing, infrastructure changes, credential changes,
 production data writes or schema changes were performed during this verification.
 
 ## Deployment evidence
@@ -79,3 +79,33 @@ establish a universal authentication outage.
 Workspace tests and a successful Publish are prerequisites, not substitutes for
 these production acceptance checks. Do not close these findings based only on a
 lint pass, local smoke run, fast public GET or aggregate successful-build status.
+
+## Subsequent observation after the 05:53Z release
+
+A subsequent read-only investigation identified a successful build created at
+05:50:09.305Z and updated at 05:53:06.761Z. New API service attribution and operation
+timings were present afterward, superseding the initial observation that those
+diagnostics were not evidenced as live. The main agent did not initiate publishing.
+
+Ten operation records through approximately 06:01Z included eight label imports
+and two native scans. Two import outliers took approximately 13.2–13.5 seconds:
+provider work accounted for 6.2–6.5 seconds and storage for approximately
+6.4 seconds. Other imports took approximately 1.9–2.5 seconds. Native scan timers
+reported 9.6–11.0 seconds, almost entirely provider work, while the corresponding
+complete routes took approximately 20.4–20.5 seconds. Reply work outside those
+timers remains a diagnostic gap; these observations do not establish a provider
+fault or a statistically supported performance improvement.
+
+No listener warning appeared in the roughly eleven-minute new-revision sample.
+That is insufficient evidence of elimination. Clerk token 404s and startup
+probe-style failures continued. The complete published smoke gate still failed
+on `/healthz` returning 404 on **both** origins at approximately 06:00Z, despite
+healthy API liveness. Do not attribute this missing route solely to an unpublished
+build now that API diagnostic changes are demonstrably live.
+
+Additional workspace-only optimizations subsequently passed deterministic
+integration checks: ten healthy personal-Gmail reads used zero locking token
+transactions, and ten concurrent ownership checks for one owner used one fresh
+verification. Expired-token refresh serialization, write transactions,
+revocation/generation checks and sequential mailbox-change detection remain
+required. These work-count results are not production timing measurements.

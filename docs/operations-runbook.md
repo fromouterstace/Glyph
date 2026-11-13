@@ -54,6 +54,16 @@ revalidation; no Gmail write is retried. Native HTML recovery uses known message
 IDs when no send reconciliation is pending, rather than scanning unrelated Sent
 messages.
 
+Healthy personal-Gmail GETs read and validate the current encrypted grant without
+starting a locking transaction. This is not an in-memory token cache: every
+request still checks the stored generation, revocation state and expiry.
+Near-expiry tokens fall back to the existing locked refresh with a second read;
+writes retain their original transaction path. Overlapping ownership checks for
+the same owner share only the pending verification; both success and failure
+are removed immediately on settlement. Later calls revalidate normally.
+Native-sync operation timing includes ownership verification, including on scan
+cache hits, so slow preflight work is not hidden from the timing record.
+
 An application API 401 pauses background controllers/polling and shows explicit
 recovery without clearing drafts or signing anyone out. Read retries exclude
 all 4xx; provider 403/429 must not be mistaken for expired application sessions.

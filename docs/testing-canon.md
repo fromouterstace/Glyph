@@ -11,6 +11,15 @@ thirty requests must keep a stable socket listener count and preserve upstream
 and owner isolation. UI coverage exercises the actual query client and confirms
 that a 401 stops polling without clearing cached correspondence or unsaved edits.
 
+Personal Gmail transport contracts also require ten healthy reads to perform no
+locking token transactions, while a write retains its existing transaction path.
+Expired tokens must still refresh under a lock, and disconnects/reconnects must
+reject old generations before provider access. Ownership contracts require ten
+overlapping checks for one owner to share one fresh verification, then require
+the next check to observe a mailbox change. Failed checks and different owners
+must never share retained authorization. These are deterministic work-count
+checks, not a production latency benchmark.
+
 The production web contract and fresh runtime smoke verify uncached JSON
 liveness rather than accepting a 200 SPA document. Published smoke requires
 that boundary on both registered origins. Keep the existing 50/100/150/200-line

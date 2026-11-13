@@ -31,6 +31,64 @@ afterAll(async () => {
   await h?.close();
 });
 
+test('overlapping ownership checks share one fresh verification but later calls recheck the mailbox', async () => {
+  const { requireMailboxOwner } =
+    await import('../../artifacts/api-server/src/lib/gmail.ts');
+  const owner = h.identity();
+  let email = 'account-a@example.invalid';
+  edge.proxy.mockImplementation((_integration, path) =>
+    path.endsWith('/profile')
+      ? json({ emailAddress: email })
+      : defaultProvider(_integration, path),
+  );
+  const before = edge.proxy.mock.calls.length;
+  const results = await Promise.all(
+    Array.from({ length: 10 }, () => requireMailboxOwner(owner)),
+  );
+  expect(new Set(results.map((result) => result.identity)).size).toBe(1);
+  expect(edge.proxy.mock.calls.length - before).toBe(1);
+  email = 'account-b@example.invalid';
+  await expect(requireMailboxOwner(owner)).rejects.toThrow('unavailable');
+  expect(edge.proxy.mock.calls.length - before).toBe(2);
+});
+
+test('ownership failures are not retained and overlapping owners never share authorization', async () => {
+  const { requireMailboxOwner } =
+    await import('../../artifacts/api-server/src/lib/gmail.ts');
+  const first = h.identity();
+  const other = h.identity();
+  edge.connections.mockResolvedValue([]);
+  const failed = await Promise.allSettled(
+    Array.from({ length: 5 }, () => requireMailboxOwner(first)),
+  );
+  expect(failed.every((result) => result.status === 'rejected')).toBe(true);
+  edge.connections.mockResolvedValue(gmailConnections('recovered-connection'));
+  edge.proxy.mockImplementation((_integration, path) =>
+    path.endsWith('/profile')
+      ? json({ emailAddress: 'account-a@example.invalid' })
+      : defaultProvider(_integration, path),
+  );
+  edge.getUser.mockImplementation(async (owner) => ({
+    emailAddresses: [
+      {
+        emailAddress:
+          owner === first
+            ? 'account-a@example.invalid'
+            : 'other@example.invalid',
+        verification: { status: 'verified' },
+      },
+    ],
+  }));
+  const recovered = await Promise.allSettled([
+    requireMailboxOwner(first),
+    requireMailboxOwner(other),
+  ]);
+  expect(recovered.map((result) => result.status)).toEqual([
+    'fulfilled',
+    'rejected',
+  ]);
+});
+
 test('Sent candidate cache is isolated by mailbox even when connection ID stays the same', async () => {
   const ownerA = 'sent-owner-a';
   const ownerB = 'sent-owner-b';

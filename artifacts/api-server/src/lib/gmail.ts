@@ -14,6 +14,7 @@ const readGate = createGmailReadGate();
 let profileCache:
   { connectionId: string; email: string; until: number } | undefined;
 const userCache = new Map<string, { authorized: boolean; until: number }>();
+const ownershipChecks = new Map<string, Promise<MailboxContext>>();
 const profileTtlMs = 15_000;
 let activeMailboxIdentity: string | undefined;
 
@@ -189,6 +190,18 @@ export async function ownsMailbox(userId: string): Promise<boolean> {
 export async function requireMailboxOwner(
   userId: string,
 ): Promise<MailboxContext> {
+  const running = ownershipChecks.get(userId);
+  if (running) return running;
+  const check = verifyMailboxOwner(userId);
+  ownershipChecks.set(userId, check);
+  try {
+    return await check;
+  } finally {
+    ownershipChecks.delete(userId);
+  }
+}
+
+async function verifyMailboxOwner(userId: string): Promise<MailboxContext> {
   const mailbox = await mailboxForOwner(userId, true);
   if (!mailbox)
     throw new Error(

@@ -35,20 +35,43 @@ export async function personalGmailConnection(ownerId: string) {
   return row;
 }
 
-async function accessToken(ownerId: string, generation: string) {
+function connectionTokens(
+  row: Awaited<ReturnType<typeof personalGmailConnection>>,
+  ownerId: string,
+  generation: string,
+) {
+  if (!row?.encryptedTokens || row.generation !== generation)
+    throw new GmailAuthorizationError(
+      'Gmail was disconnected or changed. Reconnect and retry.',
+    );
+  return gmailTokenSchema.parse(
+    JSON.parse(openGmailSecret(row.encryptedTokens, ownerId)),
+  );
+}
+
+async function accessToken(
+  ownerId: string,
+  generation: string,
+  readOnly: boolean,
+) {
+  // Fresh DB read, not a token cache: disconnects and generation changes still
+  // fail closed. Healthy reads do not need a transaction or a row lock.
+  if (readOnly) {
+    const tokens = connectionTokens(
+      await personalGmailConnection(ownerId),
+      ownerId,
+      generation,
+    );
+    if (tokens.expiresAt > Date.now() + 60_000) return tokens.accessToken;
+  }
   const result = await db.transaction(async (tx) => {
     const [row] = await tx
       .select()
       .from(glyphGmailConnections)
       .where(eq(glyphGmailConnections.ownerId, ownerId))
       .for('update');
-    if (!row?.encryptedTokens || row.generation !== generation)
-      throw new GmailAuthorizationError(
-        'Gmail was disconnected or changed. Reconnect and retry.',
-      );
-    const tokens = gmailTokenSchema.parse(
-      JSON.parse(openGmailSecret(row.encryptedTokens, ownerId)),
-    );
+    // Re-read under the lock: a concurrent refresh/reconnect may have completed.
+    const tokens = connectionTokens(row, ownerId, generation);
     if (tokens.expiresAt > Date.now() + 60_000)
       return { token: tokens.accessToken };
     const config = gmailOAuthConfig();
@@ -136,7 +159,11 @@ export async function personalGmailRequest(
   }
   budget.lastUsed = Date.now();
   const request = async () => {
-    const token = await accessToken(ownerId, generation);
+    const token = await accessToken(
+      ownerId,
+      generation,
+      (init.method ?? 'GET').toUpperCase() === 'GET',
+    );
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${token}`);
     // Never retry a Gmail write, including a transport failure or a 401.
