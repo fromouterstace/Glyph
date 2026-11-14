@@ -367,6 +367,16 @@ DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
   report-only mode until sign-in, OAuth, booking and extension compatibility
   are verified on both published hosts. Report-only is not enforcement; do not
   send token-bearing document URLs to a new CSP-report collector.
+- Render stored email HTML in read-only views through the inert-node, tag,
+  attribute, URL and style allowlist; never pass mailbox HTML to
+  `dangerouslySetInnerHTML` or load the rich editor just to display a message.
+  Load the composer/editor only after the user opens compose, edit or reply.
+  Preserve those boundaries with real-renderer security tests and the release
+  route-chunk/size gate.
+- Keep API bundler externals limited to concrete runtime boundaries used by the
+  current server build. Development source maps retain source text for useful
+  stack traces; production maps retain mappings but must omit `sourcesContent`.
+  The production artifact build must assert this policy and fail closed.
 - Database security activation requires structural RLS and runtime-permission
   preflights plus actual cross-owner execution tests. Publish does not transfer
   dependent roles/functions or FORCE RLS. Do not enable default-deny policies

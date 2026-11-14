@@ -9,15 +9,16 @@
   chunk, loaded only when a user opens, edits, or replies to a draft.
 - Shared email-body styles moved to the application stylesheet rather than
   being inserted by each rich-text component.
-- The release route-chunk check now enforces a 120 KiB Emails-page budget and a
-  520 KiB composer budget, and fails if the composer becomes a static import.
+- The release route-chunk check enforces initial-app, Emails first-load graph,
+  route-entry and composer byte budgets; it also fails if the composer becomes a
+  static import.
 - The API build now externalizes only native addon files, `pg-native`, and
   Google Cloud Storage. The previous 72-entry list included dozens of unrelated
   optional packages not used by this server build.
 - Production API source maps remain linked for stack mapping but omit
   `sourcesContent`. Development builds keep original source text. The release
-  validation sets `NODE_ENV=production` for artifact builds only, after checks
-  complete.
+  and root build commands set `NODE_ENV=production` for artifact builds only,
+  after checks complete.
 
 ## Measured output
 
@@ -38,10 +39,13 @@ audit did not minify or remove it.
 
 - Route-chunk checks confirm every protected page remains lazy and the composer
   is absent from the Emails route's static dependency graph.
-- Production page and composer size budgets have pass and fail controls.
+- Initial-app, Emails graph, route-entry and composer size budgets have
+  pass/fail controls, including an oversized shared-dependency negative case.
 - Rich-email tests cover formatting, clickable safe links, updates, unsafe URLs,
   event attributes, active tags and style allowlisting.
-- The API production build completes with the reduced external list and emits
-  source maps without original source payloads.
+- `scripts/test-api-build-policy.mjs` locks the small external allowlist and
+  checks development/production source-map behavior. The API build itself
+  inspects its emitted map and fails if production includes `sourcesContent`,
+  development loses source text, or mappings are absent.
 - The build does not change API behavior or remove dependencies from package
   manifests. No production publish was performed.

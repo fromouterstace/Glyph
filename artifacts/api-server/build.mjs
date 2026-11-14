@@ -3,7 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
 import esbuildPluginPino from 'esbuild-plugin-pino';
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
+import {
+  apiExternalPackages,
+  assertApiSourceMapPolicy,
+} from './build-policy.mjs';
 
 // Plugins (e.g. 'esbuild-plugin-pino') may use `require` to resolve dependencies
 globalThis.require = createRequire(import.meta.url);
@@ -24,7 +28,7 @@ async function buildAll() {
     logLevel: 'info',
     // Keep only runtime boundaries used by this service: native addons,
     // PostgreSQL's optional native driver and Cloud Storage's own package tree.
-    external: ['*.node', 'pg-native', '@google-cloud/storage'],
+    external: apiExternalPackages,
     // Keep mapped production stacks without packaging original source text.
     sourcemap: 'linked',
     sourcesContent: process.env.NODE_ENV !== 'production',
@@ -44,6 +48,10 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     `,
     },
   });
+  const sourceMap = JSON.parse(
+    await readFile(path.resolve(distDir, 'index.mjs.map'), 'utf8'),
+  );
+  assertApiSourceMapPolicy(sourceMap, process.env.NODE_ENV);
 }
 
 buildAll().catch((err) => {

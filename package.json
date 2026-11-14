@@ -26,7 +26,7 @@
     "format:check": "prettier --check \"{artifacts,lib,scripts,extensions}/**/*.{ts,tsx,js,mjs,json,css,yaml,yml}\" \"*.{json,mjs,yaml}\" \".github/**/*.yml\"",
     "format": "prettier --write \"{artifacts,lib,scripts,extensions}/**/*.{ts,tsx,js,mjs,json,css,yaml,yml}\" \"*.{json,mjs,yaml}\" \".github/**/*.yml\"",
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
-    "build": "pnpm check && pnpm -r --if-present run build:artifact",
+    "build": "pnpm check && NODE_ENV=production pnpm -r --if-present run build:artifact",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
   },

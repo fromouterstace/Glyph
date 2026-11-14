@@ -190,7 +190,17 @@ The Glyph artifact build validates Vite's production manifest with
 entries outside the initial static import graph. Loading occurs inside the
 sign-in gate; the app shell remains available while a page loads. The email
 composer must also stay out of the Emails route's static graph. Its route and
-deferred composer bundles have explicit size budgets with pass/fail fixtures.
+deferred composer bundles have explicit size budgets with pass/fail fixtures;
+both the initial-app and Emails first-load JavaScript graphs are budgeted too.
+The real rich-email renderer suite is a required UI-discovery boundary; it tests
+allowlisted formatting, safe links, and rejection of active or unsafe markup.
+`scripts/test-bundle-budget.mjs` and `scripts/test-route-chunks.mjs` protect the
+budgets and static/dynamic import boundary. The API artifact build checks its
+actual source map: production must preserve stack mappings without source text,
+while development must retain source text. `scripts/test-api-build-policy.mjs`
+locks this behavior and the small API external-package allowlist so speculative
+dependencies do not silently return. Root and Replit release commands must run
+checks first, then scope `NODE_ENV=production` only to artifact builds.
 After this manifest gate, `scripts/check-built-assets.mjs` traverses the real
 compiled asset graph and validates extension ZIP integrity and runtime files.
 The same graph/package validators run in anonymous delivery smoke against HTTP

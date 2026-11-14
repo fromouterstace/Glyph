@@ -18,9 +18,21 @@ export const protectedPages = [
 const deferredComposer = 'src/components/compose-dialog.tsx';
 export const pageChunkBudgets = [
   {
+    source: 'index.html',
+    label: 'Initial app JavaScript graph',
+    maxBytes: 600 * 1024,
+    includeImports: true,
+  },
+  {
     source: 'src/pages/emails.tsx',
-    label: 'Emails page',
+    label: 'Emails route chunk',
     maxBytes: 120 * 1024,
+  },
+  {
+    source: 'src/pages/emails.tsx',
+    label: 'Emails first-load JavaScript graph',
+    maxBytes: 700 * 1024,
+    includeImports: true,
   },
   {
     source: deferredComposer,
@@ -92,10 +104,26 @@ export function checkRouteChunks(manifest) {
 }
 
 export function checkPageChunkBudgets(manifest, publicRoot) {
-  return pageChunkBudgets.map(({ source, label, maxBytes }) => {
+  return pageChunkBudgets.map(({ source, label, maxBytes, includeImports }) => {
     const key = entryFor(manifest, source);
     assert.ok(key, `Missing bundle entry for ${label}.`);
-    const bytes = statSync(join(publicRoot, manifest[key].file)).size;
+    const chunks = new Set();
+    const visit = (chunkKey) => {
+      if (chunks.has(chunkKey)) return;
+      assert.ok(manifest[chunkKey], `Missing static chunk: ${chunkKey}`);
+      chunks.add(chunkKey);
+      if (includeImports)
+        for (const dependency of manifest[chunkKey].imports ?? [])
+          visit(dependency);
+    };
+    visit(key);
+    const files = new Set(
+      [...chunks].map((chunkKey) => manifest[chunkKey].file),
+    );
+    const bytes = [...files].reduce(
+      (total, file) => total + statSync(join(publicRoot, file)).size,
+      0,
+    );
     assert.ok(
       bytes <= maxBytes,
       `${label} is ${bytes} bytes; its budget is ${maxBytes}.`,
