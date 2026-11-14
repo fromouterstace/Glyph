@@ -21,3 +21,4 @@
 - [Company social profiles](company-social-scope.md) — the user chose external profile tabs rather than embedded social feeds.
 - [Proxy timeout ownership](proxy-timeout-ownership.md) — incoming sockets are reused; transport timeout callbacks can accumulate across requests.
 - [Calendar booking recovery](calendar-booking-recovery.md) — Google side effects survive failed local transactions; recovery tests must reflect the resulting busy time.
+- [Calendar first-use consistency](calendar-first-use.md) — cover accounts without saved hours; suggestions and booking links must use the same effective schedule.

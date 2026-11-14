@@ -149,3 +149,9 @@
   padding: 5px 2px;
   white-space: normal;
 }
+.glyph-native-calendar .glyph-calendar-slot input[type='checkbox'] {
+  appearance: auto;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}

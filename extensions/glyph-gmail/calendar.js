@@ -168,6 +168,7 @@
     ui.box.addEventListener('click', (event) => event.stopPropagation());
     let alive = true,
       revision = 0,
+      inserting = false,
       prefs,
       result;
     const selected = new Set();
@@ -197,6 +198,26 @@
       ui.results.replaceChildren();
       ui.insert.hidden = true;
     };
+    const updateInsert = () => {
+      ui.insert.disabled =
+        inserting || !selected.size || !prefs?.bookingConnected;
+      ui.insert.textContent = inserting
+        ? 'Creating booking links…'
+        : !prefs?.bookingConnected
+          ? 'Enable booking links first'
+          : selected.size
+            ? `Insert booking links (${selected.size})`
+            : 'Select at least one time';
+      for (const check of ui.results.querySelectorAll('input'))
+        check.disabled = inserting;
+    };
+    const selectionMessage = () => {
+      message(
+        selected.size
+          ? `${selected.size} of 5 times selected · ${result.timezone}. Click Insert booking links to add them to this draft.`
+          : 'No times selected. Check at least one time to create booking links.',
+      );
+    };
     const renderResults = () => {
       for (const slot of result.slots) {
         const label = node('label', 'glyph-calendar-slot');
@@ -204,10 +225,15 @@
         check.type = 'checkbox';
         check.checked = selected.has(slot.start);
         check.addEventListener('change', () => {
+          if (inserting) {
+            check.checked = selected.has(slot.start);
+            return;
+          }
           if (check.checked && selected.size < 5) selected.add(slot.start);
           else selected.delete(slot.start);
           check.checked = selected.has(slot.start);
-          ui.insert.disabled = !selected.size;
+          updateInsert();
+          selectionMessage();
         });
         label.append(
           check,
@@ -216,7 +242,7 @@
         ui.results.append(label);
       }
       ui.insert.hidden = !result.slots.length;
-      ui.insert.disabled = !selected.size;
+      updateInsert();
     };
     const load = async () => {
       const epoch = ++revision;
@@ -267,11 +293,11 @@
         result = validateResult(value);
         for (const slot of result.slots.slice(0, 3)) selected.add(slot.start);
         renderResults();
-        message(
-          result.slots.length
-            ? `Select up to 5 times · ${result.timezone}`
-            : 'No open times found. Try another range or edit Custom hours.',
-        );
+        if (result.slots.length) selectionMessage();
+        else
+          message(
+            'No open times found. Try another range or edit Custom hours.',
+          );
       } catch (error) {
         if (current() && epoch === revision) fail(error);
       } finally {
@@ -297,12 +323,15 @@
         );
       });
     ui.insert.addEventListener('click', async () => {
+      if (!current() || !result || !selected.size || inserting) return;
+      const epoch = revision;
+      const timezone = result.timezone;
       try {
-        if (!current() || !result || !selected.size) return;
         verifyAccount();
         if (!prefs?.bookingConnected)
           throw new Error('Enable booking links before inserting times.');
-        ui.insert.disabled = true;
+        inserting = true;
+        updateInsert();
         message('Creating secure booking links…');
         const selectedSlots = result.slots.filter((slot) =>
           selected.has(slot.start),
@@ -313,16 +342,20 @@
           durationMinutes: Number(ui.duration.value),
           slots: selectedSlots,
         });
-        if (!current()) return;
+        if (!current() || epoch !== revision) return;
+        verifyAccount();
         safeBookingUrl(offer.bookingUrl);
         beforeInsert();
-        appendTimes(body, selectedSlots, result.timezone, offer.bookingUrl);
+        appendTimes(body, selectedSlots, timezone, offer.bookingUrl);
         clearResults();
         message(
           'Availability added to this draft. Review it and use Gmail’s own Send.',
         );
       } catch (error) {
-        fail(error);
+        if (current() && epoch === revision) fail(error);
+      } finally {
+        inserting = false;
+        if (alive) updateInsert();
       }
     });
     for (const [element, action] of [

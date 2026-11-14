@@ -130,7 +130,7 @@ test('manifest and popup enforce the exact trusted Glyph origin', async () => {
       'utf8',
     ),
   );
-  assert.equal(manifest.version, '0.7.0');
+  assert.equal(manifest.version, '0.7.1');
   assert.deepEqual(manifest.optional_host_permissions, [
     `${PUBLISHED_GLYPH_ORIGIN}/*`,
   ]);
@@ -453,6 +453,64 @@ test('explicit availability insertion preserves text, links, quotes, attachments
   assert.equal(sent, 1);
 });
 
+test('failed booking-link creation can be retried without editing or sending the draft', async (t) => {
+  const options = {
+    bookingError: 'Calendar permission expired. Reconnect Calendar.',
+  };
+  const f = calendarFixture(t, options);
+  const panel = await openCalendar(f);
+  panel.querySelector('.glyph-calendar-find').click();
+  await wait();
+  const insert = panel.querySelector('.glyph-calendar-insert');
+  insert.click();
+  await wait();
+  assert.match(
+    panel.querySelector('[role="status"]').textContent,
+    /permission expired/,
+  );
+  assert.equal(f.body.innerHTML, f.original);
+  assert.equal(insert.disabled, false);
+  options.bookingError = null;
+  insert.click();
+  await wait();
+  assert.equal(
+    f.calls.filter((call) => call.action === 'calendarBookingOffer').length,
+    2,
+  );
+  assert.equal(f.body.querySelectorAll('.glyph-availability-text a').length, 2);
+});
+
+test('changed search fields discard an in-flight booking insertion without altering the draft', async (t) => {
+  let finish;
+  const f = calendarFixture(t, {
+    calendarRequest: (message) =>
+      message.action === 'calendarBookingOffer'
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : undefined,
+  });
+  const panel = await openCalendar(f);
+  panel.querySelector('.glyph-calendar-find').click();
+  await wait();
+  panel.querySelector('.glyph-calendar-insert').click();
+  await wait();
+  const days = panel.querySelectorAll('select')[0];
+  days.value = '3';
+  days.dispatchEvent(new f.window.Event('change', { bubbles: true }));
+  finish({
+    ok: true,
+    data: { bookingUrl: `https://glyph.rocks/book/${'A'.repeat(43)}` },
+  });
+  await wait();
+  assert.equal(f.body.innerHTML, f.original);
+  assert.equal(panel.querySelector('.glyph-calendar-insert').hidden, true);
+  assert.match(
+    panel.querySelector('[role="status"]').textContent,
+    /Search again/,
+  );
+});
+
 test('Calendar failure is actionable and reconnect/custom hours do not edit the Gmail draft', async (t) => {
   const f = calendarFixture(t, {
     calendarError: 'The app administrator must enable Google Calendar API.',
@@ -471,6 +529,73 @@ test('Calendar failure is actionable and reconnect/custom hours do not edit the 
   assert.ok(f.calls.some((call) => call.action === 'calendarConnect'));
   assert.equal(f.body.innerHTML, f.original);
   assert.equal(panel.querySelectorAll('.glyph-calendar-slot').length, 0);
+});
+
+test('booking selection shows a count and explains why insertion is unavailable', async (t) => {
+  const f = calendarFixture(t);
+  const panel = await openCalendar(f);
+  panel.querySelector('.glyph-calendar-find').click();
+  await wait();
+  const insert = panel.querySelector('.glyph-calendar-insert');
+  assert.match(insert.textContent, /\(2\)/);
+  assert.match(panel.querySelector('[role="status"]').textContent, /2 of 5/);
+  for (const check of panel.querySelectorAll('.glyph-calendar-slot input'))
+    check.click();
+  assert.equal(insert.disabled, true);
+  assert.match(insert.textContent, /Select at least one/);
+  assert.match(
+    panel.querySelector('[role="status"]').textContent,
+    /No times selected/,
+  );
+  insert.click();
+  assert.equal(
+    f.calls.some((call) => call.action === 'calendarBookingOffer'),
+    false,
+  );
+  panel.querySelector('.glyph-calendar-slot input').click();
+  assert.equal(insert.disabled, false);
+  assert.match(insert.textContent, /\(1\)/);
+});
+
+test('duplicate insertion clicks cannot create multiple offers and account changes prevent draft insertion', async (t) => {
+  let finish;
+  const f = calendarFixture(t, {
+    calendarRequest: (message) =>
+      message.action === 'calendarBookingOffer'
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : undefined,
+  });
+  const panel = await openCalendar(f);
+  panel.querySelector('.glyph-calendar-find').click();
+  await wait();
+  const insert = panel.querySelector('.glyph-calendar-insert');
+  insert.click();
+  await wait();
+  insert.dispatchEvent(new f.window.MouseEvent('click', { bubbles: true }));
+  assert.equal(
+    f.calls.filter((call) => call.action === 'calendarBookingOffer').length,
+    1,
+  );
+  assert.equal(
+    panel.querySelector('.glyph-calendar-slot input').disabled,
+    true,
+  );
+  f.document
+    .querySelector('a[aria-label^="Google Account"]')
+    .setAttribute('aria-label', 'Google Account: Other (other@example.com)');
+  finish({
+    ok: true,
+    data: { bookingUrl: `https://glyph.rocks/book/${'A'.repeat(43)}` },
+  });
+  await wait();
+  assert.equal(f.body.innerHTML, f.original);
+  assert.match(
+    panel.querySelector('[role="status"]').textContent,
+    /same account/,
+  );
+  assert.equal(insert.disabled, false);
 });
 
 test('unapproved or mismatched Calendar accounts cannot search or insert availability', async (t) => {

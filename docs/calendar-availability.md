@@ -104,10 +104,24 @@ closed; never discard conflicts and offer those times as available.
 
 After the OAuth consent screen is configured for the new scope, publish through
 Replit's normal flow so the additive booking table reaches production. Download
-the v0.7.0 ZIP, replace the unpacked extension files, then Reload the extension.
+the v0.7.1 ZIP, replace the unpacked extension files, then Reload the extension.
 A web publish does not update installed browser code. Verify a fresh Calendar
 search and a Gmail draft insertion after rollout; mocked checks do not establish
 that Google Cloud configuration works in production. Publishing has not been
 performed as part of this implementation.
 Preview deliberately refuses to create recipient-bookable links because its
 database is separate from the canonical `glyph.rocks` booking page.
+
+Extension v0.7.1 shows the selected-time count beside **Insert booking links**.
+At least one time must be checked. A failed request leaves the selected times
+available for an explicit retry and displays its error; it never retries or sends
+the email automatically. Changing the search, closing the picker or changing the
+Gmail sender while a request is pending prevents the old response from editing
+the draft. Creation of an offer alone does not create an event or send an invite.
+
+The same effective schedule is used for suggestions and booking-link creation.
+If no custom hours have been saved, the displayed default weekday hours in UTC
+remain usable without a separate settings save. Each offer keeps the timezone
+used to validate its slots; creating an offer does not create or overwrite a
+custom-hours record. Calendar booking permission and fresh free/busy validation
+are still required.

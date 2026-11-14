@@ -585,6 +585,40 @@ test('booking consent is incremental and does not silently grant event access', 
   });
 });
 
+test('first-time booking uses the displayed default hours without requiring a separate settings save', async () => {
+  const owner = await connectCalendarBooking(account());
+  const availability = await h.request('/calendar/availability', {
+    user: owner,
+  });
+  expect(await availability.json()).toMatchObject({
+    timezone: 'UTC',
+    bookingConnected: true,
+    startTime: '09:00',
+    endTime: '17:00',
+  });
+  const search = await h.request('/calendar/slots', {
+    user: owner,
+    method: 'POST',
+    body: { startDate: '2026-11-16', days: 1, durationMinutes: 30 },
+  });
+  expect(search.status).toBe(200);
+  const { slots } = await search.json();
+  expect(slots.length).toBeGreaterThan(0);
+  const token = await createBookingOffer(owner, slots[0]);
+  const preview = await h.request(`/public/calendar/bookings/${token}`);
+  expect(await preview.json()).toMatchObject({
+    timezone: 'UTC',
+    state: 'open',
+    slots: [slots[0]],
+  });
+  const schedules = await h.sql(
+    'SELECT count(*)::int AS count FROM glyph_calendar_availability WHERE owner_id=$1',
+    [owner],
+  );
+  expect(schedules.rows[0].count).toBe(0);
+  expect(calendarEventRequests).toHaveLength(0);
+});
+
 test('public GET never creates an event; explicit confirmation creates one owner-bound invite', async () => {
   const owner = await connectCalendarBooking(account());
   await saveHoursForBooking(owner);

@@ -1,10 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { and, count, eq, gt, lt, sql } from 'drizzle-orm';
-import {
-  db,
-  glyphCalendarAvailability,
-  glyphCalendarBookingOffers,
-} from '@workspace/db';
+import { db, glyphCalendarBookingOffers } from '@workspace/db';
 import { z } from 'zod';
 import {
   calendarSearchInput,
@@ -72,7 +68,7 @@ function availableForGuest(
   search: z.infer<typeof calendarSearchInput>,
   selected: z.infer<typeof bookingSlot>[],
 ) {
-  return findAvailableSlots(ownerId, search).then(({ slots }) => {
+  return findAvailableSlots(ownerId, search).then(({ slots, timezone }) => {
     const current = new Map(slots.map((slot) => [slot.start, slot.end]));
     if (
       selected.some(
@@ -83,6 +79,7 @@ function availableForGuest(
         'One of those times is no longer available. Refresh the times and try again.',
         409,
       );
+    return timezone;
   });
 }
 
@@ -106,7 +103,7 @@ export async function createCalendarBookingOffer(
       409,
     );
   const input = parsed.data;
-  await availableForGuest(ownerId, input, input.slots);
+  const timezone = await availableForGuest(ownerId, input, input.slots);
   const token = randomBytes(32).toString('base64url');
   const id = randomUUID();
   const now = new Date();
@@ -129,20 +126,11 @@ export async function createCalendarBookingOffer(
         'There are too many active booking links. Wait for older links to expire.',
         429,
       );
-    const [availability] = await tx
-      .select()
-      .from(glyphCalendarAvailability)
-      .where(eq(glyphCalendarAvailability.ownerId, ownerId));
-    if (!availability)
-      throw new GmailAuthorizationError(
-        'Save your Calendar working hours first.',
-        409,
-      );
     await tx.insert(glyphCalendarBookingOffers).values({
       id,
       ownerId,
       tokenHash: hashOAuthValue(token),
-      timezone: availability.timezone,
+      timezone,
       durationMinutes: input.durationMinutes,
       offeredSlots: input.slots.map((slot) => ({
         start: toISO(slot.start),
