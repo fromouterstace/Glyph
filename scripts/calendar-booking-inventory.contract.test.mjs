@@ -10,6 +10,11 @@ test('critical booking integration cases cannot disappear from the required suit
   const integration = await source('./tests/gmail-oauth.integration.test.mjs');
   for (const title of [
     'public GET never creates an event',
+    'booking confirmation emails address both participants',
+    'uncertain confirmation sends are reconciled',
+    'a changed organizer mailbox cannot send',
+    'confirmation storage rejects invented sent states',
+    'confirmation encryption rejects payloads copied',
     'one owner has a bounded number of active offers',
     'cross-site and unconfirmed requests',
     'one owner cannot concurrently book',
@@ -20,6 +25,14 @@ test('critical booking integration cases cannot disappear from the required suit
     'an uncertain Google 409 is reconciled',
   ])
     assert.ok(integration.includes(`test('${title}`), `Missing: ${title}`);
+});
+
+test('durable booking confirmations start with the managed API server', async () => {
+  const entry = await source('../artifacts/api-server/src/index.ts');
+  assert.ok(
+    entry.includes('stopConfirmations = startCalendarConfirmationWorker()'),
+  );
+  assert.ok(entry.includes('stopConfirmations();'));
 });
 
 test('booking page UI and both calendar flows remain required smoke targets', async () => {

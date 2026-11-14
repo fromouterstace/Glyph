@@ -1,5 +1,17 @@
 # Glyph testing canon and regression gates
 
+## Booking confirmation delivery
+
+Coverage must verify both organizer and guest recipients, the
+**[guest's name] - Frevana** title, Pacific winter/summer times without shifting
+stored instants, encrypted queued recipient metadata, clearing after send,
+atomic claims, replay idempotency, uncertain-send reconciliation, mailbox-change
+isolation and PostgreSQL orphan/status constraints. The required booking
+inventory pins these cases. Use provider mocks with real isolated PostgreSQL;
+never send real invitations or confirmations as an unattended test. Production
+inbox delivery still needs a controlled, explicitly approved live verification.
+Keep the existing 50/100/150/200-line limits.
+
 ## Server reliability regression boundaries
 
 The required unit inventory includes proxy-deadline cleanup/expiry, sampled

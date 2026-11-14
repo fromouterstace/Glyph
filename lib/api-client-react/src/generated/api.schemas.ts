@@ -597,9 +597,21 @@ export const PublicCalendarBookingState = {
   booked: 'booked',
 } as const;
 
+export type PublicCalendarBookingConfirmationStatus = typeof PublicCalendarBookingConfirmationStatus[keyof typeof PublicCalendarBookingConfirmationStatus];
+
+
+export const PublicCalendarBookingConfirmationStatus = {
+  not_requested: 'not_requested',
+  pending: 'pending',
+  sending: 'sending',
+  sent: 'sent',
+  uncertain: 'uncertain',
+} as const;
+
 export interface PublicCalendarBooking {
   state: PublicCalendarBookingState;
   timezone: string;
+  confirmationStatus?: PublicCalendarBookingConfirmationStatus;
   durationMinutes: number;
   expiresAt: string;
   /** @maxItems 5 */
@@ -625,11 +637,23 @@ export const PublicCalendarBookingResultState = {
   booked: 'booked',
 } as const;
 
+export type PublicCalendarBookingResultConfirmationStatus = typeof PublicCalendarBookingResultConfirmationStatus[keyof typeof PublicCalendarBookingResultConfirmationStatus];
+
+
+export const PublicCalendarBookingResultConfirmationStatus = {
+  not_requested: 'not_requested',
+  pending: 'pending',
+  sending: 'sending',
+  sent: 'sent',
+  uncertain: 'uncertain',
+} as const;
+
 export interface PublicCalendarBookingResult {
   state: PublicCalendarBookingResultState;
   start: string;
   end: string;
   timezone: string;
+  confirmationStatus?: PublicCalendarBookingResultConfirmationStatus;
 }
 
 export interface Connection {

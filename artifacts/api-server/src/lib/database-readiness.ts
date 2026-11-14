@@ -35,7 +35,8 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   cal.slot_minutes, cal.updated_at,
   bo.id, bo.owner_id, bo.token_hash, bo.timezone, bo.duration_minutes,
   bo.offered_slots, bo.state, bo.expires_at, bo.booked_start, bo.booked_end,
-  bo.guest_email_hash, bo.google_event_id, bo.booked_at, bo.created_at
+  bo.guest_email_hash, bo.google_event_id, bo.booked_at, bo.created_at,
+  bc.offer_id, bc.status, bc.encrypted_payload, bc.gmail_id, bc.created_at, bc.updated_at
   FROM glyph_messages m LEFT JOIN glyph_events e ON false
   LEFT JOIN glyph_links l ON false LEFT JOIN glyph_system_events s ON false
   LEFT JOIN glyph_gmail_connections g ON false
@@ -49,7 +50,8 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_label_imports imports ON false
   LEFT JOIN glyph_deliveries d ON false
   LEFT JOIN glyph_calendar_availability cal ON false
-  LEFT JOIN glyph_calendar_booking_offers bo ON false LIMIT 0`;
+  LEFT JOIN glyph_calendar_booking_offers bo ON false
+  LEFT JOIN glyph_calendar_confirmations bc ON false LIMIT 0`;
 
 // A schema can contain every required column and still have lost the database
 // constraints that protect idempotency and prevent orphan activity. Inspect
@@ -57,6 +59,11 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
 // Delivery SQL and Drizzle fixtures use different generated constraint names;
 // check those key columns and reference semantics instead of name aliases.
 const integritySql = `SELECT required.name FROM (VALUES
+  ('primary', 'glyph_calendar_confirmations_pkey', 'glyph_calendar_confirmations', '', ''),
+  ('index_columns', 'glyph_calendar_confirmations_status_idx', 'glyph_calendar_confirmations', 'status,updated_at', ''),
+  ('check', 'glyph_calendar_confirmations_status_check', 'glyph_calendar_confirmations', '', ''),
+  ('check', 'glyph_calendar_confirmations_sent_check', 'glyph_calendar_confirmations', '', ''),
+  ('check', 'glyph_calendar_confirmations_payload_check', 'glyph_calendar_confirmations', '', ''),
   ('primary', 'glyph_message_threads_pkey', 'glyph_message_threads', '', ''),
   ('foreign_pair', 'glyph_threads_message_fk', 'glyph_message_threads', 'message_id', 'glyph_messages'),
   ('primary', 'glyph_messages_pkey', 'glyph_messages', '', ''),

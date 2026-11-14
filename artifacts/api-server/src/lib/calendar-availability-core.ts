@@ -57,7 +57,7 @@ export type CalendarSearchInput = z.infer<typeof calendarSearchInput>;
 export type BusyPeriod = { start: string; end: string };
 
 export const defaultAvailability: CalendarAvailabilityInput = {
-  timezone: 'UTC',
+  timezone: 'America/Los_Angeles',
   days: [1, 2, 3, 4, 5],
   startTime: '09:00',
   endTime: '17:00',

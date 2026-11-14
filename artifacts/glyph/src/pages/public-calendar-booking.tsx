@@ -4,8 +4,10 @@ import {
   bookPublicCalendarTime,
   getPublicCalendarBooking,
   type PublicCalendarBooking,
+  type PublicCalendarBookingResult,
 } from '@workspace/api-client-react';
 import { GlyphMark } from '@/components/bits';
+const displayTimezone = 'America/Los_Angeles';
 
 function bookingError(reason: unknown) {
   const data = (reason as { data?: unknown } | null)?.data;
@@ -26,6 +28,7 @@ function BookingContent({
   loading,
   error,
   complete,
+  booking,
   selected,
   onSelect,
   name,
@@ -41,6 +44,7 @@ function BookingContent({
   loading: boolean;
   error: string;
   complete: boolean;
+  booking: PublicCalendarBookingResult | null;
   selected: string;
   onSelect: (value: string) => void;
   name: string;
@@ -66,6 +70,27 @@ function BookingContent({
       >
         {error}
       </p>
+    );
+  if (booking)
+    return (
+      <div
+        role="status"
+        className="rounded-sm border border-border bg-muted/50 p-5"
+      >
+        <h2 className="font-semibold">Your meeting is booked.</h2>
+        <p className="mt-2 text-sm">
+          {timeLabel(booking.start, booking.end, displayTimezone)}
+        </p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {booking.confirmationStatus === 'sent'
+            ? 'Confirmation email sent to you and the organizer.'
+            : ['pending', 'sending'].includes(booking.confirmationStatus ?? '')
+              ? 'Confirmation email is queued for you and the organizer.'
+              : booking.confirmationStatus === 'uncertain'
+                ? 'The meeting is booked, but email delivery could not be confirmed. Check your calendar or contact the organizer; do not book again.'
+                : 'Check your Calendar invitation for the meeting details.'}
+        </p>
+      </div>
     );
   if (complete)
     return (
@@ -114,7 +139,7 @@ function BookingContent({
               onChange={() => onSelect(slot.start)}
               className="mt-1 accent-primary"
             />
-            <span>{timeLabel(slot.start, slot.end, offer.timezone)}</span>
+            <span>{timeLabel(slot.start, slot.end, displayTimezone)}</span>
           </label>
         ))}
       </fieldset>
@@ -145,8 +170,9 @@ function BookingContent({
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
         The meeting is booked only after you confirm. Google Calendar will email
-        the invitation to the address above. Anyone with this link can book one
-        meeting; the link expires{' '}
+        the invitation to the address above. Glyph will also queue a
+        confirmation email to you and the organizer. Anyone with this link can
+        book one meeting; the link expires{' '}
         {offer.expiresAt
           ? new Date(offer.expiresAt).toLocaleDateString()
           : 'in 30 days'}
@@ -216,7 +242,41 @@ function BookingPage({ token }: { token: string }) {
   const [confirmed, setConfirmed] = useState(false);
   const [selected, setSelected] = useState(initialSlot);
   const [submitting, setSubmitting] = useState(false);
-  const [bookedToken, setBookedToken] = useState('');
+  const [booking, setBooking] = useState<PublicCalendarBookingResult | null>(
+    null,
+  );
+  const confirmationStatus = booking?.confirmationStatus;
+  useEffect(() => {
+    if (!['pending', 'sending'].includes(confirmationStatus ?? '')) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    let attempts = 0;
+    async function refreshConfirmation() {
+      try {
+        const latest = await getPublicCalendarBooking(token, {
+          signal: controller.signal,
+        });
+        if (!stopped && latest.confirmationStatus)
+          setBooking((current) =>
+            current
+              ? { ...current, confirmationStatus: latest.confirmationStatus }
+              : current,
+          );
+      } catch {
+        // A status read cannot undo a confirmed meeting or trigger another send.
+      } finally {
+        if (!stopped && ++attempts < 12)
+          timer = setTimeout(refreshConfirmation, 5_000);
+      }
+    }
+    timer = setTimeout(refreshConfirmation, 2_500);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [token, confirmationStatus]);
   const offer = loaded?.token === token ? loaded.offer : null;
   const error = pageError?.token === token ? pageError.message : '';
   const loading = !offer && !error;
@@ -274,13 +334,13 @@ function BookingPage({ token }: { token: string }) {
     setSubmitting(true);
     setPageError(null);
     try {
-      await bookPublicCalendarTime(token, {
+      const result = await bookPublicCalendarTime(token, {
         start: selected,
         guestName: name.trim(),
         guestEmail: email.trim(),
         confirm: true,
       });
-      setBookedToken(token);
+      setBooking(result);
     } catch (reason) {
       setPageError({ token, message: bookingError(reason) });
     } finally {
@@ -288,7 +348,7 @@ function BookingPage({ token }: { token: string }) {
     }
   }
 
-  const complete = bookedToken === token || offer?.state === 'booked';
+  const complete = !!booking || offer?.state === 'booked';
   return (
     <main className="grain grid min-h-[100dvh] place-items-center bg-background px-4 py-10 text-foreground">
       <section className="w-full max-w-xl overflow-hidden rounded-md border border-border bg-card shadow-[0_20px_60px_-30px_hsl(203_32%_13%/0.4)]">
@@ -305,11 +365,15 @@ function BookingPage({ token }: { token: string }) {
               Book a meeting
             </p>
             <h1 className="mt-2 font-display text-3xl font-extrabold">
-              Choose a time
+              {booking
+                ? 'Meeting confirmed'
+                : offer?.state === 'booked'
+                  ? 'Booking link used'
+                  : 'Choose a time'}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Times are shown in {offer?.timezone ?? 'the sender’s time zone'}.
-              The sender’s calendar is checked again when you confirm.
+              Times are shown in Pacific time (PST/PDT). The sender’s calendar
+              is checked again when you confirm.
             </p>
           </div>
 
@@ -318,6 +382,7 @@ function BookingPage({ token }: { token: string }) {
             loading={loading}
             error={error}
             complete={complete}
+            booking={booking}
             selected={selected}
             onSelect={setSelected}
             name={name}

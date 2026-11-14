@@ -6,11 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CalendarSlot } from './calendarSlot';
+import type { PublicCalendarBookingConfirmationStatus } from './publicCalendarBookingConfirmationStatus';
 import type { PublicCalendarBookingState } from './publicCalendarBookingState';
 
 export interface PublicCalendarBooking {
   state: PublicCalendarBookingState;
   timezone: string;
+  confirmationStatus?: PublicCalendarBookingConfirmationStatus;
   durationMinutes: number;
   expiresAt: Date;
   /** @maxItems 5 */

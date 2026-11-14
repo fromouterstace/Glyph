@@ -7,6 +7,7 @@ import {
   gmailScopes,
   hashOAuthValue,
 } from '../../artifacts/api-server/src/lib/gmail-oauth-config.ts';
+import { drainCalendarConfirmations } from '../../artifacts/api-server/src/lib/calendar-confirmations.ts';
 
 let h;
 const realFetch = globalThis.fetch;
@@ -208,6 +209,28 @@ async function saveHoursForBooking(owner) {
     },
   });
   expect(response.status, await response.clone().text()).toBe(200);
+}
+
+async function confirmedBooking() {
+  const owner = await connectCalendarBooking(account());
+  await saveHoursForBooking(owner);
+  const slot = bookingFixtureSlot();
+  const token = await createBookingOffer(owner, slot);
+  const resource = `/public/calendar/bookings/${token}`;
+  const input = {
+    start: slot.start,
+    guestName: 'Ada Guest',
+    guestEmail: 'ada@guest.example',
+    confirm: true,
+  };
+  const response = await h.request(resource, { method: 'POST', body: input });
+  expect(response.status, await response.clone().text()).toBe(201);
+  expect((await response.json()).confirmationStatus).toBe('pending');
+  const rows = await h.sql(
+    'SELECT id FROM glyph_calendar_booking_offers WHERE token_hash=$1',
+    [hashOAuthValue(token)],
+  );
+  return { owner, resource, input, id: rows.rows[0].id };
 }
 
 async function createBookingOffer(owner, slot) {
@@ -494,7 +517,7 @@ test('availability settings are owner-scoped and reject malformed custom hours',
   const another = await h.request('/calendar/availability', {
     user: account(),
   });
-  expect((await another.json()).timezone).toBe('UTC');
+  expect((await another.json()).timezone).toBe('America/Los_Angeles');
   expect(
     (
       await h.request('/calendar/availability', {
@@ -591,7 +614,7 @@ test('first-time booking uses the displayed default hours without requiring a se
     user: owner,
   });
   expect(await availability.json()).toMatchObject({
-    timezone: 'UTC',
+    timezone: 'America/Los_Angeles',
     bookingConnected: true,
     startTime: '09:00',
     endTime: '17:00',
@@ -607,7 +630,7 @@ test('first-time booking uses the displayed default hours without requiring a se
   const token = await createBookingOffer(owner, slots[0]);
   const preview = await h.request(`/public/calendar/bookings/${token}`);
   expect(await preview.json()).toMatchObject({
-    timezone: 'UTC',
+    timezone: 'America/Los_Angeles',
     state: 'open',
     slots: [slots[0]],
   });
@@ -617,6 +640,158 @@ test('first-time booking uses the displayed default hours without requiring a se
   );
   expect(schedules.rows[0].count).toBe(0);
   expect(calendarEventRequests).toHaveLength(0);
+});
+
+test('booking confirmation emails address both participants, retain no plaintext and do not resend on replay', async () => {
+  const booking = await confirmedBooking();
+  const sendingOwners = [];
+  mailboxResponse = (owner, target) => {
+    if (target.includes('/messages/send')) sendingOwners.push(owner);
+    return json({ id: 'confirmed-booking' });
+  };
+  const before = await h.sql(
+    'SELECT * FROM glyph_calendar_confirmations WHERE offer_id=$1',
+    [booking.id],
+  );
+  expect(before.rows[0].status).toBe('pending');
+  expect(JSON.stringify(before.rows)).not.toContain('ada@guest.example');
+  expect(JSON.stringify(before.rows)).not.toContain('Ada Guest');
+  await Promise.all([
+    drainCalendarConfirmations(booking.id),
+    drainCalendarConfirmations(booking.id),
+  ]);
+  const sends = calls.filter(({ target }) => target.endsWith('/messages/send'));
+  expect(sends).toHaveLength(1);
+  expect(sendingOwners).toEqual([booking.owner]);
+  const mime = Buffer.from(
+    JSON.parse(sends[0].init.body).raw,
+    'base64url',
+  ).toString();
+  const headers = mime.replace(/\r\n[ \t]+/g, ' ');
+  const to = headers
+    .match(/^To: (.*)$/m)[1]
+    .trim()
+    .split(',')
+    .map((email) => email.trim())
+    .sort();
+  expect(to).toEqual(['ada@guest.example', accounts.get(booking.owner)].sort());
+  const subject = mime.match(/Subject: =\?UTF-8\?B\?(.+)\?=/)[1];
+  expect(Buffer.from(subject, 'base64').toString()).toBe(
+    'Confirmed: Ada Guest - Frevana',
+  );
+  const after = await h.sql(
+    'SELECT status, encrypted_payload FROM glyph_calendar_confirmations WHERE offer_id=$1',
+    [booking.id],
+  );
+  expect(after.rows[0]).toEqual({ status: 'sent', encrypted_payload: '' });
+  const repeated = await h.request(booking.resource, {
+    method: 'POST',
+    body: booking.input,
+  });
+  expect((await repeated.json()).confirmationStatus).toBe('sent');
+  const receipt = await (await h.request(booking.resource)).json();
+  expect(receipt).toMatchObject({
+    state: 'booked',
+    confirmationStatus: 'sent',
+    slots: [],
+  });
+  expect(JSON.stringify(receipt)).not.toContain(booking.input.guestEmail);
+  await drainCalendarConfirmations(booking.id);
+  expect(
+    calls.filter(({ target }) => target.endsWith('/messages/send')),
+  ).toHaveLength(1);
+});
+
+test('uncertain confirmation sends are reconciled by stable message ID instead of blindly retried', async () => {
+  const booking = await confirmedBooking();
+  mailboxResponse = (_owner, target) =>
+    target.includes('/messages/send')
+      ? json({ error: 'upstream failure' }, 503)
+      : json({ messages: [] });
+  await drainCalendarConfirmations(booking.id);
+  const uncertain = await h.sql(
+    'SELECT status FROM glyph_calendar_confirmations WHERE offer_id=$1',
+    [booking.id],
+  );
+  expect(uncertain.rows[0].status).toBe('uncertain');
+  await h.sql(
+    'UPDATE glyph_calendar_confirmations SET updated_at=$1 WHERE offer_id=$2',
+    [new Date(edge.now - 600_000), booking.id],
+  );
+  await drainCalendarConfirmations(booking.id);
+  expect(
+    calls.filter(({ target }) => target.endsWith('/messages/send')),
+  ).toHaveLength(1);
+  await h.sql(
+    'UPDATE glyph_calendar_confirmations SET updated_at=$1 WHERE offer_id=$2',
+    [new Date(edge.now - 600_000), booking.id],
+  );
+  mailboxResponse = () => json({ messages: [{ id: 'verified-confirmation' }] });
+  await drainCalendarConfirmations(booking.id);
+  expect(
+    calls.filter(({ target }) => target.endsWith('/messages/send')),
+  ).toHaveLength(1);
+  const recovered = await h.sql(
+    'SELECT status, gmail_id FROM glyph_calendar_confirmations WHERE offer_id=$1',
+    [booking.id],
+  );
+  expect(recovered.rows[0]).toEqual({
+    status: 'sent',
+    gmail_id: 'verified-confirmation',
+  });
+  expect(
+    calls.some(
+      ({ target }) =>
+        new URL(target).searchParams.get('q') ===
+        `in:sent rfc822msgid:glyph-booking-${booking.id}@glyph.rocks`,
+    ),
+  ).toBe(true);
+});
+
+test('a changed organizer mailbox cannot send another mailbox’s booking confirmation', async () => {
+  const booking = await confirmedBooking();
+  await h.sql('UPDATE glyph_gmail_connections SET email=$1 WHERE owner_id=$2', [
+    'different@example.invalid',
+    booking.owner,
+  ]);
+  await drainCalendarConfirmations(booking.id);
+  expect(
+    calls.filter(({ target }) => target.endsWith('/messages/send')),
+  ).toHaveLength(0);
+  const retained = await h.sql(
+    'SELECT status FROM glyph_calendar_confirmations WHERE offer_id=$1',
+    [booking.id],
+  );
+  expect(retained.rows[0].status).toBe('pending');
+});
+
+test('confirmation storage rejects invented sent states and orphan bookings', async () => {
+  const booking = await confirmedBooking();
+  await expect(
+    h.sql(
+      'UPDATE glyph_calendar_confirmations SET status=$1 WHERE offer_id=$2',
+      ['sent', booking.id],
+    ),
+  ).rejects.toMatchObject({ code: '23514' });
+  await expect(
+    h.sql(
+      'INSERT INTO glyph_calendar_confirmations (offer_id, encrypted_payload) VALUES ($1,$2)',
+      ['missing-offer', 'ciphertext'],
+    ),
+  ).rejects.toMatchObject({ code: '23503' });
+});
+
+test('confirmation encryption rejects payloads copied from another owner and booking', async () => {
+  const first = await confirmedBooking();
+  const second = await confirmedBooking();
+  await h.sql(
+    'UPDATE glyph_calendar_confirmations SET encrypted_payload=(SELECT encrypted_payload FROM glyph_calendar_confirmations WHERE offer_id=$1) WHERE offer_id=$2',
+    [second.id, first.id],
+  );
+  await drainCalendarConfirmations(first.id);
+  expect(
+    calls.filter(({ target }) => target.endsWith('/messages/send')),
+  ).toHaveLength(0);
 });
 
 test('public GET never creates an event; explicit confirmation creates one owner-bound invite', async () => {
@@ -663,7 +838,7 @@ test('public GET never creates an event; explicit confirmation creates one owner
   );
   expect(call.event).toMatchObject({
     id: expect.stringMatching(/^g[a-f0-9]{64}$/),
-    summary: 'Meeting',
+    summary: 'Ada Guest - Frevana',
     attendees: [{ email: 'ada@guest.example', displayName: 'Ada Guest' }],
     start: { dateTime: slot.start, timeZone: 'America/Los_Angeles' },
     end: { dateTime: slot.end, timeZone: 'America/Los_Angeles' },

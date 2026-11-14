@@ -1314,6 +1314,9 @@ components:
       properties:
         state: { type: string, enum: [open, booked] }
         timezone: { type: string }
+        confirmationStatus:
+          type: string
+          enum: [not_requested, pending, sending, sent, uncertain]
         durationMinutes: { type: integer }
         expiresAt: { type: string, format: date-time }
         slots:
@@ -1336,6 +1339,9 @@ components:
         start: { type: string, format: date-time }
         end: { type: string, format: date-time }
         timezone: { type: string }
+        confirmationStatus:
+          type: string
+          enum: [not_requested, pending, sending, sent, uncertain]
     Connection:
       type: object
       required: [connected, email, authorized, message]

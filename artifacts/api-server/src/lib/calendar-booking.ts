@@ -1,6 +1,10 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { and, count, eq, gt, lt, sql } from 'drizzle-orm';
-import { db, glyphCalendarBookingOffers } from '@workspace/db';
+import {
+  db,
+  glyphCalendarBookingOffers,
+  glyphCalendarConfirmations,
+} from '@workspace/db';
 import { z } from 'zod';
 import {
   calendarSearchInput,
@@ -10,6 +14,10 @@ import { GmailAuthorizationError, hashOAuthValue } from './gmail-oauth-config';
 import { personalCalendarEvent } from './gmail-oauth-transport';
 import { calendarProviderFailure } from './calendar-provider-error';
 import { calendarAuthorizationStatus } from './gmail-oauth';
+import { sealGmailSecret } from './gmail-oauth-config';
+import { userMailboxEmail } from './gmail';
+import { confirmationPurpose } from './calendar-confirmations';
+import { bookingTitle } from './calendar-booking-content';
 
 const bookingSlot = z.object({
   start: z.string().datetime({ offset: true }),
@@ -172,14 +180,20 @@ export async function publicCalendarBooking(token: string) {
       'This booking link is no longer available.',
       410,
     );
-  if (offer.state === 'booked')
+  if (offer.state === 'booked') {
+    const [confirmation] = await db
+      .select({ status: glyphCalendarConfirmations.status })
+      .from(glyphCalendarConfirmations)
+      .where(eq(glyphCalendarConfirmations.offerId, offer.id));
     return {
       state: 'booked' as const,
       timezone: offer.timezone,
       durationMinutes: offer.durationMinutes,
       expiresAt: offer.expiresAt.toISOString(),
       slots: [],
+      confirmationStatus: confirmation?.status ?? 'not_requested',
     };
+  }
   if (offer.expiresAt.getTime() <= Date.now())
     throw new GmailAuthorizationError('This booking link has expired.', 410);
   return {
@@ -202,7 +216,7 @@ function eventPayload(
 ) {
   return {
     id: eventId,
-    summary: 'Meeting',
+    summary: bookingTitle(guestName),
     description: 'Scheduled using a Glyph booking link.',
     start: { dateTime: slot.start, timeZone: timezone },
     end: { dateTime: slot.end, timeZone: timezone },
@@ -365,8 +379,18 @@ export async function bookPublicCalendarTime(token: string, raw: unknown) {
         404,
       );
     const repeated = validateOfferState(row, start, emailHash);
-    if (repeated)
-      return { state: 'booked' as const, ...repeated, timezone: row.timezone };
+    if (repeated) {
+      const [confirmation] = await tx
+        .select({ status: glyphCalendarConfirmations.status })
+        .from(glyphCalendarConfirmations)
+        .where(eq(glyphCalendarConfirmations.offerId, row.id));
+      return {
+        state: 'booked' as const,
+        ...repeated,
+        timezone: row.timezone,
+        confirmationStatus: confirmation?.status ?? 'not_requested',
+      };
+    }
     const [overlap] = await tx
       .select({ id: glyphCalendarBookingOffers.id })
       .from(glyphCalendarBookingOffers)
@@ -390,6 +414,7 @@ export async function bookPublicCalendarTime(token: string, raw: unknown) {
       guestName,
       guestEmail,
     );
+    const mailbox = await userMailboxEmail(row.ownerId);
     const [booked] = await tx
       .update(glyphCalendarBookingOffers)
       .set({
@@ -412,11 +437,25 @@ export async function bookPublicCalendarTime(token: string, raw: unknown) {
         'This time has already been booked.',
         409,
       );
+    await tx.insert(glyphCalendarConfirmations).values({
+      offerId: row.id,
+      encryptedPayload: sealGmailSecret(
+        JSON.stringify({
+          mailbox,
+          guestName,
+          guestEmail,
+          start: slot.start,
+          end: slot.end,
+        }),
+        confirmationPurpose(row.ownerId, row.id),
+      ),
+    });
     return {
       state: 'booked' as const,
       start: slot.start,
       end: slot.end,
       timezone: row.timezone,
+      confirmationStatus: 'pending',
     };
   });
 }

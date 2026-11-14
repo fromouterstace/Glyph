@@ -5,6 +5,7 @@ import { startManagedServer } from './lib/server-lifecycle';
 import { startAlertWorker } from './lib/glyph-alerts';
 import { startLabelImportWorker } from './lib/gmail-label-worker';
 import { observeRuntimeWarnings } from './lib/runtime-warnings';
+import { startCalendarConfirmationWorker } from './lib/calendar-confirmations';
 
 const rawPort = process.env['PORT'];
 
@@ -22,6 +23,7 @@ if (Number.isNaN(port) || port <= 0) {
 
 let stopAlerts = () => {};
 let stopImports = () => {};
+let stopConfirmations = () => {};
 const stopWarnings = observeRuntimeWarnings(logger);
 const { server } = startManagedServer({
   app,
@@ -30,6 +32,7 @@ const { server } = startManagedServer({
   closeDependencies: async () => {
     stopAlerts();
     stopImports();
+    stopConfirmations();
     stopWarnings();
     await pool.end();
   },
@@ -37,4 +40,5 @@ const { server } = startManagedServer({
 server.once('listening', () => {
   stopAlerts = startAlertWorker();
   stopImports = startLabelImportWorker();
+  stopConfirmations = startCalendarConfirmationWorker();
 });

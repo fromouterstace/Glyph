@@ -1,0 +1,20 @@
+{
+  "version": 10,
+  "phase": "expand",
+  "reason": "Retain encrypted, owner-bound booking confirmations and crash-safe email delivery state for both organizer and guest.",
+  "compatibility": "Adds a confirmation outbox linked to the existing booking primary key; older applications ignore it. No existing tables, columns, data, ownership relationships, or defaults are changed. Historical bookings are not automatically emailed or rescheduled.",
+  "recovery": "Application rollback leaves the additive outbox retained and stops new sends. Sending and uncertain records must be reconciled, never blindly resent. Verify production recovery evidence and review the Publish diff before rollout; this record does not prove backup restoration.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "6edd814bbfe4c12e2be7f3c0b4d95429f6928cdf8a22275af4773304214ae830",
+    "lib/db/src/schema/glyph-calendar-confirmations.ts": "e12075c7588bd5d09f8ba97dd456e36224fd9aa084fee985e7a7a648121955f9",
+    "lib/db/src/schema/glyph-calendar.ts": "c6ee8576758aa52f0d09fbed0a86f9773b18c95333eca3a87db834f4cc995793",
+    "lib/db/src/schema/glyph-companies.ts": "e4268ec6c60baa93d8481c926e2d2a3ef6ff008d2d067f4a02847e373bf5362c",
+    "lib/db/src/schema/glyph-contacts.ts": "8b467d8cdadae3a6addc010b4367f2451bf4c8313f736c194e09a8db92358197",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "f3bc5273c0a07d7ed5cce7a439eb8061eb280cf485e2725fd514f36d3db9b778",
+    "lib/db/src/schema/index.ts": "c3678a43d8ade9506545edc615924513fe5251de7c87ef9c3b4ec4519427e5f8"
+  },
+  "planSha256": "c58cd037a2e6a26635c70a05e8aa7c53b0fc68579bef07fc09ab8a85bf39cc58"
+}

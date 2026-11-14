@@ -1119,6 +1119,7 @@ export const getPublicCalendarBookingResponseSlotsMax = 5;
 export const GetPublicCalendarBookingResponse = zod.object({
   "state": zod.enum(['open', 'booked']),
   "timezone": zod.string(),
+  "confirmationStatus": zod.enum(['not_requested', 'pending', 'sending', 'sent', 'uncertain']).optional(),
   "durationMinutes": zod.int(),
   "expiresAt": zod.coerce.date(),
   "slots": zod.array(zod.object({
@@ -1156,7 +1157,8 @@ export const BookPublicCalendarTimeResponse = zod.object({
   "state": zod.enum(['booked']),
   "start": zod.coerce.date(),
   "end": zod.coerce.date(),
-  "timezone": zod.string()
+  "timezone": zod.string(),
+  "confirmationStatus": zod.enum(['not_requested', 'pending', 'sending', 'sent', 'uncertain']).optional()
 })
 
 

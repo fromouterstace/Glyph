@@ -91,6 +91,16 @@ regression checks are specified in [web-composer.md](web-composer.md).
   guest identity in Glyph's booking record. Recheck hours and free/busy at submit
   time, block overlaps with other Glyph bookings, and state that direct Google
   Calendar edits can still race the recheck.
+- New booking titles must be **[guest's name] - Frevana**. Default unsaved
+  schedules to `America/Los_Angeles`; show recipient times and confirmation emails
+  in Pacific time with DST handling, without changing existing instants or
+  overriding saved custom schedules. Do not silently modify historical events.
+  Queue one confirmation email addressed to both organizer and guest in the same
+  transaction that records booking completion. Encrypt temporary recipient
+  details with owner-and-booking-bound authentication and clear them after send.
+  Claim pending deliveries atomically; reconcile sending/uncertain outcomes by
+  stable Message-ID, never automatically repeat an ambiguous send. Do not treat
+  Google API acceptance as proof of inbox delivery.
 - Calendar sharing must work inside Gmail compose, not only the secondary web
   composer. Keep its controls outside the outgoing message; only an explicit
   Insert action adds selected links or times. Preserve Gmail Send and the current draft.

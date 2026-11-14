@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PublicCalendarBookingResultConfirmationStatus } from './publicCalendarBookingResultConfirmationStatus';
 import type { PublicCalendarBookingResultState } from './publicCalendarBookingResultState';
 
 export interface PublicCalendarBookingResult {
@@ -12,4 +13,5 @@ export interface PublicCalendarBookingResult {
   start: Date;
   end: Date;
   timezone: string;
+  confirmationStatus?: PublicCalendarBookingResultConfirmationStatus;
 }

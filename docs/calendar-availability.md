@@ -29,6 +29,21 @@ a bearer capability: anyone who has it can try to book, so share it only with
 intended recipients. A GET (including link scanners) never creates an event.
 The offer stores the link hash and a hash of the guest email, not the guest's
 name or raw email; the event and invitation themselves are stored by Google.
+New bookings also enqueue a separate confirmation email addressed to both the
+organizer and the guest, using the organizer's existing Gmail send permission.
+The outbox encrypts recipient details with booking- and owner-bound authenticated
+encryption; it clears that payload after Gmail accepts the message. It retains
+delivery state and the provider ID, without tracking pixels. Pending deliveries
+survive restarts. A sending/uncertain delivery is reconciled by its stable
+Message-ID, never blindly resent. Calendar acceptance and Gmail acceptance do
+not prove that an invitation or confirmation reached either inbox.
+
+New meeting titles are **[guest's name] - Frevana**. Unsaved schedules default to
+**America/Los_Angeles**. Recipient booking pages and confirmation emails display
+Pacific time with the appropriate PST/PDT offset; stored instants are unchanged.
+Saved custom schedules keep their explicit time zone. Historical appointments
+are not shifted, renamed, or automatically emailed by this update.
+
 Glyph checks current working hours and Google busy ranges again at submission,
 and blocks overlaps with another Glyph booking for the same owner. Google
 Calendar does not provide an atomic “insert only if still free” operation, so a
@@ -120,7 +135,7 @@ Gmail sender while a request is pending prevents the old response from editing
 the draft. Creation of an offer alone does not create an event or send an invite.
 
 The same effective schedule is used for suggestions and booking-link creation.
-If no custom hours have been saved, the displayed default weekday hours in UTC
+If no custom hours have been saved, the displayed default weekday hours in Pacific time
 remain usable without a separate settings save. Each offer keeps the timezone
 used to validate its slots; creating an offer does not create or overwrite a
 custom-hours record. Calendar booking permission and fresh free/busy validation

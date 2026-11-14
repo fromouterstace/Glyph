@@ -1,5 +1,6 @@
 import {
   cleanup,
+  act,
   fireEvent,
   render,
   screen,
@@ -31,6 +32,7 @@ const slot = {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   api.get.mockReset();
   api.book.mockReset();
   window.history.replaceState({}, '', '/');
@@ -103,6 +105,7 @@ it('does not create a booking on page load and requires guest confirmation befor
     state: 'booked',
     ...slot,
     timezone: 'America/Los_Angeles',
+    confirmationStatus: 'pending',
   });
   render(<PublicCalendarBookingPage />);
   await screen.findByText(/Select one available time/i);
@@ -130,7 +133,9 @@ it('does not create a booking on page load and requires guest confirmation befor
     guestEmail: 'ada@example.test',
     confirm: true,
   });
-  await screen.findByText(/This booking link has been used/);
+  await screen.findByText(/Your meeting is booked/);
+  expect(screen.getByText(/Confirmation email is queued/)).toBeTruthy();
+  expect(screen.getByText(/Monday, November 16, 9:00 AM PST/)).toBeTruthy();
 });
 
 it('protects booking URLs with page metadata and restores it on unmount', async () => {
@@ -163,6 +168,74 @@ it('shows already-booked links without offering another time', async () => {
   render(<PublicCalendarBookingPage />);
   await screen.findByText(/This booking link has been used/);
   expect(screen.queryByRole('button', { name: /confirm time/i })).toBeNull();
+  expect(api.book).not.toHaveBeenCalled();
+});
+
+it('refreshes confirmation status without booking or sending a second time', async () => {
+  vi.useFakeTimers();
+  window.history.replaceState({}, '', `/book/${token}`);
+  const offer = {
+    state: 'open',
+    timezone: 'UTC',
+    slots: [slot],
+    durationMinutes: 30,
+    expiresAt: '2026-12-14T00:00:00.000Z',
+  };
+  api.get.mockResolvedValue(offer);
+  api.book.mockResolvedValue({
+    state: 'booked',
+    ...slot,
+    timezone: 'UTC',
+    confirmationStatus: 'pending',
+  });
+  await act(async () => {
+    render(<PublicCalendarBookingPage />);
+  });
+  fireEvent.change(screen.getByLabelText('Your name'), {
+    target: { value: 'Ada Guest' },
+  });
+  fireEvent.change(screen.getByLabelText('Your email'), {
+    target: { value: 'ada@example.test' },
+  });
+  fireEvent.click(screen.getByRole('checkbox'));
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole('button', { name: /confirm time and send invitation/i }),
+    );
+  });
+  expect(screen.getByText(/Confirmation email is queued/)).toBeTruthy();
+  api.get.mockResolvedValue({
+    ...offer,
+    state: 'booked',
+    slots: [],
+    confirmationStatus: 'sent',
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2_500);
+  });
+  expect(
+    screen.getByText(/Confirmation email sent to you and the organizer/),
+  ).toBeTruthy();
+  expect(api.book).toHaveBeenCalledOnce();
+});
+
+it('renders existing UTC instants as Pacific daylight time without changing the selected instant', async () => {
+  window.history.replaceState({}, '', `/book/${token}`);
+  api.get.mockResolvedValue({
+    state: 'open',
+    timezone: 'UTC',
+    durationMinutes: 30,
+    expiresAt: '2027-07-01T00:00:00.000Z',
+    slots: [
+      { start: '2027-06-01T16:00:00.000Z', end: '2027-06-01T16:30:00.000Z' },
+    ],
+  });
+  render(<PublicCalendarBookingPage />);
+  expect(await screen.findByText(/9:00 AM PDT/)).toBeTruthy();
+  expect((screen.getByRole('radio') as HTMLInputElement).value).toBe(
+    '2027-06-01T16:00:00.000Z',
+  );
+  expect(screen.getByText(/Times are shown in Pacific time/)).toBeTruthy();
   expect(api.book).not.toHaveBeenCalled();
 });
 
