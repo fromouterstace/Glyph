@@ -197,6 +197,10 @@ function timeLabel(start: string, end: string, timezone: string) {
 export default function PublicCalendarBookingPage() {
   const [, params] = useRoute('/book/:token');
   const token = params?.token ?? '';
+  return <BookingPage key={token} token={token} />;
+}
+
+function BookingPage({ token }: { token: string }) {
   const initialSlot =
     new URLSearchParams(window.location.search).get('slot') ?? '';
   const [loaded, setLoaded] = useState<{

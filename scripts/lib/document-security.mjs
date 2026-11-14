@@ -18,10 +18,14 @@ export function assertDocumentSecurity(headers, path) {
       `${path}: missing CSP ${directive} or ambiguous duplicate`,
     );
   }
+  const documentPath = path.split(/[?#\s]/, 1)[0];
+  const referrerPolicy = /^\/book\/[A-Za-z0-9_-]{43}$/.test(documentPath)
+    ? 'no-referrer'
+    : 'strict-origin-when-cross-origin';
   for (const [name, expected] of [
     ['x-frame-options', 'DENY'],
     ['x-content-type-options', 'nosniff'],
-    ['referrer-policy', 'strict-origin-when-cross-origin'],
+    ['referrer-policy', referrerPolicy],
     ['permissions-policy', 'camera=(), microphone=(), geolocation=()'],
     ['cache-control', 'no-store'],
   ])

@@ -7,15 +7,15 @@ import {
   moduleAssets,
 } from './lib/smoke-assets.mjs';
 
-test('published feature asset smoke requires the Calendar availability chunk', async () => {
+test('published feature asset smoke requires both Calendar flows', async () => {
   const read = async (path) => ({
     response: new Response('', {
       headers: { 'content-type': 'application/javascript' },
     }),
     body: Buffer.from(
       path.endsWith('app.js')
-        ? 'import("./availability-fixture.js")'
-        : 'export const availability = true',
+        ? 'import("./availability-fixture.js");import("./public-calendar-booking-fixture.js")'
+        : 'export const calendar = true',
     ),
     done: () => {},
   });

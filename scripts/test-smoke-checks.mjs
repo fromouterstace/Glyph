@@ -166,6 +166,7 @@ function fixture(overrides = new Map(), calls = [], published = false) {
       return new Response('body{}', {
         headers: { 'content-type': 'text/css' },
       });
+    const bookingPage = /^\/book\/[A-Za-z0-9_-]{43}$/.test(pathname);
     return new Response(
       options.method === 'HEAD'
         ? null
@@ -173,7 +174,12 @@ function fixture(overrides = new Map(), calls = [], published = false) {
       {
         headers: {
           'content-type': 'text/html',
-          ...(published ? publishedHeaders : {}),
+          ...(published
+            ? {
+                ...publishedHeaders,
+                ...(bookingPage ? { 'referrer-policy': 'no-referrer' } : {}),
+              }
+            : {}),
         },
       },
     );

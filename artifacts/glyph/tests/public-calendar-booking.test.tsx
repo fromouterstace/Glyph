@@ -53,6 +53,39 @@ it('never displays a raw upstream HTML error', async () => {
   expect(alert.textContent).not.toContain('DOCTYPE');
 });
 
+it('clears a guest form when the recipient switches to another booking link', async () => {
+  window.history.replaceState({}, '', `/book/${token}`);
+  api.get.mockResolvedValue({
+    state: 'open',
+    timezone: 'UTC',
+    durationMinutes: 30,
+    expiresAt: '2026-12-14T00:00:00.000Z',
+    slots: [slot],
+  });
+  render(<PublicCalendarBookingPage />);
+  await screen.findByLabelText('Your name');
+  fireEvent.change(screen.getByLabelText('Your name'), {
+    target: { value: 'Ada Guest' },
+  });
+  fireEvent.change(screen.getByLabelText('Your email'), {
+    target: { value: 'ada@example.test' },
+  });
+  fireEvent.click(screen.getByRole('checkbox'));
+  window.history.pushState({}, '', `/book/${'B'.repeat(43)}`);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+  expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe(
+    '',
+  );
+  expect((screen.getByLabelText('Your email') as HTMLInputElement).value).toBe(
+    '',
+  );
+  expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(
+    false,
+  );
+  expect(api.book).not.toHaveBeenCalled();
+});
+
 it('does not create a booking on page load and requires guest confirmation before submission', async () => {
   window.history.replaceState(
     {},

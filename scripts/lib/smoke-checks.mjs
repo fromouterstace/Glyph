@@ -28,6 +28,7 @@ export const pages = [
   '/companies',
   '/companies/smoke-company.example',
   '/availability',
+  `/book/${'A'.repeat(43)}`,
   '/system',
   '/sign-in',
   '/sign-up',

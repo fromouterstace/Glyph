@@ -23,6 +23,8 @@ export const composerSuites = {
     'artifacts/glyph/tests/extension-download.test.tsx',
     'artifacts/glyph/tests/gmail-authorization.test.tsx',
     'artifacts/glyph/tests/gmail-sync.test.tsx',
+    'artifacts/glyph/tests/calendar-availability.test.tsx',
+    'artifacts/glyph/tests/public-calendar-booking.test.tsx',
     'artifacts/glyph/tests/message-summary.test.tsx',
     'artifacts/glyph/tests/email-list-panel.test.tsx',
     'artifacts/glyph/tests/forms.test.tsx',

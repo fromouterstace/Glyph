@@ -224,7 +224,9 @@ async function createBookingOffer(owner, slot) {
   expect(response.status, await response.clone().text()).toBe(201);
   const bookingUrl = new URL((await response.json()).bookingUrl);
   expect(bookingUrl.origin).toBe('https://glyph.example');
-  return bookingUrl.pathname.split('/').at(-1);
+  const token = bookingUrl.pathname.split('/').at(-1);
+  expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  return token;
 }
 
 test('a disabled Google Calendar API is diagnosed without removing Gmail authorization', async () => {
@@ -654,7 +656,33 @@ test('public GET never creates an event; explicit confirmation creates one owner
   expect(repeated.status).toBe(410);
 });
 
-test('cross-site confirmations, unknown tokens and stale slots cannot create Calendar events', async () => {
+test('one owner has a bounded number of active offers without consuming another owner limit', async () => {
+  const owner = await connectCalendarBooking(account());
+  await saveHoursForBooking(owner);
+  const slot = bookingFixtureSlot();
+  const tokens = [];
+  for (let index = 0; index < 20; index += 1)
+    tokens.push(await createBookingOffer(owner, slot));
+  expect(new Set(tokens).size).toBe(20);
+  const overLimit = await h.request('/calendar/booking-offers', {
+    user: owner,
+    method: 'POST',
+    body: {
+      startDate: '2026-11-16',
+      days: 1,
+      durationMinutes: 30,
+      slots: [slot],
+    },
+  });
+  expect(overLimit.status).toBe(429);
+  const otherOwner = await connectCalendarBooking(account());
+  await saveHoursForBooking(otherOwner);
+  expect(await createBookingOffer(otherOwner, slot)).toMatch(
+    /^[A-Za-z0-9_-]{43}$/,
+  );
+});
+
+test('cross-site and unconfirmed requests, unknown tokens and stale slots cannot create Calendar events', async () => {
   const owner = await connectCalendarBooking(account());
   await saveHoursForBooking(owner);
   const slot = bookingFixtureSlot();
@@ -671,6 +699,27 @@ test('cross-site confirmations, unknown tokens and stale slots cannot create Cal
     },
   });
   expect(crossSite.status).toBe(403);
+  const noOrigin = await h.request(resource, {
+    method: 'POST',
+    headers: { origin: '' },
+    body: {
+      start: slot.start,
+      guestName: 'Guest',
+      guestEmail: 'guest@example.invalid',
+      confirm: true,
+    },
+  });
+  expect(noOrigin.status).toBe(403);
+  const unconfirmed = await h.request(resource, {
+    method: 'POST',
+    body: {
+      start: slot.start,
+      guestName: '<img src=x>',
+      guestEmail: 'not-an-email',
+      confirm: false,
+    },
+  });
+  expect(unconfirmed.status).toBe(400);
   expect(
     (await h.request(`/public/calendar/bookings/${'B'.repeat(43)}`)).status,
   ).toBe(404);
@@ -693,6 +742,42 @@ test('cross-site confirmations, unknown tokens and stale slots cannot create Cal
   });
   expect(stale.status).toBe(409);
   expect(calendarEventRequests).toHaveLength(0);
+});
+
+test('Google booking quota failures keep the offer retryable and hide provider details', async () => {
+  const owner = await connectCalendarBooking(account());
+  await saveHoursForBooking(owner);
+  const slot = bookingFixtureSlot();
+  const token = await createBookingOffer(owner, slot);
+  calendarEventResponse = () =>
+    json(
+      {
+        error: {
+          message: 'private owner and provider details',
+          errors: [{ reason: 'rateLimitExceeded' }],
+        },
+      },
+      403,
+    );
+  const response = await h.request(`/public/calendar/bookings/${token}`, {
+    method: 'POST',
+    body: {
+      start: slot.start,
+      guestName: 'Guest',
+      guestEmail: 'guest@example.invalid',
+      confirm: true,
+    },
+  });
+  expect(response.status).toBe(429);
+  expect(await response.text()).not.toContain('private owner');
+  expect(
+    (
+      await h.sql(
+        'SELECT state FROM glyph_calendar_booking_offers WHERE token_hash=$1',
+        [hashOAuthValue(token)],
+      )
+    ).rows,
+  ).toEqual([{ state: 'open' }]);
 });
 
 test('one owner cannot concurrently book duplicate or overlapping offers', async () => {
@@ -718,6 +803,63 @@ test('one owner cannot concurrently book duplicate or overlapping offers', async
   expect(results.map((response) => response.status).sort()).toEqual([201, 409]);
   expect(
     calendarEventRequests.filter((item) => item.method === 'POST'),
+  ).toHaveLength(1);
+});
+
+test('concurrent confirmation retries for one guest create exactly one event', async () => {
+  const owner = await connectCalendarBooking(account());
+  await saveHoursForBooking(owner);
+  const slot = bookingFixtureSlot();
+  const token = await createBookingOffer(owner, slot);
+  const confirm = () =>
+    h.request(`/public/calendar/bookings/${token}`, {
+      method: 'POST',
+      body: {
+        start: slot.start,
+        guestName: 'Guest',
+        guestEmail: 'guest@example.invalid',
+        confirm: true,
+      },
+    });
+  const results = await Promise.all([confirm(), confirm()]);
+  expect(results.map((response) => response.status)).toEqual([201, 201]);
+  expect(
+    calendarEventRequests.filter((item) => item.method === 'POST'),
+  ).toHaveLength(1);
+});
+
+test('an uncertain event insert can be retried without duplicating an invitation', async () => {
+  const owner = await connectCalendarBooking(account());
+  await saveHoursForBooking(owner);
+  const slot = bookingFixtureSlot();
+  const token = await createBookingOffer(owner, slot);
+  let firstAttempt = true;
+  calendarEventResponse = () => {
+    if (firstAttempt) {
+      firstAttempt = false;
+      return json({ error: { message: 'private provider data' } }, 503);
+    }
+    return json({}, 409);
+  };
+  const confirm = () =>
+    h.request(`/public/calendar/bookings/${token}`, {
+      method: 'POST',
+      body: {
+        start: slot.start,
+        guestName: 'Guest',
+        guestEmail: 'guest@example.invalid',
+        confirm: true,
+      },
+    });
+  const uncertain = await confirm();
+  expect(uncertain.status).toBe(502);
+  expect(await uncertain.text()).not.toContain('private provider');
+  expect((await confirm()).status).toBe(201);
+  expect(
+    calendarEventRequests.filter((item) => item.method === 'POST'),
+  ).toHaveLength(2);
+  expect(
+    calendarEventRequests.filter((item) => item.method === 'GET'),
   ).toHaveLength(1);
 });
 

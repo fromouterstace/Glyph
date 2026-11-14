@@ -53,7 +53,10 @@ Google account, creates a real Calendar event, or proves the published consent
 configuration. Booking-link tests must cover side-effect-free GETs, explicit
 confirmation, owner isolation, hashed guest identifiers, expiry and one-use
 semantics, same-owner overlap/concurrency, provider 409 reconciliation, canonical
-HTTPS URLs, no-referrer behavior, and the signed-out recipient page.
+HTTPS URLs, no-referrer behavior, guest-form reset between link tokens, and the
+signed-out recipient page. Fresh runtime smoke must serve the booking page and
+require both availability and recipient-booking chunks; UI and integration suites
+must be present in the mandatory test inventory.
 
 Keep conversation evidence, service integration, and UI suites in mandatory
 discovery. Cover unrelated matching subjects, missing/late ancestors, owner
