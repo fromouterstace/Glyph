@@ -19,6 +19,27 @@ updates affect zero rows, foreign inserts fail, and legitimate updates succeed.
 The fixture role, policies and writes are rolled back. This is a tested
 foundation, **not installed application RLS**.
 
+### Owner-context rollout implemented so far
+
+Contact list/detail and company list/detail/profile writes now run their database
+work through a shared owner transaction. The owner is derived from Clerk's
+validated identity; existing explicit ownership predicates remain in place.
+The owner setting is parameter-bound and transaction-local, not a persistent
+connection setting. Nested operations cannot change owners. Successful savepoints
+restore the previous setting; failures roll back their work and context.
+
+Queries sharing a transaction are awaited sequentially. Transactions cover
+database work only, not Google requests or an HTTP response's lifetime.
+Tests exercise the application helper against a real restricted PostgreSQL role
+and FORCE RLS in a rolled-back fixture, including missing context, cross-owner
+access, rollback, and context restoration. Concurrent company requests also
+exercise a fixture trigger that rejects writes without the correct owner setting.
+
+This is a **partial rollout**: message management, attachments, settings, Gmail
+sync, OAuth, tracking, booking and background jobs still require their own
+owner/capability paths and tests. No production policy, role, grant or runtime
+secret has been changed. Do not enable RLS on the strength of CRM coverage alone.
+
 Production activation remains blocked on:
 
 1. Implementing trusted transaction-local owner context across normal requests,
@@ -37,8 +58,9 @@ sync, tracking, booking and OAuth operations.
 
 ## Browser script protection
 
-Production documents now enforce `script-src-attr 'none'`, blocking inline
-HTML event-handler attributes. React's delegated event listeners remain usable.
+The document server is configured to enforce `script-src-attr 'none'`, blocking
+inline HTML event-handler attributes. Production delivery remains unverified
+until publishing and live checks. React's delegated event listeners remain usable.
 A separate report-only policy restricts script sources and disallows inline
 scripts/eval, while preserving Google-font and image requirements.
 
@@ -59,6 +81,33 @@ recorded validation of restored schema, messages, relationships and tracking
 history. Do not restore the live database merely to test it: a restore discards
 writes after the selected moment. Do not substitute a code archive, application
 dump job or extra schema/branch for verified recoverability.
+
+### Safe recovery rehearsal and evidence
+
+An administrator must first approve a provider-supported, isolated restoration
+target and the exact UTC recovery point within the seven-day window. Do not use
+the current live database as the target, and do not create a backup/restore job
+inside the application. If an isolated restore target is unavailable in the
+account's recovery controls, obtain a supported procedure from Replit before
+continuing; do not substitute a live restore.
+
+1. Record the source database identity, recovery point and expected application
+   revision privately. Record an approved reference set of message and tracking
+   totals/relationships for that point; do not commit customer rows or secrets.
+2. Restore into the approved isolated target using platform recovery controls.
+   Check the destination identity independently before confirming the operation.
+3. Inspect the target using a read-only connection. Do not start an application
+   connected to it with live Gmail/Calendar credentials, send email, create
+   meetings, expose booking tokens or replay tracking requests.
+4. Check schema and migration state, constraint validity, expected messages,
+   conversation links, tracking-event relationships, attachments' metadata and
+   retained/archived states against the approved reference point. Verify relevant
+   object-storage generations separately: a PostgreSQL restore is not proof that
+   attachment bytes are recoverable.
+5. Record checks, discrepancies, actual recovery time, approved recovery point
+   and reviewer privately. Only a successful restore with validated data closes
+   the recovery gap. A configured retention window or green lint/test gate does
+   not. No recovery rehearsal was executed during this work.
 
 ## Remote branch enforcement
 
@@ -82,15 +131,26 @@ proof that the branch has no protection. Administrators must also verify the
 actual workflow run. The checked-in command does not activate
 required statuses, provision credentials or establish that CI ran remotely.
 
+An authorized repository administrator must inspect the actual default/release
+branches, apply the required status/review protections, and run this checker with
+read access to branch administration. Verify an actual workflow and rejected
+unapproved merge/force-push paths through the repository's supported controls;
+do not force-push or weaken protection merely to test it. Keep remote enforcement
+unverified while credentials are withheld. Repository access errors must not
+be reclassified as a passing policy check.
+
 See [the safeguard map](safety-status.md),
 [database deletion protection](database-deletion-protection.md) and
 [the transport audit](security-transport-audit-2026-11-14.md).
 
 ## Verification recorded on 2026-11-14
 
-- Quality checks passed: 405 unit, 110 contract, 144 UI and 19 gate tests,
+- Quality checks passed: 411 unit, 110 contract, 144 UI and 19 gate tests,
   including the 50/100/150/200-line budgets.
-- All 27 database integration tests passed, including the isolated RLS fixture.
+- All 28 database integration tests passed, including the real owner-context
+  helper under FORCE RLS and savepoint rollback/restoration.
+- All 206 service integration tests, the alert-queue integration test and nine
+  process lifecycle tests passed.
 - Fresh-build runtime verification passed with 253 authentication HTTP tests.
 - The final remote-policy checker passed its six offline/CLI tests.
 - Development database preflight correctly returned nonzero for privileged

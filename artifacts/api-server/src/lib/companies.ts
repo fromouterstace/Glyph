@@ -1,5 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { db, glyphCompanies, glyphContacts } from '@workspace/db';
+import { glyphCompanies, glyphContacts } from '@workspace/db';
+import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import {
   businessDomain,
   DOMAIN_PATTERN,
@@ -85,13 +86,19 @@ export async function listCompanies(
 ) {
   const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
   const filter = sql`(p.domain ILIKE ${pattern} OR p.name ILIKE ${pattern})`;
-  const [rows, totals] = await Promise.all([
-    db.execute<CompanyRow>(sql`${domains(ownerId)}
+  const [rows, totals] = await withOwnerTransaction(
+    ownerId,
+    async (database) => {
+      const rows = await database.execute<CompanyRow>(sql`${domains(ownerId)}
       SELECT p.*, ${communication(ownerId)} AS last_communication_at FROM profiles p
-      WHERE ${filter} ORDER BY lower(p.name), p.domain LIMIT ${LIMIT} OFFSET ${offset}`),
-    db.execute<{ total: number }>(sql`${domains(ownerId)}
-      SELECT count(*)::int AS total FROM profiles p WHERE ${filter}`),
-  ]);
+      WHERE ${filter} ORDER BY lower(p.name), p.domain LIMIT ${LIMIT} OFFSET ${offset}`);
+      const totals = await database.execute<{
+        total: number;
+      }>(sql`${domains(ownerId)}
+      SELECT count(*)::int AS total FROM profiles p WHERE ${filter}`);
+      return [rows, totals] as const;
+    },
+  );
   return {
     companies: rows.rows.map(present),
     total: totals.rows[0].total,
@@ -101,9 +108,19 @@ export async function listCompanies(
 }
 
 export async function companySummary(ownerId: string, value: string) {
+  return withOwnerTransaction(ownerId, (database) =>
+    readCompanySummary(database, ownerId, value),
+  );
+}
+
+async function readCompanySummary(
+  database: OwnerTransaction,
+  ownerId: string,
+  value: string,
+) {
   const domain = businessDomain(value);
   if (!domain) return null;
-  const rows = await db.execute<CompanyRow>(sql`${domains(ownerId)}
+  const rows = await database.execute<CompanyRow>(sql`${domains(ownerId)}
     SELECT p.*, ${communication(ownerId)} AS last_communication_at
     FROM profiles p WHERE p.domain = ${domain}`);
   return rows.rows[0] ? present(rows.rows[0]) : null;
@@ -114,9 +131,20 @@ export async function companyDetail(
   domain: string,
   offset: number,
 ) {
-  const company = await companySummary(ownerId, domain);
+  return withOwnerTransaction(ownerId, (database) =>
+    readCompanyDetail(database, ownerId, domain, offset),
+  );
+}
+
+async function readCompanyDetail(
+  database: OwnerTransaction,
+  ownerId: string,
+  domain: string,
+  offset: number,
+) {
+  const company = await readCompanySummary(database, ownerId, domain);
   if (!company) return null;
-  const contacts = await db
+  const contacts = await database
     .select()
     .from(glyphContacts)
     .where(
@@ -154,14 +182,28 @@ export async function saveCompany(
     'name' | 'website' | 'socialLinks'
   >,
 ) {
-  const company = await companySummary(ownerId, domain);
+  return withOwnerTransaction(ownerId, (database) =>
+    writeCompany(database, ownerId, domain, profile),
+  );
+}
+
+async function writeCompany(
+  database: OwnerTransaction,
+  ownerId: string,
+  domain: string,
+  profile: Pick<
+    typeof glyphCompanies.$inferInsert,
+    'name' | 'website' | 'socialLinks'
+  >,
+) {
+  const company = await readCompanySummary(database, ownerId, domain);
   if (!company) return null;
-  await db
+  await database
     .insert(glyphCompanies)
     .values({ ownerId, domain: company.domain, ...profile })
     .onConflictDoUpdate({
       target: [glyphCompanies.ownerId, glyphCompanies.domain],
       set: profile,
     });
-  return companySummary(ownerId, company.domain);
+  return readCompanySummary(database, ownerId, company.domain);
 }

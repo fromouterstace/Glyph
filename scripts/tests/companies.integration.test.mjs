@@ -123,6 +123,54 @@ test('profile edits persist per owner and can reset the suggested site and clear
   expect(search.companies[0].name).toBe('Example');
 });
 
+test('company writes use the authenticated transaction owner under concurrent requests', async () => {
+  const first = h.identity(),
+    second = h.identity();
+  await contact(first, 'one@context.invalid');
+  await contact(second, 'two@context.invalid');
+  await h.sql(`CREATE FUNCTION fixture_company_owner() RETURNS trigger
+    LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.owner_id IS DISTINCT FROM nullif(current_setting('glyph.owner_id',true),'') THEN
+        RAISE EXCEPTION 'owner context missing' USING ERRCODE='42501';
+      END IF;
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER fixture_company_owner BEFORE INSERT OR UPDATE ON glyph_companies
+    FOR EACH ROW EXECUTE FUNCTION fixture_company_owner()`);
+  try {
+    await expect(
+      h.sql(
+        `INSERT INTO glyph_companies(owner_id,domain,name) VALUES($1,'context.invalid','Missing')`,
+        [first],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    const replies = await Promise.all(
+      [first, second].map((user, index) =>
+        h.request('/companies/context.invalid', {
+          user,
+          method: 'PATCH',
+          body: { ...profile, name: `Owner ${index}`, ownerId: first },
+        }),
+      ),
+    );
+    expect(replies.map((reply) => reply.status)).toEqual([200, 200]);
+    for (const [index, user] of [first, second].entries()) {
+      const result = await (
+        await h.request('/companies/context.invalid', { user })
+      ).json();
+      expect(result.company.name).toBe(`Owner ${index}`);
+    }
+    const context = await h.sql(
+      "SELECT nullif(current_setting('glyph.owner_id',true),'') AS owner",
+    );
+    expect(context.rows[0].owner).toBeNull();
+  } finally {
+    await h.sql(
+      'DROP TRIGGER fixture_company_owner ON glyph_companies; DROP FUNCTION fixture_company_owner()',
+    );
+  }
+});
+
 test('unknown and foreign-only company domains cannot be read or edited', async () => {
   const owner = h.identity();
   await contact(h.identity(), 'foreign@example.com');

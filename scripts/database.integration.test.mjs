@@ -1,6 +1,10 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { sql as drizzleSql } from 'drizzle-orm';
+import { db } from '@workspace/db';
+import { createOwnerTransactionRunner } from '../artifacts/api-server/src/lib/owner-database.ts';
 import express from 'express';
 import pino from 'pino';
 import pinoHttp from 'pino-http';
@@ -115,6 +119,97 @@ test('RLS preflight rejects application-shaped tables with no policies', async (
   assert.ok(result.tableCount >= 17);
   assert.ok(result.issues.includes('rls_enabled_incomplete'));
   assert.ok(result.issues.includes('rls_forced_incomplete'));
+});
+
+test('the application owner-context runner scopes RLS and rolls back failures without retaining context', async () => {
+  const rollback = new Error('owner_scope_fixture_rollback');
+  const role = `glyph_owner_${randomUUID().replaceAll('-', '')}`;
+  await assert.rejects(
+    db.transaction(async (transaction) => {
+      const catalog = await transaction.execute(
+        drizzleSql`SELECT current_schema() AS schema`,
+      );
+      const schema = catalog.rows[0].schema;
+      assert.match(schema, /^glyph_test_[a-f0-9]{32}$/);
+      await transaction.execute(drizzleSql`CREATE ROLE ${drizzleSql.identifier(role)}
+      NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`);
+      await transaction.execute(drizzleSql`GRANT USAGE ON SCHEMA
+      ${drizzleSql.identifier(schema)} TO ${drizzleSql.identifier(role)}`);
+      await transaction.execute(drizzleSql`GRANT SELECT,INSERT,UPDATE ON glyph_contacts
+      TO ${drizzleSql.identifier(role)}`);
+      await transaction.execute(drizzleSql`INSERT INTO glyph_contacts
+      (id,owner_id,first_name,last_name,email,email_suffix) VALUES
+      ('context-a','scope-a','Before','','a@scope.invalid','scope.invalid'),
+      ('context-b','scope-b','Before','','b@scope.invalid','scope.invalid')`);
+      await transaction.execute(
+        drizzleSql`ALTER TABLE glyph_contacts ENABLE ROW LEVEL SECURITY`,
+      );
+      await transaction.execute(
+        drizzleSql`ALTER TABLE glyph_contacts FORCE ROW LEVEL SECURITY`,
+      );
+      await transaction.execute(drizzleSql`CREATE POLICY fixture_context_owner ON glyph_contacts
+      USING(owner_id=nullif(current_setting('glyph.owner_id',true),''))
+      WITH CHECK(owner_id=nullif(current_setting('glyph.owner_id',true),''))`);
+      await transaction.execute(
+        drizzleSql`SET LOCAL ROLE ${drizzleSql.identifier(role)}`,
+      );
+      const run = createOwnerTransactionRunner(transaction);
+      await run('scope-a', async (owned) => {
+        assert.deepEqual(
+          (await owned.execute(drizzleSql`SELECT id FROM glyph_contacts`)).rows,
+          [{ id: 'context-a' }],
+        );
+        assert.equal(
+          (
+            await owned.execute(drizzleSql`UPDATE glyph_contacts
+        SET first_name='Unsafe' WHERE id='context-b'`)
+          ).rowCount,
+          0,
+        );
+        await assert.rejects(
+          run('scope-b', async () => {}),
+          /cannot switch owners/,
+        );
+      });
+      assert.deepEqual(
+        (await transaction.execute(drizzleSql`SELECT id FROM glyph_contacts`))
+          .rows,
+        [],
+      );
+      await assert.rejects(
+        run('scope-a', async (owned) => {
+          await owned.execute(
+            drizzleSql`UPDATE glyph_contacts SET first_name='Failed' WHERE id='context-a'`,
+          );
+          throw new Error('deliberate_work_failure');
+        }),
+        /deliberate_work_failure/,
+      );
+      await run('scope-a', async (owned) => {
+        assert.deepEqual(
+          (
+            await owned.execute(
+              drizzleSql`SELECT first_name FROM glyph_contacts`,
+            )
+          ).rows,
+          [{ first_name: 'Before' }],
+        );
+      });
+      await run('scope-b', async (owned) => {
+        assert.deepEqual(
+          (await owned.execute(drizzleSql`SELECT id FROM glyph_contacts`)).rows,
+          [{ id: 'context-b' }],
+        );
+      });
+      assert.deepEqual(
+        (await transaction.execute(drizzleSql`SELECT id FROM glyph_contacts`))
+          .rows,
+        [],
+      );
+      throw rollback;
+    }),
+    (error) => error === rollback,
+  );
 });
 
 test('a real RLS fixture denies cross-owner reads, inserts and updates without leaking context', async () => {

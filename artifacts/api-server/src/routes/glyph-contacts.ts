@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { getAuth } from '@clerk/express';
 import { and, count, eq, ilike, or } from 'drizzle-orm';
-import { db, glyphContacts } from '@workspace/db';
+import { glyphContacts } from '@workspace/db';
+import { withOwnerTransaction } from '../lib/owner-database';
 import {
   ListContactsQueryParams,
   ListContactsResponse,
@@ -57,16 +58,23 @@ router.get('/glyph/contacts', async (req, res) => {
         )
       : undefined,
   );
-  const [rows, [totals]] = await Promise.all([
-    db
-      .select()
-      .from(glyphContacts)
-      .where(predicate)
-      .orderBy(glyphContacts.lastName, glyphContacts.email)
-      .limit(50)
-      .offset(offset),
-    db.select({ count: count() }).from(glyphContacts).where(predicate),
-  ]);
+  const [rows, [totals]] = await withOwnerTransaction(
+    getAuth(req).userId!,
+    async (database) => {
+      const rows = await database
+        .select()
+        .from(glyphContacts)
+        .where(predicate)
+        .orderBy(glyphContacts.lastName, glyphContacts.email)
+        .limit(50)
+        .offset(offset);
+      const totals = await database
+        .select({ count: count() })
+        .from(glyphContacts)
+        .where(predicate);
+      return [rows, totals] as const;
+    },
+  );
   res.json(
     ListContactsResponse.parse({
       contacts: rows.map(({ ownerId: _ownerId, ...row }) => ({
