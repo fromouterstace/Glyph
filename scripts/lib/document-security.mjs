@@ -30,6 +30,12 @@ export function assertDocumentSecurity(headers, path) {
     ['cache-control', 'no-store'],
   ])
     assert.equal(headers.get(name), expected, `${path}: incorrect ${name}`);
+  if (referrerPolicy === 'no-referrer')
+    assert.equal(
+      headers.get('x-robots-tag'),
+      'noindex, nofollow',
+      `${path}: missing booking indexing protection`,
+    );
 }
 
 /** Edge-owned transport policy is required only for public HTTPS responses. */

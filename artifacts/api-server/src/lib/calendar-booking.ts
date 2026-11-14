@@ -23,7 +23,8 @@ export const calendarBookingOfferInput = calendarSearchInput
   .extend({ slots: z.array(bookingSlot).min(1).max(5) })
   .refine(
     ({ slots }) =>
-      new Set(slots.map((slot) => slot.start)).size === slots.length,
+      new Set(slots.map((slot) => Date.parse(slot.start))).size ===
+      slots.length,
     { message: 'Choose each booking time only once.' },
   );
 export const publicCalendarBookingInput = z.object({
@@ -235,23 +236,41 @@ export async function calendarEventIdempotently(
   if (inserted.ok) return eventId;
   if (inserted.status !== 409)
     throw await calendarProviderFailure(inserted, 'booking');
+  if (await matchingCalendarEvent(ownerId, eventId, payload)) return eventId;
+  throw new GmailAuthorizationError(
+    'Google could not confirm the event. The booking status is uncertain; retry this link before choosing another time.',
+    503,
+  );
+}
+
+async function matchingCalendarEvent(
+  ownerId: string,
+  eventId: string,
+  payload: ReturnType<typeof eventPayload>,
+) {
   const existing = await personalCalendarEvent(ownerId, eventId, 'GET');
+  if (existing.status === 404) return false;
   if (!existing.ok)
     throw new GmailAuthorizationError(
       'Google could not confirm the event. The booking status is uncertain; retry this link before choosing another time.',
       503,
     );
-  const event = (await existing.json()) as {
-    id?: unknown;
-    start?: { dateTime?: unknown };
-    end?: { dateTime?: unknown };
-    attendees?: { email?: unknown }[];
-  };
+  const parsed = z
+    .object({
+      id: z.string(),
+      status: z.string().optional(),
+      start: z.object({ dateTime: z.string().datetime({ offset: true }) }),
+      end: z.object({ dateTime: z.string().datetime({ offset: true }) }),
+      attendees: z.array(z.object({ email: z.string() })),
+    })
+    .safeParse(await existing.json());
+  const event = parsed.success ? parsed.data : null;
   const sameEvent =
-    event.id === eventId &&
-    event.start?.dateTime === payload.start.dateTime &&
-    event.end?.dateTime === payload.end.dateTime &&
-    event.attendees?.some(
+    event?.id === eventId &&
+    event.status !== 'cancelled' &&
+    Date.parse(event.start.dateTime) === Date.parse(payload.start.dateTime) &&
+    Date.parse(event.end.dateTime) === Date.parse(payload.end.dateTime) &&
+    event.attendees.some(
       (attendee) =>
         typeof attendee.email === 'string' &&
         attendee.email.toLowerCase() === payload.attendees[0]?.email,
@@ -261,7 +280,45 @@ export async function calendarEventIdempotently(
       'This time could not be confirmed. Refresh availability.',
       409,
     );
-  return eventId;
+  return true;
+}
+
+async function createOrRecoverCalendarEvent(
+  row: BookingRow,
+  slot: { start: string; end: string },
+  guestName: string,
+  guestEmail: string,
+) {
+  const eventId = `g${createHash('sha256').update(row.id).digest('hex')}`;
+  const payload = eventPayload(
+    eventId,
+    slot,
+    row.timezone,
+    guestName,
+    guestEmail,
+  );
+  try {
+    await availableForGuest(
+      row.ownerId,
+      {
+        startDate: localDateAt(slot.start, row.timezone),
+        days: 1,
+        durationMinutes: row.durationMinutes,
+      },
+      [slot],
+    );
+  } catch (error) {
+    // A previous insert may have succeeded before its response or DB commit
+    // failed. That event now makes the slot busy; reconcile it, never reinsert.
+    if (
+      error instanceof GmailAuthorizationError &&
+      error.status === 409 &&
+      (await matchingCalendarEvent(row.ownerId, eventId, payload))
+    )
+      return eventId;
+    throw error;
+  }
+  return calendarEventIdempotently(row.ownerId, eventId, payload);
 }
 
 function validateOfferState(row: BookingRow, start: string, emailHash: string) {
@@ -339,21 +396,11 @@ export async function bookPublicCalendarTime(token: string, raw: unknown) {
         'That time overlaps a booking already made. Ask the sender for fresh times.',
         409,
       );
-    const localDate = localDateAt(start, row.timezone);
-    await availableForGuest(
-      row.ownerId,
-      {
-        startDate: localDate,
-        days: 1,
-        durationMinutes: row.durationMinutes,
-      },
-      [slot],
-    );
-    const eventId = `g${createHash('sha256').update(row.id).digest('hex')}`;
-    await calendarEventIdempotently(
-      row.ownerId,
-      eventId,
-      eventPayload(eventId, slot, row.timezone, guestName, guestEmail),
+    const eventId = await createOrRecoverCalendarEvent(
+      row,
+      slot,
+      guestName,
+      guestEmail,
     );
     const [booked] = await tx
       .update(glyphCalendarBookingOffers)

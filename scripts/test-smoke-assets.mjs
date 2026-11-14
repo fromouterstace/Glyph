@@ -26,6 +26,31 @@ test('published feature asset smoke requires both Calendar flows', async () => {
   );
 });
 
+for (const missing of ['availability', 'public-calendar-booking']) {
+  test(`a missing ${missing} chunk cannot pass Calendar release smoke`, async () => {
+    const remaining = ['availability', 'public-calendar-booking'].filter(
+      (name) => name !== missing,
+    );
+    const read = async (path) => ({
+      response: new Response('', {
+        headers: { 'content-type': 'application/javascript' },
+      }),
+      body: Buffer.from(
+        path.endsWith('app.js')
+          ? remaining.map((name) => `import("./${name}-fixture.js")`).join(';')
+          : 'export const loaded = true',
+      ),
+      done: () => {},
+    });
+    await assert.rejects(
+      checkSmokeAssets([new URL('https://glyph.example/assets/app.js')], read, {
+        requiredChunks: CALENDAR_FEATURE_CHUNKS,
+      }),
+      new RegExp(`missing.*${missing}`, 'i'),
+    );
+  });
+}
+
 for (const [kind, synthetic] of [
   ['private key', '-----BEGIN ' + 'PRIVATE KEY-----'],
   ['Clerk server key', 'sk_' + 'test_' + 'x'.repeat(24)],

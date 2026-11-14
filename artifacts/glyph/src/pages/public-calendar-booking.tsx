@@ -269,7 +269,8 @@ function BookingPage({ token }: { token: string }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected || submitting) return;
+    if (!selected || !confirmed || !name.trim() || !email.trim() || submitting)
+      return;
     setSubmitting(true);
     setPageError(null);
     try {

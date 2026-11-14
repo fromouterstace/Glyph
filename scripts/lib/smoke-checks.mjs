@@ -87,6 +87,23 @@ async function checkSpoofedIdentity(read) {
   }
 }
 
+async function checkPublicBooking(read) {
+  const path = '/api/glyph/public/calendar/bookings/smoke-invalid-token';
+  const result = await read(path, 404);
+  assert.match(
+    result.response.headers.get('content-type') ?? '',
+    /application\/json/i,
+  );
+  assert.equal(result.response.headers.get('cache-control'), 'no-store');
+  assert.equal(result.response.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(
+    result.response.headers.get('x-robots-tag'),
+    'noindex, nofollow',
+  );
+  assert.deepEqual(Object.keys(JSON.parse(result.body.toString())), ['error']);
+  result.done();
+}
+
 export async function runSmoke({
   base,
   fetchImpl = fetch,
@@ -175,6 +192,7 @@ export async function runSmoke({
     result.done();
   }
   await checkSpoofedIdentity(read);
+  await checkPublicBooking(read);
   for (const credentials of [{}, ...spoofedCredentials()]) {
     for (const probe of [
       {
@@ -200,6 +218,16 @@ export async function runSmoke({
       },
       {
         path: '/api/glyph/calendar/authorization',
+        method: 'POST',
+        body: {},
+      },
+      {
+        path: '/api/glyph/calendar/booking-authorization',
+        method: 'POST',
+        body: {},
+      },
+      {
+        path: '/api/glyph/calendar/booking-offers',
         method: 'POST',
         body: {},
       },

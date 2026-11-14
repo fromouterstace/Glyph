@@ -108,12 +108,6 @@ it('does not create a booking on page load and requires guest confirmation befor
   await screen.findByText(/Select one available time/i);
   expect(api.book).not.toHaveBeenCalled();
   expect((screen.getByRole('radio') as HTMLInputElement).checked).toBe(true);
-  expect(
-    document.querySelector<HTMLMetaElement>('meta[name="referrer"]')?.content,
-  ).toBe('no-referrer');
-  expect(
-    document.querySelector<HTMLMetaElement>('meta[name="robots"]')?.content,
-  ).toBe('noindex, nofollow');
   const submit = screen.getByRole('button', {
     name: /confirm time and send invitation/i,
   }) as HTMLButtonElement;
@@ -124,6 +118,8 @@ it('does not create a booking on page load and requires guest confirmation befor
     target: { value: 'ada@example.test' },
   });
   expect(submit.disabled).toBe(true);
+  fireEvent.submit(submit.closest('form')!);
+  expect(api.book).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('checkbox'));
   expect(submit.disabled).toBe(false);
   fireEvent.click(submit);
@@ -135,6 +131,24 @@ it('does not create a booking on page load and requires guest confirmation befor
     confirm: true,
   });
   await screen.findByText(/This booking link has been used/);
+});
+
+it('protects booking URLs with page metadata and restores it on unmount', async () => {
+  window.history.replaceState({}, '', `/book/${token}`);
+  api.get.mockRejectedValue(new Error('Unavailable'));
+  const previousTitle = document.title;
+  const page = render(<PublicCalendarBookingPage />);
+  await screen.findByRole('alert');
+  expect(
+    document.querySelector<HTMLMetaElement>('meta[name="referrer"]')?.content,
+  ).toBe('no-referrer');
+  expect(
+    document.querySelector<HTMLMetaElement>('meta[name="robots"]')?.content,
+  ).toBe('noindex, nofollow');
+  page.unmount();
+  expect(document.title).toBe(previousTitle);
+  expect(document.querySelector('meta[name="referrer"]')).toBeNull();
+  expect(document.querySelector('meta[name="robots"]')).toBeNull();
 });
 
 it('shows already-booked links without offering another time', async () => {

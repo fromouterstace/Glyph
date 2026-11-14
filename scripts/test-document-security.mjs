@@ -17,6 +17,32 @@ const valid = {
   'cache-control': 'no-store',
 };
 
+test('booking documents require no-referrer on GET, query URLs and HEAD without weakening other pages', () => {
+  const path = `/book/${'A'.repeat(43)}`;
+  const booking = new Headers({
+    ...valid,
+    'referrer-policy': 'no-referrer',
+    'x-robots-tag': 'noindex, nofollow',
+  });
+  for (const url of [path, `${path}?slot=selected`, `${path} HEAD`]) {
+    assert.doesNotThrow(() => assertDocumentSecurity(booking, url));
+    assert.throws(
+      () => assertDocumentSecurity(new Headers(valid), url),
+      /referrer-policy/,
+    );
+  }
+  const indexed = new Headers(booking);
+  indexed.delete('x-robots-tag');
+  assert.throws(
+    () => assertDocumentSecurity(indexed, path),
+    /indexing protection/,
+  );
+  assert.throws(
+    () => assertDocumentSecurity(booking, '/emails'),
+    /referrer-policy/,
+  );
+});
+
 test('the document oracle requires actual response headers, not HTML metadata or source config', () => {
   assert.doesNotThrow(() =>
     assertDocumentSecurity(new Headers(valid), '/emails'),

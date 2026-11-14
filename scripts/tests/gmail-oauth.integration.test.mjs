@@ -593,7 +593,15 @@ test('public GET never creates an event; explicit confirmation creates one owner
   const resource = `/public/calendar/bookings/${token}`;
   const preview = await h.request(resource);
   expect(preview.status).toBe(200);
-  expect(await preview.json()).toMatchObject({ state: 'open', slots: [slot] });
+  const publicDetails = await preview.json();
+  expect(publicDetails).toMatchObject({ state: 'open', slots: [slot] });
+  expect(Object.keys(publicDetails).sort()).toEqual([
+    'durationMinutes',
+    'expiresAt',
+    'slots',
+    'state',
+    'timezone',
+  ]);
   expect(calendarEventRequests).toHaveLength(0);
   expect(preview.headers.get('cache-control')).toBe('no-store');
   expect(preview.headers.get('referrer-policy')).toBe('no-referrer');
@@ -627,13 +635,14 @@ test('public GET never creates an event; explicit confirmation creates one owner
     end: { dateTime: slot.end, timeZone: 'America/Los_Angeles' },
   });
   const result = await h.sql(
-    'SELECT state, guest_email_hash, google_event_id FROM glyph_calendar_booking_offers WHERE owner_id=$1',
+    'SELECT * FROM glyph_calendar_booking_offers WHERE owner_id=$1',
     [owner],
   );
   const rows = result.rows;
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({
     state: 'booked',
+    token_hash: hashOAuthValue(token),
     guest_email_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
     google_event_id: call.event.id,
   });
@@ -654,6 +663,37 @@ test('public GET never creates an event; explicit confirmation creates one owner
     },
   });
   expect(repeated.status).toBe(410);
+});
+
+test('equivalent timestamp offsets cannot create duplicate choices in one offer', async () => {
+  const owner = await connectCalendarBooking(account());
+  const slot = bookingFixtureSlot();
+  const response = await h.request('/calendar/booking-offers', {
+    user: owner,
+    method: 'POST',
+    body: {
+      startDate: '2026-11-16',
+      days: 1,
+      durationMinutes: 30,
+      slots: [
+        slot,
+        {
+          start: '2026-11-16T09:00:00-08:00',
+          end: '2026-11-16T09:30:00-08:00',
+        },
+      ],
+    },
+  });
+  expect(response.status).toBe(400);
+  expect(
+    (
+      await h.sql(
+        'SELECT id FROM glyph_calendar_booking_offers WHERE owner_id=$1',
+        [owner],
+      )
+    ).rows,
+  ).toEqual([]);
+  expect(calendarEventRequests).toHaveLength(0);
 });
 
 test('one owner has a bounded number of active offers without consuming another owner limit', async () => {
@@ -741,7 +781,9 @@ test('cross-site and unconfirmed requests, unknown tokens and stale slots cannot
     },
   });
   expect(stale.status).toBe(409);
-  expect(calendarEventRequests).toHaveLength(0);
+  expect(
+    calendarEventRequests.filter((item) => item.method === 'POST'),
+  ).toHaveLength(0);
 });
 
 test('Google booking quota failures keep the offer retryable and hide provider details', async () => {
@@ -837,6 +879,12 @@ test('an uncertain event insert can be retried without duplicating an invitation
   calendarEventResponse = () => {
     if (firstAttempt) {
       firstAttempt = false;
+      calendarResponse = () =>
+        json({
+          calendars: {
+            primary: { busy: [{ start: slot.start, end: slot.end }] },
+          },
+        });
       return json({ error: { message: 'private provider data' } }, 503);
     }
     return json({}, 409);
@@ -857,7 +905,7 @@ test('an uncertain event insert can be retried without duplicating an invitation
   expect((await confirm()).status).toBe(201);
   expect(
     calendarEventRequests.filter((item) => item.method === 'POST'),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
   expect(
     calendarEventRequests.filter((item) => item.method === 'GET'),
   ).toHaveLength(1);
@@ -931,6 +979,57 @@ test('an uncertain Google 409 is reconciled by exact event lookup, never a secon
   expect(
     calendarEventRequests.filter((item) => item.method === 'GET'),
   ).toHaveLength(2);
+});
+
+for (const scenario of ['offset', 'cancelled', 'malformed']) {
+  test(`event recovery validates Google ${scenario} details before claiming a booking`, async () => {
+    const owner = await connectCalendarBooking(account());
+    const { calendarEventIdempotently } =
+      await import('../../artifacts/api-server/src/lib/calendar-booking.ts');
+    const id = `g${'c'.repeat(64)}`;
+    const slot = bookingFixtureSlot();
+    const payload = {
+      id,
+      summary: 'Meeting',
+      description: 'Fixture meeting',
+      attendees: [{ email: 'guest@example.invalid', displayName: 'Guest' }],
+      start: { dateTime: slot.start, timeZone: 'America/Los_Angeles' },
+      end: { dateTime: slot.end, timeZone: 'America/Los_Angeles' },
+    };
+    calendarEventResponse = () => {
+      calendarEvents.set(
+        id,
+        scenario === 'offset'
+          ? {
+              ...payload,
+              start: { dateTime: '2026-11-16T09:00:00-08:00' },
+              end: { dateTime: '2026-11-16T09:30:00-08:00' },
+            }
+          : scenario === 'cancelled'
+            ? { ...payload, status: 'cancelled' }
+            : { ...payload, attendees: { unexpected: true } },
+      );
+      return json({}, 409);
+    };
+    const result = calendarEventIdempotently(owner, id, payload);
+    if (scenario === 'offset') await expect(result).resolves.toBe(id);
+    else await expect(result).rejects.toMatchObject({ status: 409 });
+  });
+}
+
+test('the database rejects a booked offer without a durable booking result', async () => {
+  const owner = await connectCalendarBooking(account());
+  await saveHoursForBooking(owner);
+  const token = await createBookingOffer(owner, bookingFixtureSlot());
+  await expect(
+    h.sql(
+      "UPDATE glyph_calendar_booking_offers SET state='booked' WHERE token_hash=$1",
+      [hashOAuthValue(token)],
+    ),
+  ).rejects.toMatchObject({ code: '23514' });
+  const details = await h.request(`/public/calendar/bookings/${token}`);
+  expect((await details.json()).state).toBe('open');
+  expect(calendarEventRequests).toHaveLength(0);
 });
 
 test('states expire, denied grants are single-use, and partial scopes or a mismatched email never connect', async () => {

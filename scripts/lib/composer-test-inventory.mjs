@@ -65,6 +65,7 @@ export const requiredRunners = {
     'contact-navigation.contract.test.mjs',
     'company-navigation.contract.test.mjs',
     'runtime-gates.contract.test.mjs',
+    'calendar-booking-inventory.contract.test.mjs',
   ],
   'test:integration': [
     'database.integration.test.mjs',

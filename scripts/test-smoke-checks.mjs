@@ -65,6 +65,8 @@ test('company smoke fails if a profile edit accepts anonymous writes', async () 
 for (const [path, method] of [
   ['/api/glyph/calendar/availability', 'PATCH'],
   ['/api/glyph/calendar/authorization', 'POST'],
+  ['/api/glyph/calendar/booking-authorization', 'POST'],
+  ['/api/glyph/calendar/booking-offers', 'POST'],
   ['/api/glyph/calendar/slots', 'POST'],
 ]) {
   test(`Calendar smoke rejects anonymous ${method} ${path}`, async () => {
@@ -132,6 +134,31 @@ for (const header of ['authorization', 'x-owner-id', 'x-test-user']) {
   });
 }
 
+function documentFixture(pathname, options, published) {
+  const bookingPage = /^\/book\/[A-Za-z0-9_-]{43}$/.test(pathname);
+  return new Response(
+    options.method === 'HEAD'
+      ? null
+      : '<html><div id="root"></div><script src="/assets/app.js"></script><link rel="stylesheet" href="/assets/app.css"></html>',
+    {
+      headers: {
+        'content-type': 'text/html',
+        ...(published
+          ? {
+              ...publishedHeaders,
+              ...(bookingPage
+                ? {
+                    'referrer-policy': 'no-referrer',
+                    'x-robots-tag': 'noindex, nofollow',
+                  }
+                : {}),
+            }
+          : {}),
+      },
+    },
+  );
+}
+
 function fixture(overrides = new Map(), calls = [], published = false) {
   return async (input, options = {}) => {
     const { pathname } = new URL(input);
@@ -154,6 +181,18 @@ function fixture(overrides = new Map(), calls = [], published = false) {
       );
     if (pathname.startsWith('/api/glyph/l/'))
       return Response.json({ error: 'Not found' }, { status: 404 });
+    if (pathname.startsWith('/api/glyph/public/calendar/bookings/'))
+      return Response.json(
+        { error: 'Not found' },
+        {
+          status: 404,
+          headers: {
+            'cache-control': 'no-store',
+            'referrer-policy': 'no-referrer',
+            'x-robots-tag': 'noindex, nofollow',
+          },
+        },
+      );
     if (pathname.startsWith('/api/'))
       return Response.json({ error: 'Sign in' }, { status: 401 });
     if (pathname === '/glyph-extension.zip')
@@ -166,23 +205,7 @@ function fixture(overrides = new Map(), calls = [], published = false) {
       return new Response('body{}', {
         headers: { 'content-type': 'text/css' },
       });
-    const bookingPage = /^\/book\/[A-Za-z0-9_-]{43}$/.test(pathname);
-    return new Response(
-      options.method === 'HEAD'
-        ? null
-        : '<html><div id="root"></div><script src="/assets/app.js"></script><link rel="stylesheet" href="/assets/app.css"></html>',
-      {
-        headers: {
-          'content-type': 'text/html',
-          ...(published
-            ? {
-                ...publishedHeaders,
-                ...(bookingPage ? { 'referrer-policy': 'no-referrer' } : {}),
-              }
-            : {}),
-        },
-      },
-    );
+    return documentFixture(pathname, options, published);
   };
 }
 

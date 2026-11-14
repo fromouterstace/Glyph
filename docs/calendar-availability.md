@@ -34,6 +34,12 @@ and blocks overlaps with another Glyph booking for the same owner. Google
 Calendar does not provide an atomic “insert only if still free” operation, so a
 manual Calendar edit can still race with the final check.
 
+If Google creates the event but its response or Glyph's database commit fails,
+a retry may find that the same event now makes the time busy. Glyph reconciles
+the deterministic event ID, exact start/end instants and guest email before
+marking that booking complete; it must not insert a second event or accept a
+cancelled, mismatched or malformed event as confirmation.
+
 ## Access and privacy
 
 - Free/busy access is optional and explicitly authorized for each signed-in
@@ -65,6 +71,9 @@ manual Calendar edit can still race with the final check.
   that Google-side restriction.
 
 ## Verification
+
+See the [booking regression audit](calendar-booking-regression-audit.md) for the
+coverage map, corrected gaps and limits of the evidence.
 
 Tests cover OAuth scope separation and callback state, authenticated owner-scoped
 preference reads/writes, free/busy-only API requests, conflict filtering, DST
