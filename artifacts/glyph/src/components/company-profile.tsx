@@ -216,9 +216,12 @@ export function CompanyEditor(props: {
             Social profiles ({f.socialLinks.length}/{MAX_LINKS})
           </legend>
           {f.socialLinks.map((l, i) => (
-            <div key={i} className="flex gap-2">
+            <div
+              key={i}
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2"
+            >
               <select
-                className={`${field} w-32 shrink-0`}
+                className={`${field} min-w-0`}
                 value={l.platform}
                 onChange={(e) =>
                   setLink(i, {
@@ -234,15 +237,6 @@ export function CompanyEditor(props: {
                   </option>
                 ))}
               </select>
-              <input
-                className={field}
-                value={l.url}
-                maxLength={500}
-                placeholder="https://"
-                onChange={(e) => setLink(i, { url: e.target.value })}
-                data-testid={`input-social-url-${i}`}
-                aria-label={`${PLATFORM_LABEL[l.platform]} URL`}
-              />
               <button
                 type="button"
                 aria-label="Remove link"
@@ -257,6 +251,16 @@ export function CompanyEditor(props: {
               >
                 <Trash2 className="size-3.5" />
               </button>
+              <input
+                className={`${field} col-span-2 min-w-0`}
+                type="url"
+                value={l.url}
+                maxLength={500}
+                placeholder="https://"
+                onChange={(e) => setLink(i, { url: e.target.value })}
+                data-testid={`input-social-url-${i}`}
+                aria-label={`${PLATFORM_LABEL[l.platform]} URL`}
+              />
             </div>
           ))}
           <button

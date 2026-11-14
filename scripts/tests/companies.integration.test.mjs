@@ -32,7 +32,10 @@ const profile = {
   name: 'Example Company',
   website: 'https://example.com/',
   socialLinks: [
-    { platform: 'linkedin', url: 'https://www.linkedin.com/company/example' },
+    {
+      platform: 'linkedin',
+      url: 'https://www.linkedin.com/company/magfast/posts/?feedView=all',
+    },
   ],
 };
 

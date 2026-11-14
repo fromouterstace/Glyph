@@ -52,6 +52,37 @@ const base: Company = {
 };
 afterEach(cleanup);
 
+describe('company social link entry', () => {
+  it('provides a full-row URL field and submits a LinkedIn company feed address', () => {
+    h.company = base;
+    h.mutate.mockClear();
+    const url = 'https://www.linkedin.com/company/magfast/posts/?feedView=all';
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CompanyLoader domain="harbor.example" />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByTestId('button-edit-company'));
+    fireEvent.click(screen.getByTestId('button-add-social'));
+    const input = screen.getByRole('textbox', { name: 'LinkedIn URL' });
+    const row = input.parentElement!;
+    expect(row.className).toContain('grid-cols-[minmax(0,1fr)_auto]');
+    expect(input.className).toContain('col-span-2');
+    expect(input.className).toContain('min-w-0');
+    fireEvent.change(input, { target: { value: url } });
+    fireEvent.click(screen.getByTestId('button-save-company'));
+    expect(h.mutate).toHaveBeenCalledWith({
+      domain: 'harbor.example',
+      data: {
+        name: base.name,
+        website: '',
+        socialLinks: [{ platform: 'linkedin', url }],
+      },
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('company edit flow', () => {
   it('sends trimmed payload, keeps edits on failure and polling, invalidates on success', () => {
     h.company = base;
