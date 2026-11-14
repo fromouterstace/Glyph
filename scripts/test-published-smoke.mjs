@@ -76,8 +76,9 @@ test('published checks report success only after every origin passes', async () 
   const rows = [];
   await runPublishedSmoke({
     origins,
-    smoke: async ({ report, requireContactChunks }) => {
+    smoke: async ({ report, requireContactChunks, requireWebHealth }) => {
       assert.equal(requireContactChunks, true);
+      assert.equal(requireWebHealth, false);
       report({ path: '/emails', status: 200 });
     },
     report: (row) => rows.push(row),
@@ -120,33 +121,24 @@ test('the real CLI probes both origins and exits nonzero for headerless document
   const preload = `
     globalThis.fetch = async (input) => {
       const path = new URL(input).pathname;
+      const securityHeaders = {
+        'x-content-type-options': 'nosniff',
+        'strict-transport-security': 'max-age=63072000',
+      };
       if (path === '/api/healthz')
         return Response.json(
           { status: 'ok' },
-          {
-            headers: {
-              'x-content-type-options': 'nosniff',
-              'strict-transport-security': 'max-age=63072000',
-            },
-          },
+          { headers: securityHeaders },
         );
-      if (path === '/healthz') return Response.json(
-        { status: 'ok' }, { headers: {
-          'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
-          'strict-transport-security': 'max-age=63072000',
-        } });
       if (path === '/api/readyz') return Response.json(
         { status: 'ready' }, { headers: {
           'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
-          'strict-transport-security': 'max-age=63072000',
+          ...securityHeaders,
         } });
       return new Response('<html><div id="root"></div></html>',
         { headers: {
           'content-type': 'text/html',
-          'x-content-type-options': 'nosniff',
-          'strict-transport-security': 'max-age=63072000',
+          ...securityHeaders,
         } });
     };
   `;

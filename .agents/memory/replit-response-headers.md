@@ -19,3 +19,13 @@ framing ban to Preview would block its embedding.
 **How to apply:** Do not revert production to headerless static serving or treat
 API headers as document protection. Preserve document, asset, extension-download,
 and API routing checks, and verify both published hostnames after release.
+
+Do not equate internal startup-probe reachability with public edge routing.
+
+**Why:** The web server's internal `/healthz` route passed fresh-build checks,
+but the published edge returned its own 404 for that path on both domains.
+
+**How to apply:** Keep internal web liveness in the fresh-build runtime gate.
+Public smoke checks routed API readiness and actual documents/assets; do not
+accept an HTML fallback as successful JSON health or silently skip a failing
+public application route.

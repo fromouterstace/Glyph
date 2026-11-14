@@ -123,7 +123,6 @@ test('production HTTPS smoke rejects missing no-sniff headers on API data respon
         {
           headers: {
             'cache-control': 'no-store',
-            'x-content-type-options': 'nosniff',
             'strict-transport-security': 'max-age=63072000',
           },
         },

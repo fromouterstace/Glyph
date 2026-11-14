@@ -45,6 +45,9 @@ The latest [coverage audit](test-coverage-audit-2026-11-12.md) and
 [documentation audit](documentation-audit-2026-11-12.md) record their own scope.
 The [simplification audit](simplification-audit-2026-11-12.md) records the
 reachability/complexity methodology, removals and remaining limits.
+The [transport and authentication audit](security-transport-audit-2026-11-14.md)
+records observed published headers, authentication probes and unresolved
+database security limits.
 
 ## Keeping documentation accurate
 

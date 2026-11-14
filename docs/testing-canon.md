@@ -33,8 +33,14 @@ must never share retained authorization. These are deterministic work-count
 checks, not a production latency benchmark.
 
 The production web contract and fresh runtime smoke verify uncached JSON
-liveness rather than accepting a 200 SPA document. Published smoke requires
-that boundary on both registered origins. Keep the existing 50/100/150/200-line
+liveness rather than accepting a 200 SPA document. Public smoke verifies API
+readiness on both registered origins, plus actual document and asset delivery.
+The public deployment edge does not route `/healthz`; it is an internal web
+startup probe checked by the fresh-build runtime gate, not a public endpoint.
+Every response read by smoke must carry `X-Content-Type-Options: nosniff`;
+public HTTPS responses must also retain HSTS. Negative controls remove these
+headers from API, asset, ZIP and tracking responses to prove failure.
+Keep the existing 50/100/150/200-line
 unit/contract/integration/end-to-end test-body budgets and discovery negative
 controls. These checks do not prove production latency, provider-session
 recovery or continuous availability; post-publish telemetry remains necessary.
