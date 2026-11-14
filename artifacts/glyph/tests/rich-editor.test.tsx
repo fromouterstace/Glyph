@@ -9,11 +9,11 @@ import {
 import type { Editor } from '@tiptap/react';
 import {
   RichEmailEditor,
-  RichEmailPreview,
   normalizeLinkUrl,
   plainTextToHtml,
   FONT_FAMILIES,
 } from '@/components/rich-email-editor';
+import { EmailHtmlPreview } from '@/components/email-html-preview';
 
 const editor = () =>
   (screen.getByTestId('input-body') as HTMLElement & { editor: Editor }).editor;
@@ -47,28 +47,49 @@ afterEach(() => {
 });
 it('opens read-only message links safely and preserves separate lines', () => {
   render(
-    <RichEmailPreview html='<div>test</div><div><br><a href="https://example.org/offer">link</a></div>' />,
+    <EmailHtmlPreview html='<div>test</div><div><br><a href="https://example.org/offer">link</a></div>' />,
   );
   const link = screen.getByRole('link', { name: 'link' });
   expect(link.getAttribute('href')).toBe('https://example.org/offer');
   expect(link.getAttribute('rel')).toContain('noopener');
   expect(link.getAttribute('target')).toBe('_blank');
-  expect(link.closest('p')).not.toBe(screen.getByText('test').closest('p'));
+  expect(link.closest('div')).not.toBe(screen.getByText('test').closest('div'));
   expect(screen.getByRole('document').querySelector('br')).not.toBeNull();
   // Read-only ProseMirror leaves native anchor navigation to the browser.
   expect(fireEvent.click(link)).toBe(true);
 });
 it('renders saved formatting read-only and follows fresh server content without an editing toolbar', () => {
   const view = render(
-    <RichEmailPreview html="<p><strong>Saved formatting</strong></p>" />,
+    <EmailHtmlPreview html="<p><strong>Saved formatting</strong></p>" />,
   );
   expect(screen.getByText('Saved formatting').tagName).toBe('STRONG');
   expect(screen.queryByTestId('toolbar-body-format')).toBeNull();
   expect(screen.getByRole('document').getAttribute('contenteditable')).toBe(
     'false',
   );
-  view.rerender(<RichEmailPreview html="<p><em>Updated formatting</em></p>" />);
+  view.rerender(<EmailHtmlPreview html="<p><em>Updated formatting</em></p>" />);
   expect(screen.getByText('Updated formatting').tagName).toBe('EM');
+});
+it('renders only safe email markup and drops unsafe links and active content', () => {
+  render(
+    <EmailHtmlPreview
+      html={
+        '<p onclick="run()" style="font-size:18px;color:#123;background-image:url(javascript:bad)">safe</p><a href="javascript:alert(1)">bad link</a><script>run()</script><iframe src="https://evil.example"></iframe>'
+      }
+    />,
+  );
+  expect(screen.getByText('safe').getAttribute('style')).toContain(
+    'font-size: 18px',
+  );
+  expect(screen.getByText('safe').hasAttribute('onclick')).toBe(false);
+  expect(screen.getByText('safe').getAttribute('style')).not.toContain(
+    'background',
+  );
+  expect(screen.getByText('bad link').closest('a')?.hasAttribute('href')).toBe(
+    false,
+  );
+  expect(screen.queryByText('run()')).toBeNull();
+  expect(document.querySelector('iframe')).toBeNull();
 });
 it('applies bold, italic, underline, font and size without changing plain text', () => {
   const changed = vi.fn();

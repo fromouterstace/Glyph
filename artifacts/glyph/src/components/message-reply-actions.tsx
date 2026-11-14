@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useCreateReplyDraft, type Message } from '@workspace/api-client-react';
-import { ComposeDialog } from '@/components/compose-dialog';
+import { DeferredComposeDialog } from '@/components/deferred-compose-dialog';
 import { errorText, useInvalidateAll, useSession } from '@/lib/glyph';
 
 /** Reply targets are resolved by the server, never copied from visible Bcc data. */
@@ -66,8 +66,9 @@ export function ReplyDraftComposer({
   onDraftChange: (draft: Message | null) => void;
 }) {
   const [, setLocation] = useLocation();
+  if (!draft) return null;
   return (
-    <ComposeDialog
+    <DeferredComposeDialog
       open={Boolean(draft)}
       message={draft}
       onSaved={onDraftChange}

@@ -3,14 +3,23 @@ import assert from 'node:assert/strict';
 import { checkRouteChunks, protectedPages } from './lib/route-chunks.mjs';
 
 function manifest() {
-  return Object.fromEntries([
+  const result = Object.fromEntries([
     ['index.html', { isEntry: true, file: 'entry.js', imports: ['_react.js'] }],
     ['_react.js', { file: 'react.js' }],
     ...protectedPages.map((page) => [
       page,
       { isDynamicEntry: true, file: `${page}.js` },
     ]),
+    [
+      'src/components/compose-dialog.tsx',
+      { isDynamicEntry: true, file: 'compose-dialog.js' },
+    ],
   ]);
+  result['src/pages/emails.tsx'].imports = ['_react.js'];
+  result['src/pages/emails.tsx'].dynamicImports = [
+    'src/components/compose-dialog.tsx',
+  ];
+  return result;
 }
 
 test('accepts separately loaded routes and shared dependencies', () => {
@@ -49,4 +58,18 @@ test('rejects a missing static dependency', () => {
   const value = manifest();
   delete value['_react.js'];
   assert.throws(() => checkRouteChunks(value), /Missing static chunk/);
+});
+
+test('rejects statically bundling the composer into the Emails route', () => {
+  const value = manifest();
+  value['src/pages/emails.tsx'].imports.push(
+    'src/components/compose-dialog.tsx',
+  );
+  assert.throws(() => checkRouteChunks(value), /before it is opened/);
+});
+
+test('rejects removing the deferred composer entry', () => {
+  const value = manifest();
+  delete value['src/components/compose-dialog.tsx'];
+  assert.throws(() => checkRouteChunks(value), /deferred bundle entry/);
 });

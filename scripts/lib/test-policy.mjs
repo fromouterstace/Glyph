@@ -40,6 +40,7 @@ export const requiredUnitSuites = [
   'test-database-safety.mjs',
   'test-database-access.mjs',
   'test-owner-database.mjs',
+  'test-bundle-budget.mjs',
   'test-runtime-probes.mjs',
   'test-branch-protection.mjs',
   'test-document-security.mjs',

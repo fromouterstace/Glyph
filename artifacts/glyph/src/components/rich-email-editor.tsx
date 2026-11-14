@@ -76,7 +76,7 @@ export function normalizeLinkUrl(raw: string): string | null {
   }
 }
 
-function buildExtensions(preview = false) {
+function buildExtensions() {
   return [
     StarterKit.configure({
       heading: false,
@@ -86,7 +86,7 @@ function buildExtensions(preview = false) {
       blockquote: false,
       strike: false,
       link: {
-        openOnClick: preview,
+        openOnClick: false,
         autolink: true,
         protocols: ['http', 'https', 'mailto'],
         HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' },
@@ -506,42 +506,6 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
   );
 }
 
-const CONTENT_CSS = `
-.glyph-rte p{margin:0 0 .6em}
-.glyph-rte p:last-child{margin-bottom:0}
-.glyph-rte ul{list-style:disc;padding-left:1.4em;margin:0 0 .6em}
-.glyph-rte ol{list-style:decimal;padding-left:1.4em;margin:0 0 .6em}
-.glyph-rte a{color:hsl(var(--primary));text-decoration:underline;text-underline-offset:2px}
-.glyph-rte:not(.glyph-email-preview)[contenteditable=false]{opacity:.6;cursor:not-allowed}
-`;
-
-export function RichEmailPreview({ html }: { html: string }) {
-  const editor = useEditor({
-    extensions: buildExtensions(true),
-    content: html,
-    editable: false,
-    immediatelyRender: true,
-    editorProps: {
-      attributes: {
-        class:
-          'glyph-rte glyph-email-preview text-sm leading-relaxed outline-none',
-        role: 'document',
-        'aria-label': 'Email body',
-      },
-    },
-  });
-  useEffect(() => {
-    if (editor && editor.getHTML() !== html)
-      editor.commands.setContent(html, { emitUpdate: false });
-  }, [editor, html]);
-  return (
-    <>
-      <style>{CONTENT_CSS}</style>
-      <EditorContent editor={editor} />
-    </>
-  );
-}
-
 /**
  * Rich HTML email body editor. Initializes once per mount; key the parent
  * session to reset. Reports (html, text); empty document reports html ''.
@@ -559,7 +523,6 @@ export function RichEmailEditor(props: RichEmailEditorProps) {
   }, [editor, disabled]);
   return (
     <div className="bg-card" data-testid="rich-email-editor">
-      <style>{CONTENT_CSS}</style>
       {editor && <Toolbar editor={editor} disabled={disabled} />}
       <div className="relative">
         {empty && (

@@ -28,7 +28,7 @@ import {
   SectionHead,
   SignInNudge,
 } from '@/components/bits';
-import { ComposeDialog } from '@/components/compose-dialog';
+import { DeferredComposeDialog } from '@/components/deferred-compose-dialog';
 import { EmailBody } from '@/components/email-body';
 import { SyncGmailButton } from '@/components/gmail-sync';
 import {
@@ -60,6 +60,11 @@ export default function Emails() {
   const [status, setStatus] = useState<MessageStatus>('all');
   const [offset, setOffset] = useState(0);
   const [compose, setCompose] = useState(false);
+  const [composerLoaded, setComposerLoaded] = useState(false);
+  const openComposer = () => {
+    setComposerLoaded(true);
+    setCompose(true);
+  };
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q.trim()), 250);
     return () => clearTimeout(t);
@@ -99,7 +104,7 @@ export default function Emails() {
               <SyncGmailButton className="py-2.5" />
               <button
                 data-testid="button-compose"
-                onClick={() => setCompose(true)}
+                onClick={openComposer}
                 className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 active:scale-[0.98]"
               >
                 <PenLine className="size-4" /> Web composer
@@ -129,7 +134,7 @@ export default function Emails() {
           offset={offset}
           onOffsetChange={setOffset}
           hasActiveFilters={Boolean(debounced) || status !== 'all'}
-          onCompose={() => setCompose(true)}
+          onCompose={openComposer}
         />
         <div className={cn(!selected && 'hidden lg:block')}>
           {selected ? (
@@ -141,7 +146,9 @@ export default function Emails() {
           )}
         </div>
       </div>
-      <ComposeDialog open={compose} onOpenChange={setCompose} />
+      {composerLoaded && (
+        <DeferredComposeDialog open={compose} onOpenChange={setCompose} />
+      )}
     </div>
   );
 }
@@ -158,6 +165,7 @@ function Detail({ id }: { id: string }) {
   const del = useDeleteMessage();
   const send = useSendMessage();
   const [edit, setEdit] = useState(false);
+  const [editorLoaded, setEditorLoaded] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [confirmSend, setConfirmSend] = useState(false);
 
@@ -236,7 +244,10 @@ function Detail({ id }: { id: string }) {
           message={m}
           canMutate={canMutate}
           sendPending={send.isPending}
-          onEdit={() => setEdit(true)}
+          onEdit={() => {
+            setEditorLoaded(true);
+            setEdit(true);
+          }}
           onDelete={() => setConfirmDel(true)}
           onConfirmSend={() => setConfirmSend(true)}
           onCheckSend={doSend}
@@ -284,7 +295,9 @@ function Detail({ id }: { id: string }) {
         </div>
       </div>
 
-      <ComposeDialog open={edit} onOpenChange={setEdit} message={m} />
+      {editorLoaded && (
+        <DeferredComposeDialog open={edit} onOpenChange={setEdit} message={m} />
+      )}
       <AlertDialog open={confirmDel} onOpenChange={setConfirmDel}>
         <AlertDialogContent className="rounded-md bg-card">
           <AlertDialogHeader>

@@ -103,7 +103,7 @@ isValidation = true
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "pnpm check:all && PORT=3000 BASE_PATH=/ pnpm -r --if-present run build:artifact"
+args = "pnpm check:all && NODE_ENV=production PORT=3000 BASE_PATH=/ pnpm -r --if-present run build:artifact"
 
 [[workflows.workflow]]
 name = "composer"

@@ -186,9 +186,11 @@ open and the workflow failed. Controlled real-browser sign-in/OAuth/extension
 checks remain separate; anonymous HTTP smoke does not prove them.
 
 The Glyph artifact build validates Vite's production manifest with
-`scripts/check-route-chunks.mjs`. All six protected pages must remain distinct
-lazy entries outside the initial static import graph. Loading occurs inside the
-sign-in gate; the app shell remains available while a page loads.
+`scripts/check-route-chunks.mjs`. All protected pages must remain distinct lazy
+entries outside the initial static import graph. Loading occurs inside the
+sign-in gate; the app shell remains available while a page loads. The email
+composer must also stay out of the Emails route's static graph. Its route and
+deferred composer bundles have explicit size budgets with pass/fail fixtures.
 After this manifest gate, `scripts/check-built-assets.mjs` traverses the real
 compiled asset graph and validates extension ZIP integrity and runtime files.
 The same graph/package validators run in anonymous delivery smoke against HTTP
@@ -265,14 +267,14 @@ The full chain additionally requires the running local app/proxy for the
 separate `check:http` and `check:smoke` stages; a bundle-only build is not release
 acceptance.
 
-| Command                            | Purpose                                                                                                                                                                      | Dependencies                                               |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `pnpm check`                       | Zero-warning lint, verified formatting, strict TypeScript, unit/CLI checks, local source-contract tests, mocked UI tests, critical coverage and build-gate negative-controls | Installed packages; no Gmail, database, or running app     |
-| `pnpm check:integration`           | Actual PostgreSQL constraints and production tracking router                                                                                                                 | Development/test PostgreSQL; schema create/drop permission |
-| `pnpm check:http`                  | Anonymous access, image responses, authentication/write boundary checks                                                                                                      | Running local app/proxy on port 80                         |
-| `pnpm check:smoke`                 | Read-only page, entry-asset, extension-download, anonymous API and invalid-token delivery checks                                                                             | Running local app/proxy; bounded startup-health preflight  |
-| `pnpm check:all`                   | Fast checks, database contracts and the fresh production runtime harness, including HTTP and smoke                                                                              | Test database and Clerk test keys; no running Preview required |
-| `PORT=3000 BASE_PATH=/ pnpm build` | Fast checks followed by both production artifact bundles                                                                                                                     | Installed packages                                         |
+| Command                            | Purpose                                                                                                                                                                      | Dependencies                                                   |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `pnpm check`                       | Zero-warning lint, verified formatting, strict TypeScript, unit/CLI checks, local source-contract tests, mocked UI tests, critical coverage and build-gate negative-controls | Installed packages; no Gmail, database, or running app         |
+| `pnpm check:integration`           | Actual PostgreSQL constraints and production tracking router                                                                                                                 | Development/test PostgreSQL; schema create/drop permission     |
+| `pnpm check:http`                  | Anonymous access, image responses, authentication/write boundary checks                                                                                                      | Running local app/proxy on port 80                             |
+| `pnpm check:smoke`                 | Read-only page, entry-asset, extension-download, anonymous API and invalid-token delivery checks                                                                             | Running local app/proxy; bounded startup-health preflight      |
+| `pnpm check:all`                   | Fast checks, database contracts and the fresh production runtime harness, including HTTP and smoke                                                                           | Test database and Clerk test keys; no running Preview required |
+| `PORT=3000 BASE_PATH=/ pnpm build` | Fast checks followed by both production artifact bundles                                                                                                                     | Installed packages                                             |
 
 The ordinary API and web `build` commands run the fast gate before bundling, so
 configured publishing builds are gated too. `build:artifact` is the internal
