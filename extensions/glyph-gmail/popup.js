@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const originPolicy = globalThis.GlyphOriginPolicy;
 $('origin').value = originPolicy.publishedOrigin;
+let refreshRevision = 0;
 const send = async (action, extra = {}) => {
   const response = await globalThis.glyphMessaging.send({
     channel: 'glyph:background',
@@ -11,22 +12,32 @@ const send = async (action, extra = {}) => {
   return response.data;
 };
 async function refresh() {
+  const revision = ++refreshRevision;
   $('error').textContent = '';
   try {
     const status = await send('status');
+    if (revision !== refreshRevision) return;
     if (status.origin)
       $('origin').value = originPolicy.appOrigin(status.origin);
     $('state').textContent = status.connected
       ? 'Connected to Gmail'
-      : 'Connection needs attention';
+      : status.origin
+        ? 'Connection needs attention'
+        : 'Not connected yet';
     $('account').textContent = status.connected
       ? status.email
-      : status.error || 'Connect your Glyph app.';
+      : status.error ||
+        (status.origin
+          ? 'Sign in on the Glyph tab, connect Gmail there, then check again.'
+          : 'Click Connect Glyph to open the published app and sign in.');
   } catch (e) {
-    $('error').textContent = e.message;
+    if (revision === refreshRevision) $('error').textContent = e.message;
   }
 }
 $('connect').addEventListener('click', async () => {
+  const revision = ++refreshRevision;
+  $('connect').disabled = true;
+  $('connect').textContent = 'Opening Glyph…';
   $('error').textContent = '';
   try {
     const origin = originPolicy.appOrigin($('origin').value.trim());
@@ -36,10 +47,15 @@ $('connect').addEventListener('click', async () => {
     });
     if (!granted) throw new Error('Access to the Glyph app was not approved.');
     await send('connect', { origin });
-    $('state').textContent = 'Sign in on the Glyph tab';
-    $('account').textContent = 'Then return here and check the connection.';
+    if (revision !== refreshRevision) return;
+    $('state').textContent = 'Finish connecting on the Glyph tab';
+    $('account').textContent =
+      'Sign in with the verified email that owns your Gmail. Then choose Connect Gmail and approve access.';
   } catch (e) {
-    $('error').textContent = e.message;
+    if (revision === refreshRevision) $('error').textContent = e.message;
+  } finally {
+    $('connect').disabled = false;
+    $('connect').textContent = 'Connect Glyph';
   }
 });
 $('refresh').addEventListener('click', refresh);

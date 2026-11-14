@@ -22,6 +22,60 @@ const calendarSource = await readFile(
   new URL('../extensions/glyph-gmail/calendar.js', import.meta.url),
   'utf8',
 );
+const popupSource = await readFile(
+  new URL('../extensions/glyph-gmail/popup.js', import.meta.url),
+  'utf8',
+);
+const originPolicySource = await readFile(
+  new URL('../extensions/glyph-gmail/trusted-origin.js', import.meta.url),
+  'utf8',
+);
+
+test('the popup keeps its successful connect state when its older startup status finishes late', async () => {
+  let finishStatus;
+  const dom = new JSDOM(
+    '<input id="origin"><button id="connect"></button><button id="refresh"></button><button id="disconnect"></button><p id="error"></p><p id="state"></p><div id="account"></div>',
+    { url: 'chrome-extension://glyph/popup.html', runScripts: 'outside-only' },
+  );
+  dom.window.chrome = { permissions: { request: async () => true } };
+  dom.window.glyphMessaging = {
+    send: ({ action }) =>
+      action === 'status'
+        ? new Promise((resolve) => {
+            finishStatus = resolve;
+          })
+        : Promise.resolve({
+            ok: true,
+            data: { origin: PUBLISHED_GLYPH_ORIGIN },
+          }),
+  };
+  dom.window.eval(originPolicySource);
+  dom.window.eval(popupSource);
+  await Promise.resolve();
+  dom.window.document.getElementById('connect').click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(
+    dom.window.document.getElementById('state').textContent,
+    'Finish connecting on the Glyph tab',
+  );
+  finishStatus({
+    ok: true,
+    data: {
+      connected: false,
+      error: 'Not connected yet. Click Connect Glyph.',
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(
+    dom.window.document.getElementById('state').textContent,
+    'Finish connecting on the Glyph tab',
+  );
+  assert.match(
+    dom.window.document.getElementById('account').textContent,
+    /Connect Gmail/,
+  );
+  dom.window.close();
+});
 
 test('missing Chrome runtime at startup has safe recovery without editing or sending', async (t) => {
   for (const options of [{ noRuntime: true }, { noChrome: true }]) {
@@ -130,7 +184,7 @@ test('manifest and popup enforce the exact trusted Glyph origin', async () => {
       'utf8',
     ),
   );
-  assert.equal(manifest.version, '0.7.1');
+  assert.equal(manifest.version, '0.7.2');
   assert.deepEqual(manifest.optional_host_permissions, [
     `${PUBLISHED_GLYPH_ORIGIN}/*`,
   ]);

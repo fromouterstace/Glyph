@@ -339,6 +339,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       }
       case 'status': {
         const saved = await chrome.storage.local.get(['origin', 'lastPoll']);
+        if (!saved.origin)
+          return {
+            ...saved,
+            connected: false,
+            error:
+              'Not connected yet. Click Connect Glyph to open the published app and sign in.',
+          };
         try {
           return { ...saved, ...(await context()), connected: true };
         } catch (error) {

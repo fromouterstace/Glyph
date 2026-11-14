@@ -104,7 +104,7 @@ closed; never discard conflicts and offer those times as available.
 
 After the OAuth consent screen is configured for the new scope, publish through
 Replit's normal flow so the additive booking table reaches production. Download
-the v0.7.1 ZIP, replace the unpacked extension files, then Reload the extension.
+the v0.7.2 ZIP, replace the unpacked extension files, then Reload the extension.
 A web publish does not update installed browser code. Verify a fresh Calendar
 search and a Gmail draft insertion after rollout; mocked checks do not establish
 that Google Cloud configuration works in production. Publishing has not been
@@ -112,7 +112,7 @@ performed as part of this implementation.
 Preview deliberately refuses to create recipient-bookable links because its
 database is separate from the canonical `glyph.rocks` booking page.
 
-Extension v0.7.1 shows the selected-time count beside **Insert booking links**.
+Extension v0.7.2 shows the selected-time count beside **Insert booking links**.
 At least one time must be checked. A failed request leaves the selected times
 available for an explicit retry and displays its error; it never retries or sends
 the email automatically. Changing the search, closing the picker or changing the

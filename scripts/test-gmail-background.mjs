@@ -357,6 +357,14 @@ test('connect requires granted permissions and exact HTTPS app origin', async ()
   assert.equal(path.ok, false);
   assert.equal(f.registered.length, 0);
 });
+test('status gives a direct setup instruction when no Glyph app is connected', async () => {
+  const f = fixture({ stored: { origin: null } });
+  const response = await f.request('status', {}, f.popup);
+  assert.equal(response.ok, true);
+  assert.equal(response.data.connected, false);
+  assert.match(response.data.error, /Click Connect Glyph/);
+  assert.doesNotMatch(response.data.error, /Click the Glyph extension/);
+});
 test('app access is registered only for the explicitly selected origin', async () => {
   const f = fixture();
   const response = await f.request(
