@@ -122,6 +122,19 @@ for (const source of ['web', 'gmail']) {
   });
 }
 
+test('native Gmail sync rejects cross-site requests before contacting Google', async () => {
+  const owner = h.identity();
+  const before = edge.proxy.mock.calls.length;
+  const response = await h.request('/native/sync', {
+    user: owner,
+    method: 'POST',
+    headers: { origin: 'https://attacker.invalid' },
+  });
+  expect(response.status).toBe(403);
+  expect(edge.proxy.mock.calls).toHaveLength(before);
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+});
+
 test('mailbox switch denies prior-owner sync and send before Gmail access', async () => {
   const ownerA = h.identity();
   const ownerB = h.identity();

@@ -13,10 +13,27 @@ import { syncNative } from '../lib/gmail-native';
 import { syncReplies } from '../lib/gmail-replies';
 import { resolveTrackingOrigin } from '../lib/tracking-origin';
 import { normalizeNativeRecipients } from '../lib/native-verification';
+import {
+  getTrustedRequestOrigin,
+  isSameTrustedOrigin,
+} from '../middlewares/clerkProxyMiddleware';
 
-// Mounted after glyphRouter: its shared cookie auth, verified mailbox ownership,
-// same-origin write protection and no-store headers apply to every native route.
 const router = Router();
+router.use('/glyph/native', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  const { userId, sessionId } = getAuth(req);
+  if (!userId || !sessionId) {
+    res.status(401).json({ error: 'Sign in to Glyph.' });
+    return;
+  }
+  if (!isSameTrustedOrigin(req.get('origin'), getTrustedRequestOrigin(req))) {
+    res
+      .status(403)
+      .json({ error: 'A same-origin browser request is required.' });
+    return;
+  }
+  next();
+});
 router.post('/glyph/native/prepare', async (req, res): Promise<void> => {
   const ownerId = getAuth(req).userId;
   if (!ownerId) {

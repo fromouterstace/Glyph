@@ -160,52 +160,79 @@ function documentFixture(pathname, options, published) {
 }
 
 function fixture(overrides = new Map(), calls = [], published = false) {
+  const secure = async (response) => {
+    const headers = new Headers(response.headers);
+    headers.set('x-content-type-options', 'nosniff');
+    if (published)
+      headers.set(
+        'strict-transport-security',
+        'max-age=63072000; includeSubDomains',
+      );
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  };
   return async (input, options = {}) => {
     const { pathname } = new URL(input);
     calls.push(pathname);
-    if (overrides.has(pathname)) return overrides.get(pathname)(options);
+    if (overrides.has(pathname))
+      return secure(await overrides.get(pathname)(options));
     if (sensitivePublicPaths.includes(pathname))
-      return new Response(options.method === 'HEAD' ? null : 'Not found', {
-        status: 404,
-      });
-    if (pathname === '/api/healthz') return Response.json({ status: 'ok' });
+      return secure(
+        new Response(options.method === 'HEAD' ? null : 'Not found', {
+          status: 404,
+        }),
+      );
+    if (pathname === '/api/healthz')
+      return secure(Response.json({ status: 'ok' }));
     if (pathname === '/api/readyz')
-      return Response.json(
-        { status: 'ready' },
-        { headers: { 'cache-control': 'no-store' } },
+      return secure(
+        Response.json(
+          { status: 'ready' },
+          { headers: { 'cache-control': 'no-store' } },
+        ),
       );
     if (pathname.startsWith('/api/glyph/t/'))
-      return new Response(
-        Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(37)]),
-        { headers: { 'content-type': 'image/gif' } },
+      return secure(
+        new Response(Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(37)]), {
+          headers: { 'content-type': 'image/gif' },
+        }),
       );
     if (pathname.startsWith('/api/glyph/l/'))
-      return Response.json({ error: 'Not found' }, { status: 404 });
+      return secure(Response.json({ error: 'Not found' }, { status: 404 }));
     if (pathname.startsWith('/api/glyph/public/calendar/bookings/'))
-      return Response.json(
-        { error: 'Not found' },
-        {
-          status: 404,
-          headers: {
-            'cache-control': 'no-store',
-            'referrer-policy': 'no-referrer',
-            'x-robots-tag': 'noindex, nofollow',
+      return secure(
+        Response.json(
+          { error: 'Not found' },
+          {
+            status: 404,
+            headers: {
+              'cache-control': 'no-store',
+              'referrer-policy': 'no-referrer',
+              'x-robots-tag': 'noindex, nofollow',
+            },
           },
-        },
+        ),
       );
     if (pathname.startsWith('/api/'))
-      return Response.json({ error: 'Sign in' }, { status: 401 });
+      return secure(Response.json({ error: 'Sign in' }, { status: 401 }));
     if (pathname === '/glyph-extension.zip')
-      return new Response(extensionZip());
+      return secure(new Response(extensionZip()));
     if (pathname === '/assets/app.js')
-      return new Response('console.log("fixture")', {
-        headers: { 'content-type': 'application/javascript' },
-      });
+      return secure(
+        new Response('console.log("fixture")', {
+          headers: { 'content-type': 'application/javascript' },
+        }),
+      );
     if (pathname === '/assets/app.css')
-      return new Response('body{}', {
-        headers: { 'content-type': 'text/css' },
-      });
-    return documentFixture(pathname, options, published);
+      return secure(
+        new Response('body{}', {
+          headers: { 'content-type': 'text/css' },
+        }),
+      );
+    return secure(documentFixture(pathname, options, published));
   };
 }
 
@@ -304,7 +331,10 @@ test('recognizable credentials in public HTML fail smoke without logging the val
         const response = await fetchFixture(input, options);
         if (new URL(input).pathname === '/settings')
           return new Response(`<div id="root">${synthetic}</div>`, {
-            headers: { 'content-type': 'text/html' },
+            headers: {
+              'content-type': 'text/html',
+              'x-content-type-options': 'nosniff',
+            },
           });
         return response;
       },

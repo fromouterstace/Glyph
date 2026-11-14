@@ -120,13 +120,34 @@ test('the real CLI probes both origins and exits nonzero for headerless document
   const preload = `
     globalThis.fetch = async (input) => {
       const path = new URL(input).pathname;
-      if (path === '/api/healthz') return Response.json({ status: 'ok' });
+      if (path === '/api/healthz')
+        return Response.json(
+          { status: 'ok' },
+          {
+            headers: {
+              'x-content-type-options': 'nosniff',
+              'strict-transport-security': 'max-age=63072000',
+            },
+          },
+        );
       if (path === '/healthz') return Response.json(
-        { status: 'ok' }, { headers: { 'cache-control': 'no-store' } });
+        { status: 'ok' }, { headers: {
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'strict-transport-security': 'max-age=63072000',
+        } });
       if (path === '/api/readyz') return Response.json(
-        { status: 'ready' }, { headers: { 'cache-control': 'no-store' } });
+        { status: 'ready' }, { headers: {
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'strict-transport-security': 'max-age=63072000',
+        } });
       return new Response('<html><div id="root"></div></html>',
-        { headers: { 'content-type': 'text/html' } });
+        { headers: {
+          'content-type': 'text/html',
+          'x-content-type-options': 'nosniff',
+          'strict-transport-security': 'max-age=63072000',
+        } });
     };
   `;
   const result = spawnSync(

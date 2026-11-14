@@ -46,7 +46,10 @@ export async function runPublishedSmoke({
       await smoke({
         base: origin,
         requireContactChunks: true,
-        requireWebHealth: true,
+        // The web health endpoint is checked by the deployment's startup
+        // probe, but the public edge does not route /healthz. Public smoke
+        // verifies the routed API readiness endpoint and every user route.
+        requireWebHealth: false,
         report: (row) => report({ ...row, origin }),
       });
       report({ origin, outcome: 'passed', at: new Date().toISOString() });

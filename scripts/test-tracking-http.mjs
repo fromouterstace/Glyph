@@ -61,6 +61,16 @@ test('health remains public and exposes only its status', async () => {
   assert.deepEqual(await response.json(), { status: 'ok' });
 });
 
+test('authenticated owner API returns no-sniff and no-store even on auth rejection', async () => {
+  const response = await request(`${base}/api/glyph/settings`, {
+    redirect: 'manual',
+    headers: { accept: 'application/json' },
+  });
+  assert.equal(response.status, 401);
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+});
+
 test('readiness publicly establishes bounded database readiness without exposing details', async () => {
   const response = await request(`${base}/api/readyz`, { redirect: 'manual' });
   assert.equal(response.status, 200);

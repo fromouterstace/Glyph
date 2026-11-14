@@ -69,19 +69,75 @@ test('the document oracle requires actual response headers, not HTML metadata or
 test('production HTTPS smoke fails immediately when HTML lacks its policies', async () => {
   const fetchImpl = async (input) => {
     const path = new URL(input).pathname;
-    if (path === '/api/healthz') return Response.json({ status: 'ok' });
+    if (path === '/api/healthz')
+      return Response.json(
+        { status: 'ok' },
+        {
+          headers: {
+            'x-content-type-options': 'nosniff',
+            'strict-transport-security': 'max-age=63072000',
+          },
+        },
+      );
     if (path === '/api/readyz')
       return Response.json(
         { status: 'ready' },
-        { headers: { 'cache-control': 'no-store' } },
+        {
+          headers: {
+            'cache-control': 'no-store',
+            'x-content-type-options': 'nosniff',
+            'strict-transport-security': 'max-age=63072000',
+          },
+        },
       );
     return new Response('<html><div id="root"></div></html>', {
-      headers: { 'content-type': 'text/html' },
+      headers: {
+        'content-type': 'text/html',
+        'x-content-type-options': 'nosniff',
+        'strict-transport-security': 'max-age=63072000',
+      },
     });
   };
   await assert.rejects(
     runSmoke({ base: 'https://glyph.example', fetchImpl }),
     /missing CSP/,
+  );
+});
+
+test('production HTTPS smoke rejects missing no-sniff headers on API data responses', async () => {
+  const fetchImpl = async (input) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/healthz')
+      return Response.json(
+        { status: 'ok' },
+        {
+          headers: {
+            'x-content-type-options': 'nosniff',
+            'strict-transport-security': 'max-age=63072000',
+          },
+        },
+      );
+    if (path === '/api/readyz')
+      return Response.json(
+        { status: 'ready' },
+        {
+          headers: {
+            'cache-control': 'no-store',
+            'x-content-type-options': 'nosniff',
+            'strict-transport-security': 'max-age=63072000',
+          },
+        },
+      );
+    return new Response('', {
+      headers: {
+        'content-type': 'text/html',
+        'strict-transport-security': 'max-age=63072000',
+      },
+    });
+  };
+  await assert.rejects(
+    runSmoke({ base: 'https://glyph.example', fetchImpl }),
+    /missing MIME sniffing protection/,
   );
 });
 

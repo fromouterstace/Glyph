@@ -126,6 +126,13 @@ export async function runSmoke({
       null,
       `${path}: unexpected redirect`,
     );
+    assert.equal(
+      response.headers.get('x-content-type-options'),
+      'nosniff',
+      `${path}: missing MIME sniffing protection`,
+    );
+    if (origin.startsWith('https://'))
+      assertPublishedTransport(response.headers, path);
     const body = Buffer.from(await response.arrayBuffer());
     if (
       /text\/|javascript|json|ecmascript/i.test(
