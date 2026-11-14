@@ -14,6 +14,7 @@ import {
   X,
   Users,
   Building2,
+  CalendarDays,
 } from 'lucide-react';
 import {
   useListActivity,
@@ -121,6 +122,7 @@ const nav = [
   { href: '/contacts', label: 'Contacts', icon: Users },
   { href: '/companies', label: 'Companies', icon: Building2 },
   { href: '/activity', label: 'Activity', icon: Radio, badge: true },
+  { href: '/availability', label: 'Availability', icon: CalendarDays },
   { href: '/settings', label: 'Settings', icon: Settings2 },
 ];
 

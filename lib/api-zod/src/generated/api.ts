@@ -988,12 +988,106 @@ export const GetGmailAuthorizationResponse = zod.object({
   "connectOrigin": zod.string().nullable(),
   "connected": zod.boolean(),
   "email": zod.string().nullable(),
-  "kind": zod.enum(['personal', 'legacy', 'none'])
+  "kind": zod.enum(['personal', 'legacy', 'none']),
+  "calendarConnected": zod.boolean()
 })
 
 
 export const BeginGmailAuthorizationResponse = zod.object({
   "authorizationUrl": zod.string()
+})
+
+
+export const getCalendarAvailabilityResponseOneTimezoneMax = 100;
+
+export const getCalendarAvailabilityResponseOneDaysItemMax = 7;
+
+export const getCalendarAvailabilityResponseOneDaysMax = 7;
+
+export const getCalendarAvailabilityResponseOneStartTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+export const getCalendarAvailabilityResponseOneEndTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+
+
+export const GetCalendarAvailabilityResponse = zod.object({
+  "timezone": zod.string().min(1).max(getCalendarAvailabilityResponseOneTimezoneMax),
+  "days": zod.array(zod.int().min(1).max(getCalendarAvailabilityResponseOneDaysItemMax)).min(1).max(getCalendarAvailabilityResponseOneDaysMax),
+  "startTime": zod.string().regex(getCalendarAvailabilityResponseOneStartTimeRegExp),
+  "endTime": zod.string().regex(getCalendarAvailabilityResponseOneEndTimeRegExp),
+  "slotMinutes": zod.union([zod.literal(15),zod.literal(30),zod.literal(45),zod.literal(60),zod.literal(90),zod.literal(120)])
+}).and(zod.object({
+  "connected": zod.boolean(),
+  "email": zod.string().nullable(),
+  "calendarConnected": zod.boolean(),
+  "readOnly": zod.boolean()
+}))
+
+
+export const updateCalendarAvailabilityBodyTimezoneMax = 100;
+
+export const updateCalendarAvailabilityBodyDaysItemMax = 7;
+
+export const updateCalendarAvailabilityBodyDaysMax = 7;
+
+export const updateCalendarAvailabilityBodyStartTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+export const updateCalendarAvailabilityBodyEndTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+
+
+export const UpdateCalendarAvailabilityBody = zod.object({
+  "timezone": zod.string().min(1).max(updateCalendarAvailabilityBodyTimezoneMax),
+  "days": zod.array(zod.int().min(1).max(updateCalendarAvailabilityBodyDaysItemMax)).min(1).max(updateCalendarAvailabilityBodyDaysMax),
+  "startTime": zod.string().regex(updateCalendarAvailabilityBodyStartTimeRegExp),
+  "endTime": zod.string().regex(updateCalendarAvailabilityBodyEndTimeRegExp),
+  "slotMinutes": zod.union([zod.literal(15),zod.literal(30),zod.literal(45),zod.literal(60),zod.literal(90),zod.literal(120)])
+})
+
+export const updateCalendarAvailabilityResponseOneTimezoneMax = 100;
+
+export const updateCalendarAvailabilityResponseOneDaysItemMax = 7;
+
+export const updateCalendarAvailabilityResponseOneDaysMax = 7;
+
+export const updateCalendarAvailabilityResponseOneStartTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+export const updateCalendarAvailabilityResponseOneEndTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+
+
+export const UpdateCalendarAvailabilityResponse = zod.object({
+  "timezone": zod.string().min(1).max(updateCalendarAvailabilityResponseOneTimezoneMax),
+  "days": zod.array(zod.int().min(1).max(updateCalendarAvailabilityResponseOneDaysItemMax)).min(1).max(updateCalendarAvailabilityResponseOneDaysMax),
+  "startTime": zod.string().regex(updateCalendarAvailabilityResponseOneStartTimeRegExp),
+  "endTime": zod.string().regex(updateCalendarAvailabilityResponseOneEndTimeRegExp),
+  "slotMinutes": zod.union([zod.literal(15),zod.literal(30),zod.literal(45),zod.literal(60),zod.literal(90),zod.literal(120)])
+}).and(zod.object({
+  "connected": zod.boolean(),
+  "email": zod.string().nullable(),
+  "calendarConnected": zod.boolean(),
+  "readOnly": zod.boolean()
+}))
+
+
+export const BeginCalendarAuthorizationResponse = zod.object({
+  "authorizationUrl": zod.url()
+})
+
+
+export const findCalendarSlotsBodyDaysMax = 14;
+
+export const findCalendarSlotsBodyDurationMinutesMin = 15;
+export const findCalendarSlotsBodyDurationMinutesMax = 240;
+
+
+
+export const FindCalendarSlotsBody = zod.object({
+  "startDate": zod.coerce.date(),
+  "days": zod.int().min(1).max(findCalendarSlotsBodyDaysMax),
+  "durationMinutes": zod.int().min(findCalendarSlotsBodyDurationMinutesMin).max(findCalendarSlotsBodyDurationMinutesMax)
+})
+
+export const FindCalendarSlotsResponse = zod.object({
+  "timezone": zod.string(),
+  "slots": zod.array(zod.object({
+  "start": zod.coerce.date(),
+  "end": zod.coerce.date()
+}))
 })
 
 

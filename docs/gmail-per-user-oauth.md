@@ -20,11 +20,18 @@ checks their original mailbox and retains reply deduplication identity.
 
 ## Google setup and launch requirements
 
-Enable the Gmail API in the Google Cloud project. Create a Web application OAuth
+Enable the Gmail API in the Google Cloud project. If users will opt into Calendar
+availability, also enable the Google Calendar API. Create a Web application OAuth
 client and configure the consent screen with:
 
 - `https://www.googleapis.com/auth/gmail.readonly`
 - `https://www.googleapis.com/auth/gmail.send`
+
+Calendar access is optional and initiated from Glyph's Availability page. That
+flow adds only `https://www.googleapis.com/auth/calendar.freebusy`; Gmail
+authorization alone does not request Calendar access. Use the same verified
+owner-bound Google connection. Never use the workspace-wide Calendar connector
+for user data.
 
 The exact redirect URI is the configured `GLYPH_GMAIL_OAUTH_ORIGIN` followed by
 `/api/glyph/gmail/oauth/callback`. The configured production origin is
@@ -67,6 +74,11 @@ References:
 - Authorization/Sent/header caches include connection generation; read budgets
   are scoped to the mailbox. Reply deduplication identity remains stable across
   same-mailbox reconnects and legacy migration.
+- Calendar tokens retain their granted scopes. Availability calls use only the
+  authenticated owner's token and Google's primary-calendar `freeBusy` endpoint.
+  Busy ranges are used in memory to compute suggestions and are not stored;
+  event details are never requested. Only custom weekly hours/time zone are
+  persisted in the owner's availability row.
 
 ## Verification and publishing
 
@@ -75,8 +87,11 @@ boundaries; it never sends real email or uses actual Google credentials.
 It covers state/PKCE/session/owner validation, scopes, encrypted storage,
 multi-owner sending, Sent/reply isolation, extension sender mismatch, refresh,
 disconnect/reconnect races, revocation, throttling and non-retried sends.
-UI tests cover preview routing, configuration errors and explicit disconnect.
-Anonymous HTTP checks include all new authorization routes.
+UI tests cover preview routing, configuration errors, explicit disconnect and
+Calendar draft insertion. Calendar tests cover incremental free/busy scope
+consent, owner-isolated settings, busy-time filtering, timezone/DST conversion
+and bounded suggestions. Anonymous HTTP checks include all new authorization
+routes.
 
 Publish applies the new PostgreSQL relations to production. Workspace tests
 cannot prove the registered Google client or consent-screen configuration is

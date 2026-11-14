@@ -1,6 +1,8 @@
 import type { MessageInput } from '@workspace/api-client-react';
 import { RichEmailEditor } from './rich-email-editor';
 
+export type ComposerInsertion = { id: string; text: string };
+
 export function messageTooLong(form: MessageInput) {
   return form.body.length > 50000 || (form.bodyHtml?.length ?? 0) > 50000;
 }
@@ -8,10 +10,12 @@ export function ComposerBody({
   form,
   onChange,
   disabled,
+  insert,
 }: {
   form: MessageInput;
   onChange: (html: string, text: string) => void;
   disabled: boolean;
+  insert?: ComposerInsertion | null;
 }) {
   return (
     <>
@@ -20,6 +24,7 @@ export function ComposerBody({
         plainText={form.body}
         onChange={onChange}
         disabled={disabled}
+        insert={insert ?? undefined}
         placeholder="Write your message"
       />
       {messageTooLong(form) && (

@@ -20,6 +20,8 @@ export const gmailScopes = [
   'https://www.googleapis.com/auth/gmail.readonly',
   'https://www.googleapis.com/auth/gmail.send',
 ];
+export const calendarFreeBusyScope =
+  'https://www.googleapis.com/auth/calendar.freebusy';
 export const hashOAuthValue = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 

@@ -455,6 +455,64 @@ paths:
           description: Authorization must begin on the configured production origin
         '503':
           description: Google OAuth is not configured
+  /glyph/calendar/availability:
+    get:
+      operationId: getCalendarAvailability
+      responses:
+        '200':
+          description: Owner-specific Calendar access and custom working hours
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarAvailability' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      operationId: updateCalendarAvailability
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CalendarAvailabilityInput' }
+      responses:
+        '200':
+          description: Saved custom working hours
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarAvailability' }
+        '400': { description: Invalid custom availability }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/calendar/authorization:
+    post:
+      operationId: beginCalendarAuthorization
+      responses:
+        '200':
+          description: Single-use user-bound Google Calendar authorization URL
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorizationUrl]
+                properties:
+                  authorizationUrl: { type: string, format: uri }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /glyph/calendar/slots:
+    post:
+      operationId: findCalendarSlots
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CalendarSlotsInput' }
+      responses:
+        '200':
+          description: Open time slots matching owner custom hours and free/busy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarSlots' }
+        '400': { description: Invalid availability search }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: Google Calendar authorization or free/busy access is required
     delete:
       operationId: disconnectGmail
       responses:
@@ -1100,13 +1158,61 @@ components:
             emailAlertStatus: { type: string }
     GmailAuthorization:
       type: object
-      required: [configured, connectOrigin, connected, email, kind]
+      required:
+        [configured, connectOrigin, connected, email, kind, calendarConnected]
       properties:
         configured: { type: boolean }
         connectOrigin: { type: [string, 'null'] }
         connected: { type: boolean }
         email: { type: [string, 'null'] }
         kind: { type: string, enum: [personal, legacy, none] }
+        calendarConnected: { type: boolean }
+    CalendarAvailabilityInput:
+      type: object
+      required: [timezone, days, startTime, endTime, slotMinutes]
+      properties:
+        timezone: { type: string, minLength: 1, maxLength: 100 }
+        days:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items: { type: integer, minimum: 1, maximum: 7 }
+        startTime: { type: string, pattern: '^(?:[01]\d|2[0-3]):[0-5]\d$' }
+        endTime: { type: string, pattern: '^(?:[01]\d|2[0-3]):[0-5]\d$' }
+        slotMinutes:
+          type: integer
+          enum: [15, 30, 45, 60, 90, 120]
+    CalendarAvailability:
+      allOf:
+        - { $ref: '#/components/schemas/CalendarAvailabilityInput' }
+        - type: object
+          required: [connected, email, calendarConnected, readOnly]
+          properties:
+            connected: { type: boolean }
+            email: { type: [string, 'null'] }
+            calendarConnected: { type: boolean }
+            readOnly: { type: boolean }
+    CalendarSlotsInput:
+      type: object
+      required: [startDate, days, durationMinutes]
+      properties:
+        startDate: { type: string, format: date }
+        days: { type: integer, minimum: 1, maximum: 14 }
+        durationMinutes: { type: integer, minimum: 15, maximum: 240 }
+    CalendarSlot:
+      type: object
+      required: [start, end]
+      properties:
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+    CalendarSlots:
+      type: object
+      required: [timezone, slots]
+      properties:
+        timezone: { type: string }
+        slots:
+          type: array
+          items: { $ref: '#/components/schemas/CalendarSlot' }
     Connection:
       type: object
       required: [connected, email, authorized, message]

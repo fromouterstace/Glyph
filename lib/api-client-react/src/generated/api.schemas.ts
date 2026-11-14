@@ -509,6 +509,71 @@ export interface GmailAuthorization {
   /** @nullable */
   email: string | null;
   kind: GmailAuthorizationKind;
+  calendarConnected: boolean;
+}
+
+export type CalendarAvailabilityInputSlotMinutes = typeof CalendarAvailabilityInputSlotMinutes[keyof typeof CalendarAvailabilityInputSlotMinutes];
+
+
+export const CalendarAvailabilityInputSlotMinutes = {
+  NUMBER_15: 15,
+  NUMBER_30: 30,
+  NUMBER_45: 45,
+  NUMBER_60: 60,
+  NUMBER_90: 90,
+  NUMBER_120: 120,
+} as const;
+
+export interface CalendarAvailabilityInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  timezone: string;
+  /**
+     * @minItems 1
+     * @maxItems 7
+     * @items.minimum 1
+     * @items.maximum 7
+     */
+  days: number[];
+  /** @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$ */
+  startTime: string;
+  /** @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$ */
+  endTime: string;
+  slotMinutes: CalendarAvailabilityInputSlotMinutes;
+}
+
+export type CalendarAvailability = CalendarAvailabilityInput & ({
+  connected: boolean;
+  /** @nullable */
+  email: string | null;
+  calendarConnected: boolean;
+  readOnly: boolean;
+});
+
+export interface CalendarSlotsInput {
+  startDate: string;
+  /**
+     * @minimum 1
+     * @maximum 14
+     */
+  days: number;
+  /**
+     * @minimum 15
+     * @maximum 240
+     */
+  durationMinutes: number;
+}
+
+export interface CalendarSlot {
+  start: string;
+  end: string;
+}
+
+export interface CalendarSlots {
+  timezone: string;
+  slots: CalendarSlot[];
 }
 
 export interface Connection {
@@ -631,6 +696,10 @@ export const ListActivityType = {
 } as const;
 
 export type BeginGmailAuthorization200 = {
+  authorizationUrl: string;
+};
+
+export type BeginCalendarAuthorization200 = {
   authorizationUrl: string;
 };
 

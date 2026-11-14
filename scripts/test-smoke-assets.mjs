@@ -2,9 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   assertNoPublicSecrets,
+  CALENDAR_FEATURE_CHUNKS,
   checkSmokeAssets,
   moduleAssets,
 } from './lib/smoke-assets.mjs';
+
+test('published feature asset smoke requires the Calendar availability chunk', async () => {
+  const read = async (path) => ({
+    response: new Response('', {
+      headers: { 'content-type': 'application/javascript' },
+    }),
+    body: Buffer.from(
+      path.endsWith('app.js')
+        ? 'import("./availability-fixture.js")'
+        : 'export const availability = true',
+    ),
+    done: () => {},
+  });
+  await checkSmokeAssets(
+    [new URL('https://glyph.example/assets/app.js')],
+    read,
+    { requiredChunks: CALENDAR_FEATURE_CHUNKS },
+  );
+});
 
 for (const [kind, synthetic] of [
   ['private key', '-----BEGIN ' + 'PRIVATE KEY-----'],

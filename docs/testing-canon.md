@@ -36,6 +36,16 @@ owner-isolated PostgreSQL service coverage. Smoke must deny anonymous and
 spoofed company reads and profile writes; readiness must include company storage.
 See [Companies](companies.md) for semantics and release limitations.
 
+### Calendar availability regression boundaries
+
+The required fast suite covers invalid dates/time zones, custom-hours validation,
+DST conversion, busy-interval exclusion and the 30-suggestion cap. Isolated
+PostgreSQL/Google mocks cover owner-scoped preferences, incremental free/busy-only
+OAuth, primary-calendar requests and responses without event metadata. UI tests
+verify selected times are inserted into an existing rich draft. Anonymous HTTP
+probes discover every Calendar route. No test sends a real email, contacts a real
+Google account, or proves the published consent configuration.
+
 Keep conversation evidence, service integration, and UI suites in mandatory
 discovery. Cover unrelated matching subjects, missing/late ancestors, owner
 separation, concurrent imports, deterministic chronology, filtering before

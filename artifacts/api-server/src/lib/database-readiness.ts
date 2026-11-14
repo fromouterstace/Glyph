@@ -31,6 +31,8 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   imports.owner_id, imports.mailbox_identity, imports.page_token, imports.status, imports.last_synced_at,
   d.id, d.owner_id, d.message_id, d.event_id, d.type, d.consent_at,
   d.mailbox, d.status, d.rfc_message_id, d.gmail_id, d.created_at, d.updated_at
+  , cal.owner_id, cal.timezone, cal.days, cal.start_time, cal.end_time,
+  cal.slot_minutes, cal.updated_at
   FROM glyph_messages m LEFT JOIN glyph_events e ON false
   LEFT JOIN glyph_links l ON false LEFT JOIN glyph_system_events s ON false
   LEFT JOIN glyph_gmail_connections g ON false
@@ -42,7 +44,8 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_companies companies ON false
   LEFT JOIN glyph_message_threads threads ON false
   LEFT JOIN glyph_label_imports imports ON false
-  LEFT JOIN glyph_deliveries d ON false LIMIT 0`;
+  LEFT JOIN glyph_deliveries d ON false
+  LEFT JOIN glyph_calendar_availability cal ON false LIMIT 0`;
 
 // A schema can contain every required column and still have lost the database
 // constraints that protect idempotency and prevent orphan activity. Inspect
@@ -60,6 +63,10 @@ const integritySql = `SELECT required.name FROM (VALUES
   ('primary', 'glyph_events_pkey', 'glyph_events', '', ''),
   ('primary', 'glyph_links_pkey', 'glyph_links', '', ''),
   ('primary', 'glyph_settings_pkey', 'glyph_settings', '', ''),
+  ('primary', 'glyph_calendar_availability_pkey', 'glyph_calendar_availability', '', ''),
+  ('check', 'glyph_calendar_days_check', 'glyph_calendar_availability', '', ''),
+  ('check', 'glyph_calendar_hours_check', 'glyph_calendar_availability', '', ''),
+  ('check', 'glyph_calendar_slot_check', 'glyph_calendar_availability', '', ''),
   ('primary', 'glyph_system_events_pkey', 'glyph_system_events', '', ''),
   ('primary', 'glyph_attachments_pkey', 'glyph_attachments', '', ''),
   ('primary', 'glyph_gmail_connections_pkey', 'glyph_gmail_connections', '', ''),

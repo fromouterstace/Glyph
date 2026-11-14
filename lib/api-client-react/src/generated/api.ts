@@ -30,7 +30,12 @@ import type {
   Attachment,
   AttachmentInput,
   AttachmentUpload,
+  BeginCalendarAuthorization200,
   BeginGmailAuthorization200,
+  CalendarAvailability,
+  CalendarAvailabilityInput,
+  CalendarSlots,
+  CalendarSlotsInput,
   Company,
   CompanyDetail,
   CompanyPage,
@@ -2564,12 +2569,339 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getBeginGmailAuthorizationMutationOptions(options), queryClient);
     }
 
+export const getGetCalendarAvailabilityUrl = () => {
+
+
+
+
+  return `/api/glyph/calendar/availability`
+}
+
+export const getCalendarAvailability = async ( options?: Parameters<typeof customFetch>[1]): Promise<CalendarAvailability> => {
+
+  return customFetch<CalendarAvailability>(getGetCalendarAvailabilityUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCalendarAvailabilityQueryKey = () => {
+    return [
+    `/api/glyph/calendar/availability`
+    ] as const;
+    }
+
+
+export const getGetCalendarAvailabilityQueryOptions = <TData = Awaited<ReturnType<typeof getCalendarAvailability>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCalendarAvailability>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCalendarAvailabilityQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCalendarAvailability>>> = ({ signal }) => getCalendarAvailability({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCalendarAvailability>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCalendarAvailabilityQueryResult = NonNullable<Awaited<ReturnType<typeof getCalendarAvailability>>>
+export type GetCalendarAvailabilityQueryError = ErrorType<UnauthorizedResponse>
+
+
+export function useGetCalendarAvailability<TData = Awaited<ReturnType<typeof getCalendarAvailability>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCalendarAvailability>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCalendarAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof getCalendarAvailability>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCalendarAvailability<TData = Awaited<ReturnType<typeof getCalendarAvailability>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCalendarAvailability>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCalendarAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof getCalendarAvailability>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCalendarAvailability<TData = Awaited<ReturnType<typeof getCalendarAvailability>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCalendarAvailability>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetCalendarAvailability<TData = Awaited<ReturnType<typeof getCalendarAvailability>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCalendarAvailability>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCalendarAvailabilityQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCalendarAvailabilityUrl = () => {
+
+
+
+
+  return `/api/glyph/calendar/availability`
+}
+
+export const updateCalendarAvailability = async (calendarAvailabilityInput: CalendarAvailabilityInput, options?: Parameters<typeof customFetch>[1]): Promise<CalendarAvailability> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CalendarAvailability>(getUpdateCalendarAvailabilityUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(calendarAvailabilityInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCalendarAvailabilityMutationKey = () => ['updateCalendarAvailability'] as const;
+
+export const getUpdateCalendarAvailabilityMutationOptions = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCalendarAvailability>>, TError,UpdateCalendarAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCalendarAvailability>>, TError,UpdateCalendarAvailabilityMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCalendarAvailabilityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCalendarAvailability>>, UpdateCalendarAvailabilityMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateCalendarAvailability(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCalendarAvailabilityMutationResult = NonNullable<Awaited<ReturnType<typeof updateCalendarAvailability>>>
+    export type UpdateCalendarAvailabilityMutationBody = BodyType<CalendarAvailabilityInput>
+    export type UpdateCalendarAvailabilityMutationError = ErrorType<void | UnauthorizedResponse>
+    export type UpdateCalendarAvailabilityMutationVariables = {data: BodyType<CalendarAvailabilityInput>}
+
+    export const useUpdateCalendarAvailability = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCalendarAvailability>>, TError,UpdateCalendarAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCalendarAvailability>>,
+        TError,
+        UpdateCalendarAvailabilityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCalendarAvailabilityMutationOptions(options), queryClient);
+    }
+
+export const getBeginCalendarAuthorizationUrl = () => {
+
+
+
+
+  return `/api/glyph/calendar/authorization`
+}
+
+export const beginCalendarAuthorization = async ( options?: Parameters<typeof customFetch>[1]): Promise<BeginCalendarAuthorization200> => {
+
+  return customFetch<BeginCalendarAuthorization200>(getBeginCalendarAuthorizationUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getBeginCalendarAuthorizationMutationKey = () => ['beginCalendarAuthorization'] as const;
+
+export const getBeginCalendarAuthorizationMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof beginCalendarAuthorization>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof beginCalendarAuthorization>>, TError,void, TContext> => {
+
+const mutationKey = getBeginCalendarAuthorizationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof beginCalendarAuthorization>>, void> = () => {
+
+
+          return  beginCalendarAuthorization(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BeginCalendarAuthorizationMutationResult = NonNullable<Awaited<ReturnType<typeof beginCalendarAuthorization>>>
+
+    export type BeginCalendarAuthorizationMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+    export const useBeginCalendarAuthorization = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof beginCalendarAuthorization>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof beginCalendarAuthorization>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getBeginCalendarAuthorizationMutationOptions(options), queryClient);
+    }
+
+export const getFindCalendarSlotsUrl = () => {
+
+
+
+
+  return `/api/glyph/calendar/slots`
+}
+
+export const findCalendarSlots = async (calendarSlotsInput: CalendarSlotsInput, options?: Parameters<typeof customFetch>[1]): Promise<CalendarSlots> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CalendarSlots>(getFindCalendarSlotsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(calendarSlotsInput)
+  }
+);}
+
+
+
+
+
+export const getFindCalendarSlotsMutationKey = () => ['findCalendarSlots'] as const;
+
+export const getFindCalendarSlotsMutationOptions = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof findCalendarSlots>>, TError,FindCalendarSlotsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof findCalendarSlots>>, TError,FindCalendarSlotsMutationVariables, TContext> => {
+
+const mutationKey = getFindCalendarSlotsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof findCalendarSlots>>, FindCalendarSlotsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  findCalendarSlots(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FindCalendarSlotsMutationResult = NonNullable<Awaited<ReturnType<typeof findCalendarSlots>>>
+    export type FindCalendarSlotsMutationBody = BodyType<CalendarSlotsInput>
+    export type FindCalendarSlotsMutationError = ErrorType<void | UnauthorizedResponse>
+    export type FindCalendarSlotsMutationVariables = {data: BodyType<CalendarSlotsInput>}
+
+    export const useFindCalendarSlots = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof findCalendarSlots>>, TError,FindCalendarSlotsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof findCalendarSlots>>,
+        TError,
+        FindCalendarSlotsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFindCalendarSlotsMutationOptions(options), queryClient);
+    }
+
 export const getDisconnectGmailUrl = () => {
 
 
 
 
-  return `/api/glyph/gmail/authorization`
+  return `/api/glyph/calendar/slots`
 }
 
 export const disconnectGmail = async ( options?: Parameters<typeof customFetch>[1]): Promise<DisconnectGmail200> => {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { smokeOrigin, waitForHealth } from './health-probe.mjs';
 import {
   CONTACT_FEATURE_CHUNKS,
+  CALENDAR_FEATURE_CHUNKS,
   checkSmokeAssets,
   entryAssets,
   assertNoPublicSecrets,
@@ -26,6 +27,7 @@ export const pages = [
   '/contacts/smoke-missing-contact',
   '/companies',
   '/companies/smoke-company.example',
+  '/availability',
   '/system',
   '/sign-in',
   '/sign-up',
@@ -43,6 +45,7 @@ const protectedReads = [
   '/companies/smoke-company.example',
   '/label-import',
   '/gmail/authorization',
+  '/calendar/availability',
   '/system/access',
   '/system/summary',
   '/messages/00000000-0000-4000-8000-000000000000',
@@ -69,6 +72,7 @@ async function checkSpoofedIdentity(read) {
       '/settings',
       '/contacts',
       '/companies',
+      '/calendar/availability',
       '/system/summary',
     ]) {
       const result = await read(`/api/glyph${path}`, 401, { headers });
@@ -145,7 +149,9 @@ export async function runSmoke({
   }
   const assets = entryAssets(shell, origin);
   await checkSmokeAssets(assets, read, {
-    requiredChunks: requireContactChunks ? CONTACT_FEATURE_CHUNKS : [],
+    requiredChunks: requireContactChunks
+      ? [...CONTACT_FEATURE_CHUNKS, ...CALENDAR_FEATURE_CHUNKS]
+      : [],
   });
   const zip = await read('/glyph-extension.zip', 200);
   assert.equal(
@@ -179,6 +185,27 @@ export async function runSmoke({
         path: '/api/glyph/companies/smoke-company.example',
         method: 'PATCH',
         body: { name: 'Smoke', website: '', socialLinks: [] },
+      },
+      {
+        path: '/api/glyph/calendar/availability',
+        method: 'PATCH',
+        body: {
+          timezone: 'UTC',
+          days: [1],
+          startTime: '09:00',
+          endTime: '10:00',
+          slotMinutes: 30,
+        },
+      },
+      {
+        path: '/api/glyph/calendar/authorization',
+        method: 'POST',
+        body: {},
+      },
+      {
+        path: '/api/glyph/calendar/slots',
+        method: 'POST',
+        body: { startDate: '2026-11-16', days: 1, durationMinutes: 30 },
       },
     ]) {
       const reply = await read(probe.path, 401, {

@@ -7,7 +7,9 @@ import {
   DisconnectGmailResponse,
 } from '@workspace/api-zod';
 import {
+  authorizationPurpose,
   beginGmailAuthorization,
+  calendarAuthorizationStatus,
   completeGmailAuthorization,
   disconnectGmail,
 } from '../lib/gmail-oauth';
@@ -51,6 +53,7 @@ router.get('/glyph/gmail/authorization', async (req, res): Promise<void> => {
     /* Explicitly not configured. */
   }
   const grant = await personalGmailConnection(ownerId);
+  const calendar = await calendarAuthorizationStatus(ownerId);
   let connected = !!grant?.encryptedTokens;
   let email = grant?.email ?? null;
   let kind: 'personal' | 'legacy' | 'none' = grant ? 'personal' : 'none';
@@ -72,6 +75,7 @@ router.get('/glyph/gmail/authorization', async (req, res): Promise<void> => {
       connected,
       email,
       kind,
+      calendarConnected: calendar.calendarConnected,
     }),
   );
 });
@@ -98,9 +102,10 @@ router.get('/glyph/gmail/oauth/callback', async (req, res): Promise<void> => {
   const { userId, sessionId } = getAuth(req);
   const parsed = CompleteGmailAuthorizationQueryParams.safeParse(req.query);
   let outcome = 'failed';
+  let purpose: 'gmail' | 'calendar' = 'gmail';
   try {
     if (parsed.success) {
-      const connected = await completeGmailAuthorization(
+      const result = await completeGmailAuthorization(
         userId!,
         sessionId!,
         getTrustedRequestOrigin(req) ?? '',
@@ -110,15 +115,33 @@ router.get('/glyph/gmail/oauth/callback', async (req, res): Promise<void> => {
           denied: !!parsed.data.error,
         },
       );
-      outcome = connected ? 'connected' : 'denied';
+      purpose = result.purpose;
+      outcome = result.connected ? 'connected' : 'denied';
     }
   } catch {
+    if (parsed.success) {
+      try {
+        purpose = await authorizationPurpose(
+          userId!,
+          sessionId!,
+          getTrustedRequestOrigin(req) ?? '',
+          parsed.data.state,
+        );
+      } catch {
+        /* Keep the safe Gmail-page fallback if state lookup fails. */
+      }
+    }
     req.log.warn(
       { outcome: 'gmail_authorization_failed' },
       'Gmail authorization did not complete',
     );
   }
-  res.redirect(303, `${config.origin}/gmail?gmail=${outcome}`);
+  res.redirect(
+    303,
+    purpose === 'calendar'
+      ? `${config.origin}/availability?calendar=${outcome}`
+      : `${config.origin}/gmail?gmail=${outcome}`,
+  );
 });
 
 export default router;

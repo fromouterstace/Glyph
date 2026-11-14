@@ -30,6 +30,7 @@ const Dashboard = lazy(() => import('@/pages/dashboard'));
 const Emails = lazy(() => import('@/pages/emails'));
 const ActivityPage = lazy(() => import('@/pages/activity'));
 const SettingsPage = lazy(() => import('@/pages/settings'));
+const AvailabilityPage = lazy(() => import('@/pages/availability'));
 const GmailPage = lazy(() => import('@/pages/gmail'));
 const SystemPage = lazy(() => import('@/pages/system'));
 const ContactsPage = lazy(() => import('@/pages/contacts'));
@@ -257,6 +258,7 @@ const EmailsRoute = wrap(Emails);
 const EmailAliasRoute = () => <Redirect to="/emails" />;
 const ActivityRoute = wrap(ActivityPage);
 const SettingsRoute = wrap(SettingsPage);
+const AvailabilityRoute = wrap(AvailabilityPage);
 const GmailRoute = wrap(GmailPage);
 const SystemRoute = wrap(SystemPage);
 const ContactsRoute = wrap(ContactsPage);
@@ -312,6 +314,7 @@ function ClerkProviderWithRoutes() {
               <Route path="/companies/:domain" component={CompanyDetailRoute} />
               <Route path="/activity" component={ActivityRoute} />
               <Route path="/settings" component={SettingsRoute} />
+              <Route path="/availability" component={AvailabilityRoute} />
               <Route path="/gmail" component={GmailRoute} />
               <Route path="/system" component={SystemRoute} />
               <Route path="/sign-in/*?" component={SignInPage} />

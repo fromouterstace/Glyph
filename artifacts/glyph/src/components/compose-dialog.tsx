@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useUser } from '@clerk/react';
-import { Send, Save, Loader2 } from 'lucide-react';
+import { Send, Save, Loader2, CalendarDays } from 'lucide-react';
 import {
   useCreateMessage,
   useUpdateMessage,
@@ -27,7 +27,11 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
-import { ComposerBody, messageTooLong } from '@/components/composer-body';
+import {
+  ComposerBody,
+  messageTooLong,
+  type ComposerInsertion,
+} from '@/components/composer-body';
 import { composerAttachments, initialComposerForm } from '@/lib/composer-form';
 import {
   initialRecipients,
@@ -49,6 +53,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { errorText, useInvalidateAll } from '@/lib/glyph';
 import { Caveat } from '@/components/bits';
+import { CalendarPanel } from '@/components/calendar-availability';
 
 type ComposeDialogProps = {
   open: boolean;
@@ -56,6 +61,21 @@ type ComposeDialogProps = {
   message?: Message | null;
   onSaved?: (m: Message) => void;
 };
+
+function CalendarAvailabilityInComposer({
+  open,
+  onInsert,
+}: {
+  open: boolean;
+  onInsert: (text: string) => void;
+}) {
+  if (!open) return null;
+  return (
+    <div className="mt-3">
+      <CalendarPanel onInsert={onInsert} />
+    </div>
+  );
+}
 
 function composerContext(
   message: Message | null | undefined,
@@ -119,6 +139,9 @@ function ComposeSession({
   );
   const [uploading, setUploading] = useState(false);
   const [removedFiles, setRemovedFiles] = useState<string[]>([]);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarInsertion, setCalendarInsertion] =
+    useState<ComposerInsertion | null>(null);
   const changeFiles = (next: Attachment[]) => {
     setRemovedFiles((ids) => [
       ...new Set([
@@ -279,8 +302,31 @@ function ComposeSession({
                 maxLength={200}
               />
             </Row>
+            <div className="px-5 py-3">
+              <button
+                type="button"
+                aria-expanded={calendarOpen}
+                onClick={() => setCalendarOpen((value) => !value)}
+                className="inline-flex items-center gap-2 rounded-sm border border-border px-3 py-2 text-xs font-medium hover:border-foreground/40"
+                data-testid="button-share-availability"
+              >
+                <CalendarDays className="size-4" />
+                {calendarOpen ? 'Hide availability' : 'Share availability'}
+              </button>
+              <CalendarAvailabilityInComposer
+                open={calendarOpen}
+                onInsert={(text) => {
+                  setCalendarInsertion({
+                    id: crypto.randomUUID(),
+                    text: `\n\n${text}`,
+                  });
+                  setConfirm(false);
+                }}
+              />
+            </div>
             <ComposerBody
               form={form}
+              insert={calendarInsertion}
               onChange={(html, text) => {
                 setForm((f) => ({ ...f, body: text, bodyHtml: html }));
                 setConfirm(false);

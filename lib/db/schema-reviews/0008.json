@@ -1,0 +1,19 @@
+{
+  "version": 8,
+  "phase": "expand",
+  "reason": "Store owner-specific weekly meeting hours and time zone for calendar availability sharing.",
+  "compatibility": "Adds one nullable-data, owner-keyed preferences table only. Existing messages, tracking history, Gmail tokens and older app instances remain unchanged. Calendar access is separately authorized per user with Google's free/busy-only scope; event names, descriptions and attendees are never requested.",
+  "recovery": "The isolated PostgreSQL integration rehearsal verifies owner isolation, validation, free/busy-only queries and returned slot data. Reverting the application leaves the additive preferences table unused. Production restoration is not proven here; review the Publish diff and available recovery evidence before publishing.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "6edd814bbfe4c12e2be7f3c0b4d95429f6928cdf8a22275af4773304214ae830",
+    "lib/db/src/schema/glyph-calendar.ts": "7a1afd47f0d38f42ec9ee132a23581f1ce3a30e3d15cdd5140d24ca9d5c1904f",
+    "lib/db/src/schema/glyph-companies.ts": "e4268ec6c60baa93d8481c926e2d2a3ef6ff008d2d067f4a02847e373bf5362c",
+    "lib/db/src/schema/glyph-contacts.ts": "8b467d8cdadae3a6addc010b4367f2451bf4c8313f736c194e09a8db92358197",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "f3bc5273c0a07d7ed5cce7a439eb8061eb280cf485e2725fd514f36d3db9b778",
+    "lib/db/src/schema/index.ts": "346472281e5f659e18ba19ee46094c1112e95cd1e58d2f1432e4b600eee0f775"
+  },
+  "planSha256": "6643236dcba13f3bfb6c202f23b1ff0526595f8e106e71adbb485a7de15d2eaa"
+}

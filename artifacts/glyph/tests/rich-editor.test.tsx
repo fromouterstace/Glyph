@@ -107,6 +107,21 @@ it('supports lists, alignment, undo and redo', () => {
   click('button-redo');
   expect(editor().getHTML()).toBe(formatted);
 });
+
+it('inserts selected calendar times into the rich draft without replacing its text', () => {
+  render(
+    <RichEmailEditor
+      value="<p>Would any of these times work?</p>"
+      onChange={vi.fn()}
+      insert={{
+        id: 'availability-1',
+        text: 'Here are a few times:\n• Mon, Nov 16, 9:00 AM–9:30 AM',
+      }}
+    />,
+  );
+  expect(editor().getText()).toContain('Would any of these times work?');
+  expect(editor().getText()).toContain('Mon, Nov 16, 9:00 AM–9:30 AM');
+});
 it('inserts a link on selected text and rejects unsafe destinations', () => {
   vi.spyOn(window, 'prompt').mockReturnValue('https://example.org/offer');
   render(<RichEmailEditor value="<p>Hello</p>" onChange={vi.fn()} />);

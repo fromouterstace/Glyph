@@ -21,5 +21,6 @@ export * from './conversations';
 export * from './glyph';
 export * from './glyph-system';
 export * from './glyph-gmail';
+export * from './glyph-calendar';
 export * from './glyph-contacts';
 export * from './glyph-companies';

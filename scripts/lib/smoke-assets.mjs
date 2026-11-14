@@ -73,6 +73,7 @@ export const CONTACT_FEATURE_CHUNKS = [
   'companies',
   'company-detail',
 ];
+export const CALENDAR_FEATURE_CHUNKS = ['availability'];
 
 export async function checkSmokeAssets(
   entries,

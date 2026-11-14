@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   useEditor,
   useEditorState,
@@ -29,6 +29,7 @@ export type RichEmailEditorProps = {
   onChange: (html: string, text: string) => void;
   disabled?: boolean;
   placeholder?: string;
+  insert?: { id: string; text: string };
 };
 
 export const FONT_FAMILIES = [
@@ -101,10 +102,11 @@ function emit(editor: Editor, onChange: RichEmailEditorProps['onChange']) {
 }
 
 function useRichEditor(props: RichEmailEditorProps) {
-  const { value, plainText, onChange, disabled, placeholder } = props;
+  const { value, plainText, onChange, disabled, placeholder, insert } = props;
+  const lastInsert = useRef<string | null>(null);
   // Captured once: later prop rerenders never overwrite user edits.
   const [initial] = useState(() => value || plainTextToHtml(plainText ?? ''));
-  return useEditor({
+  const editor = useEditor({
     extensions: buildExtensions(),
     content: initial,
     editable: !disabled,
@@ -123,6 +125,16 @@ function useRichEditor(props: RichEmailEditorProps) {
     },
     onUpdate: ({ editor }) => emit(editor, onChange),
   });
+  useEffect(() => {
+    if (!editor || !insert || lastInsert.current === insert.id) return;
+    lastInsert.current = insert.id;
+    const content = insert.text.split('\n').map((line) => ({
+      type: 'paragraph',
+      ...(line ? { content: [{ type: 'text', text: line }] } : {}),
+    }));
+    editor.chain().focus('end').insertContent(content).run();
+  }, [editor, insert]);
+  return editor;
 }
 
 function useToolbarState(editor: Editor) {

@@ -10,6 +10,7 @@ import {
 import {
   gmailOAuthConfig,
   gmailScopes,
+  calendarFreeBusyScope,
   GmailAuthorizationError,
   googleOAuthFetch,
   hashOAuthValue,
@@ -17,6 +18,7 @@ import {
   sealGmailSecret,
 } from './gmail-oauth-config';
 import {
+  gmailTokenSchema,
   googleTokenSchema,
   forgetPersonalGmailGate,
   personalGmailConnection,
@@ -27,6 +29,7 @@ export async function beginGmailAuthorization(
   ownerId: string,
   sessionId: string,
   origin: string,
+  purpose: 'gmail' | 'calendar' = 'gmail',
 ) {
   const config = gmailOAuthConfig();
   if (origin !== config.origin)
@@ -36,6 +39,19 @@ export async function beginGmailAuthorization(
     );
   const state = randomBytes(32).toString('base64url');
   const verifier = randomBytes(48).toString('base64url');
+  const existing = await personalGmailConnection(ownerId);
+  const previousScopes = existing?.encryptedTokens
+    ? gmailTokenSchema.safeParse(
+        JSON.parse(openGmailSecret(existing.encryptedTokens, ownerId)),
+      )
+    : null;
+  const scopes = [...gmailScopes];
+  if (
+    purpose === 'calendar' ||
+    (previousScopes?.success === true &&
+      previousScopes.data.scopes?.includes(calendarFreeBusyScope))
+  )
+    scopes.push(calendarFreeBusyScope);
   await db.transaction(async (tx) => {
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtextextended(${ownerId}, 7451))`,
@@ -52,7 +68,10 @@ export async function beginGmailAuthorization(
       ownerId,
       sessionHash: hashOAuthValue(sessionId),
       origin,
-      encryptedVerifier: sealGmailSecret(verifier, ownerId),
+      encryptedVerifier: sealGmailSecret(
+        JSON.stringify({ verifier, purpose }),
+        ownerId,
+      ),
       expiresAt: new Date(Date.now() + 10 * 60_000),
     });
   });
@@ -61,7 +80,8 @@ export async function beginGmailAuthorization(
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     response_type: 'code',
-    scope: gmailScopes.join(' '),
+    scope: scopes.join(' '),
+    include_granted_scopes: 'true',
     state,
     access_type: 'offline',
     prompt: 'consent select_account',
@@ -76,7 +96,7 @@ async function consumeState(
   sessionId: string,
   origin: string,
   state: string,
-) {
+): Promise<{ verifier: string; purpose: 'gmail' | 'calendar' }> {
   const [row] = await db
     .update(glyphGmailOAuthStates)
     .set({ claimedAt: new Date(Date.now()) })
@@ -95,7 +115,51 @@ async function consumeState(
     throw new GmailAuthorizationError(
       'Gmail authorization expired or does not match this session.',
     );
-  return openGmailSecret(row.encryptedVerifier, ownerId);
+  const decrypted = openGmailSecret(row.encryptedVerifier, ownerId);
+  try {
+    const parsed = JSON.parse(decrypted) as {
+      verifier?: unknown;
+      purpose?: unknown;
+    };
+    if (
+      typeof parsed.verifier === 'string' &&
+      (parsed.purpose === 'gmail' || parsed.purpose === 'calendar')
+    )
+      return { verifier: parsed.verifier, purpose: parsed.purpose };
+  } catch {
+    // In-flight OAuth states created before the purpose field used a raw verifier.
+  }
+  return { verifier: decrypted, purpose: 'gmail' };
+}
+
+export async function authorizationPurpose(
+  ownerId: string,
+  sessionId: string,
+  origin: string,
+  state: string,
+) {
+  const [row] = await db
+    .select({ encryptedVerifier: glyphGmailOAuthStates.encryptedVerifier })
+    .from(glyphGmailOAuthStates)
+    .where(
+      and(
+        eq(glyphGmailOAuthStates.stateHash, hashOAuthValue(state)),
+        eq(glyphGmailOAuthStates.ownerId, ownerId),
+        eq(glyphGmailOAuthStates.sessionHash, hashOAuthValue(sessionId)),
+        eq(glyphGmailOAuthStates.origin, origin),
+      ),
+    );
+  if (!row) return 'gmail' as const;
+  try {
+    const parsed = JSON.parse(
+      openGmailSecret(row.encryptedVerifier, ownerId),
+    ) as { purpose?: unknown };
+    return parsed.purpose === 'calendar'
+      ? ('calendar' as const)
+      : ('gmail' as const);
+  } catch {
+    return 'gmail' as const;
+  }
 }
 
 async function approvedMailbox(ownerId: string, accessToken: string) {
@@ -213,8 +277,9 @@ export async function completeGmailAuthorization(
   const config = gmailOAuthConfig();
   if (origin !== config.origin)
     throw new GmailAuthorizationError('Gmail callback origin does not match.');
-  const verifier = await consumeState(ownerId, sessionId, origin, input.state);
-  if (input.denied || !input.code) return false;
+  const state = await consumeState(ownerId, sessionId, origin, input.state);
+  if (input.denied || !input.code)
+    return { connected: false, purpose: state.purpose };
   const response = await googleOAuthFetch(
     'https://oauth2.googleapis.com/token',
     {
@@ -224,14 +289,14 @@ export async function completeGmailAuthorization(
         client_secret: config.clientSecret,
         redirect_uri: config.redirectUri,
         code: input.code,
-        code_verifier: verifier,
+        code_verifier: state.verifier,
         grant_type: 'authorization_code',
       }),
     },
   );
   if (!response.ok)
     throw new GmailAuthorizationError(
-      'Google rejected Gmail authorization. Connect again.',
+      'Google rejected authorization. Connect again.',
     );
   const parsed = googleTokenSchema.safeParse(await response.json());
   if (!parsed.success)
@@ -240,9 +305,17 @@ export async function completeGmailAuthorization(
     );
   const grant = parsed.data;
   const scopes = new Set(grant.scope?.split(' ') ?? []);
-  if (!grant.refresh_token || gmailScopes.some((scope) => !scopes.has(scope)))
+  if (
+    !grant.refresh_token ||
+    [
+      ...gmailScopes,
+      ...(state.purpose === 'calendar' ? [calendarFreeBusyScope] : []),
+    ].some((scope) => !scopes.has(scope))
+  )
     throw new GmailAuthorizationError(
-      'Approve both Gmail reading and sending with offline access.',
+      state.purpose === 'calendar'
+        ? 'Approve Gmail reading, Gmail sending and Calendar free/busy access with offline access.'
+        : 'Approve Gmail reading and sending with offline access.',
     );
   const email = await approvedMailbox(ownerId, grant.access_token);
   await saveConnection(
@@ -252,10 +325,31 @@ export async function completeGmailAuthorization(
       accessToken: grant.access_token,
       refreshToken: grant.refresh_token,
       expiresAt: Date.now() + grant.expires_in * 1000,
+      scopes: [...scopes],
     }),
     hashOAuthValue(input.state),
   );
-  return true;
+  return { connected: true, purpose: state.purpose };
+}
+
+export async function calendarAuthorizationStatus(ownerId: string) {
+  const row = await personalGmailConnection(ownerId);
+  if (!row?.encryptedTokens)
+    return { connected: false, email: null, calendarConnected: false };
+  try {
+    const tokens = gmailTokenSchema.safeParse(
+      JSON.parse(openGmailSecret(row.encryptedTokens, ownerId)),
+    );
+    const calendarConnected =
+      tokens.success && !!tokens.data.scopes?.includes(calendarFreeBusyScope);
+    return {
+      connected: true,
+      email: row.email,
+      calendarConnected,
+    };
+  } catch {
+    return { connected: false, email: null, calendarConnected: false };
+  }
 }
 
 export async function disconnectGmail(ownerId: string) {

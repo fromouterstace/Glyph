@@ -3,6 +3,7 @@ import { db, glyphGmailConnections } from '@workspace/db';
 import { z } from 'zod';
 import {
   gmailOAuthConfig,
+  calendarFreeBusyScope,
   GmailAuthorizationError,
   googleOAuthFetch,
   openGmailSecret,
@@ -14,6 +15,7 @@ export const gmailTokenSchema = z.object({
   accessToken: z.string().min(1),
   refreshToken: z.string().min(1),
   expiresAt: z.number().finite(),
+  scopes: z.array(z.string()).optional(),
 });
 export const googleTokenSchema = z.object({
   access_token: z.string().min(1),
@@ -23,6 +25,10 @@ export const googleTokenSchema = z.object({
   scope: z.string().optional(),
 });
 const gates = new Map<
+  string,
+  { gate: ReturnType<typeof createGmailReadGate>; lastUsed: number }
+>();
+const calendarGates = new Map<
   string,
   { gate: ReturnType<typeof createGmailReadGate>; lastUsed: number }
 >();
@@ -109,6 +115,7 @@ async function accessToken(
       accessToken: data.data.access_token,
       refreshToken: data.data.refresh_token ?? tokens.refreshToken,
       expiresAt: Date.now() + data.data.expires_in * 1000,
+      scopes: tokens.scopes,
     };
     await tx
       .update(glyphGmailConnections)
@@ -124,6 +131,70 @@ async function accessToken(
       'Google revoked Gmail access. Reconnect Gmail.',
     );
   return result.token;
+}
+
+export async function personalCalendarFreeBusy(
+  ownerId: string,
+  body: {
+    timeMin: string;
+    timeMax: string;
+    items: [{ id: 'primary' }];
+  },
+) {
+  const connection = await personalGmailConnection(ownerId);
+  if (!connection?.encryptedTokens)
+    throw new GmailAuthorizationError(
+      'Connect your Google account to check calendar availability.',
+      409,
+    );
+  const tokens = connectionTokens(connection, ownerId, connection.generation);
+  if (!tokens.scopes?.includes(calendarFreeBusyScope))
+    throw new GmailAuthorizationError(
+      'Reconnect Google and approve Calendar free/busy access.',
+      409,
+    );
+  const key = `${ownerId}:${connection.generation}`;
+  let budget = calendarGates.get(key);
+  if (!budget) {
+    for (const [oldKey, old] of calendarGates) {
+      if (Date.now() - old.lastUsed > 30 * 60_000 && old.gate.isIdle())
+        calendarGates.delete(oldKey);
+    }
+    if (calendarGates.size >= 1000)
+      throw new GmailAuthorizationError(
+        'Calendar checks are busy. Try again.',
+        503,
+      );
+    budget = { gate: createGmailReadGate(), lastUsed: Date.now() };
+    calendarGates.set(key, budget);
+  }
+  budget.lastUsed = Date.now();
+  const response = await budget.gate.run(async () => {
+    const token = await accessToken(ownerId, connection.generation, true);
+    return googleOAuthFetch('https://www.googleapis.com/calendar/v3/freeBusy', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  });
+  if (response.status === 401) {
+    await db
+      .update(glyphGmailConnections)
+      .set({ encryptedTokens: null, updatedAt: new Date() })
+      .where(
+        and(
+          eq(glyphGmailConnections.ownerId, ownerId),
+          eq(glyphGmailConnections.generation, connection.generation),
+        ),
+      );
+    throw new GmailAuthorizationError(
+      'Google Calendar access expired. Reconnect your Google account.',
+    );
+  }
+  return response;
 }
 
 export async function personalGmailRequest(
@@ -191,4 +262,5 @@ export async function personalGmailRequest(
 
 export function forgetPersonalGmailGate(ownerId: string, generation: string) {
   gates.delete(`${ownerId}:${generation}`);
+  calendarGates.delete(`${ownerId}:${generation}`);
 }

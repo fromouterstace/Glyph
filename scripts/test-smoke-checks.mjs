@@ -62,6 +62,32 @@ test('company smoke fails if a profile edit accepts anonymous writes', async () 
   );
 });
 
+for (const [path, method] of [
+  ['/api/glyph/calendar/availability', 'PATCH'],
+  ['/api/glyph/calendar/authorization', 'POST'],
+  ['/api/glyph/calendar/slots', 'POST'],
+]) {
+  test(`Calendar smoke rejects anonymous ${method} ${path}`, async () => {
+    await assert.rejects(
+      runSmoke({
+        base: 'http://127.0.0.1:1234',
+        fetchImpl: fixture(
+          new Map([
+            [
+              path,
+              (options) =>
+                options.method === method
+                  ? Response.json({ unsafe: true })
+                  : Response.json({ error: 'Sign in' }, { status: 401 }),
+            ],
+          ]),
+        ),
+      }),
+      /401/,
+    );
+  });
+}
+
 for (const header of ['authorization', 'x-owner-id', 'x-test-user']) {
   test(`company profile smoke detects a write bypass using ${header}`, async () => {
     const path = '/api/glyph/companies/smoke-company.example';

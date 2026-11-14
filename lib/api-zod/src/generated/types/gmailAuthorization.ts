@@ -15,4 +15,5 @@ export interface GmailAuthorization {
   /** @nullable */
   email: string | null;
   kind: GmailAuthorizationKind;
+  calendarConnected: boolean;
 }

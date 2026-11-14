@@ -76,6 +76,12 @@ regression checks are specified in [web-composer.md](web-composer.md).
   email on their Glyph account. Mailbox switching and send-as aliases are not
   supported. A recipient can use any email service. Preserve the original
   shared connector only for its verified owner until personal OAuth migration.
+- Google Calendar availability is a separate, explicit per-user authorization.
+  Request only Google's `calendar.freebusy` scope in addition to that owner's
+  Gmail scopes. Read only the primary calendar's busy ranges; never fetch event
+  titles, descriptions, guests, or store calendar events. Persist only the
+  owner's custom weekly hours and time zone. Calendar availability is suggested,
+  not reserved or booked; recheck it before sending because it can change.
 - Require Clerk sign-in for `/app`, `/email` (and `/emails`), `/activity`,
   `/settings`, and `/gmail`, with account-data APIs independently enforcing
   authentication and owner scope. After sign-in or sign-up, send users to the

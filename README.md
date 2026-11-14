@@ -6,7 +6,7 @@
 
 Gmail-native email tracking, an honest activity feed, and correspondence that stays connected to your contacts.
 
-[Start with Glyph](https://glyph.rocks/gmail) · [Engineering canon](docs/glyph-canon.md) · [Testing guide](docs/testing-canon.md) · [Operations](docs/operations-runbook.md)
+[Start with Glyph](https://glyph.rocks/gmail) · [Engineering canon](docs/glyph-canon.md) · [Calendar sharing](docs/calendar-availability.md) · [Testing guide](docs/testing-canon.md) · [Operations](docs/operations-runbook.md)
 
 </div>
 
@@ -34,6 +34,7 @@ is not.
 | **Your own Gmail connection** | Each Glyph user can authorize one Gmail mailbox matching a verified email on their Glyph account.                                                                        |
 | **Messages and activity**     | Persist sent confirmations, eligible pixel loads, link requests, and matched replies in PostgreSQL.                                                                      |
 | **Contacts with context**     | Import correspondence from the Gmail `Glyph` label, create contacts, and open their correspondence and signal history.                                                   |
+| **Calendar availability**     | Share selected open times from your own Google Calendar or set custom weekly hours; event details are never fetched, and slots are not bookings.                         |
 | **A secondary rich composer** | Format text, attach private files, and review To/Cc/Bcc recipients before an explicit web send.                                                                          |
 | **Opt-in alerts**             | Browser notifications while the connection is active; server email alerts for eligible open/click signals while the API is running.                                      |
 | **Companies and contacts**    | Group stored contacts by business email domain, show last stored communication and open manually saved social profiles. No automatic social discovery or embedded feeds. |
@@ -66,6 +67,9 @@ than automatically sending a potentially accepted message again.
    choose **Add glyph**, then use Gmail's own **Send**.
 5. Check Emails and Activity for persisted signals. Put correspondence under your
    Gmail **`Glyph`** label to import it and populate Contacts.
+6. Optionally open **Availability**, approve Calendar free/busy access, set your
+   time zone and weekly hours, then copy times or insert them into a web email
+   draft.
 
 Imports are polled and processed in bounded batches, not delivered instantly by
 Gmail push. Imported old mail has **no retroactive tracking history**.
