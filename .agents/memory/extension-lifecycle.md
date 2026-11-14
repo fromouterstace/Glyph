@@ -59,3 +59,15 @@ not evidence that placement works in the user's live Gmail tab.
 
 **How to apply:** Exercise table-based narrow composes and wrapper variants;
 report live-Gmail verification separately from local layout evidence.
+
+Serialize startup/update recovery with explicit connect/disconnect operations,
+and keep popup status responses bound to the action that requested them.
+
+**Why:** Overlapping bridge registration can produce duplicate-script failures;
+an earlier recovery catch can then clear a newly established connection. An
+older status response can also falsely replace a successful Connect message.
+
+**How to apply:** Use one mutation queue per background worker, let failed
+operations remain retryable, and distinguish revoked/untrusted access from
+temporary browser scripting failure before clearing connection state. Retaining
+trusted state must never bypass browser permission or app/Gmail authorization.

@@ -50,6 +50,13 @@ Use https://glyph.rocks for the extension connection and sign in there. Then cli
 
 ## Updating from an earlier extension
 
+Version v0.7.2 serializes connection changes with browser startup/update recovery.
+Temporary bridge-registration failures no longer erase a trusted app connection.
+Old status checks cannot overwrite the result of a newer Connect action. The
+popup distinguishes **Not connected yet** from a saved connection needing
+attention, and keeps permission denial retryable. No part of this recovery
+bypasses browser host permission, app sign-in or Gmail authorization.
+
 Replace the files in the original unpacked extension folder with the v0.7.2 package, click Reload in `chrome://extensions` or `edge://extensions`, then reconnect to https://glyph.rocks and approve host access. On update, the extension unregisters the previous dynamic bridge and removes saved untrusted host permissions and connection state, including the previous glyph-mail.replit.app connection. Existing tracking tokens and emails are not changed. Publishing the web app alone does not update an installed extension.
 
 Tracking controls use a separate compact row above Gmail's Send controls in composes

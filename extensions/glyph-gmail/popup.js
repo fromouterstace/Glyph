@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const originPolicy = globalThis.GlyphOriginPolicy;
 $('origin').value = originPolicy.publishedOrigin;
 let refreshRevision = 0;
+let connecting = false;
 const send = async (action, extra = {}) => {
   const response = await globalThis.glyphMessaging.send({
     channel: 'glyph:background',
@@ -12,6 +13,7 @@ const send = async (action, extra = {}) => {
   return response.data;
 };
 async function refresh() {
+  if (connecting) return;
   const revision = ++refreshRevision;
   $('error').textContent = '';
   try {
@@ -35,8 +37,12 @@ async function refresh() {
   }
 }
 $('connect').addEventListener('click', async () => {
+  if (connecting) return;
+  connecting = true;
   const revision = ++refreshRevision;
   $('connect').disabled = true;
+  $('refresh').disabled = true;
+  $('disconnect').disabled = true;
   $('connect').textContent = 'Opening Glyph…';
   $('error').textContent = '';
   try {
@@ -54,12 +60,17 @@ $('connect').addEventListener('click', async () => {
   } catch (e) {
     if (revision === refreshRevision) $('error').textContent = e.message;
   } finally {
+    connecting = false;
     $('connect').disabled = false;
+    $('refresh').disabled = false;
+    $('disconnect').disabled = false;
     $('connect').textContent = 'Connect Glyph';
   }
 });
 $('refresh').addEventListener('click', refresh);
 $('disconnect').addEventListener('click', async () => {
+  if (connecting) return;
+  ++refreshRevision;
   try {
     await send('disconnect');
     $('state').textContent = 'Disconnected';

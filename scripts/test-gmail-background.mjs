@@ -34,6 +34,7 @@ function bridgeData(action, options) {
   }
 }
 function makeChrome(options, stored, state, listeners) {
+  const activeScripts = new Set();
   const grantedOrigins = options.grantedOrigins ?? [
     `${PUBLISHED_GLYPH_ORIGIN}/*`,
     'https://mail.google.com/*',
@@ -74,9 +75,19 @@ function makeChrome(options, stored, state, listeners) {
       },
       removeCSS: async () => {},
       insertCSS: async (v) => state.styles.push(v),
-      unregisterContentScripts: async ({ ids }) =>
-        state.unregistered.push(...ids),
-      registerContentScripts: async (v) => state.registered.push(...v),
+      unregisterContentScripts: async ({ ids }) => {
+        state.unregistered.push(...ids);
+        for (const id of ids) activeScripts.delete(id);
+      },
+      registerContentScripts: async (scripts) => {
+        await options.beforeRegister?.();
+        for (const script of scripts) {
+          if (activeScripts.has(script.id))
+            throw new Error('Duplicate script ID');
+          activeScripts.add(script.id);
+        }
+        state.registered.push(...scripts);
+      },
     },
     tabs: {
       query: async ({ url }) => {
@@ -365,6 +376,40 @@ test('status gives a direct setup instruction when no Glyph app is connected', a
   assert.match(response.data.error, /Click Connect Glyph/);
   assert.doesNotMatch(response.data.error, /Click the Glyph extension/);
 });
+test('startup recovery and explicit connect cannot register concurrently or clear the new connection', async () => {
+  let release;
+  let registered;
+  let attempts = 0;
+  const firstRegistration = new Promise((resolve) => {
+    registered = resolve;
+  });
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  const f = fixture({
+    beforeRegister: async () => {
+      if (++attempts === 1) {
+        registered();
+        await pending;
+      }
+    },
+  });
+  const startup = f.started();
+  await firstRegistration;
+  const connecting = f.request(
+    'connect',
+    { origin: PUBLISHED_GLYPH_ORIGIN },
+    f.popup,
+  );
+  await new Promise(setImmediate);
+  const overlappingAttempts = attempts;
+  release();
+  const [, connection] = await Promise.all([startup, connecting]);
+  assert.equal(overlappingAttempts, 1);
+  assert.equal(connection.ok, true);
+  assert.equal(f.stored.origin, PUBLISHED_GLYPH_ORIGIN);
+  assert.equal((await f.request('status', {}, f.popup)).data.connected, true);
+});
 test('app access is registered only for the explicitly selected origin', async () => {
   const f = fixture();
   const response = await f.request(
@@ -379,6 +424,49 @@ test('app access is registered only for the explicitly selected origin', async (
     Object.keys(f.stored).some((k) => /token|password|secret/i.test(k)),
     false,
   );
+});
+test('a rejected connection attempt does not poison the next explicitly approved retry', async () => {
+  const options = { permission: false };
+  const f = fixture(options);
+  const denied = await f.request(
+    'connect',
+    { origin: PUBLISHED_GLYPH_ORIGIN },
+    f.popup,
+  );
+  assert.equal(denied.ok, false);
+  assert.equal(f.registered.length, 0);
+  options.permission = true;
+  const approved = await f.request(
+    'connect',
+    { origin: PUBLISHED_GLYPH_ORIGIN },
+    f.popup,
+  );
+  assert.equal(approved.ok, true);
+  assert.equal(f.stored.origin, PUBLISHED_GLYPH_ORIGIN);
+  assert.equal((await f.request('status', {}, f.popup)).data.connected, true);
+});
+test('temporary startup script failure preserves a trusted connection for explicit retry', async () => {
+  let attempts = 0;
+  const f = fixture({
+    beforeRegister: async () => {
+      if (++attempts === 1) throw new Error('Temporary scripting failure');
+    },
+    stored: { seenEvents: ['already-seen'], mailbox: 'owner@example.com' },
+  });
+  await f.started();
+  assert.equal(f.stored.origin, PUBLISHED_GLYPH_ORIGIN);
+  assert.equal(
+    f.removedPermissions.includes(`${PUBLISHED_GLYPH_ORIGIN}/*`),
+    false,
+  );
+  const response = await f.request(
+    'connect',
+    { origin: PUBLISHED_GLYPH_ORIGIN },
+    f.popup,
+  );
+  assert.equal(response.ok, true);
+  assert.deepEqual(f.stored.seenEvents, ['already-seen']);
+  assert.equal((await f.request('status', {}, f.popup)).data.connected, true);
 });
 test('lookalike, custom, malformed, and unsafe origins fail before enrollment', async () => {
   const untrusted = [

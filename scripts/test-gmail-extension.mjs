@@ -31,12 +31,13 @@ const originPolicySource = await readFile(
   'utf8',
 );
 
-test('the popup keeps its successful connect state when its older startup status finishes late', async () => {
+test('the popup keeps its successful connect state when its older startup status finishes late', async (t) => {
   let finishStatus;
   const dom = new JSDOM(
     '<input id="origin"><button id="connect"></button><button id="refresh"></button><button id="disconnect"></button><p id="error"></p><p id="state"></p><div id="account"></div>',
     { url: 'chrome-extension://glyph/popup.html', runScripts: 'outside-only' },
   );
+  t.after(() => dom.window.close());
   dom.window.chrome = { permissions: { request: async () => true } };
   dom.window.glyphMessaging = {
     send: ({ action }) =>
@@ -53,7 +54,7 @@ test('the popup keeps its successful connect state when its older startup status
   dom.window.eval(popupSource);
   await Promise.resolve();
   dom.window.document.getElementById('connect').click();
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise(setImmediate);
   assert.equal(
     dom.window.document.getElementById('state').textContent,
     'Finish connecting on the Glyph tab',
@@ -65,7 +66,7 @@ test('the popup keeps its successful connect state when its older startup status
       error: 'Not connected yet. Click Connect Glyph.',
     },
   });
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise(setImmediate);
   assert.equal(
     dom.window.document.getElementById('state').textContent,
     'Finish connecting on the Glyph tab',
@@ -74,7 +75,6 @@ test('the popup keeps its successful connect state when its older startup status
     dom.window.document.getElementById('account').textContent,
     /Connect Gmail/,
   );
-  dom.window.close();
 });
 
 test('missing Chrome runtime at startup has safe recovery without editing or sending', async (t) => {

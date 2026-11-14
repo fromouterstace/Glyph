@@ -5,6 +5,14 @@ const BRIDGE = 'glyph:bridge';
 const appOrigin = (value) => globalThis.GlyphOriginPolicy.appOrigin(value);
 let connectionEpoch = 0;
 let pendingPoll;
+let pendingConnectionChange = Promise.resolve();
+
+function changeConnection(operation) {
+  const result = pendingConnectionChange.then(operation);
+  // Keep later user-initiated retries usable after a failed recovery.
+  pendingConnectionChange = result.catch(() => {});
+  return result;
+}
 
 async function registerBridge(origin) {
   await chrome.scripting.registerContentScripts([
@@ -53,7 +61,7 @@ async function recoverOpenGmailTabs() {
 
 async function recoverExtension() {
   try {
-    await reconcileStoredConnection();
+    await changeConnection(reconcileStoredConnection);
   } catch {
     console.warn(
       'Glyph connection recovery failed. Reconnect through the extension popup.',
@@ -99,13 +107,14 @@ async function clearStoredConnection(origin) {
 async function reconcileStoredConnection() {
   const { origin } = await chrome.storage.local.get('origin');
   await unregisterBridge();
+  await removeUntrustedPermissions();
+  if (!origin) {
+    await chrome.alarms.clear('glyph-poll');
+    return;
+  }
+  let trustedOrigin;
   try {
-    await removeUntrustedPermissions();
-    if (!origin) {
-      await chrome.alarms.clear('glyph-poll');
-      return;
-    }
-    const trustedOrigin = appOrigin(origin);
+    trustedOrigin = appOrigin(origin);
     if (
       !(await chrome.permissions.contains({
         origins: [`${trustedOrigin}/*`],
@@ -114,14 +123,17 @@ async function reconcileStoredConnection() {
       throw new Error(
         'The trusted Glyph host permission is no longer granted.',
       );
-    await registerBridge(trustedOrigin);
-    await chrome.alarms.create('glyph-poll', { periodInMinutes: 0.5 });
   } catch {
     await clearStoredConnection(origin);
+    return;
   }
+  // A transient scripting failure is not evidence of revoked trust or consent.
+  await registerBridge(trustedOrigin);
+  await chrome.alarms.create('glyph-poll', { periodInMinutes: 0.5 });
 }
 
 async function bridge(action, data) {
+  await pendingConnectionChange;
   const { origin } = await chrome.storage.local.get('origin');
   if (!origin)
     throw new Error('Click the Glyph extension and connect your app first.');
@@ -338,6 +350,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         return result;
       }
       case 'status': {
+        await pendingConnectionChange;
         const saved = await chrome.storage.local.get(['origin', 'lastPoll']);
         if (!saved.origin)
           return {
@@ -354,13 +367,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       }
       case 'connect':
         if (!popup) throw new Error('Use the extension popup to connect.');
-        return connect(message.origin);
+        return changeConnection(() => connect(message.origin));
       case 'disconnect':
         if (!popup) throw new Error('Use the extension popup to disconnect.');
-        {
+        await changeConnection(async () => {
           const { origin } = await chrome.storage.local.get('origin');
           await clearStoredConnection(origin);
-        }
+        });
         return { disconnected: true };
       case 'sync':
         await poll();
@@ -389,6 +402,6 @@ chrome.notifications.onClicked.addListener(async () => {
   try {
     await chrome.tabs.create({ url: `${appOrigin(origin)}/activity` });
   } catch {
-    await reconcileStoredConnection();
+    await changeConnection(reconcileStoredConnection);
   }
 });
