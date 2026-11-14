@@ -530,7 +530,7 @@ paths:
           {
             description: A selected time is no longer available or event access is missing,
           }
-  /public/calendar/bookings/{token}:
+  /glyph/public/calendar/bookings/{token}:
     parameters:
       - name: token
         in: path

@@ -2975,7 +2975,7 @@ export const getGetPublicCalendarBookingUrl = (token: string,) => {
 
 
 
-  return `/api/public/calendar/bookings/${token}`
+  return `/api/glyph/public/calendar/bookings/${token}`
 }
 
 export const getPublicCalendarBooking = async (token: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicCalendarBooking> => {
@@ -2995,7 +2995,7 @@ export const getPublicCalendarBooking = async (token: string, options?: Paramete
 
 export const getGetPublicCalendarBookingQueryKey = (token: string,) => {
     return [
-    `/api/public/calendar/bookings/${token}`
+    `/api/glyph/public/calendar/bookings/${token}`
     ] as const;
     }
 
@@ -3070,7 +3070,7 @@ export const getBookPublicCalendarTimeUrl = (token: string,) => {
 
 
 
-  return `/api/public/calendar/bookings/${token}`
+  return `/api/glyph/public/calendar/bookings/${token}`
 }
 
 export const bookPublicCalendarTime = async (token: string,

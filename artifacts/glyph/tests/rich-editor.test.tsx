@@ -122,6 +122,31 @@ it('inserts selected calendar times into the rich draft without replacing its te
   expect(editor().getText()).toContain('Would any of these times work?');
   expect(editor().getText()).toContain('Mon, Nov 16, 9:00 AM–9:30 AM');
 });
+it('inserts clickable booking times and retains their URLs in plain-text email', () => {
+  const changed = vi.fn();
+  const url = `https://glyph.rocks/book/${'A'.repeat(43)}?slot=2026-11-16T17%3A00%3A00.000Z`;
+  render(
+    <RichEmailEditor
+      value="<p>Existing draft</p>"
+      onChange={changed}
+      insert={{
+        id: 'booking-1',
+        text: 'Book a time',
+        introduction: 'Choose a time',
+        links: [{ label: 'Monday 9 AM', url }],
+        closing: 'Confirm to receive an invitation.',
+      }}
+    />,
+  );
+  expect(editor().getText()).toContain('Existing draft');
+  expect(
+    screen.getByRole('link', { name: 'Monday 9 AM' }).getAttribute('href'),
+  ).toBe(url);
+  expect(changed).toHaveBeenLastCalledWith(
+    expect.stringContaining('href='),
+    expect.stringContaining(url),
+  );
+});
 it('inserts a link on selected text and rejects unsafe destinations', () => {
   vi.spyOn(window, 'prompt').mockReturnValue('https://example.org/offer');
   render(<RichEmailEditor value="<p>Hello</p>" onChange={vi.fn()} />);

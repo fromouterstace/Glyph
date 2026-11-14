@@ -6,7 +6,20 @@ import {
   type PublicCalendarBooking,
 } from '@workspace/api-client-react';
 import { GlyphMark } from '@/components/bits';
-import { errorText } from '@/lib/glyph';
+
+function bookingError(reason: unknown) {
+  const data = (reason as { data?: unknown } | null)?.data;
+  if (data && typeof data === 'object' && 'error' in data) {
+    const message = data.error;
+    if (
+      typeof message === 'string' &&
+      message.length <= 500 &&
+      !/[<>]/.test(message)
+    )
+      return message;
+  }
+  return 'Could not load or confirm this booking. Please try again or ask the sender for a fresh link.';
+}
 
 function BookingContent({
   offer,
@@ -217,7 +230,7 @@ export default function PublicCalendarBookingPage() {
         );
       })
       .catch((reason: unknown) => {
-        if (active) setPageError({ token, message: errorText(reason) });
+        if (active) setPageError({ token, message: bookingError(reason) });
       });
     return () => {
       active = false;
@@ -264,7 +277,7 @@ export default function PublicCalendarBookingPage() {
       });
       setBookedToken(token);
     } catch (reason) {
-      setPageError({ token, message: errorText(reason) });
+      setPageError({ token, message: bookingError(reason) });
     } finally {
       setSubmitting(false);
     }

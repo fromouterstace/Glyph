@@ -18,6 +18,15 @@ asked why Gmail had no insert option.
 **How to apply:** Include native Gmail entry points whenever adding email-draft
 features; a companion-page workflow alone does not meet this product scope.
 
+Shared availability must let a recipient choose a time, create a Calendar event,
+and receive a guest invitation.
+
+**Why:** The user explicitly chose “Create event and invite guest”; a list of
+suggested times alone did not satisfy the requested self-serve workflow.
+
+**How to apply:** Preserve this behavior in both Gmail-native and web availability
+sharing, with explicit Calendar write consent and recipient confirmation.
+
 ## Labeled correspondence and contacts
 
 The user requires emails in the Gmail `Glyph` label to populate the app for

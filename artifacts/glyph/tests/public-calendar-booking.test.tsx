@@ -6,6 +6,10 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import {
+  getGetPublicCalendarBookingUrl,
+  getBookPublicCalendarTimeUrl,
+} from '@workspace/api-client-react';
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),
@@ -30,6 +34,23 @@ afterEach(() => {
   api.get.mockReset();
   api.book.mockReset();
   window.history.replaceState({}, '', '/');
+});
+
+it('pins generated booking reads and confirmations to the real public API route', () => {
+  const expected = `/api/glyph/public/calendar/bookings/${token}`;
+  expect(getGetPublicCalendarBookingUrl(token)).toBe(expected);
+  expect(getBookPublicCalendarTimeUrl(token)).toBe(expected);
+});
+
+it('never displays a raw upstream HTML error', async () => {
+  window.history.replaceState({}, '', `/book/${token}`);
+  api.get.mockRejectedValue(
+    new Error('HTTP 404 <!DOCTYPE html><pre>Cannot GET</pre>'),
+  );
+  render(<PublicCalendarBookingPage />);
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('ask the sender for a fresh link');
+  expect(alert.textContent).not.toContain('DOCTYPE');
 });
 
 it('does not create a booking on page load and requires guest confirmation before submission', async () => {
