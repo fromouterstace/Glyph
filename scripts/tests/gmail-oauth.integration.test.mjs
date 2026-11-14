@@ -2,8 +2,10 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { serviceHarness, edge, json } from './helpers/service-harness.mjs';
 import { messageFixture } from '../lib/database-fixture.mjs';
 import {
+  calendarEventsOwnedScope,
   calendarFreeBusyScope,
   gmailScopes,
+  hashOAuthValue,
 } from '../../artifacts/api-server/src/lib/gmail-oauth-config.ts';
 
 let h;
@@ -16,6 +18,9 @@ let refreshStatus;
 let revokeStatus;
 let mailboxResponse;
 let calendarResponse;
+let calendarEventResponse;
+const calendarEvents = new Map();
+const calendarEventRequests = [];
 let tokenHook;
 
 beforeAll(async () => {
@@ -62,6 +67,23 @@ beforeAll(async () => {
       if (target.endsWith('/profile'))
         return json({ emailAddress: accounts.get(owner) });
       if (target.endsWith('/freeBusy')) return calendarResponse(owner, init);
+      if (target.includes('/events?')) {
+        const event = JSON.parse(init.body);
+        calendarEventRequests.push({
+          owner,
+          target,
+          method: init.method,
+          event,
+        });
+        calendarEvents.set(event.id, event);
+        return calendarEventResponse(owner, target, init, event);
+      }
+      if (target.includes('/events/')) {
+        calendarEventRequests.push({ owner, target, method: init.method });
+        const eventId = target.split('/events/')[1];
+        const event = calendarEvents.get(eventId);
+        return event ? json(event) : json({ error: 'not found' }, 404);
+      }
       return mailboxResponse(owner, target, init);
     });
 });
@@ -75,6 +97,9 @@ beforeEach(() => {
       ? json({ id: 'sent-from-personal-gmail' })
       : json({ messages: [] });
   calendarResponse = () => json({ calendars: { primary: { busy: [] } } });
+  calendarEventResponse = (_owner, _url, _init, event) => json(event);
+  calendarEvents.clear();
+  calendarEventRequests.length = 0;
   calls.length = 0;
   tokenHook = null;
   edge.getUser.mockImplementation(async (id) => ({
@@ -115,6 +140,15 @@ async function startCalendar(owner) {
   return new URL((await response.json()).authorizationUrl);
 }
 
+async function startCalendarBooking(owner) {
+  const response = await h.request('/calendar/booking-authorization', {
+    user: owner,
+    method: 'POST',
+  });
+  expect(response.status, await response.clone().text()).toBe(200);
+  return new URL((await response.json()).authorizationUrl);
+}
+
 async function callback(owner, state, extra = {}) {
   const query = new URLSearchParams({ state, code: owner, ...extra.query });
   return h.request(`/gmail/oauth/callback?${query}`, {
@@ -140,6 +174,57 @@ async function connectCalendar(owner) {
   const response = await callback(owner, url.searchParams.get('state'));
   expect(response.headers.get('location')).toContain('calendar=connected');
   return owner;
+}
+
+async function connectCalendarBooking(owner) {
+  await connectCalendar(owner);
+  scopes = [...gmailScopes, calendarFreeBusyScope, calendarEventsOwnedScope];
+  const url = await startCalendarBooking(owner);
+  const response = await callback(owner, url.searchParams.get('state'));
+  expect(response.status).toBe(303);
+  expect(response.headers.get('location')).toBe(
+    'https://glyph.example/availability?calendarBooking=connected',
+  );
+  return owner;
+}
+
+function bookingFixtureSlot() {
+  return {
+    start: '2026-11-16T17:00:00.000Z',
+    end: '2026-11-16T17:30:00.000Z',
+  };
+}
+
+async function saveHoursForBooking(owner) {
+  const response = await h.request('/calendar/availability', {
+    user: owner,
+    method: 'PATCH',
+    body: {
+      timezone: 'America/Los_Angeles',
+      days: [1],
+      startTime: '09:00',
+      endTime: '10:00',
+      slotMinutes: 30,
+    },
+  });
+  expect(response.status, await response.clone().text()).toBe(200);
+}
+
+async function createBookingOffer(owner, slot) {
+  const response = await h.request('/calendar/booking-offers', {
+    user: owner,
+    method: 'POST',
+    body: {
+      startDate: '2026-11-16',
+      days: 1,
+      durationMinutes: 30,
+      slots: [slot],
+    },
+  });
+  expect(response.status, await response.clone().text()).toBe(201);
+  const bookingUrl = new URL((await response.json()).bookingUrl);
+  expect(bookingUrl.origin).toBe('https://glyph.example');
+  return bookingUrl.pathname.split('/').at(-1);
 }
 
 test('a disabled Google Calendar API is diagnosed without removing Gmail authorization', async () => {
@@ -473,6 +558,237 @@ test('slot search sends only primary-calendar free/busy and returns no event det
   expect(new Headers(request.init.headers).get('Authorization')).toBe(
     `Bearer access:${owner}`,
   );
+});
+
+test('booking consent is incremental and does not silently grant event access', async () => {
+  const owner = await connectCalendar(account());
+  const url = await startCalendarBooking(owner);
+  expect(url.searchParams.get('scope')?.split(' ')).toEqual([
+    ...gmailScopes,
+    calendarFreeBusyScope,
+    calendarEventsOwnedScope,
+  ]);
+  expect(url.searchParams.get('include_granted_scopes')).toBe('true');
+  expect(calendarEventRequests).toHaveLength(0);
+  scopes = [...gmailScopes, calendarFreeBusyScope, calendarEventsOwnedScope];
+  const response = await callback(owner, url.searchParams.get('state'));
+  expect(response.headers.get('location')).toBe(
+    'https://glyph.example/availability?calendarBooking=connected',
+  );
+  const status = await h.request('/calendar/availability', { user: owner });
+  expect(await status.json()).toMatchObject({
+    connected: true,
+    calendarConnected: true,
+    bookingConnected: true,
+  });
+});
+
+test('public GET never creates an event; explicit confirmation creates one owner-bound invite', async () => {
+  const owner = await connectCalendarBooking(account());
+  await saveHoursForBooking(owner);
+  const slot = bookingFixtureSlot();
+  const token = await createBookingOffer(owner, slot);
+  const resource = `/public/calendar/bookings/${token}`;
+  const preview = await h.request(resource);
+  expect(preview.status).toBe(200);
+  expect(await preview.json()).toMatchObject({ state: 'open', slots: [slot] });
+  expect(calendarEventRequests).toHaveLength(0);
+  expect(preview.headers.get('cache-control')).toBe('no-store');
+  expect(preview.headers.get('referrer-policy')).toBe('no-referrer');
+
+  const confirm = () =>
+    h.request(resource, {
+      method: 'POST',
+      body: {
+        start: slot.start,
+        guestName: 'Ada Guest',
+        guestEmail: 'Ada@Guest.Example',
+        confirm: true,
+      },
+    });
+  const booked = await confirm();
+  expect(booked.status, await booked.clone().text()).toBe(201);
+  expect(await booked.json()).toMatchObject({ state: 'booked', ...slot });
+  const call = calendarEventRequests.find((item) => item.method === 'POST');
+  expect(
+    calendarEventRequests.filter((item) => item.method === 'POST'),
+  ).toHaveLength(1);
+  expect(call.owner).toBe(owner);
+  expect(call.target).toBe(
+    'https://www.googleapis.com/calendar/v3/calendars/primary/events?sendUpdates=all',
+  );
+  expect(call.event).toMatchObject({
+    id: expect.stringMatching(/^g[a-f0-9]{64}$/),
+    summary: 'Meeting',
+    attendees: [{ email: 'ada@guest.example', displayName: 'Ada Guest' }],
+    start: { dateTime: slot.start, timeZone: 'America/Los_Angeles' },
+    end: { dateTime: slot.end, timeZone: 'America/Los_Angeles' },
+  });
+  const result = await h.sql(
+    'SELECT state, guest_email_hash, google_event_id FROM glyph_calendar_booking_offers WHERE owner_id=$1',
+    [owner],
+  );
+  const rows = result.rows;
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    state: 'booked',
+    guest_email_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+    google_event_id: call.event.id,
+  });
+  expect(JSON.stringify(rows)).not.toContain('ada@guest.example');
+  expect(JSON.stringify(rows)).not.toContain('Ada Guest');
+  expect(JSON.stringify(rows)).not.toContain(token);
+  expect((await confirm()).status).toBe(201);
+  expect(
+    calendarEventRequests.filter((item) => item.method === 'POST'),
+  ).toHaveLength(1);
+  const repeated = await h.request(resource, {
+    method: 'POST',
+    body: {
+      start: slot.start,
+      guestName: 'Other Guest',
+      guestEmail: 'other@example.invalid',
+      confirm: true,
+    },
+  });
+  expect(repeated.status).toBe(410);
+});
+
+test('cross-site confirmations, unknown tokens and stale slots cannot create Calendar events', async () => {
+  const owner = await connectCalendarBooking(account());
+  await saveHoursForBooking(owner);
+  const slot = bookingFixtureSlot();
+  const token = await createBookingOffer(owner, slot);
+  const resource = `/public/calendar/bookings/${token}`;
+  const crossSite = await h.request(resource, {
+    method: 'POST',
+    headers: { origin: 'https://evil.example' },
+    body: {
+      start: slot.start,
+      guestName: 'Guest',
+      guestEmail: 'guest@example.invalid',
+      confirm: true,
+    },
+  });
+  expect(crossSite.status).toBe(403);
+  expect(
+    (await h.request(`/public/calendar/bookings/${'B'.repeat(43)}`)).status,
+  ).toBe(404);
+  expect(calendarEventRequests).toHaveLength(0);
+
+  calendarResponse = () =>
+    json({
+      calendars: {
+        primary: { busy: [{ start: slot.start, end: slot.end }] },
+      },
+    });
+  const stale = await h.request(resource, {
+    method: 'POST',
+    body: {
+      start: slot.start,
+      guestName: 'Guest',
+      guestEmail: 'guest@example.invalid',
+      confirm: true,
+    },
+  });
+  expect(stale.status).toBe(409);
+  expect(calendarEventRequests).toHaveLength(0);
+});
+
+test('one owner cannot concurrently book duplicate or overlapping offers', async () => {
+  const owner = await connectCalendarBooking(account());
+  await saveHoursForBooking(owner);
+  const slot = bookingFixtureSlot();
+  const firstToken = await createBookingOffer(owner, slot);
+  const secondToken = await createBookingOffer(owner, slot);
+  const confirm = (token, guestEmail) =>
+    h.request(`/public/calendar/bookings/${token}`, {
+      method: 'POST',
+      body: {
+        start: slot.start,
+        guestName: 'Guest',
+        guestEmail,
+        confirm: true,
+      },
+    });
+  const results = await Promise.all([
+    confirm(firstToken, 'first@example.invalid'),
+    confirm(secondToken, 'second@example.invalid'),
+  ]);
+  expect(results.map((response) => response.status).sort()).toEqual([201, 409]);
+  expect(
+    calendarEventRequests.filter((item) => item.method === 'POST'),
+  ).toHaveLength(1);
+});
+
+test('expired booking links cannot reveal open times or create an event', async () => {
+  const owner = await connectCalendarBooking(account());
+  await saveHoursForBooking(owner);
+  const slot = bookingFixtureSlot();
+  const token = await createBookingOffer(owner, slot);
+  await h.sql(
+    "UPDATE glyph_calendar_booking_offers SET created_at=to_timestamp($1 / 1000.0) - INTERVAL '32 days', expires_at=to_timestamp($1 / 1000.0) - INTERVAL '1 second' WHERE token_hash=$2",
+    [edge.now, hashOAuthValue(token)],
+  );
+  const resource = `/public/calendar/bookings/${token}`;
+  expect((await h.request(resource)).status).toBe(410);
+  const response = await h.request(resource, {
+    method: 'POST',
+    body: {
+      start: slot.start,
+      guestName: 'Guest',
+      guestEmail: 'guest@example.invalid',
+      confirm: true,
+    },
+  });
+  expect(response.status).toBe(410);
+  expect(calendarEventRequests).toHaveLength(0);
+});
+
+test('an uncertain Google 409 is reconciled by exact event lookup, never a second insert', async () => {
+  const owner = await connectCalendarBooking(account());
+  const { calendarEventIdempotently } =
+    await import('../../artifacts/api-server/src/lib/calendar-booking.ts');
+  const slot = bookingFixtureSlot();
+  const payload = (id, email) => ({
+    id,
+    summary: 'Meeting',
+    attendees: [{ email }],
+    start: { dateTime: slot.start, timeZone: 'America/Los_Angeles' },
+    end: { dateTime: slot.end, timeZone: 'America/Los_Angeles' },
+  });
+  let mismatchExisting = false;
+  calendarEventResponse = (_owner, _url, _init, event) => {
+    if (mismatchExisting)
+      calendarEvents.set(event.id, {
+        ...event,
+        attendees: [{ email: 'different@example.invalid' }],
+      });
+    return json({}, 409);
+  };
+  const matchingId = `g${'a'.repeat(64)}`;
+  await expect(
+    calendarEventIdempotently(
+      owner,
+      matchingId,
+      payload(matchingId, 'guest@example.invalid'),
+    ),
+  ).resolves.toBe(matchingId);
+  mismatchExisting = true;
+  const mismatchedId = `g${'b'.repeat(64)}`;
+  await expect(
+    calendarEventIdempotently(
+      owner,
+      mismatchedId,
+      payload(mismatchedId, 'guest@example.invalid'),
+    ),
+  ).rejects.toMatchObject({ status: 409 });
+  expect(
+    calendarEventRequests.filter((item) => item.method === 'POST'),
+  ).toHaveLength(2);
+  expect(
+    calendarEventRequests.filter((item) => item.method === 'GET'),
+  ).toHaveLength(2);
 });
 
 test('states expire, denied grants are single-use, and partial scopes or a mismatched email never connect', async () => {

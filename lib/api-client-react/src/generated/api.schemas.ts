@@ -549,6 +549,7 @@ export type CalendarAvailability = CalendarAvailabilityInput & ({
   /** @nullable */
   email: string | null;
   calendarConnected: boolean;
+  bookingConnected: boolean;
   readOnly: boolean;
 });
 
@@ -574,6 +575,61 @@ export interface CalendarSlot {
 export interface CalendarSlots {
   timezone: string;
   slots: CalendarSlot[];
+}
+
+export type CalendarBookingOfferInput = CalendarSlotsInput & {
+  /**
+     * @minItems 1
+     * @maxItems 5
+     */
+  slots: CalendarSlot[];
+};
+
+export interface CalendarBookingOffer {
+  bookingUrl: string;
+}
+
+export type PublicCalendarBookingState = typeof PublicCalendarBookingState[keyof typeof PublicCalendarBookingState];
+
+
+export const PublicCalendarBookingState = {
+  open: 'open',
+  booked: 'booked',
+} as const;
+
+export interface PublicCalendarBooking {
+  state: PublicCalendarBookingState;
+  timezone: string;
+  durationMinutes: number;
+  expiresAt: string;
+  /** @maxItems 5 */
+  slots: CalendarSlot[];
+}
+
+export interface PublicCalendarBookingInput {
+  start: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  guestName: string;
+  /** @maxLength 254 */
+  guestEmail: string;
+  confirm: true;
+}
+
+export type PublicCalendarBookingResultState = typeof PublicCalendarBookingResultState[keyof typeof PublicCalendarBookingResultState];
+
+
+export const PublicCalendarBookingResultState = {
+  booked: 'booked',
+} as const;
+
+export interface PublicCalendarBookingResult {
+  state: PublicCalendarBookingResultState;
+  start: string;
+  end: string;
+  timezone: string;
 }
 
 export interface Connection {
@@ -700,6 +756,10 @@ export type BeginGmailAuthorization200 = {
 };
 
 export type BeginCalendarAuthorization200 = {
+  authorizationUrl: string;
+};
+
+export type BeginCalendarBookingAuthorization200 = {
   authorizationUrl: string;
 };
 

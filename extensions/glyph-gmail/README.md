@@ -12,7 +12,7 @@ for its historical assessment.
 4. Sign in on the Glyph connection tab at `https://glyph.rocks` with the verified email matching your own Gmail mailbox, then connect that Gmail account on the page. Keep that tab open (background is fine). The extension uses that tab's existing session; it never stores your Gmail password or OAuth tokens.
 5. Reload Gmail. In a rich-text compose with up to 100 To, Cc and Bcc recipients, click **Add glyph**, then send using Gmail's normal Send or Ctrl/Cmd+Enter. Glyph does not intercept Send or split your message into separate sends. Finish entering recipient chips first and remove duplicate addresses across roles.
 6. Editing the body, recipient or subject removes the glyph; add it again after your edits. Remove glyph restores original links. Attachments and existing formatting are not replaced.
-7. For Calendar sharing, click **Insert availability** in the Glyph row, approve Calendar access if needed, find open times, select up to five and click **Insert selected times**. **Custom hours** opens your weekly schedule settings. Inserting times never sends the message; re-add tracking if it was already prepared.
+7. For Calendar sharing, click **Insert availability** in the Glyph row, approve Calendar access if needed, find open times, select up to five and click **Insert selected times**. To let recipients book, separately enable booking links and approve the additional Google permission. A recipient must choose a time, enter their name and email, and confirm before Glyph creates an event and sends the invitation. **Custom hours** opens your weekly schedule settings. Inserting availability never sends the Gmail message; re-add tracking if it was already prepared.
 
 Gmail DOM integration is experimental and supports desktop Chrome/Edge. Gmail can change its editor without warning. Some inline replies and alternate compose layouts may not expose the control; use a full compose window. Plain-text mode cannot carry a tracking pixel.
 
@@ -20,7 +20,10 @@ Gmail DOM integration is experimental and supports desktop Chrome/Edge. Gmail ca
 
 Each Glyph user authorizes their own Gmail account matching a verified email on
 their Glyph account. Optional Calendar consent adds only primary-calendar
-free/busy access to that owner's encrypted server-side grant. The Gmail compose
+free/busy access to that owner's encrypted server-side grant. Booking links
+require additional explicit `calendar.events.owned` consent, which Google
+describes as create/change/delete access to owned calendars; Glyph uses it only
+to create a primary-calendar meeting after recipient confirmation. The Gmail compose
 From account must match. The extension never grants access to a workspace-wide
 Gmail or Calendar connector, and stores neither OAuth tokens nor session cookies.
 Send-as aliases and mailbox switching are not supported.
@@ -47,7 +50,7 @@ Use https://glyph.rocks for the extension connection and sign in there. Then cli
 
 ## Updating from an earlier extension
 
-Replace the files in the original unpacked extension folder with the v0.6.0 package, click Reload in `chrome://extensions` or `edge://extensions`, then reconnect to https://glyph.rocks and approve host access. On update, the extension unregisters the previous dynamic bridge and removes saved untrusted host permissions and connection state, including the previous glyph-mail.replit.app connection. Existing tracking tokens and emails are not changed. Publishing the web app alone does not update an installed extension.
+Replace the files in the original unpacked extension folder with the v0.7.0 package, click Reload in `chrome://extensions` or `edge://extensions`, then reconnect to https://glyph.rocks and approve host access. On update, the extension unregisters the previous dynamic bridge and removes saved untrusted host permissions and connection state, including the previous glyph-mail.replit.app connection. Existing tracking tokens and emails are not changed. Publishing the web app alone does not update an installed extension.
 
 Tracking controls use a separate compact row above Gmail's Send controls in composes
 and inline replies, outside the editable message and narrow Send button wrappers.

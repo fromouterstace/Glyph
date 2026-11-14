@@ -31,9 +31,12 @@ import type {
   AttachmentInput,
   AttachmentUpload,
   BeginCalendarAuthorization200,
+  BeginCalendarBookingAuthorization200,
   BeginGmailAuthorization200,
   CalendarAvailability,
   CalendarAvailabilityInput,
+  CalendarBookingOffer,
+  CalendarBookingOfferInput,
   CalendarSlots,
   CalendarSlotsInput,
   Company,
@@ -63,6 +66,9 @@ import type {
   NativeSync,
   NativeTracking,
   Overview,
+  PublicCalendarBooking,
+  PublicCalendarBookingInput,
+  PublicCalendarBookingResult,
   ReadinessStatus,
   ReplyDraftInput,
   Settings,
@@ -2812,6 +2818,334 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getBeginCalendarAuthorizationMutationOptions(options), queryClient);
+    }
+
+export const getBeginCalendarBookingAuthorizationUrl = () => {
+
+
+
+
+  return `/api/glyph/calendar/booking-authorization`
+}
+
+export const beginCalendarBookingAuthorization = async ( options?: Parameters<typeof customFetch>[1]): Promise<BeginCalendarBookingAuthorization200> => {
+
+  return customFetch<BeginCalendarBookingAuthorization200>(getBeginCalendarBookingAuthorizationUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getBeginCalendarBookingAuthorizationMutationKey = () => ['beginCalendarBookingAuthorization'] as const;
+
+export const getBeginCalendarBookingAuthorizationMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof beginCalendarBookingAuthorization>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof beginCalendarBookingAuthorization>>, TError,void, TContext> => {
+
+const mutationKey = getBeginCalendarBookingAuthorizationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof beginCalendarBookingAuthorization>>, void> = () => {
+
+
+          return  beginCalendarBookingAuthorization(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BeginCalendarBookingAuthorizationMutationResult = NonNullable<Awaited<ReturnType<typeof beginCalendarBookingAuthorization>>>
+
+    export type BeginCalendarBookingAuthorizationMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+    export const useBeginCalendarBookingAuthorization = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof beginCalendarBookingAuthorization>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof beginCalendarBookingAuthorization>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getBeginCalendarBookingAuthorizationMutationOptions(options), queryClient);
+    }
+
+export const getCreateCalendarBookingOfferUrl = () => {
+
+
+
+
+  return `/api/glyph/calendar/booking-offers`
+}
+
+export const createCalendarBookingOffer = async (calendarBookingOfferInput: CalendarBookingOfferInput, options?: Parameters<typeof customFetch>[1]): Promise<CalendarBookingOffer> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CalendarBookingOffer>(getCreateCalendarBookingOfferUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(calendarBookingOfferInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCalendarBookingOfferMutationKey = () => ['createCalendarBookingOffer'] as const;
+
+export const getCreateCalendarBookingOfferMutationOptions = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCalendarBookingOffer>>, TError,CreateCalendarBookingOfferMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCalendarBookingOffer>>, TError,CreateCalendarBookingOfferMutationVariables, TContext> => {
+
+const mutationKey = getCreateCalendarBookingOfferMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCalendarBookingOffer>>, CreateCalendarBookingOfferMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCalendarBookingOffer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCalendarBookingOfferMutationResult = NonNullable<Awaited<ReturnType<typeof createCalendarBookingOffer>>>
+    export type CreateCalendarBookingOfferMutationBody = BodyType<CalendarBookingOfferInput>
+    export type CreateCalendarBookingOfferMutationError = ErrorType<void | UnauthorizedResponse>
+    export type CreateCalendarBookingOfferMutationVariables = {data: BodyType<CalendarBookingOfferInput>}
+
+    export const useCreateCalendarBookingOffer = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCalendarBookingOffer>>, TError,CreateCalendarBookingOfferMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCalendarBookingOffer>>,
+        TError,
+        CreateCalendarBookingOfferMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCalendarBookingOfferMutationOptions(options), queryClient);
+    }
+
+export const getGetPublicCalendarBookingUrl = (token: string,) => {
+
+
+
+
+  return `/api/public/calendar/bookings/${token}`
+}
+
+export const getPublicCalendarBooking = async (token: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicCalendarBooking> => {
+
+  return customFetch<PublicCalendarBooking>(getGetPublicCalendarBookingUrl(token),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCalendarBookingQueryKey = (token: string,) => {
+    return [
+    `/api/public/calendar/bookings/${token}`
+    ] as const;
+    }
+
+
+export const getGetPublicCalendarBookingQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCalendarBooking>>, TError = ErrorType<void>>(token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCalendarBooking>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCalendarBookingQueryKey(token);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCalendarBooking>>> = ({ signal }) => getPublicCalendarBooking(token, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: token !== null && token !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCalendarBooking>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicCalendarBookingQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCalendarBooking>>>
+export type GetPublicCalendarBookingQueryError = ErrorType<void>
+
+
+export function useGetPublicCalendarBooking<TData = Awaited<ReturnType<typeof getPublicCalendarBooking>>, TError = ErrorType<void>>(
+ token: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCalendarBooking>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicCalendarBooking>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicCalendarBooking>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicCalendarBooking<TData = Awaited<ReturnType<typeof getPublicCalendarBooking>>, TError = ErrorType<void>>(
+ token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCalendarBooking>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicCalendarBooking>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicCalendarBooking>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicCalendarBooking<TData = Awaited<ReturnType<typeof getPublicCalendarBooking>>, TError = ErrorType<void>>(
+ token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCalendarBooking>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetPublicCalendarBooking<TData = Awaited<ReturnType<typeof getPublicCalendarBooking>>, TError = ErrorType<void>>(
+ token: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCalendarBooking>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicCalendarBookingQueryOptions(token,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getBookPublicCalendarTimeUrl = (token: string,) => {
+
+
+
+
+  return `/api/public/calendar/bookings/${token}`
+}
+
+export const bookPublicCalendarTime = async (token: string,
+    publicCalendarBookingInput: PublicCalendarBookingInput, options?: Parameters<typeof customFetch>[1]): Promise<PublicCalendarBookingResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PublicCalendarBookingResult>(getBookPublicCalendarTimeUrl(token),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(publicCalendarBookingInput)
+  }
+);}
+
+
+
+
+
+export const getBookPublicCalendarTimeMutationKey = () => ['bookPublicCalendarTime'] as const;
+
+export const getBookPublicCalendarTimeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bookPublicCalendarTime>>, TError,BookPublicCalendarTimeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bookPublicCalendarTime>>, TError,BookPublicCalendarTimeMutationVariables, TContext> => {
+
+const mutationKey = getBookPublicCalendarTimeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bookPublicCalendarTime>>, BookPublicCalendarTimeMutationVariables> = (props) => {
+          const {token,data} = props ?? {};
+
+          return  bookPublicCalendarTime(token,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BookPublicCalendarTimeMutationResult = NonNullable<Awaited<ReturnType<typeof bookPublicCalendarTime>>>
+    export type BookPublicCalendarTimeMutationBody = BodyType<PublicCalendarBookingInput>
+    export type BookPublicCalendarTimeMutationError = ErrorType<void>
+    export type BookPublicCalendarTimeMutationVariables = {token: string;data: BodyType<PublicCalendarBookingInput>}
+
+    export const useBookPublicCalendarTime = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bookPublicCalendarTime>>, TError,BookPublicCalendarTimeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bookPublicCalendarTime>>,
+        TError,
+        BookPublicCalendarTimeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBookPublicCalendarTimeMutationOptions(options), queryClient);
     }
 
 export const getFindCalendarSlotsUrl = () => {

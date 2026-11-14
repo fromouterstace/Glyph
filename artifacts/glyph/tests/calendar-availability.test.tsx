@@ -10,6 +10,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   find: vi.fn(),
   authorize: vi.fn(),
+  bookingAuthorize: vi.fn(),
+  createOffer: vi.fn(),
+  calendarConnected: true,
+  bookingConnected: true,
 }));
 vi.mock('@workspace/api-client-react', async (original) => ({
   ...(await original<object>()),
@@ -20,7 +24,8 @@ vi.mock('@workspace/api-client-react', async (original) => ({
     data: {
       connected: true,
       email: 'owner@example.com',
-      calendarConnected: true,
+      calendarConnected: mocks.calendarConnected,
+      bookingConnected: mocks.bookingConnected,
       readOnly: false,
       timezone: 'America/Los_Angeles',
       days: [1, 2, 3, 4, 5],
@@ -37,6 +42,8 @@ vi.mock('@workspace/api-client-react', async (original) => ({
   }),
   findCalendarSlots: mocks.find,
   beginCalendarAuthorization: mocks.authorize,
+  beginCalendarBookingAuthorization: mocks.bookingAuthorize,
+  createCalendarBookingOffer: mocks.createOffer,
 }));
 
 import { CalendarPanel } from '@/components/calendar-availability';
@@ -54,13 +61,49 @@ it('finds owner free/busy slots and inserts selected local-time options in the d
       { start: '2026-11-16T17:30:00.000Z', end: '2026-11-16T18:00:00.000Z' },
     ],
   });
+  mocks.createOffer.mockResolvedValue({
+    bookingUrl: `https://glyph.rocks/book/${'A'.repeat(43)}`,
+  });
   render(<CalendarPanel onInsert={onInsert} />);
   fireEvent.click(screen.getByRole('button', { name: /find times/i }));
   await screen.findByTestId('calendar-slot-results');
-  fireEvent.click(screen.getByRole('button', { name: /insert selected/i }));
+  fireEvent.click(
+    screen.getByRole('button', { name: /insert booking links/i }),
+  );
   await waitFor(() => expect(onInsert).toHaveBeenCalledOnce());
-  expect(onInsert.mock.calls[0][0]).toContain('America/Los_Angeles');
-  expect(onInsert.mock.calls[0][0]).toContain('Mon, Nov 16');
+  expect(onInsert.mock.calls[0][0].introduction).toContain(
+    'America/Los_Angeles',
+  );
+  expect(onInsert.mock.calls[0][0].links[0].url).toContain('/book/');
+  expect(onInsert.mock.calls[0][0].plainText).toContain('Book this time:');
+  expect(mocks.createOffer).toHaveBeenCalledOnce();
+});
+
+it('requires separate event permission before offering recipient-bookable links', async () => {
+  mocks.bookingConnected = false;
+  const onInsert = vi.fn();
+  mocks.find.mockResolvedValue({
+    timezone: 'America/Los_Angeles',
+    slots: [
+      { start: '2026-11-16T17:00:00.000Z', end: '2026-11-16T17:30:00.000Z' },
+    ],
+  });
+  render(<CalendarPanel onInsert={onInsert} />);
+  fireEvent.click(screen.getByRole('button', { name: /find times/i }));
+  await screen.findByTestId('calendar-slot-results');
+  fireEvent.click(
+    screen.getByRole('button', { name: /^enable booking links$/i }),
+  );
+  await waitFor(() => expect(mocks.bookingAuthorize).toHaveBeenCalledOnce());
+  fireEvent.click(
+    screen.getByRole('button', { name: /enable booking links first/i }),
+  );
+  await screen.findByText(
+    /enable booking links before inserting clickable times/i,
+  );
+  expect(mocks.createOffer).not.toHaveBeenCalled();
+  expect(onInsert).not.toHaveBeenCalled();
+  mocks.bookingConnected = true;
 });
 
 it('keeps Calendar reconnect available after Google rejects a search and shows actionable errors', async () => {
@@ -68,7 +111,7 @@ it('keeps Calendar reconnect available after Google rejects a search and shows a
     new Error('The app administrator must enable Google Calendar API.'),
   );
   render(<CalendarPanel />);
-  expect(screen.getByText(/permission approved/)).toBeTruthy();
+  expect(screen.getByText(/Calendar booking is enabled/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /find times/i }));
   await screen.findByText(/administrator must enable Google Calendar API/);
   expect(

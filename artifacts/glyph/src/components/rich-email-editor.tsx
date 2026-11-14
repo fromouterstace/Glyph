@@ -29,7 +29,13 @@ export type RichEmailEditorProps = {
   onChange: (html: string, text: string) => void;
   disabled?: boolean;
   placeholder?: string;
-  insert?: { id: string; text: string };
+  insert?: {
+    id: string;
+    text: string;
+    introduction?: string;
+    links?: { label: string; url: string }[];
+    closing?: string;
+  };
 };
 
 export const FONT_FAMILIES = [
@@ -94,10 +100,33 @@ function buildExtensions(preview = false) {
   ];
 }
 
+type RichDocumentNode = {
+  type?: string;
+  text?: string;
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
+  content?: RichDocumentNode[];
+};
+
+function textFromNode(node: RichDocumentNode): string {
+  if (node.type === 'text') {
+    const value = node.text ?? '';
+    const url = node.marks?.find((mark) => mark.type === 'link')?.attrs?.href;
+    return typeof url === 'string' && url !== value
+      ? `${value} (${url})`
+      : value;
+  }
+  if (node.type === 'hardBreak') return '\n';
+  const children = node.content ?? [];
+  const text = children.map(textFromNode).join('');
+  return ['paragraph', 'heading', 'listItem'].includes(node.type ?? '')
+    ? `${text}\n`
+    : text;
+}
+
 function emit(editor: Editor, onChange: RichEmailEditorProps['onChange']) {
   onChange(
     editor.isEmpty ? '' : editor.getHTML(),
-    editor.getText({ blockSeparator: '\n' }),
+    textFromNode(editor.getJSON()).trimEnd(),
   );
 }
 
@@ -128,10 +157,32 @@ function useRichEditor(props: RichEmailEditorProps) {
   useEffect(() => {
     if (!editor || !insert || lastInsert.current === insert.id) return;
     lastInsert.current = insert.id;
-    const content = insert.text.split('\n').map((line) => ({
-      type: 'paragraph',
-      ...(line ? { content: [{ type: 'text', text: line }] } : {}),
-    }));
+    const content =
+      insert.links?.length && insert.introduction && insert.closing
+        ? [
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: insert.introduction }],
+            },
+            ...insert.links.map((link) => ({
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: link.label,
+                  marks: [{ type: 'link', attrs: { href: link.url } }],
+                },
+              ],
+            })),
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: insert.closing }],
+            },
+          ]
+        : insert.text.split('\n').map((line) => ({
+            type: 'paragraph',
+            ...(line ? { content: [{ type: 'text', text: line }] } : {}),
+          }));
     editor.chain().focus('end').insertContent(content).run();
   }, [editor, insert]);
   return editor;

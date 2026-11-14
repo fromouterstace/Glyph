@@ -1,0 +1,19 @@
+{
+  "version": 9,
+  "phase": "expand",
+  "reason": "Store one-time, expiring, owner-scoped Calendar booking offers without retaining guest email addresses.",
+  "compatibility": "Adds one isolated booking-offers table and a create-only application flow. Existing Gmail, tracking, messages, availability settings, and older app versions remain unchanged. New Calendar event access is incremental and used only after a recipient explicitly confirms an offered slot.",
+  "recovery": "Reverting the application leaves the additive table unused; booking offers retain only hashed bearer tokens and guest email hashes. This review does not prove production backup restoration. Review Publish's actual diff and verified recovery evidence before production rollout.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "6edd814bbfe4c12e2be7f3c0b4d95429f6928cdf8a22275af4773304214ae830",
+    "lib/db/src/schema/glyph-calendar.ts": "c6ee8576758aa52f0d09fbed0a86f9773b18c95333eca3a87db834f4cc995793",
+    "lib/db/src/schema/glyph-companies.ts": "e4268ec6c60baa93d8481c926e2d2a3ef6ff008d2d067f4a02847e373bf5362c",
+    "lib/db/src/schema/glyph-contacts.ts": "8b467d8cdadae3a6addc010b4367f2451bf4c8313f736c194e09a8db92358197",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "f3bc5273c0a07d7ed5cce7a439eb8061eb280cf485e2725fd514f36d3db9b778",
+    "lib/db/src/schema/index.ts": "346472281e5f659e18ba19ee46094c1112e95cd1e58d2f1432e4b600eee0f775"
+  },
+  "planSha256": "69b334821de9896dd3258d24ccad645532b058962f4f94d7501da9aae3eb6b57"
+}

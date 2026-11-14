@@ -50,6 +50,16 @@ test('real production GET and HEAD document responses carry every security polic
   }
 });
 
+test('public booking pages never expose their bearer token as a referrer or to indexing', async (t) => {
+  const web = await productionWebFixture(t);
+  const path = `/book/${'A'.repeat(43)}?slot=2026-11-16T17%3A00%3A00.000Z`;
+  const response = await web.fetch(path);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.match(await response.text(), /id="root"/);
+});
+
 test('hashed JS and CSS retain correct types and immutable caching; downloads remain usable', async (t) => {
   const web = await productionWebFixture(t);
   for (const [path, type] of [

@@ -42,6 +42,17 @@ test('session-token diagnostics preserve route/status correlation without sessio
   );
 });
 
+test('public booking bearer tokens never appear in request-path logs', () => {
+  const token = 'A'.repeat(43);
+  assert.equal(
+    serializeRequestLog({
+      method: 'POST',
+      url: `/api/glyph/public/calendar/bookings/${token}?private=query`,
+    }).url,
+    '/api/glyph/public/calendar/bookings/[redacted]',
+  );
+});
+
 test('response logs expose only the HTTP status', () => {
   assert.deepEqual(serializeResponseLog({ statusCode: 429 }), {
     statusCode: 429,

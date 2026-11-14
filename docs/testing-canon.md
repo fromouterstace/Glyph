@@ -49,7 +49,11 @@ account boundaries, allowed bridge routes, multiple windows and stale requests.
 Provider tests distinguish disabled API, scope and quota failures without leaking
 raw responses or erasing Gmail grants. Invalid busy ranges must fail closed. Anonymous HTTP
 probes discover every Calendar route. No test sends a real email, contacts a real
-Google account, or proves the published consent configuration.
+Google account, creates a real Calendar event, or proves the published consent
+configuration. Booking-link tests must cover side-effect-free GETs, explicit
+confirmation, owner isolation, hashed guest identifiers, expiry and one-use
+semantics, same-owner overlap/concurrency, provider 409 reconciliation, canonical
+HTTPS URLs, no-referrer behavior, and the signed-out recipient page.
 
 Keep conversation evidence, service integration, and UI suites in mandatory
 discovery. Cover unrelated matching subjects, missing/late ancestors, owner

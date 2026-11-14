@@ -1,5 +1,5 @@
-// Availability controls stay outside the outgoing message. Only a user's
-// explicit Insert action writes plain text into the current Gmail draft.
+// Calendar controls stay outside the message. Only explicit booking-link
+// insertion writes links into the current Gmail draft.
 (() => {
   const node = (tag, className, text) => {
     const element = document.createElement(tag);
@@ -38,8 +38,11 @@
     const intro = node('p', 'glyph-calendar-description');
     const custom = button('Custom hours', 'glyph-calendar-secondary');
     const connect = button('Reconnect Calendar', 'glyph-calendar-secondary');
+    const enable = button('Enable booking links', 'glyph-calendar-secondary');
+    const refresh = button('Refresh access', 'glyph-calendar-secondary');
     const actions = node('div', 'glyph-calendar-actions');
-    actions.append(custom, connect);
+    actions.append(custom, connect, enable, refresh);
+    enable.hidden = true;
     const start = field('Starting date');
     const days = field(
       'Search range',
@@ -69,6 +72,8 @@
       intro,
       custom,
       connect,
+      enable,
+      refresh,
       start: start.input,
       days: days.input,
       duration: duration.input,
@@ -110,10 +115,39 @@
       throw new Error('Glyph returned invalid availability. Try again.');
     return value;
   }
-  function appendTimes(body, slots, timezone) {
-    const text = `Here are a few times that work for me (${timezone}):\n${slots.map((slot) => `• ${displaySlot(slot, timezone)}`).join('\n')}\nLet me know which one suits you.`;
+  function safeBookingUrl(bookingUrl) {
+    const url = new URL(bookingUrl);
+    if (
+      url.origin !== 'https://glyph.rocks' ||
+      !/^\/book\/[A-Za-z0-9_-]{43}$/.test(url.pathname)
+    )
+      throw new Error('Glyph returned an untrusted booking link.');
+    return url;
+  }
+  function appendTimes(body, slots, timezone, bookingUrl) {
+    const url = safeBookingUrl(bookingUrl);
     const block = node('div', 'glyph-availability-text');
-    for (const line of text.split('\n')) block.append(node('div', '', line));
+    block.append(node('div', '', `Choose one of these times (${timezone}):`));
+    for (const slot of slots) {
+      const line = node('div');
+      const link = node(
+        'a',
+        '',
+        `${displaySlot(slot, timezone)} — Book this time`,
+      );
+      const href = new URL(url);
+      href.searchParams.set('slot', slot.start);
+      link.href = href.toString();
+      line.append(document.createTextNode('• '), link);
+      block.append(line);
+    }
+    block.append(
+      node(
+        'div',
+        '',
+        'The meeting is booked and the invitation is sent only after you confirm your name and email. This link expires in 30 days.',
+      ),
+    );
     const quote = body.querySelector('.gmail_quote');
     if (quote) quote.before(block);
     else body.append(block);
@@ -199,11 +233,17 @@
         ui.connect.textContent = prefs.calendarConnected
           ? 'Reconnect Calendar'
           : 'Approve Calendar access';
+        ui.enable.hidden = !prefs.calendarConnected || prefs.bookingConnected;
+        ui.insert.textContent = prefs.bookingConnected
+          ? 'Insert booking links'
+          : 'Enable booking links first';
         ui.find.disabled = !prefs.calendarConnected;
         message(
-          prefs.calendarConnected
-            ? 'Choose a date range, then find times.'
-            : 'Approve Calendar access first, then reopen this panel.',
+          !prefs.calendarConnected
+            ? 'Approve Calendar access first, then reopen this panel.'
+            : prefs.bookingConnected
+              ? 'Choose times. A recipient must confirm before an invite is created.'
+              : 'Free/busy works. Enable booking links to let recipients book.',
         );
       } catch (error) {
         if (current() && epoch === revision) fail(error);
@@ -256,16 +296,27 @@
           'Search again to use the changed date range or meeting length.',
         );
       });
-    ui.insert.addEventListener('click', () => {
+    ui.insert.addEventListener('click', async () => {
       try {
         if (!current() || !result || !selected.size) return;
         verifyAccount();
-        beforeInsert();
-        appendTimes(
-          body,
-          result.slots.filter((slot) => selected.has(slot.start)),
-          result.timezone,
+        if (!prefs?.bookingConnected)
+          throw new Error('Enable booking links before inserting times.');
+        ui.insert.disabled = true;
+        message('Creating secure booking links…');
+        const selectedSlots = result.slots.filter((slot) =>
+          selected.has(slot.start),
         );
+        const offer = await request('calendarBookingOffer', {
+          startDate: ui.start.value,
+          days: Number(ui.days.value),
+          durationMinutes: Number(ui.duration.value),
+          slots: selectedSlots,
+        });
+        if (!current()) return;
+        safeBookingUrl(offer.bookingUrl);
+        beforeInsert();
+        appendTimes(body, selectedSlots, result.timezone, offer.bookingUrl);
         clearResults();
         message(
           'Availability added to this draft. Review it and use Gmail’s own Send.',
@@ -292,6 +343,21 @@
           if (alive) element.disabled = false;
         }
       });
+    ui.enable.addEventListener('click', async () => {
+      ui.enable.disabled = true;
+      try {
+        await request('calendarConnect', { purpose: 'booking' });
+        if (current())
+          message(
+            'Complete Google permission in the new tab, then use Refresh access.',
+          );
+      } catch (error) {
+        if (current()) fail(error);
+      } finally {
+        if (alive) ui.enable.disabled = false;
+      }
+    });
+    ui.refresh.addEventListener('click', () => void load());
     return {
       disable() {
         revision++;

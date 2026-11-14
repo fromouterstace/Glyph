@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { getAuth } from '@clerk/express';
-import { GmailAuthorizationError } from '../lib/gmail-oauth-config';
+import {
+  GmailAuthorizationError,
+  gmailOAuthConfig,
+} from '../lib/gmail-oauth-config';
 import { CalendarProviderError } from '../lib/calendar-provider-error';
 import {
   availabilityFor,
@@ -9,6 +12,7 @@ import {
   findAvailableSlots,
   saveAvailability,
 } from '../lib/calendar-availability';
+import { createCalendarBookingOffer } from '../lib/calendar-booking';
 import {
   beginGmailAuthorization,
   calendarAuthorizationStatus,
@@ -106,6 +110,32 @@ router.post(
   },
 );
 
+router.post(
+  '/glyph/calendar/booking-authorization',
+  async (req, res): Promise<void> => {
+    const { userId, sessionId } = getAuth(req);
+    const authorizationUrl = await beginGmailAuthorization(
+      userId!,
+      sessionId!,
+      getTrustedRequestOrigin(req)!,
+      'calendar_booking',
+    );
+    res.json(BeginCalendarAuthorizationResponse.parse({ authorizationUrl }));
+  },
+);
+
+router.post(
+  '/glyph/calendar/booking-offers',
+  async (req, res): Promise<void> => {
+    const offer = await createCalendarBookingOffer(
+      getAuth(req).userId!,
+      gmailOAuthConfig().origin,
+      req.body,
+    );
+    res.status(201).json({ bookingUrl: offer.bookingUrl });
+  },
+);
+
 router.post('/glyph/calendar/slots', async (req, res): Promise<void> => {
   const parsed = FindCalendarSlotsBody.safeParse(req.body);
   if (!parsed.success) {
@@ -140,7 +170,7 @@ router.use(
           providerReason: error.providerReason,
           failureKind: error.failureKind,
         },
-        'Google Calendar free/busy request rejected',
+        'Google Calendar request rejected',
       );
     if (error instanceof GmailAuthorizationError && !res.headersSent) {
       res.status(error.status).json({ error: error.message });

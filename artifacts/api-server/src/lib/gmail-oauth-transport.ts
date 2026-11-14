@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   gmailOAuthConfig,
   calendarFreeBusyScope,
+  calendarEventsOwnedScope,
   GmailAuthorizationError,
   googleOAuthFetch,
   openGmailSecret,
@@ -183,6 +184,60 @@ export async function personalCalendarFreeBusy(
   // A Calendar rejection is not proof that the working Gmail grant was
   // revoked. Keep it intact and let the caller classify the provider failure.
   return response;
+}
+
+export async function personalCalendarEvent(
+  ownerId: string,
+  eventId: string,
+  method: 'GET' | 'POST',
+  event?: Record<string, unknown>,
+) {
+  if (!/^g[a-f0-9]{64}$/.test(eventId))
+    throw new GmailAuthorizationError(
+      'Unsupported Calendar event request.',
+      400,
+    );
+  const connection = await personalGmailConnection(ownerId);
+  if (!connection?.encryptedTokens)
+    throw new GmailAuthorizationError(
+      'Connect your Google account to book a time.',
+      409,
+    );
+  const tokens = connectionTokens(connection, ownerId, connection.generation);
+  if (!tokens.scopes?.includes(calendarEventsOwnedScope))
+    throw new GmailAuthorizationError(
+      'Enable Calendar booking access before sharing a booking link.',
+      409,
+    );
+  const key = `${ownerId}:${connection.generation}`;
+  let budget = calendarGates.get(key);
+  if (!budget) {
+    if (calendarGates.size >= 1000)
+      throw new GmailAuthorizationError(
+        'Calendar checks are busy. Try again.',
+        503,
+      );
+    budget = { gate: createGmailReadGate(), lastUsed: Date.now() };
+    calendarGates.set(key, budget);
+  }
+  budget.lastUsed = Date.now();
+  return budget.gate.run(async () => {
+    const token = await accessToken(ownerId, connection.generation, true);
+    const eventUrl = `https://www.googleapis.com/calendar/v3/calendars/primary/events`;
+    return googleOAuthFetch(
+      method === 'GET'
+        ? `${eventUrl}/${encodeURIComponent(eventId)}`
+        : `${eventUrl}?sendUpdates=all`,
+      {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        ...(event ? { body: JSON.stringify(event) } : {}),
+      },
+    );
+  });
 }
 
 export async function personalGmailRequest(

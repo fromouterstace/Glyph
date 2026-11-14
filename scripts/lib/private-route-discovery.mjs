@@ -6,6 +6,8 @@ const publicRoutes = new Set([
   'HEAD /glyph/t/:token',
   'GET /glyph/l/:token',
   'HEAD /glyph/l/:token',
+  'GET /glyph/public/calendar/bookings/:token',
+  'POST /glyph/public/calendar/bookings/:token',
 ]);
 
 export function privateRouteCases(sources) {

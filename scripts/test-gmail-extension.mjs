@@ -130,7 +130,7 @@ test('manifest and popup enforce the exact trusted Glyph origin', async () => {
       'utf8',
     ),
   );
-  assert.equal(manifest.version, '0.6.0');
+  assert.equal(manifest.version, '0.7.0');
   assert.deepEqual(manifest.optional_host_permissions, [
     `${PUBLISHED_GLYPH_ORIGIN}/*`,
   ]);
@@ -344,6 +344,7 @@ function calendarFixture(t, options = {}) {
           data: {
             connected: true,
             calendarConnected: options.calendarConnected !== false,
+            bookingConnected: options.bookingConnected !== false,
             email: options.calendarEmail ?? 'owner@example.com',
             timezone: 'America/Los_Angeles',
             slotMinutes: 30,
@@ -368,6 +369,17 @@ function calendarFixture(t, options = {}) {
                 ],
               },
             };
+      if (message.action === 'calendarBookingOffer')
+        return options.bookingError
+          ? { ok: false, error: options.bookingError }
+          : {
+              ok: true,
+              data: {
+                bookingUrl:
+                  options.bookingUrl ??
+                  `https://glyph.rocks/book/${'A'.repeat(43)}`,
+              },
+            };
       if (['calendarConnect', 'calendarSettings'].includes(message.action))
         return { ok: true, data: { opened: true } };
     },
@@ -390,7 +402,7 @@ test('Gmail has its own availability picker outside the outgoing body without to
   assert.equal(panel.closest('[contenteditable="true"]'), null);
   assert.match(panel.textContent, /saved custom hours/);
   assert.match(panel.textContent, /America\/Los_Angeles/);
-  panel.querySelectorAll('button')[2].click();
+  panel.querySelector('.glyph-calendar-find').click();
   await wait();
   assert.equal(panel.querySelectorAll('.glyph-calendar-slot').length, 2);
   assert.equal(f.body.innerHTML, f.original);
@@ -413,15 +425,25 @@ test('explicit availability insertion preserves text, links, quotes, attachments
   let sent = 0;
   f.document.getElementById('send0').addEventListener('click', () => sent++);
   const panel = await openCalendar(f);
-  panel.querySelectorAll('button')[2].click();
+  panel.querySelector('.glyph-calendar-find').click();
   await wait();
   panel.querySelector('.glyph-calendar-insert').click();
+  await wait();
   const inserted = f.body.querySelector('.glyph-availability-text');
   assert.match(
     inserted.textContent,
-    /times that work for me \(America\/Los_Angeles\)/,
+    /Choose one of these times \(America\/Los_Angeles\)/,
   );
-  assert.match(inserted.textContent, /Mon, Nov 16/);
+  assert.match(inserted.textContent, /Mon, Nov 16.*Book this time/);
+  assert.equal(inserted.querySelectorAll('a').length, 2);
+  assert.equal(
+    new URL(inserted.querySelector('a').href).origin,
+    'https://glyph.rocks',
+  );
+  assert.equal(
+    new URL(inserted.querySelector('a').href).searchParams.get('slot'),
+    '2026-11-16T17:00:00.000Z',
+  );
   assert.equal(inserted.nextElementSibling, quote);
   assert.equal(f.body.querySelector('a'), anchor);
   assert.equal(anchor.href, 'https://example.com/pitch');
@@ -436,7 +458,7 @@ test('Calendar failure is actionable and reconnect/custom hours do not edit the 
     calendarError: 'The app administrator must enable Google Calendar API.',
   });
   const panel = await openCalendar(f);
-  panel.querySelectorAll('button')[2].click();
+  panel.querySelector('.glyph-calendar-find').click();
   await wait();
   assert.match(
     panel.querySelector('[role="status"]').textContent,
@@ -458,7 +480,7 @@ test('unapproved or mismatched Calendar accounts cannot search or insert availab
   ]) {
     const f = calendarFixture(t, options);
     const panel = await openCalendar(f);
-    assert.equal(panel.querySelectorAll('button')[2].disabled, true);
+    assert.equal(panel.querySelector('.glyph-calendar-find').disabled, true);
     assert.match(
       panel.querySelector('[role="status"]').textContent,
       /Approve Calendar|same account/,
@@ -471,6 +493,30 @@ test('unapproved or mismatched Calendar accounts cannot search or insert availab
   }
 });
 
+test('booking scope is a separate opt-in and no invitation exists before confirmation', async (t) => {
+  const f = calendarFixture(t, { bookingConnected: false });
+  const panel = await openCalendar(f);
+  panel.querySelector('.glyph-calendar-find').click();
+  await wait();
+  assert.equal(
+    f.calls.some((call) => call.action === 'calendarBookingOffer'),
+    false,
+  );
+  assert.equal(f.body.innerHTML, f.original);
+  const enable = [...panel.querySelectorAll('button')].find((button) =>
+    /Enable booking links/.test(button.textContent),
+  );
+  assert.ok(enable);
+  enable.click();
+  await wait();
+  assert.ok(f.calls.some((call) => call.action === 'calendarConnect'));
+  assert.match(
+    panel.querySelector('[role="status"]').textContent,
+    /Complete Google permission/,
+  );
+  assert.equal(f.body.innerHTML, f.original);
+});
+
 test('availability insertion retires old tracking without replacing either compose window', async (t) => {
   const f = calendarFixture(t, { two: true });
   const second = f.document.getElementById('body1');
@@ -478,11 +524,13 @@ test('availability insertion retires old tracking without replacing either compo
   await f.add();
   assert.ok(f.body.querySelector('.glyph-native-footer'));
   const panel = await openCalendar(f);
-  panel.querySelectorAll('button')[2].click();
+  panel.querySelector('.glyph-calendar-find').click();
   await wait();
   panel.querySelector('.glyph-calendar-insert').click();
+  await wait();
   assert.equal(f.body.querySelector('.glyph-native-footer'), null);
   assert.equal(f.body.querySelector('a').href, 'https://example.com/pitch');
+  assert.equal(f.body.querySelectorAll('.glyph-availability-text a').length, 2);
   assert.equal(f.button().textContent, 'Add glyph');
   assert.equal(second.innerHTML, secondHtml);
   assert.equal(f.body.querySelectorAll('.glyph-availability-text').length, 1);
@@ -491,7 +539,7 @@ test('availability insertion retires old tracking without replacing either compo
 test('changing the search invalidates stale slots and closing a compose retires pending Calendar work', async (t) => {
   const f = calendarFixture(t);
   const panel = await openCalendar(f);
-  panel.querySelectorAll('button')[2].click();
+  panel.querySelector('.glyph-calendar-find').click();
   await wait();
   panel.querySelector('select').value = '14';
   panel.querySelector('select').dispatchEvent(new f.window.Event('change'));
@@ -503,7 +551,7 @@ test('changing the search invalidates stale slots and closing a compose retires 
     },
   });
   const stale = await openCalendar(g);
-  stale.querySelectorAll('button')[2].click();
+  stale.querySelector('.glyph-calendar-find').click();
   await wait();
   assert.equal(g.document.querySelector('.glyph-native-toolbar'), null);
   assert.equal(g.body.innerHTML, g.original);

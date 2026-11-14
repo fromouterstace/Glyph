@@ -53,7 +53,10 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { errorText, useInvalidateAll } from '@/lib/glyph';
 import { Caveat } from '@/components/bits';
-import { CalendarPanel } from '@/components/calendar-availability';
+import {
+  CalendarPanel,
+  type CalendarBookingInsertion,
+} from '@/components/calendar-availability';
 
 type ComposeDialogProps = {
   open: boolean;
@@ -67,7 +70,7 @@ function CalendarAvailabilityInComposer({
   onInsert,
 }: {
   open: boolean;
-  onInsert: (text: string) => void;
+  onInsert: (insertion: CalendarBookingInsertion) => void;
 }) {
   if (!open) return null;
   return (
@@ -315,10 +318,13 @@ function ComposeSession({
               </button>
               <CalendarAvailabilityInComposer
                 open={calendarOpen}
-                onInsert={(text) => {
+                onInsert={(insertion) => {
                   setCalendarInsertion({
                     id: crypto.randomUUID(),
-                    text: `\n\n${text}`,
+                    text: `\n\n${insertion.plainText}`,
+                    links: insertion.links,
+                    introduction: insertion.introduction,
+                    closing: insertion.closing,
                   });
                   setConfirm(false);
                 }}

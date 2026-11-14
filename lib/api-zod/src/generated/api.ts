@@ -1018,6 +1018,7 @@ export const GetCalendarAvailabilityResponse = zod.object({
   "connected": zod.boolean(),
   "email": zod.string().nullable(),
   "calendarConnected": zod.boolean(),
+  "bookingConnected": zod.boolean(),
   "readOnly": zod.boolean()
 }))
 
@@ -1060,12 +1061,102 @@ export const UpdateCalendarAvailabilityResponse = zod.object({
   "connected": zod.boolean(),
   "email": zod.string().nullable(),
   "calendarConnected": zod.boolean(),
+  "bookingConnected": zod.boolean(),
   "readOnly": zod.boolean()
 }))
 
 
 export const BeginCalendarAuthorizationResponse = zod.object({
   "authorizationUrl": zod.url()
+})
+
+
+export const BeginCalendarBookingAuthorizationResponse = zod.object({
+  "authorizationUrl": zod.url()
+})
+
+
+export const createCalendarBookingOfferBodyOneDaysMax = 14;
+
+export const createCalendarBookingOfferBodyOneDurationMinutesMin = 15;
+export const createCalendarBookingOfferBodyOneDurationMinutesMax = 240;
+
+export const createCalendarBookingOfferBodyTwoSlotsMax = 5;
+
+
+
+export const CreateCalendarBookingOfferBody = zod.object({
+  "startDate": zod.coerce.date(),
+  "days": zod.int().min(1).max(createCalendarBookingOfferBodyOneDaysMax),
+  "durationMinutes": zod.int().min(createCalendarBookingOfferBodyOneDurationMinutesMin).max(createCalendarBookingOfferBodyOneDurationMinutesMax)
+}).and(zod.object({
+  "slots": zod.array(zod.object({
+  "start": zod.coerce.date(),
+  "end": zod.coerce.date()
+})).min(1).max(createCalendarBookingOfferBodyTwoSlotsMax)
+}))
+
+export const CreateCalendarBookingOfferResponse = zod.object({
+  "bookingUrl": zod.url()
+})
+
+
+export const getPublicCalendarBookingPathTokenMin = 43;
+export const getPublicCalendarBookingPathTokenMax = 43;
+
+
+export const getPublicCalendarBookingPathTokenRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+
+
+export const GetPublicCalendarBookingParams = zod.object({
+  "token": zod.coerce.string().min(getPublicCalendarBookingPathTokenMin).max(getPublicCalendarBookingPathTokenMax).regex(getPublicCalendarBookingPathTokenRegExp)
+})
+
+export const getPublicCalendarBookingResponseSlotsMax = 5;
+
+
+
+export const GetPublicCalendarBookingResponse = zod.object({
+  "state": zod.enum(['open', 'booked']),
+  "timezone": zod.string(),
+  "durationMinutes": zod.int(),
+  "expiresAt": zod.coerce.date(),
+  "slots": zod.array(zod.object({
+  "start": zod.coerce.date(),
+  "end": zod.coerce.date()
+})).max(getPublicCalendarBookingResponseSlotsMax)
+})
+
+
+export const bookPublicCalendarTimePathTokenMin = 43;
+export const bookPublicCalendarTimePathTokenMax = 43;
+
+
+export const bookPublicCalendarTimePathTokenRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+
+
+export const BookPublicCalendarTimeParams = zod.object({
+  "token": zod.coerce.string().min(bookPublicCalendarTimePathTokenMin).max(bookPublicCalendarTimePathTokenMax).regex(bookPublicCalendarTimePathTokenRegExp)
+})
+
+export const bookPublicCalendarTimeBodyGuestNameMax = 120;
+
+export const bookPublicCalendarTimeBodyGuestEmailMax = 254;
+
+
+
+export const BookPublicCalendarTimeBody = zod.object({
+  "start": zod.coerce.date(),
+  "guestName": zod.string().min(1).max(bookPublicCalendarTimeBodyGuestNameMax),
+  "guestEmail": zod.email().max(bookPublicCalendarTimeBodyGuestEmailMax),
+  "confirm": zod.literal(true)
+})
+
+export const BookPublicCalendarTimeResponse = zod.object({
+  "state": zod.enum(['booked']),
+  "start": zod.coerce.date(),
+  "end": zod.coerce.date(),
+  "timezone": zod.string()
 })
 
 

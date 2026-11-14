@@ -49,6 +49,12 @@ test('Calendar bridge fixes method and same-origin path while retaining app cook
     ['calendarAvailability', 'GET', '/api/glyph/calendar/availability'],
     ['calendarSlots', 'POST', '/api/glyph/calendar/slots'],
     ['calendarAuthorization', 'POST', '/api/glyph/calendar/authorization'],
+    [
+      'calendarBookingAuthorization',
+      'POST',
+      '/api/glyph/calendar/booking-authorization',
+    ],
+    ['calendarBookingOffer', 'POST', '/api/glyph/calendar/booking-offers'],
   ]) {
     assert.equal((await f.send(action, input)).ok, true);
     const call = f.calls.at(-1);

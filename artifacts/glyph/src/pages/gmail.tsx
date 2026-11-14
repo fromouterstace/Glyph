@@ -179,7 +179,7 @@ export default function GmailPage() {
         data-testid="section-update-extension"
       >
         <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-primary">
-          Already installed? Update to v0.6.0
+          Already installed? Update to v0.7.0
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
           Insert availability now opens a Calendar picker in Gmail compose.

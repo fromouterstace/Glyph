@@ -69,6 +69,27 @@ test('readiness publicly establishes bounded database readiness without exposing
   assert.deepEqual(await response.json(), { status: 'ready' });
 });
 
+test('public booking links are no-store, do not reveal owner state, and reject cross-site confirmation', async () => {
+  const token = 'A'.repeat(43);
+  const url = `${base}/api/glyph/public/calendar/bookings/${token}`;
+  const lookup = await request(url, { redirect: 'manual' });
+  assert.equal(lookup.status, 404);
+  assert.equal(lookup.headers.get('cache-control'), 'no-store');
+  assert.equal(lookup.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(lookup.headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.equal(lookup.headers.get('location'), null);
+  const booking = await request(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      start: '2026-11-16T17:00:00.000Z',
+      guestName: 'Smoke Guest',
+      guestEmail: 'smoke@example.invalid',
+    }),
+  });
+  assert.equal(booking.status, 403);
+});
+
 const routeDirectory = new URL(
   '../artifacts/api-server/src/routes/',
   import.meta.url,

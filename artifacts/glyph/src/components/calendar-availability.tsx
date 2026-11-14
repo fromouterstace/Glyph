@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
+  beginCalendarBookingAuthorization,
   beginCalendarAuthorization,
+  createCalendarBookingOffer,
   findCalendarSlots,
   useGetCalendarAvailability,
   type CalendarAvailability,
@@ -9,6 +11,13 @@ import {
 import { CalendarClock, Copy, Loader2, Plus } from 'lucide-react';
 import { errorText } from '@/lib/glyph';
 import { AvailabilityEditor } from '@/components/calendar-availability-editor';
+
+export type CalendarBookingInsertion = {
+  introduction: string;
+  links: { label: string; url: string }[];
+  closing: string;
+  plainText: string;
+};
 
 function localToday() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -44,6 +53,39 @@ function shareText(slots: CalendarSlots['slots'], timezone: string) {
   return `Here are a few times that work for me (${timezone}):\n${lines.join('\n')}\nLet me know which one suits you.`;
 }
 
+function bookingInsertion(
+  slots: CalendarSlots['slots'],
+  timezone: string,
+  bookingUrl: string,
+): CalendarBookingInsertion {
+  const base = new URL(bookingUrl);
+  if (
+    base.origin !== 'https://glyph.rocks' ||
+    !/^\/book\/[A-Za-z0-9_-]{43}$/.test(base.pathname)
+  )
+    throw new Error('Glyph returned an untrusted booking link.');
+  const links = slots.map((slot) => {
+    const url = new URL(base);
+    url.searchParams.set('slot', slot.start);
+    return {
+      label: `${displaySlot(slot.start, timezone)}–${new Intl.DateTimeFormat(
+        undefined,
+        { timeZone: timezone, hour: 'numeric', minute: '2-digit' },
+      ).format(new Date(slot.end))} — Book this time`,
+      url: url.toString(),
+    };
+  });
+  const introduction = `Choose one of these times (${timezone}):`;
+  const closing =
+    'The meeting is booked and the invitation is sent only after you confirm your name and email. This link expires in 30 days.';
+  return {
+    introduction,
+    links,
+    closing,
+    plainText: `${introduction}\n${links.map(({ label, url }) => `${label}: ${url}`).join('\n')}\n${closing}`,
+  };
+}
+
 function useCalendarAvailability() {
   return useGetCalendarAvailability({
     query: { staleTime: 30_000, retry: false },
@@ -73,7 +115,7 @@ export function CalendarPanel({
   onInsert,
 }: {
   manage?: boolean;
-  onInsert?: (text: string) => void;
+  onInsert?: (insertion: CalendarBookingInsertion) => void;
 }) {
   const status = useCalendarAvailability();
   const data = status.data;
@@ -87,6 +129,7 @@ export function CalendarPanel({
   const [selected, setSelected] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [bookingAuthorization, setBookingAuthorization] = useState(false);
   const connect = async () => {
     if (connecting) return;
     setMessage(null);
@@ -101,6 +144,22 @@ export function CalendarPanel({
       setMessage(errorText(error));
     } finally {
       setConnecting(false);
+    }
+  };
+  const enableBooking = async () => {
+    if (bookingAuthorization) return;
+    setMessage(null);
+    setBookingAuthorization(true);
+    try {
+      const result = await beginCalendarBookingAuthorization();
+      const target = new URL(result.authorizationUrl);
+      if (target.origin !== 'https://accounts.google.com')
+        throw new Error('Google authorization URL is not trusted.');
+      window.location.assign(target.toString());
+    } catch (error) {
+      setMessage(errorText(error));
+    } finally {
+      setBookingAuthorization(false);
     }
   };
   const search = async () => {
@@ -136,17 +195,47 @@ export function CalendarPanel({
       selected.includes(slot.start),
     );
     if (!selectedSlots.length) return;
-    const text = shareText(selectedSlots, slots.timezone);
-    if (onInsert) {
-      onInsert(text);
-      setInserted(true);
-      return;
-    }
     try {
-      await navigator.clipboard.writeText(text);
-      setMessage('Availability copied.');
+      if (!data?.bookingConnected) {
+        if (onInsert) {
+          setMessage('Enable booking links before inserting clickable times.');
+          return;
+        }
+        await navigator.clipboard.writeText(
+          shareText(selectedSlots, slots.timezone),
+        );
+        setMessage('Suggestions copied. They do not reserve or book a time.');
+        return;
+      }
+      if (window.location.hostname.endsWith('.replit.dev')) {
+        setMessage(
+          'Booking links can only be created in published Glyph on glyph.rocks. Preview uses separate data.',
+        );
+        return;
+      }
+      const durationMinutes = duration ?? defaultDuration;
+      const offer = await createCalendarBookingOffer({
+        startDate,
+        days,
+        durationMinutes,
+        slots: selectedSlots,
+      });
+      const insertion = bookingInsertion(
+        selectedSlots,
+        slots.timezone,
+        offer.bookingUrl,
+      );
+      if (onInsert) {
+        onInsert(insertion);
+        setInserted(true);
+        return;
+      }
+      await navigator.clipboard.writeText(insertion.plainText);
+      setMessage('Clickable booking links copied.');
     } catch {
-      setMessage('Clipboard access failed. Select and copy the times below.');
+      setMessage(
+        'Could not create or copy the booking link. Refresh availability and try again.',
+      );
     }
   };
   if (status.isLoading)
@@ -167,7 +256,9 @@ export function CalendarPanel({
       <CalendarConnection
         data={data}
         connecting={connecting}
+        bookingAuthorization={bookingAuthorization}
         onConnect={() => void connect()}
+        onEnableBooking={() => void enableBooking()}
       />
       {manage && <AvailabilityEditor data={data} onMessage={setMessage} />}
       <div className="space-y-4 border-t border-border pt-5">
@@ -251,8 +342,12 @@ export function CalendarPanel({
                     <Copy className="size-3.5" />
                   )}
                   {onInsert
-                    ? 'Insert selected into email'
-                    : 'Copy selected times'}
+                    ? data.bookingConnected
+                      ? 'Insert booking links'
+                      : 'Enable booking links first'
+                    : data.bookingConnected
+                      ? 'Copy booking links'
+                      : 'Copy suggestions'}
                 </button>
               )}
             </div>
@@ -299,11 +394,15 @@ export function CalendarPanel({
 function CalendarConnection({
   data,
   connecting,
+  bookingAuthorization,
   onConnect,
+  onEnableBooking,
 }: {
   data: CalendarAvailability;
   connecting: boolean;
+  bookingAuthorization: boolean;
   onConnect: () => void;
+  onEnableBooking: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -311,11 +410,20 @@ function CalendarConnection({
         <h2 className="font-semibold">Google Calendar</h2>
         <p className="text-xs text-muted-foreground">
           {data.calendarConnected
-            ? `Calendar permission approved${data.email ? ` · ${data.email}` : ''}. Find times verifies Google access.`
+            ? data.bookingConnected
+              ? `Calendar booking is enabled${data.email ? ` · ${data.email}` : ''}. Invites are sent only after a recipient confirms.`
+              : `Free/busy permission approved${data.email ? ` · ${data.email}` : ''}.`
             : data.connected
               ? 'Reconnect to approve Calendar free/busy access.'
               : 'Connect your Google account to check for conflicts.'}
         </p>
+        {data.calendarConnected && !data.bookingConnected && (
+          <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-muted-foreground">
+            Google’s booking permission can create, change, or delete events on
+            calendars you own. Glyph uses it only to create one meeting on your
+            primary calendar after the recipient confirms.
+          </p>
+        )}
       </div>
       <button
         type="button"
@@ -331,6 +439,16 @@ function CalendarConnection({
               ? 'Approve Calendar access'
               : 'Connect Google Calendar'}
       </button>
+      {data.calendarConnected && !data.bookingConnected && (
+        <button
+          type="button"
+          onClick={onEnableBooking}
+          disabled={bookingAuthorization}
+          className="rounded-sm border border-border px-3 py-2 text-xs font-semibold disabled:opacity-50"
+        >
+          {bookingAuthorization ? 'Opening Google…' : 'Enable booking links'}
+        </button>
+      )}
     </div>
   );
 }

@@ -102,7 +102,7 @@ router.get('/glyph/gmail/oauth/callback', async (req, res): Promise<void> => {
   const { userId, sessionId } = getAuth(req);
   const parsed = CompleteGmailAuthorizationQueryParams.safeParse(req.query);
   let outcome = 'failed';
-  let purpose: 'gmail' | 'calendar' = 'gmail';
+  let purpose: 'gmail' | 'calendar' | 'calendar_booking' = 'gmail';
   try {
     if (parsed.success) {
       const result = await completeGmailAuthorization(
@@ -138,9 +138,11 @@ router.get('/glyph/gmail/oauth/callback', async (req, res): Promise<void> => {
   }
   res.redirect(
     303,
-    purpose === 'calendar'
-      ? `${config.origin}/availability?calendar=${outcome}`
-      : `${config.origin}/gmail?gmail=${outcome}`,
+    purpose === 'calendar_booking'
+      ? `${config.origin}/availability?calendarBooking=${outcome}`
+      : purpose === 'calendar'
+        ? `${config.origin}/availability?calendar=${outcome}`
+        : `${config.origin}/gmail?gmail=${outcome}`,
   );
 });
 

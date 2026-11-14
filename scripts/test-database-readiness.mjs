@@ -56,6 +56,8 @@ function assertIntegrityQuery(text) {
     'glyph_gmail_connections_email_idx',
     'glyph_delivery_signal_idx',
     'glyph_deliveries_rfc_message_id_key',
+    'glyph_calendar_booking_token_hash_idx',
+    'glyph_calendar_booking_owner_time_idx',
     'glyph_events_message_id_glyph_messages_id_fk',
     'glyph_links_message_id_glyph_messages_id_fk',
     'glyph_tracking_budgets_message_id_glyph_messages_id_fk',

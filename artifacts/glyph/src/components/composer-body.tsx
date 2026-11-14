@@ -1,7 +1,13 @@
 import type { MessageInput } from '@workspace/api-client-react';
 import { RichEmailEditor } from './rich-email-editor';
 
-export type ComposerInsertion = { id: string; text: string };
+export type ComposerInsertion = {
+  id: string;
+  text: string;
+  introduction?: string;
+  links?: { label: string; url: string }[];
+  closing?: string;
+};
 
 export function messageTooLong(form: MessageInput) {
   return form.body.length > 50000 || (form.bodyHtml?.length ?? 0) > 50000;

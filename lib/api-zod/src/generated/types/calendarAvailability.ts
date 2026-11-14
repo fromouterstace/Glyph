@@ -12,5 +12,6 @@ export type CalendarAvailability = CalendarAvailabilityInput & ({
   /** @nullable */
   email: string | null;
   calendarConnected: boolean;
+  bookingConnected: boolean;
   readOnly: boolean;
 });

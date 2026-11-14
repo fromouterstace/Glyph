@@ -22,6 +22,8 @@ export const gmailScopes = [
 ];
 export const calendarFreeBusyScope =
   'https://www.googleapis.com/auth/calendar.freebusy';
+export const calendarEventsOwnedScope =
+  'https://www.googleapis.com/auth/calendar.events.owned';
 export const hashOAuthValue = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 

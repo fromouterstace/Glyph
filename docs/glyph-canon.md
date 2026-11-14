@@ -76,15 +76,24 @@ regression checks are specified in [web-composer.md](web-composer.md).
   email on their Glyph account. Mailbox switching and send-as aliases are not
   supported. A recipient can use any email service. Preserve the original
   shared connector only for its verified owner until personal OAuth migration.
-- Google Calendar availability is a separate, explicit per-user authorization.
+- Google Calendar free/busy is a separate, explicit per-user authorization.
   Request only Google's `calendar.freebusy` scope in addition to that owner's
   Gmail scopes. Read only the primary calendar's busy ranges; never fetch event
-  titles, descriptions, guests, or store calendar events. Persist only the
-  owner's custom weekly hours and time zone. Calendar availability is suggested,
-  not reserved or booked; recheck it before sending because it can change.
+  titles, descriptions, or guests. Persist the owner's custom weekly hours and
+  time zone. Suggestions are not reservations.
+- Recipient-bookable links require a separate, explicit opt-in for
+  `calendar.events.owned`, with clear disclosure that Google grants broader
+  create/change/delete ability on owned calendars. Glyph uses this permission
+  only to create one event on the primary calendar after a recipient submits
+  their name, email, and explicit confirmation. GETs and link scanners must never
+  create events; invitations go through Google Calendar with `sendUpdates=all`.
+  Use hashed, expiring, one-time offer tokens; do not log tokens or store raw
+  guest identity in Glyph's booking record. Recheck hours and free/busy at submit
+  time, block overlaps with other Glyph bookings, and state that direct Google
+  Calendar edits can still race the recheck.
 - Calendar sharing must work inside Gmail compose, not only the secondary web
   composer. Keep its controls outside the outgoing message; only an explicit
-  Insert action adds selected times. Preserve Gmail Send and the current draft.
+  Insert action adds selected links or times. Preserve Gmail Send and the current draft.
   Distinguish approved OAuth scope from a verified free/busy request. Show
   actionable provider failures without logging raw provider bodies or erasing
   a working Gmail grant solely because Calendar rejected a request.

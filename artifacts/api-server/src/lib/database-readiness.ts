@@ -32,7 +32,10 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   d.id, d.owner_id, d.message_id, d.event_id, d.type, d.consent_at,
   d.mailbox, d.status, d.rfc_message_id, d.gmail_id, d.created_at, d.updated_at
   , cal.owner_id, cal.timezone, cal.days, cal.start_time, cal.end_time,
-  cal.slot_minutes, cal.updated_at
+  cal.slot_minutes, cal.updated_at,
+  bo.id, bo.owner_id, bo.token_hash, bo.timezone, bo.duration_minutes,
+  bo.offered_slots, bo.state, bo.expires_at, bo.booked_start, bo.booked_end,
+  bo.guest_email_hash, bo.google_event_id, bo.booked_at, bo.created_at
   FROM glyph_messages m LEFT JOIN glyph_events e ON false
   LEFT JOIN glyph_links l ON false LEFT JOIN glyph_system_events s ON false
   LEFT JOIN glyph_gmail_connections g ON false
@@ -45,7 +48,8 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_message_threads threads ON false
   LEFT JOIN glyph_label_imports imports ON false
   LEFT JOIN glyph_deliveries d ON false
-  LEFT JOIN glyph_calendar_availability cal ON false LIMIT 0`;
+  LEFT JOIN glyph_calendar_availability cal ON false
+  LEFT JOIN glyph_calendar_booking_offers bo ON false LIMIT 0`;
 
 // A schema can contain every required column and still have lost the database
 // constraints that protect idempotency and prevent orphan activity. Inspect
@@ -64,6 +68,13 @@ const integritySql = `SELECT required.name FROM (VALUES
   ('primary', 'glyph_links_pkey', 'glyph_links', '', ''),
   ('primary', 'glyph_settings_pkey', 'glyph_settings', '', ''),
   ('primary', 'glyph_calendar_availability_pkey', 'glyph_calendar_availability', '', ''),
+  ('primary', 'glyph_calendar_booking_offers_pkey', 'glyph_calendar_booking_offers', '', ''),
+  ('index', 'glyph_calendar_booking_token_hash_idx', 'glyph_calendar_booking_offers', '', ''),
+  ('index_columns', 'glyph_calendar_booking_owner_time_idx', 'glyph_calendar_booking_offers', 'owner_id,booked_start,booked_end', ''),
+  ('check', 'glyph_calendar_booking_duration_check', 'glyph_calendar_booking_offers', '', ''),
+  ('check', 'glyph_calendar_booking_state_check', 'glyph_calendar_booking_offers', '', ''),
+  ('check', 'glyph_calendar_booking_result_check', 'glyph_calendar_booking_offers', '', ''),
+  ('check', 'glyph_calendar_booking_slots_check', 'glyph_calendar_booking_offers', '', ''),
   ('check', 'glyph_calendar_days_check', 'glyph_calendar_availability', '', ''),
   ('check', 'glyph_calendar_hours_check', 'glyph_calendar_availability', '', ''),
   ('check', 'glyph_calendar_slot_check', 'glyph_calendar_availability', '', ''),
@@ -153,6 +164,24 @@ WHERE CASE required.kind
     WHERE ns.nspname = current_schema()
       AND tbl.relname = required.table_name
       AND i.indisvalid AND i.indisready AND i.indisunique
+      AND i.indpred IS NULL AND i.indexprs IS NULL
+      AND ARRAY(
+        SELECT a.attname::text
+        FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS key(attnum, position)
+        JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = key.attnum
+        WHERE key.position <= i.indnkeyatts
+        ORDER BY key.position
+      ) = string_to_array(required.expected, ',')
+  )
+  WHEN 'index_columns' THEN NOT EXISTS (
+    SELECT 1 FROM pg_index i
+    JOIN pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_class tbl ON tbl.oid = i.indrelid
+    JOIN pg_namespace ns ON ns.oid = idx.relnamespace
+    WHERE ns.nspname = current_schema()
+      AND idx.relname = required.name
+      AND tbl.relname = required.table_name
+      AND i.indisvalid AND i.indisready
       AND i.indpred IS NULL AND i.indexprs IS NULL
       AND ARRAY(
         SELECT a.attname::text

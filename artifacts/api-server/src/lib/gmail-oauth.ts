@@ -11,6 +11,7 @@ import {
   gmailOAuthConfig,
   gmailScopes,
   calendarFreeBusyScope,
+  calendarEventsOwnedScope,
   GmailAuthorizationError,
   googleOAuthFetch,
   hashOAuthValue,
@@ -29,7 +30,7 @@ export async function beginGmailAuthorization(
   ownerId: string,
   sessionId: string,
   origin: string,
-  purpose: 'gmail' | 'calendar' = 'gmail',
+  purpose: 'gmail' | 'calendar' | 'calendar_booking' = 'gmail',
 ) {
   const config = gmailOAuthConfig();
   if (origin !== config.origin)
@@ -45,13 +46,14 @@ export async function beginGmailAuthorization(
         JSON.parse(openGmailSecret(existing.encryptedTokens, ownerId)),
       )
     : null;
-  const scopes = [...gmailScopes];
-  if (
-    purpose === 'calendar' ||
-    (previousScopes?.success === true &&
-      previousScopes.data.scopes?.includes(calendarFreeBusyScope))
-  )
-    scopes.push(calendarFreeBusyScope);
+  const prior = previousScopes?.success
+    ? (previousScopes.data.scopes ?? [])
+    : [];
+  const scopes = new Set(gmailScopes);
+  for (const scope of [calendarFreeBusyScope, calendarEventsOwnedScope])
+    if (prior.includes(scope)) scopes.add(scope);
+  if (purpose !== 'gmail') scopes.add(calendarFreeBusyScope);
+  if (purpose === 'calendar_booking') scopes.add(calendarEventsOwnedScope);
   await db.transaction(async (tx) => {
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtextextended(${ownerId}, 7451))`,
@@ -80,7 +82,7 @@ export async function beginGmailAuthorization(
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     response_type: 'code',
-    scope: scopes.join(' '),
+    scope: [...scopes].join(' '),
     include_granted_scopes: 'true',
     state,
     access_type: 'offline',
@@ -96,7 +98,10 @@ async function consumeState(
   sessionId: string,
   origin: string,
   state: string,
-): Promise<{ verifier: string; purpose: 'gmail' | 'calendar' }> {
+): Promise<{
+  verifier: string;
+  purpose: 'gmail' | 'calendar' | 'calendar_booking';
+}> {
   const [row] = await db
     .update(glyphGmailOAuthStates)
     .set({ claimedAt: new Date(Date.now()) })
@@ -123,7 +128,9 @@ async function consumeState(
     };
     if (
       typeof parsed.verifier === 'string' &&
-      (parsed.purpose === 'gmail' || parsed.purpose === 'calendar')
+      (parsed.purpose === 'gmail' ||
+        parsed.purpose === 'calendar' ||
+        parsed.purpose === 'calendar_booking')
     )
       return { verifier: parsed.verifier, purpose: parsed.purpose };
   } catch {
@@ -154,9 +161,11 @@ export async function authorizationPurpose(
     const parsed = JSON.parse(
       openGmailSecret(row.encryptedVerifier, ownerId),
     ) as { purpose?: unknown };
-    return parsed.purpose === 'calendar'
-      ? ('calendar' as const)
-      : ('gmail' as const);
+    return parsed.purpose === 'calendar_booking'
+      ? ('calendar_booking' as const)
+      : parsed.purpose === 'calendar'
+        ? ('calendar' as const)
+        : ('gmail' as const);
   } catch {
     return 'gmail' as const;
   }
@@ -309,12 +318,17 @@ export async function completeGmailAuthorization(
     !grant.refresh_token ||
     [
       ...gmailScopes,
-      ...(state.purpose === 'calendar' ? [calendarFreeBusyScope] : []),
+      ...(state.purpose === 'gmail' ? [] : [calendarFreeBusyScope]),
+      ...(state.purpose === 'calendar_booking'
+        ? [calendarEventsOwnedScope]
+        : []),
     ].some((scope) => !scopes.has(scope))
   )
     throw new GmailAuthorizationError(
-      state.purpose === 'calendar'
-        ? 'Approve Gmail reading, Gmail sending and Calendar free/busy access with offline access.'
+      state.purpose !== 'gmail'
+        ? state.purpose === 'calendar_booking'
+          ? 'Approve Gmail access, Calendar free/busy, and permission to create Calendar invitations.'
+          : 'Approve Gmail reading, Gmail sending and Calendar free/busy access with offline access.'
         : 'Approve Gmail reading and sending with offline access.',
     );
   const email = await approvedMailbox(ownerId, grant.access_token);
@@ -335,7 +349,12 @@ export async function completeGmailAuthorization(
 export async function calendarAuthorizationStatus(ownerId: string) {
   const row = await personalGmailConnection(ownerId);
   if (!row?.encryptedTokens)
-    return { connected: false, email: null, calendarConnected: false };
+    return {
+      connected: false,
+      email: null,
+      calendarConnected: false,
+      bookingConnected: false,
+    };
   try {
     const tokens = gmailTokenSchema.safeParse(
       JSON.parse(openGmailSecret(row.encryptedTokens, ownerId)),
@@ -346,9 +365,17 @@ export async function calendarAuthorizationStatus(ownerId: string) {
       connected: true,
       email: row.email,
       calendarConnected,
+      bookingConnected:
+        tokens.success &&
+        !!tokens.data.scopes?.includes(calendarEventsOwnedScope),
     };
   } catch {
-    return { connected: false, email: null, calendarConnected: false };
+    return {
+      connected: false,
+      email: null,
+      calendarConnected: false,
+      bookingConnected: false,
+    };
   }
 }
 

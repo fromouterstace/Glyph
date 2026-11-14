@@ -290,12 +290,17 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         return context();
       case 'calendarAvailability':
       case 'calendarSlots':
+      case 'calendarBookingOffer':
         if (!gmail)
           throw new Error('Use Calendar availability from Gmail compose.');
         return bridge(message.action, message.data);
       case 'calendarConnect': {
         if (!gmail) throw new Error('Connect Calendar from Gmail compose.');
-        const result = await bridge('calendarAuthorization');
+        const action =
+          message.data?.purpose === 'booking'
+            ? 'calendarBookingAuthorization'
+            : 'calendarAuthorization';
+        const result = await bridge(action);
         const url = new URL(result.authorizationUrl);
         if (
           url.origin !== 'https://accounts.google.com' ||

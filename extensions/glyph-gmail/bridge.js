@@ -12,6 +12,11 @@
     calendarAvailability: ['GET', '/api/glyph/calendar/availability'],
     calendarSlots: ['POST', '/api/glyph/calendar/slots'],
     calendarAuthorization: ['POST', '/api/glyph/calendar/authorization'],
+    calendarBookingAuthorization: [
+      'POST',
+      '/api/glyph/calendar/booking-authorization',
+    ],
+    calendarBookingOffer: ['POST', '/api/glyph/calendar/booking-offers'],
   };
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (sender.id !== chrome.runtime.id || message?.channel !== 'glyph:bridge')

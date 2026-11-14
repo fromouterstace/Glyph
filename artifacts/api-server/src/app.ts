@@ -5,6 +5,7 @@ import router from './routes';
 import { GmailAuthorizationError } from './lib/gmail-oauth-config';
 import healthRouter from './routes/health';
 import glyphTrackingRouter from './routes/glyph-tracking';
+import glyphCalendarBookingPublicRouter from './routes/glyph-calendar-booking-public';
 import { logger, logSafeError } from './lib/logger';
 import { GmailRateLimitError } from './lib/gmail-rate-limit';
 import { ComposerError } from './lib/composer-policy';
@@ -59,6 +60,7 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 // Rich HTML and its plain-text alternative can each contain 50,000 Unicode characters.
 app.use(express.json({ limit: '512kb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use('/api', glyphCalendarBookingPublicRouter);
 app.use(
   clerkMiddleware((req) => ({
     publishableKey: publishableKeyFromHost(

@@ -279,6 +279,13 @@ test('Calendar setup opens only canonical settings or a trusted Google authoriza
             'https://accounts.google.com/o/oauth2/v2/auth?state=fixture',
         },
       },
+      calendarBookingAuthorization: {
+        ok: true,
+        data: {
+          authorizationUrl:
+            'https://accounts.google.com/o/oauth2/v2/auth?state=booking',
+        },
+      },
     },
   });
   assert.equal((await f.request('calendarSettings')).ok, true);
@@ -288,16 +295,34 @@ test('Calendar setup opens only canonical settings or a trusted Google authoriza
     new URL(f.openedTabs[1].url).origin,
     'https://accounts.google.com',
   );
+  assert.equal(
+    (await f.request('calendarConnect', { data: { purpose: 'booking' } })).ok,
+    true,
+  );
+  assert.equal(
+    new URL(f.openedTabs[2].url).origin,
+    'https://accounts.google.com',
+  );
   for (const authorizationUrl of [
     'https://attacker.invalid/consent',
     'https://user@accounts.google.com/consent',
   ]) {
     const unsafe = fixture({
       bridgeResponses: {
-        calendarAuthorization: { ok: true, data: { authorizationUrl } },
+        calendarBookingAuthorization: {
+          ok: true,
+          data: { authorizationUrl },
+        },
       },
     });
-    assert.equal((await unsafe.request('calendarConnect')).ok, false);
+    assert.equal(
+      (
+        await unsafe.request('calendarConnect', {
+          data: { purpose: 'booking' },
+        })
+      ).ok,
+      false,
+    );
     assert.equal(unsafe.openedTabs.length, 0);
   }
 });

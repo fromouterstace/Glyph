@@ -29,7 +29,10 @@ export class CalendarProviderError extends GmailAuthorizationError {
 }
 
 /** Read only machine reasons. Never reflect Google's body, token or account data. */
-export async function calendarProviderFailure(response: Response) {
+export async function calendarProviderFailure(
+  response: Response,
+  operation: 'availability' | 'booking' = 'availability',
+) {
   const parsed = googleFailure.safeParse(
     await response.json().catch(() => null),
   );
@@ -74,7 +77,9 @@ export async function calendarProviderFailure(response: Response) {
     );
   if (has('insufficientPermissions', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'))
     return failure(
-      'Google did not grant usable Calendar free/busy permission. Choose Reconnect Calendar and approve Calendar availability access.',
+      operation === 'booking'
+        ? 'Google did not grant Calendar event access. Choose Enable booking links and approve Calendar event access.'
+        : 'Google did not grant usable Calendar free/busy permission. Choose Reconnect Calendar and approve Calendar availability access.',
       409,
       'scope_rejected',
     );

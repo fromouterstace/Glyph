@@ -37,6 +37,9 @@ const ContactsPage = lazy(() => import('@/pages/contacts'));
 const ContactDetailPage = lazy(() => import('@/pages/contact-detail'));
 const CompaniesPage = lazy(() => import('@/pages/companies'));
 const CompanyDetailPage = lazy(() => import('@/pages/company-detail'));
+const PublicCalendarBookingPage = lazy(
+  () => import('@/pages/public-calendar-booking'),
+);
 
 const queryClient = createAppQueryClient();
 
@@ -303,6 +306,10 @@ function ClerkProviderWithRoutes() {
         <TooltipProvider>
           <RoutedErrorBoundary>
             <Switch>
+              <Route
+                path="/book/:token"
+                component={PublicCalendarBookingPage}
+              />
               <Route path="/" component={HomeRedirect} />
               <Route path="/app" component={AppHome} />
               <Route path="/email" component={EmailAliasRoute} />
