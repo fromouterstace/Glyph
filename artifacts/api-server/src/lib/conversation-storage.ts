@@ -1,9 +1,10 @@
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import { db, glyphMessages, glyphMessageThreads } from '@workspace/db';
+import { glyphMessages, glyphMessageThreads } from '@workspace/db';
+import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { conversationEvidence } from './conversation-evidence';
 import type { MessageHeaders } from './reply-matching';
 
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Transaction = OwnerTransaction;
 
 /** Caller must supply headers obtained through this owner's Gmail transport. */
 export async function storeConversationHeaders(
@@ -11,7 +12,7 @@ export async function storeConversationHeaders(
   messageId: string,
   headers: MessageHeaders,
 ) {
-  return db.transaction((tx) =>
+  return withOwnerTransaction(ownerId, (tx) =>
     linkConversation(tx, ownerId, messageId, headers),
   );
 }

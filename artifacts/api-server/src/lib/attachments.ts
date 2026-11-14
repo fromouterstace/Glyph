@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { db, glyphAttachments, glyphMessages } from '@workspace/db';
+import { glyphAttachments, glyphMessages } from '@workspace/db';
+import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { ObjectStorageService } from './objectStorage';
 import {
   ComposerError,
@@ -9,7 +10,7 @@ import {
 } from './composer-policy';
 
 const storage = new ObjectStorageService();
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Tx = OwnerTransaction;
 type AttachmentRow = typeof glyphAttachments.$inferSelect;
 export const attachmentView = (row: AttachmentRow) => ({
   id: row.id,
@@ -21,7 +22,7 @@ export function withComposerLock<T>(
   owner: string,
   work: (tx: Tx) => Promise<T>,
 ) {
-  return db.transaction(async (tx) => {
+  return withOwnerTransaction(owner, async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`glyph-files:${owner}`}, 0))`,
     );
@@ -31,8 +32,10 @@ export function withComposerLock<T>(
 export async function ownedAttachment(
   owner: string,
   id: string,
-  client: Tx | typeof db = db,
-) {
+  client?: Tx,
+): Promise<AttachmentRow> {
+  if (!client)
+    return withOwnerTransaction(owner, (tx) => ownedAttachment(owner, id, tx));
   const [row] = await client
     .select()
     .from(glyphAttachments)
@@ -106,7 +109,7 @@ export async function completeUpload(owner: string, id: string) {
   if (pending.generation) return attachmentView(pending);
   const file = await storage.getObjectEntityFile(pending.objectPath);
   const [metadata] = await file.getMetadata();
-  return withComposerLock(owner, async (tx) => {
+  const result = await withComposerLock(owner, async (tx) => {
     const row = await ownedAttachment(owner, id, tx);
     if (row.generation) return attachmentView(row);
     if (Number(metadata.size) !== row.size || !metadata.generation) {
@@ -114,9 +117,6 @@ export async function completeUpload(owner: string, id: string) {
         .update(glyphAttachments)
         .set({ retiredAt: new Date() })
         .where(eq(glyphAttachments.id, id));
-      // The metadata is retained, but invalid upload bytes are not valid
-      // user attachments and must not accumulate outside the upload budget.
-      await file.delete({ ignoreNotFound: true });
       return null;
     }
     const [saved] = await tx
@@ -126,6 +126,11 @@ export async function completeUpload(owner: string, id: string) {
       .returning();
     return attachmentView(saved);
   });
+  // Commit quarantine before cleanup; never hold an owner transaction across
+  // object-storage I/O. Cleanup failure remains explicit and cannot make an
+  // invalid upload downloadable or attachable again.
+  if (result === null) await file.delete({ ignoreNotFound: true });
+  return result;
 }
 export async function readAttachment(owner: string, id: string) {
   const row = await ownedAttachment(owner, id);

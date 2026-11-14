@@ -1,12 +1,12 @@
 import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import {
-  db,
   glyphMessages,
   glyphLinks,
   glyphEvents,
   type GlyphMessage,
 } from '@workspace/db';
+import { withOwnerTransaction } from './owner-database';
 
 /** Claim exactly the draft that was rendered, not a concurrently edited copy. */
 export async function claimDraftForSend(
@@ -15,7 +15,7 @@ export async function claimDraftForSend(
 ) {
   if (links.some((link) => link.messageId !== snapshot.id))
     throw new Error('Tracking links must belong to the claimed draft');
-  return db.transaction(async (tx) => {
+  return withOwnerTransaction(snapshot.ownerId, async (tx) => {
     const updated = await tx
       .update(glyphMessages)
       .set({ status: 'sending' })
@@ -84,7 +84,7 @@ export async function confirmSentMessage(
     rfcMessageId?: string;
   },
 ) {
-  return db.transaction(async (tx) => {
+  return withOwnerTransaction(message.ownerId, async (tx) => {
     const changed = await tx
       .update(glyphMessages)
       .set({

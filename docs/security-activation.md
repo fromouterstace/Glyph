@@ -21,8 +21,11 @@ foundation, **not installed application RLS**.
 
 ### Owner-context rollout implemented so far
 
-Contact list/detail and company list/detail/profile writes now run their database
-work through a shared owner transaction. The owner is derived from Clerk's
+Contact/company operations, message and conversation readers, activity/overview,
+signal summaries, web draft creation/edit/archive, send claim/confirmation/error
+states, reply draft storage, settings and attachment metadata now run database
+work through the shared owner transaction. Gmail label-message/contact storage
+and conversation-header storage use it too. The owner is derived from Clerk's
 validated identity; existing explicit ownership predicates remain in place.
 The owner setting is parameter-bound and transaction-local, not a persistent
 connection setting. Nested operations cannot change owners. Successful savepoints
@@ -34,11 +37,28 @@ Tests exercise the application helper against a real restricted PostgreSQL role
 and FORCE RLS in a rolled-back fixture, including missing context, cross-owner
 access, rollback, and context restoration. Concurrent company requests also
 exercise a fixture trigger that rejects writes without the correct owner setting.
+Additional HTTP/service tests reject missing owner settings for message, link,
+event, thread and settings writes. These trigger checks observe actual context
+propagation; they do not replace real RLS policy tests.
 
-This is a **partial rollout**: message management, attachments, settings, Gmail
-sync, OAuth, tracking, booking and background jobs still require their own
-owner/capability paths and tests. No production policy, role, grant or runtime
-secret has been changed. Do not enable RLS on the strength of CRM coverage alone.
+Signal aggregation and click counts also require an explicit owner, join through
+owned non-archived messages and reject foreign/archived message identifiers.
+ESLint blocks unscoped database/pool imports, direct PostgreSQL client factories
+and dynamic imports in the migrated modules. Negative controls verify those
+rules against actual lint output; this is a regression guard, not an adversarial
+security boundary.
+
+Attachment finalization commits invalid-upload quarantine before object-storage
+cleanup. Failed cleanup is explicit and leaves metadata retired: invalid content
+cannot be downloaded or attached again. Orphaned invalid bytes can still need
+operator cleanup after a storage outage; retained metadata continues to count
+toward the existing quota. No valid attachments are purged by this change.
+
+This is a **partial rollout**: native Gmail operations, Gmail scan/lease state,
+OAuth connection/state/refresh storage, alert workers, calendar settings/bookings
+and public tracking still need complete owner/capability paths and real policy
+tests. No production policy, role, grant or runtime secret has been changed.
+Do not enable RLS on the strength of private-route coverage alone.
 
 Production activation remains blocked on:
 
@@ -111,15 +131,17 @@ continuing; do not substitute a live restore.
 
 ## Remote branch enforcement
 
-The authorized GitHub integration is attached, but its credentials are withheld
-in this execution context. No remote branch rules were read or changed.
+The authorized GitHub integration was reattached, but still did not become
+callable in this execution context. No remote branch rules were read or changed.
 
-`pnpm check:branch-protection -- fromouterstace/Glyph main` queries GitHub
+`pnpm check:branch-protection -- OWNER/REPO BRANCH` queries GitHub
 directly when run in an authorized environment with `GITHUB_TOKEN` provided
 through secure tooling. It requires current-branch checks, an app-bound `quality`
 check, a fresh approving review, admin enforcement, no force pushes/deletions,
 resolved conversations and no explicit review-bypass users/teams/apps.
 Missing credentials, unavailable APIs and malformed policies fail closed.
+Use the actual repository and protected release branch confirmed by its
+administrator; the remote repository/branch has not been verified here.
 
 The checker fetches GitHub Actions' App identity from GitHub rather than accepting
 an arbitrary App publishing a check named `quality`. Missing bypass-allowance
@@ -145,19 +167,26 @@ See [the safeguard map](safety-status.md),
 
 ## Verification recorded on 2026-11-14
 
-- Quality checks passed: 411 unit, 110 contract, 144 UI and 19 gate tests,
+- Quality checks passed: 415 unit, 110 contract, 144 UI and 18 gate tests,
   including the 50/100/150/200-line budgets.
 - All 28 database integration tests passed, including the real owner-context
   helper under FORCE RLS and savepoint rollback/restoration.
-- All 206 service integration tests, the alert-queue integration test and nine
+- All 210 service integration tests, the alert-queue integration test and nine
   process lifecycle tests passed.
 - Fresh-build runtime verification passed with 253 authentication HTTP tests.
+- The first complete command stopped because standalone production-document
+  smoke targeted Vite Preview. Release HTTP/smoke checks now run only inside the
+  fresh production harness. Fast and runtime checks passed after that correction;
+  four unit cases prove HTTP, smoke and header errors cannot become success.
+- A fresh read-only production catalog query still found 17 tables with RLS
+  disabled, and production secret-existence inspection found no restricted
+  runtime connection configured. No connection values were printed.
 - The final remote-policy checker passed its six offline/CLI tests.
 - Development database preflight correctly returned nonzero for privileged
   access and incomplete RLS. This is a detected blocker, not production proof.
 - The new catalog query read production without mutation and found 17 tables,
   zero with RLS enabled/forced, and zero read/insert/update policies.
-- Final live sign-in GET responses on both HTTPS hosts still showed the older
+- Earlier live sign-in GET responses on both HTTPS hosts showed the older
   minimal CSP: the new inline-handler and report-only headers were not live.
 - Application services restarted and the public Preview rendered successfully.
 

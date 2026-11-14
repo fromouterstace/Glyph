@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { isolatedDatabase } from './lib/database-fixture.mjs';
 import { startProcess } from './tests/helpers/process-harness.mjs';
 import { createProductionApp } from '../artifacts/glyph/server/app.mjs';
-import { runSmoke } from './lib/smoke-checks.mjs';
-import { assertDocumentSecurity } from './lib/document-security.mjs';
+import { runRuntimeProbes } from './lib/runtime-probes.mjs';
 
 async function command(args, overrides = {}) {
   const env = { ...process.env, ...overrides };
@@ -70,18 +69,7 @@ async function main() {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const base = `http://127.0.0.1:${server.address().port}`;
-    await command(['test:tracking-http'], { GLYPH_HTTP_BASE_URL: base });
-    await runSmoke({
-      base,
-      requireContactChunks: true,
-      requireWebHealth: true,
-    });
-    const response = await fetch(`${base}/companies/smoke-company.example`);
-    assertDocumentSecurity(
-      response.headers,
-      '/companies/smoke-company.example',
-    );
-    await response.arrayBuffer();
+    await runRuntimeProbes({ base, command });
     console.log(
       'Isolated runtime gate passed: fresh compiled web, real API auth, HTTP and smoke.',
     );

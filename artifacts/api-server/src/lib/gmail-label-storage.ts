@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
-import { db, glyphContacts, glyphMessages } from '@workspace/db';
+import { glyphContacts, glyphMessages } from '@workspace/db';
+import { withOwnerTransaction } from './owner-database';
 import { newToken, type MailboxContext } from './gmail';
 import { parseLabelMessage, type LabelMessage } from './gmail-label-parser';
 import { storeConversationHeaders } from './conversation-storage';
@@ -12,7 +13,7 @@ export async function storeLabelMessage(
 ) {
   const parsed = parseLabelMessage(message, mailbox.email);
   let messageId = '';
-  await db.transaction(async (tx) => {
+  await withOwnerTransaction(ownerId, async (tx) => {
     // Serialize import deduplication for this owner, including concurrent instances.
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`label-import:${ownerId}`}))`,

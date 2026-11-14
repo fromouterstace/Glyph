@@ -28,7 +28,12 @@ vi.mock('../../artifacts/api-server/src/lib/objectStorage', () => ({
         getMetadata: async () => [
           { size: String(value.bytes.length), generation: value.generation },
         ],
-        delete: async () => store.files.delete(path),
+        delete: async () => {
+          await value.onDelete?.();
+          if (value.rejectDelete)
+            throw new Error('Fixture cleanup unavailable');
+          return store.files.delete(path);
+        },
         bucket: {
           file: (_name, options) => ({
             download: async ({ start, end }) => {
@@ -195,6 +200,41 @@ test('oversized or mismatched actual uploads are rejected and cleaned up', async
     (await h.request(`/attachments/${pending.attachment.id}`, { user: owner }))
       .status,
   ).toBe(404);
+});
+
+test('invalid upload quarantine commits before storage cleanup and remains closed when cleanup fails', async () => {
+  const owner = h.identity();
+  const pending = await upload(owner, false);
+  const path = new URL(pending.uploadUrl).pathname.replace('/fixture', '');
+  const file = store.files.get(path);
+  file.bytes = Buffer.from('invalid larger contents');
+  file.rejectDelete = true;
+  file.onDelete = async () => {
+    const state = await h.sql(
+      'SELECT retired_at FROM glyph_attachments WHERE id=$1',
+      [pending.attachment.id],
+    );
+    expect(state.rows[0].retired_at).not.toBeNull();
+  };
+  const complete = await h.request(
+    `/attachments/${pending.attachment.id}/complete`,
+    { user: owner, method: 'POST' },
+  );
+  expect(complete.status).toBeGreaterThanOrEqual(500);
+  expect(store.files.has(path)).toBe(true);
+  expect(
+    (await h.request(`/attachments/${pending.attachment.id}`, { user: owner }))
+      .status,
+  ).toBe(404);
+  expect(
+    (
+      await h.request('/messages', {
+        user: owner,
+        method: 'POST',
+        body: draft([pending.attachment.id]),
+      })
+    ).status,
+  ).toBe(400);
 });
 test('referenced files cannot be retired; removed attachment records and bytes are retained', async () => {
   const user = h.identity();

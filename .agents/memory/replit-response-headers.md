@@ -19,6 +19,9 @@ framing ban to Preview would block its embedding.
 **How to apply:** Do not revert production to headerless static serving or treat
 API headers as document protection. Preserve document, asset, extension-download,
 and API routing checks, and verify both published hostnames after release.
+Run release document-header checks against a fresh production harness, not the
+embedded Vite Preview; a Preview-only header failure must not be “fixed” by
+applying a framing ban that prevents embedding.
 
 Do not equate internal startup-probe reachability with public edge routing.
 

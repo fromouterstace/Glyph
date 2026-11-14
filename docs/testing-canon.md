@@ -271,7 +271,7 @@ acceptance.
 | `pnpm check:integration`           | Actual PostgreSQL constraints and production tracking router                                                                                                                 | Development/test PostgreSQL; schema create/drop permission |
 | `pnpm check:http`                  | Anonymous access, image responses, authentication/write boundary checks                                                                                                      | Running local app/proxy on port 80                         |
 | `pnpm check:smoke`                 | Read-only page, entry-asset, extension-download, anonymous API and invalid-token delivery checks                                                                             | Running local app/proxy; bounded startup-health preflight  |
-| `pnpm check:all`                   | All of the above                                                                                                                                                             | Running local app plus test database                       |
+| `pnpm check:all`                   | Fast checks, database contracts and the fresh production runtime harness, including HTTP and smoke                                                                              | Test database and Clerk test keys; no running Preview required |
 | `PORT=3000 BASE_PATH=/ pnpm build` | Fast checks followed by both production artifact bundles                                                                                                                     | Installed packages                                         |
 
 The ordinary API and web `build` commands run the fast gate before bundling, so
@@ -287,6 +287,11 @@ The Replit `release` validation runs `pnpm check:all` before building both
 production artifacts. `check:all` also requires `pnpm check:runtime`, which
 builds current web output and runs real API HTTP contracts plus compiled-asset
 smoke against isolated PostgreSQL and ephemeral local servers.
+The complete gate does not separately aim production-document smoke checks at
+Vite Preview. Standalone HTTP/smoke commands remain available for an explicit
+target; the release command executes both inside the fresh production harness.
+Negative controls verify that either nested HTTP or smoke failure prevents
+runtime success. Production header requirements are not relaxed for Preview.
 GitHub Actions now runs this runtime gate after fast builds and PostgreSQL
 integration. Valid Clerk test keys must be configured in GitHub secrets; missing
 keys fail explicitly, never disable authentication. Remote secret availability

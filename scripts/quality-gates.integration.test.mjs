@@ -37,6 +37,48 @@ function testCase(title, lines) {
   return `test(${JSON.stringify(title)}, () => {\n${'  assert.ok(true);\n'.repeat(lines)}});`;
 }
 
+test('owner-scoped modules cannot reintroduce named, aliased, namespace or dynamic raw database access', () => {
+  const filename = 'artifacts/api-server/src/lib/message-signal-queries.ts';
+  const sources = [
+    "import { db } from '@workspace/db'; export const query = db;",
+    "import { pool as raw } from '@workspace/db'; export const query = raw;",
+    "import * as raw from '@workspace/db'; export const query = raw;",
+    "import raw from '@workspace/db'; export const query = raw;",
+    "export const query = () => import('@workspace/db');",
+    "export const query = () => import('@workspace/' + 'db');",
+    "export { db as raw } from '@workspace/db';",
+    "import pg from 'pg'; export const query = pg;",
+    "import { drizzle } from 'drizzle-orm/node-postgres'; export const query = drizzle;",
+  ];
+  // Share TypeScript project startup across negative controls. Each line must
+  // independently trigger an ownership-boundary rule, not an unrelated error.
+  const source = sources
+    .map((value, index) =>
+      value.replace(/\b(raw|query)\b/g, (name) => `${name}${index}`),
+    )
+    .join('\n');
+  const result = runLint(filename, source);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  const messages = JSON.parse(result.stdout)[0].messages;
+  for (let index = 0; index < sources.length; index++) {
+    assert.ok(
+      messages.some(
+        (message) =>
+          message.line === index + 1 &&
+          ['no-restricted-imports', 'no-restricted-syntax'].includes(
+            message.ruleId,
+          ),
+      ),
+      result.stdout,
+    );
+  }
+  const safe = runLint(
+    filename,
+    "export { glyphMessages } from '@workspace/db';",
+  );
+  assert.equal(safe.status, 0, safe.stdout + safe.stderr);
+});
+
 function sizePolicySource(maximum) {
   return [
     "import test from 'node:test';",
@@ -172,13 +214,7 @@ test('coverage gate actually rejects an uncovered branch in a negative control',
   );
 });
 
-for (const stage of [
-  'check',
-  'check:integration',
-  'check:http',
-  'check:smoke',
-  'check:runtime',
-]) {
+for (const stage of ['check', 'check:integration', 'check:runtime']) {
   test(`the complete release gate propagates a ${stage} failure`, async (t) => {
     const directory = await mkdtemp(join(tmpdir(), 'glyph-smoke-gate-'));
     t.after(() => rm(directory, { recursive: true, force: true }));

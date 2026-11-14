@@ -58,6 +58,45 @@ export default defineConfig(
   },
   {
     files: [
+      'artifacts/api-server/src/lib/{companies,contact-detail,conversation-queries,conversation-storage,glyph-queries,message-signal-queries,message-lifecycle,attachments,web-replies,gmail-label-storage}.ts',
+      'artifacts/api-server/src/routes/{glyph,glyph-contacts,glyph-companies}.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@workspace/db',
+              importNames: ['db', 'pool', '*', 'default'],
+              message:
+                'Use an owner-bound transaction; do not reintroduce the unscoped database or pool.',
+            },
+            {
+              name: 'pg',
+              message:
+                'Construct database clients only in the reviewed database boundary.',
+            },
+            {
+              name: 'drizzle-orm/node-postgres',
+              message:
+                'Construct database clients only in the reviewed database boundary.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ImportExpression',
+          message:
+            'Dynamic database imports must not bypass owner-bound transactions.',
+        },
+      ],
+    },
+  },
+  {
+    files: [
       'scripts/test-*.mjs',
       'scripts/*.test.mjs',
       'scripts/tests/**/*.test.mjs',

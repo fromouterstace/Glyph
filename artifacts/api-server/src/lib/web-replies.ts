@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
-  db,
   glyphMessages,
   glyphMessageThreads,
   type GlyphMessage,
 } from '@workspace/db';
+import { withOwnerTransaction } from './owner-database';
 import { requireMailboxOwner, userGmailRequest, newToken } from './gmail';
 import { replyEnvelope, replySubject } from './web-reply-headers';
 import { storeConversationHeaders } from './conversation-storage';
@@ -30,18 +30,20 @@ export class WebReplyError extends Error {
 }
 
 async function ownedMessage(ownerId: string, id: string) {
-  const [row] = await db
-    .select()
-    .from(glyphMessages)
-    .where(
-      and(
-        eq(glyphMessages.id, id),
-        eq(glyphMessages.ownerId, ownerId),
-        isNull(glyphMessages.archivedAt),
-      ),
-    );
-  if (!row) throw new WebReplyError(404, 'Email not found.');
-  return row;
+  return withOwnerTransaction(ownerId, async (db) => {
+    const [row] = await db
+      .select()
+      .from(glyphMessages)
+      .where(
+        and(
+          eq(glyphMessages.id, id),
+          eq(glyphMessages.ownerId, ownerId),
+          isNull(glyphMessages.archivedAt),
+        ),
+      );
+    if (!row) throw new WebReplyError(404, 'Email not found.');
+    return row;
+  });
 }
 
 async function gmailHeaders(ownerId: string, message: GlyphMessage) {
@@ -102,7 +104,7 @@ export async function createWebReply(
   }
   await storeConversationHeaders(ownerId, id, headers);
   const draftId = randomUUID();
-  await db.transaction(async (tx) => {
+  await withOwnerTransaction(ownerId, async (tx) => {
     const [parentThread] = await tx
       .select()
       .from(glyphMessageThreads)
@@ -134,29 +136,34 @@ export async function createWebReply(
 
 /** Persisted draft metadata survives edits, reloads and interrupted-send recovery. */
 export async function webReplyContext(ownerId: string, messageId: string) {
-  await ownedMessage(ownerId, messageId);
-  const [thread] = await db
-    .select()
-    .from(glyphMessageThreads)
-    .where(eq(glyphMessageThreads.messageId, messageId));
-  const references = thread?.referenceIds ?? [];
-  if (!references.length) return undefined;
-  const parentId = references.at(-1)!;
-  const [parent] = await db
-    .select()
-    .from(glyphMessages)
-    .where(
-      and(
-        eq(glyphMessages.ownerId, ownerId),
-        isNull(glyphMessages.archivedAt),
-        sql`trim(both '<>' from ${glyphMessages.rfcMessageId}) = ${parentId}`,
-      ),
-    );
-  if (!parent)
-    throw new WebReplyError(
-      409,
-      'The original message is unavailable. This reply was not sent.',
-    );
+  const context = await withOwnerTransaction(ownerId, async (db) => {
+    await ownedMessage(ownerId, messageId);
+    const [thread] = await db
+      .select()
+      .from(glyphMessageThreads)
+      .where(eq(glyphMessageThreads.messageId, messageId));
+    const references = thread?.referenceIds ?? [];
+    if (!references.length) return undefined;
+    const parentId = references.at(-1)!;
+    const [parent] = await db
+      .select()
+      .from(glyphMessages)
+      .where(
+        and(
+          eq(glyphMessages.ownerId, ownerId),
+          isNull(glyphMessages.archivedAt),
+          sql`trim(both '<>' from ${glyphMessages.rfcMessageId}) = ${parentId}`,
+        ),
+      );
+    if (!parent)
+      throw new WebReplyError(
+        409,
+        'The original message is unavailable. This reply was not sent.',
+      );
+    return { parent, parentId, references };
+  });
+  if (!context) return undefined;
+  const { parent, parentId, references } = context;
   const { threadId, headers } = await gmailHeaders(ownerId, parent);
   if (conversationEvidence(headers).rfcMessageId !== parentId)
     throw new WebReplyError(

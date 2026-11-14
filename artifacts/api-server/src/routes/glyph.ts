@@ -3,13 +3,13 @@ import { getAuth } from '@clerk/express';
 import { and, count, eq, inArray, isNull } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import {
-  db,
   glyphMessages,
   glyphLinks,
   glyphEvents,
   glyphSettings,
   glyphDeliveries,
 } from '@workspace/db';
+import { withOwnerTransaction } from '../lib/owner-database';
 import {
   CreateMessageBody,
   UpdateMessageBody,
@@ -77,38 +77,42 @@ const router = Router();
 const userId = (req: Request) => getAuth(req).userId;
 async function settingsFor(ownerId: string | null) {
   if (!ownerId) return { ...defaultSettings, readOnly: true };
-  const [row] = await db
-    .select()
-    .from(glyphSettings)
-    .where(eq(glyphSettings.ownerId, ownerId));
-  const counts = await db
-    .select({ status: glyphDeliveries.status, count: count() })
-    .from(glyphDeliveries)
-    .where(eq(glyphDeliveries.ownerId, ownerId))
-    .groupBy(glyphDeliveries.status);
-  const total = (status: string) =>
-    counts.find((c) => c.status === status)?.count ?? 0;
-  const emailAlertStatus = `${total('pending')} queued · ${total('sent')} confirmed sent · ${total('sending') + total('uncertain')} awaiting confirmation. Unconfirmed sends are checked in Gmail Sent and never automatically resent.`;
-  return { ...(row ?? defaultSettings), emailAlertStatus, readOnly: false };
+  return withOwnerTransaction(ownerId, async (db) => {
+    const [row] = await db
+      .select()
+      .from(glyphSettings)
+      .where(eq(glyphSettings.ownerId, ownerId));
+    const counts = await db
+      .select({ status: glyphDeliveries.status, count: count() })
+      .from(glyphDeliveries)
+      .where(eq(glyphDeliveries.ownerId, ownerId))
+      .groupBy(glyphDeliveries.status);
+    const total = (status: string) =>
+      counts.find((c) => c.status === status)?.count ?? 0;
+    const emailAlertStatus = `${total('pending')} queued · ${total('sent')} confirmed sent · ${total('sending') + total('uncertain')} awaiting confirmation. Unconfirmed sends are checked in Gmail Sent and never automatically resent.`;
+    return { ...(row ?? defaultSettings), emailAlertStatus, readOnly: false };
+  });
 }
 const ownMessage = async (ownerId: string, id: string) => {
-  const [row] = await db
-    .select()
-    .from(glyphMessages)
-    .where(
-      and(
-        eq(glyphMessages.id, id),
-        eq(glyphMessages.ownerId, ownerId),
-        isNull(glyphMessages.archivedAt),
-      ),
-    );
-  return row;
+  return withOwnerTransaction(ownerId, async (db) => {
+    const [row] = await db
+      .select()
+      .from(glyphMessages)
+      .where(
+        and(
+          eq(glyphMessages.id, id),
+          eq(glyphMessages.ownerId, ownerId),
+          isNull(glyphMessages.archivedAt),
+        ),
+      );
+    return row;
+  });
 };
 const responseMessage = async (id: string, ownerId: string) => {
   const m = await ownMessage(ownerId, id);
   if (!m) throw new Error('Message not found');
   return {
-    ...publicMessage(m, await messageSignalSummary(id)),
+    ...publicMessage(m, await messageSignalSummary(ownerId, id)),
     ...(await conversationIdentity(ownerId, id)),
   };
 };
@@ -195,12 +199,14 @@ router.get('/glyph/messages/:id', async (req, res): Promise<void> => {
     return;
   }
   const [summary, links, clicksByUrl, conversation] = await Promise.all([
-    messageSignalSummary(id),
-    db
-      .select()
-      .from(glyphLinks)
-      .where(and(eq(glyphLinks.messageId, id), isNull(glyphLinks.retiredAt))),
-    messageLinkClickCounts(id),
+    messageSignalSummary(ownerId!, id),
+    withOwnerTransaction(ownerId!, (db) =>
+      db
+        .select()
+        .from(glyphLinks)
+        .where(and(eq(glyphLinks.messageId, id), isNull(glyphLinks.retiredAt))),
+    ),
+    messageLinkClickCounts(ownerId!, id),
     conversationIdentity(ownerId!, id),
   ]);
   res.json(
@@ -361,19 +367,21 @@ router.patch('/glyph/messages/:id', async (req, res): Promise<void> => {
 router.delete('/glyph/messages/:id', async (req, res): Promise<void> => {
   const ownerId = userId(req)!,
     id = String(req.params.id);
-  const archived = await db
-    .update(glyphMessages)
-    .set({ archivedAt: new Date() })
-    .where(
-      and(
-        eq(glyphMessages.id, id),
-        eq(glyphMessages.ownerId, ownerId),
-        isNull(glyphMessages.archivedAt),
-        eq(glyphMessages.deliverySource, 'web'),
-        inArray(glyphMessages.status, ['draft', 'failed']),
-      ),
-    )
-    .returning();
+  const archived = await withOwnerTransaction(ownerId, (db) =>
+    db
+      .update(glyphMessages)
+      .set({ archivedAt: new Date() })
+      .where(
+        and(
+          eq(glyphMessages.id, id),
+          eq(glyphMessages.ownerId, ownerId),
+          isNull(glyphMessages.archivedAt),
+          eq(glyphMessages.deliverySource, 'web'),
+          inArray(glyphMessages.status, ['draft', 'failed']),
+        ),
+      )
+      .returning(),
+  );
   if (!archived.length) {
     res.status(409).json({ error: 'Only unsent drafts can be archived.' });
     return;
@@ -470,10 +478,14 @@ router.post('/glyph/messages/:id/send', async (req, res): Promise<void> => {
       // Only explicit client rejections are safe to treat as unsent. Server errors remain uncertain.
       const status =
         result.status >= 400 && result.status < 500 ? 'failed' : 'uncertain';
-      await db
-        .update(glyphMessages)
-        .set({ status })
-        .where(eq(glyphMessages.id, id));
+      await withOwnerTransaction(ownerId, (db) =>
+        db
+          .update(glyphMessages)
+          .set({ status })
+          .where(
+            and(eq(glyphMessages.id, id), eq(glyphMessages.ownerId, ownerId)),
+          ),
+      );
       req.log.warn({ status: result.status }, 'Gmail rejected send request');
       res.status(502).json({
         error:
@@ -494,12 +506,18 @@ router.post('/glyph/messages/:id/send', async (req, res): Promise<void> => {
     res.json(SendMessageResponse.parse(await responseMessage(id, ownerId)));
   } catch (err) {
     logSafeError(req.log, err, 'Send response uncertain');
-    await db
-      .update(glyphMessages)
-      .set({ status: 'uncertain' })
-      .where(
-        and(eq(glyphMessages.id, id), eq(glyphMessages.status, 'sending')),
-      );
+    await withOwnerTransaction(ownerId, (db) =>
+      db
+        .update(glyphMessages)
+        .set({ status: 'uncertain' })
+        .where(
+          and(
+            eq(glyphMessages.id, id),
+            eq(glyphMessages.ownerId, ownerId),
+            eq(glyphMessages.status, 'sending'),
+          ),
+        ),
+    );
     res.status(502).json({
       error:
         'The Gmail response was interrupted. Check Gmail Sent. Glyph will not automatically resend this email.',
@@ -520,18 +538,21 @@ router.get('/glyph/activity', async (req, res): Promise<void> => {
   );
 });
 router.post('/glyph/activity/read', async (req, res): Promise<void> => {
-  await db
-    .update(glyphEvents)
-    .set({ read: true })
-    .where(
-      inArray(
-        glyphEvents.messageId,
-        db
-          .select({ id: glyphMessages.id })
-          .from(glyphMessages)
-          .where(eq(glyphMessages.ownerId, userId(req)!)),
+  const ownerId = userId(req)!;
+  await withOwnerTransaction(ownerId, (db) =>
+    db
+      .update(glyphEvents)
+      .set({ read: true })
+      .where(
+        inArray(
+          glyphEvents.messageId,
+          db
+            .select({ id: glyphMessages.id })
+            .from(glyphMessages)
+            .where(eq(glyphMessages.ownerId, ownerId)),
+        ),
       ),
-    );
+  );
   res.json({ ok: true });
 });
 router.get('/glyph/settings', async (req, res): Promise<void> => {
@@ -556,7 +577,7 @@ router.patch('/glyph/settings', async (req, res): Promise<void> => {
   }
   const ownerId = userId(req)!;
   const mailbox = await userMailboxEmail(ownerId);
-  await db.transaction(async (tx) => {
+  await withOwnerTransaction(ownerId, async (tx) => {
     await tx.insert(glyphSettings).values({ ownerId }).onConflictDoNothing();
     const [previous] = await tx
       .select()

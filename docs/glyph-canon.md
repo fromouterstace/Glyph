@@ -372,6 +372,14 @@ DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
   dependent roles/functions or FORCE RLS. Do not enable default-deny policies
   before trusted owner context and narrowly scoped public/background access
   are implemented. See [security activation](security-activation.md).
+- Migrated owner-scoped data modules must use the shared transaction boundary,
+  not import the raw database/pool, construct another SQL client or dynamically
+  bypass the boundary. Keep the actual lint negative controls in the release gate.
+  Signal summaries and link counts require an explicit owner and join through
+  owned, non-archived messages, even when a caller already checked message IDs.
+- Finish owner-scoped database work before provider I/O. In particular, commit
+  invalid-upload quarantine before object cleanup; a cleanup failure must remain
+  explicit and must not make invalid bytes downloadable or attachable again.
 - Release safetyrails: run anonymous delivery and denied-write probes through
   `pnpm check:published` against both verified
   HTTPS origins. Every app document must pass GET and HEAD policies; public
