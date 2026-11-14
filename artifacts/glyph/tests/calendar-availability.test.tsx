@@ -9,6 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   find: vi.fn(),
+  authorize: vi.fn(),
 }));
 vi.mock('@workspace/api-client-react', async (original) => ({
   ...(await original<object>()),
@@ -35,7 +36,7 @@ vi.mock('@workspace/api-client-react', async (original) => ({
     isPending: false,
   }),
   findCalendarSlots: mocks.find,
-  beginCalendarAuthorization: vi.fn(),
+  beginCalendarAuthorization: mocks.authorize,
 }));
 
 import { CalendarPanel } from '@/components/calendar-availability';
@@ -60,4 +61,26 @@ it('finds owner free/busy slots and inserts selected local-time options in the d
   await waitFor(() => expect(onInsert).toHaveBeenCalledOnce());
   expect(onInsert.mock.calls[0][0]).toContain('America/Los_Angeles');
   expect(onInsert.mock.calls[0][0]).toContain('Mon, Nov 16');
+});
+
+it('keeps Calendar reconnect available after Google rejects a search and shows actionable errors', async () => {
+  mocks.find.mockRejectedValue(
+    new Error('The app administrator must enable Google Calendar API.'),
+  );
+  render(<CalendarPanel />);
+  expect(screen.getByText(/permission approved/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /find times/i }));
+  await screen.findByText(/administrator must enable Google Calendar API/);
+  expect(
+    (
+      screen.getByRole('button', {
+        name: 'Reconnect Calendar',
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(false);
+  expect(screen.queryByTestId('calendar-slot-results')).toBeNull();
+  mocks.authorize.mockRejectedValue(new Error('OAuth setup is unavailable.'));
+  fireEvent.click(screen.getByRole('button', { name: 'Reconnect Calendar' }));
+  await screen.findByText('OAuth setup is unavailable.');
+  expect(mocks.authorize).toHaveBeenCalledOnce();
 });

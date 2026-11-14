@@ -86,8 +86,11 @@ export function CalendarPanel({
   const [slots, setSlots] = useState<CalendarSlots | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const connect = async () => {
+    if (connecting) return;
     setMessage(null);
+    setConnecting(true);
     try {
       const result = await beginCalendarAuthorization();
       const target = new URL(result.authorizationUrl);
@@ -96,6 +99,8 @@ export function CalendarPanel({
       window.location.assign(target.toString());
     } catch (error) {
       setMessage(errorText(error));
+    } finally {
+      setConnecting(false);
     }
   };
   const search = async () => {
@@ -159,7 +164,11 @@ export function CalendarPanel({
   if (!data) return null;
   return (
     <section className="space-y-5 border border-border bg-card p-5">
-      <CalendarConnection data={data} onConnect={() => void connect()} />
+      <CalendarConnection
+        data={data}
+        connecting={connecting}
+        onConnect={() => void connect()}
+      />
       {manage && <AvailabilityEditor data={data} onMessage={setMessage} />}
       <div className="space-y-4 border-t border-border pt-5">
         <div>
@@ -289,9 +298,11 @@ export function CalendarPanel({
 
 function CalendarConnection({
   data,
+  connecting,
   onConnect,
 }: {
   data: CalendarAvailability;
+  connecting: boolean;
   onConnect: () => void;
 }) {
   return (
@@ -300,23 +311,26 @@ function CalendarConnection({
         <h2 className="font-semibold">Google Calendar</h2>
         <p className="text-xs text-muted-foreground">
           {data.calendarConnected
-            ? `Free/busy access connected${data.email ? ` · ${data.email}` : ''}`
+            ? `Calendar permission approved${data.email ? ` · ${data.email}` : ''}. Find times verifies Google access.`
             : data.connected
               ? 'Reconnect to approve Calendar free/busy access.'
               : 'Connect your Google account to check for conflicts.'}
         </p>
       </div>
-      {!data.calendarConnected && (
-        <button
-          type="button"
-          onClick={onConnect}
-          className="rounded-sm bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
-        >
-          {data.connected
-            ? 'Approve Calendar access'
-            : 'Connect Google Calendar'}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onConnect}
+        disabled={connecting}
+        className="rounded-sm bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+      >
+        {connecting
+          ? 'Opening Google…'
+          : data.calendarConnected
+            ? 'Reconnect Calendar'
+            : data.connected
+              ? 'Approve Calendar access'
+              : 'Connect Google Calendar'}
+      </button>
     </div>
   );
 }

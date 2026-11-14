@@ -134,6 +134,83 @@ async function connect(owner) {
   return owner;
 }
 
+async function connectCalendar(owner) {
+  scopes = [...gmailScopes, calendarFreeBusyScope];
+  const url = await startCalendar(owner);
+  const response = await callback(owner, url.searchParams.get('state'));
+  expect(response.headers.get('location')).toContain('calendar=connected');
+  return owner;
+}
+
+test('a disabled Google Calendar API is diagnosed without removing Gmail authorization', async () => {
+  const owner = await connectCalendar(account());
+  calendarResponse = () =>
+    json(
+      {
+        error: {
+          errors: [{ reason: 'accessNotConfigured' }],
+          message: 'private provider detail',
+        },
+      },
+      403,
+    );
+  const response = await h.request('/calendar/slots', {
+    user: owner,
+    method: 'POST',
+    body: { startDate: '2026-11-16', days: 3, durationMinutes: 30 },
+  });
+  expect(response.status).toBe(503);
+  const body = await response.json();
+  expect(body.error).toContain('administrator must enable Google Calendar API');
+  expect(body.error).not.toContain('private provider detail');
+  const [{ has_tokens }] = (
+    await h.sql(
+      'SELECT encrypted_tokens IS NOT NULL AS has_tokens FROM glyph_gmail_connections WHERE owner_id=$1',
+      [owner],
+    )
+  ).rows;
+  expect(has_tokens).toBe(true);
+});
+
+test('a Calendar-only authorization rejection leaves the Gmail grant intact', async () => {
+  const owner = await connectCalendar(account());
+  calendarResponse = () =>
+    json({ error: { errors: [{ reason: 'authError' }] } }, 401);
+  const response = await h.request('/calendar/slots', {
+    user: owner,
+    method: 'POST',
+    body: { startDate: '2026-11-16', days: 3, durationMinutes: 30 },
+  });
+  expect(response.status).toBe(409);
+  const { personalGmailConnection } =
+    await import('../../artifacts/api-server/src/lib/gmail-oauth-transport.ts');
+  expect((await personalGmailConnection(owner)).encryptedTokens).toBeTruthy();
+  expect(
+    (await h.request('/gmail/authorization', { user: owner })).status,
+  ).toBe(200);
+});
+
+test('malformed Google busy intervals fail closed rather than suggesting a conflicting time', async () => {
+  const owner = await connectCalendar(account());
+  calendarResponse = () =>
+    json({
+      calendars: {
+        primary: {
+          busy: [{ start: 'invalid', end: '2026-11-16T18:00:00.000Z' }],
+        },
+      },
+    });
+  const response = await h.request('/calendar/slots', {
+    user: owner,
+    method: 'POST',
+    body: { startDate: '2026-11-16', days: 3, durationMinutes: 30 },
+  });
+  expect(response.status).toBe(502);
+  const body = await response.json();
+  expect(body.error).toContain('No availability was suggested');
+  expect(body.slots).toBeUndefined();
+});
+
 test('Glyph label import uses the real personal Gmail transport and stores owner-scoped contacts', async () => {
   const owner = await connect(account());
   mailboxResponse = (_user, target) => {

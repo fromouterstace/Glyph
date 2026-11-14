@@ -9,6 +9,9 @@
     activity: ['GET', '/api/glyph/activity'],
     prepare: ['POST', '/api/glyph/native/prepare'],
     sync: ['POST', '/api/glyph/native/sync'],
+    calendarAvailability: ['GET', '/api/glyph/calendar/availability'],
+    calendarSlots: ['POST', '/api/glyph/calendar/slots'],
+    calendarAuthorization: ['POST', '/api/glyph/calendar/authorization'],
   };
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (sender.id !== chrome.runtime.id || message?.channel !== 'glyph:bridge')

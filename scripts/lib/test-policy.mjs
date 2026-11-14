@@ -30,6 +30,8 @@ export const requiredUnitSuites = [
   'test-source-structure.mjs',
   'test-alerts.mjs',
   'test-calendar-availability.mjs',
+  'test-calendar-provider-error.mjs',
+  'test-calendar-bridge.mjs',
   'test-private-route-discovery.mjs',
   'test-company-policy.mjs',
   'test-conversation-evidence.mjs',

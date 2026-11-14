@@ -68,8 +68,9 @@ than automatically sending a potentially accepted message again.
 5. Check Emails and Activity for persisted signals. Put correspondence under your
    Gmail **`Glyph`** label to import it and populate Contacts.
 6. Optionally open **Availability**, approve Calendar free/busy access, set your
-   time zone and weekly hours, then copy times or insert them into a web email
-   draft.
+   time zone and weekly hours. With extension v0.6.0, choose **Insert availability**
+   directly in Gmail, select open slots and insert them into that draft. The web
+   composer and copy-to-clipboard flow are also available.
 
 Imports are polled and processed in bounded batches, not delivered instantly by
 Gmail push. Imported old mail has **no retroactive tracking history**.

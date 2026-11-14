@@ -59,6 +59,7 @@
       state.body.dispatchEvent(new Event('input', { bubbles: true }));
     }
     state.button.disabled = true;
+    state.calendar?.disable();
     state.opens.disabled = true;
     state.clicks.disabled = true;
     state.recovery.hidden = false;
@@ -584,6 +585,29 @@
       connected: false,
       handlers,
     };
+    state.calendar = globalThis.GlyphCalendar.attach({
+      controls,
+      toolbar,
+      body,
+      request,
+      sender: () => sender(state.root),
+      isCurrent: () => !disposed && !state.disconnected && body.isConnected,
+      beforeInsert: () => {
+        if (state.busy)
+          throw new Error(
+            'Wait for Glyph to finish preparing this draft, then insert availability.',
+          );
+        if (state.attached) {
+          restore(state);
+          setStatus(
+            state,
+            'Availability changed the draft — add glyph again to enable tracking.',
+          );
+        }
+      },
+      onUnavailable: (error) => showRecovery(state, error),
+    });
+    handlers.push(() => state.calendar.dispose());
     placeToolbar(state);
     states.set(body, state);
     live.add(state);

@@ -180,20 +180,8 @@ export async function personalCalendarFreeBusy(
       body: JSON.stringify(body),
     });
   });
-  if (response.status === 401) {
-    await db
-      .update(glyphGmailConnections)
-      .set({ encryptedTokens: null, updatedAt: new Date() })
-      .where(
-        and(
-          eq(glyphGmailConnections.ownerId, ownerId),
-          eq(glyphGmailConnections.generation, connection.generation),
-        ),
-      );
-    throw new GmailAuthorizationError(
-      'Google Calendar access expired. Reconnect your Google account.',
-    );
-  }
+  // A Calendar rejection is not proof that the working Gmail grant was
+  // revoked. Keep it intact and let the caller classify the provider failure.
   return response;
 }
 

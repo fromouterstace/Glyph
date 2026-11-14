@@ -82,6 +82,12 @@ regression checks are specified in [web-composer.md](web-composer.md).
   titles, descriptions, guests, or store calendar events. Persist only the
   owner's custom weekly hours and time zone. Calendar availability is suggested,
   not reserved or booked; recheck it before sending because it can change.
+- Calendar sharing must work inside Gmail compose, not only the secondary web
+  composer. Keep its controls outside the outgoing message; only an explicit
+  Insert action adds selected times. Preserve Gmail Send and the current draft.
+  Distinguish approved OAuth scope from a verified free/busy request. Show
+  actionable provider failures without logging raw provider bodies or erasing
+  a working Gmail grant solely because Calendar rejected a request.
 - Require Clerk sign-in for `/app`, `/email` (and `/emails`), `/activity`,
   `/settings`, and `/gmail`, with account-data APIs independently enforcing
   authentication and owner scope. After sign-in or sign-up, send users to the

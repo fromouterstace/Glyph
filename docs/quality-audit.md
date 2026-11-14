@@ -197,5 +197,6 @@ Glyph-generated tracking is removed; Gmail's own Send is not canceled.
 
 Chrome may require a Gmail-tab reload after an extension update. The UI tells
 users to wait for Gmail to save the draft and offers Reload Gmail, never an
-automatic reload. The package must include messaging.js before gmail.js and
-before popup.js. Updating app code does not update an unpacked browser extension.
+automatic reload. The package must include messaging.js and calendar.js before
+gmail.js, and messaging.js before popup.js. Updating app code does not update an
+unpacked browser extension.

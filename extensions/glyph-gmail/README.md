@@ -12,12 +12,18 @@ for its historical assessment.
 4. Sign in on the Glyph connection tab at `https://glyph.rocks` with the verified email matching your own Gmail mailbox, then connect that Gmail account on the page. Keep that tab open (background is fine). The extension uses that tab's existing session; it never stores your Gmail password or OAuth tokens.
 5. Reload Gmail. In a rich-text compose with up to 100 To, Cc and Bcc recipients, click **Add glyph**, then send using Gmail's normal Send or Ctrl/Cmd+Enter. Glyph does not intercept Send or split your message into separate sends. Finish entering recipient chips first and remove duplicate addresses across roles.
 6. Editing the body, recipient or subject removes the glyph; add it again after your edits. Remove glyph restores original links. Attachments and existing formatting are not replaced.
+7. For Calendar sharing, click **Insert availability** in the Glyph row, approve Calendar access if needed, find open times, select up to five and click **Insert selected times**. **Custom hours** opens your weekly schedule settings. Inserting times never sends the message; re-add tracking if it was already prepared.
 
 Gmail DOM integration is experimental and supports desktop Chrome/Edge. Gmail can change its editor without warning. Some inline replies and alternate compose layouts may not expose the control; use a full compose window. Plain-text mode cannot carry a tracking pixel.
 
 ## Supported deployment and permissions
 
-This is a single-mailbox developer build, not multi-tenant Gmail OAuth. Each Glyph deployment uses only its project's connected Gmail mailbox. A signed-in account must have that exact verified email before native preparation or sync can use the connector; the compose From account must also match. Installing this extension never grants an arbitrary user access to the workspace Gmail connector. For another mailbox, use a separate deployment and its own connector. Send-as aliases are not supported.
+Each Glyph user authorizes their own Gmail account matching a verified email on
+their Glyph account. Optional Calendar consent adds only primary-calendar
+free/busy access to that owner's encrypted server-side grant. The Gmail compose
+From account must match. The extension never grants access to a workspace-wide
+Gmail or Calendar connector, and stores neither OAuth tokens nor session cookies.
+Send-as aliases and mailbox switching are not supported.
 
 Use a root-mounted Glyph app and API on the same stable HTTPS origin, with working Clerk sign-in and the connected Gmail mailbox. Set the dashboard tracking origin to that same durable origin (or leave blank to use the connection origin). Do not point production tracking at a temporary preview. No publishing is performed by installing the extension.
 
@@ -41,7 +47,7 @@ Use https://glyph.rocks for the extension connection and sign in there. Then cli
 
 ## Updating from an earlier extension
 
-Replace the files in the original unpacked extension folder with the v0.5.6 package, click Reload in `chrome://extensions` or `edge://extensions`, then reconnect to https://glyph.rocks and approve host access. On update, the extension unregisters the previous dynamic bridge and removes saved untrusted host permissions and connection state, including the previous glyph-mail.replit.app connection. Existing tracking tokens and emails are not changed. Publishing the web app alone does not update an installed extension.
+Replace the files in the original unpacked extension folder with the v0.6.0 package, click Reload in `chrome://extensions` or `edge://extensions`, then reconnect to https://glyph.rocks and approve host access. On update, the extension unregisters the previous dynamic bridge and removes saved untrusted host permissions and connection state, including the previous glyph-mail.replit.app connection. Existing tracking tokens and emails are not changed. Publishing the web app alone does not update an installed extension.
 
 Tracking controls use a separate compact row above Gmail's Send controls in composes
 and inline replies, outside the editable message and narrow Send button wrappers.
@@ -55,8 +61,8 @@ extension-owned setup page if needed. Enrollment still requires an explicit
 click and host permission approval there. Setup never sends or modifies a draft.
 
 Chrome invalidates old content-script runtimes when an extension is replaced,
-reloaded, disabled or removed. The extension now reinjects its current messaging,
-compose script and stylesheet into already-open Gmail tabs on install/update,
+reloaded, disabled or removed. The extension reinjects its current messaging,
+Calendar picker, compose script and stylesheet into already-open Gmail tabs on install/update,
 browser startup and explicit reconnect. It does not reload or navigate Gmail.
 Updated compose scripts retire their old listeners/observers through a DOM
 handoff, restore only generated tracking, notify Gmail of the draft edit, and

@@ -79,6 +79,7 @@ export function assertExtensionArchive(bytes) {
   assert.match(manifest.version ?? '', /^\d+\.\d+\.\d+(?:\.\d+)?$/);
   const required = [
     'messaging.js',
+    'calendar.js',
     'gmail.js',
     'gmail.css',
     'trusted-origin.js',

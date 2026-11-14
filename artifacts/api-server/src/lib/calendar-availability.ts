@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db, glyphCalendarAvailability } from '@workspace/db';
 import { GmailAuthorizationError } from './gmail-oauth-config';
 import { personalCalendarFreeBusy } from './gmail-oauth-transport';
+import { calendarProviderFailure } from './calendar-provider-error';
 import {
   calendarAvailabilityInput,
   calculateAvailableSlots,
@@ -81,31 +82,33 @@ export async function findAvailableSlots(
     timeMax: timeMax.toISOString(),
     items: [{ id: 'primary' }],
   });
-  if (response.status === 401 || response.status === 403)
-    throw new GmailAuthorizationError(
-      'Google could not read free/busy data. Reconnect and approve Calendar availability access.',
-      409,
-    );
-  if (!response.ok)
-    throw new GmailAuthorizationError(
-      'Google Calendar could not check availability. Try again.',
-      response.status === 429 ? 429 : 502,
-    );
+  if (!response.ok) throw await calendarProviderFailure(response);
   const result = (await response.json()) as FreeBusyResult;
   const calendar = result.calendars?.primary;
-  if (!calendar || calendar.errors?.length)
+  if (!calendar || calendar.errors?.length || !Array.isArray(calendar.busy))
     throw new GmailAuthorizationError(
       'Google did not return availability for the primary calendar.',
       502,
     );
-  const busy = (calendar.busy ?? [])
-    .map((period) => ({ start: period.start, end: period.end }))
-    .filter(
+  if (
+    calendar.busy.some(
       (period) =>
-        Number.isFinite(Date.parse(period.start)) &&
-        Number.isFinite(Date.parse(period.end)) &&
-        Date.parse(period.end) > Date.parse(period.start),
+        !period ||
+        typeof period.start !== 'string' ||
+        typeof period.end !== 'string' ||
+        !Number.isFinite(Date.parse(period.start)) ||
+        !Number.isFinite(Date.parse(period.end)) ||
+        Date.parse(period.end) <= Date.parse(period.start),
+    )
+  )
+    throw new GmailAuthorizationError(
+      'Google returned incomplete Calendar busy ranges. No availability was suggested. Try again.',
+      502,
     );
+  const busy = calendar.busy.map((period) => ({
+    start: period.start,
+    end: period.end,
+  }));
   return {
     timezone: prefs.timezone,
     slots: calculateAvailableSlots(prefs, input, busy, Date.now()),

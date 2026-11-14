@@ -92,3 +92,60 @@
 .glyph-native-error {
   color: #a92b16;
 }
+.glyph-native-calendar[hidden],
+.glyph-native-calendar button[hidden] {
+  display: none !important;
+}
+.glyph-native-calendar {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #d8dfdc;
+}
+.glyph-native-calendar p {
+  margin: 5px 0 8px;
+  font-size: 11px;
+}
+.glyph-calendar-fields,
+.glyph-calendar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.glyph-native-calendar .glyph-calendar-field {
+  display: flex;
+  flex: 1 1 100px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  white-space: normal;
+  font-size: 11px;
+}
+.glyph-native-calendar input[type='date'],
+.glyph-native-calendar select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid #c9d4cf;
+  border-radius: 3px;
+  background: white;
+  color: #173e3d;
+  font:
+    12px Arial,
+    sans-serif;
+}
+.glyph-native-toolbar .glyph-calendar-secondary {
+  background: transparent;
+  color: #173e3d;
+  border: 1px solid #c9d4cf;
+}
+.glyph-calendar-results {
+  max-height: 160px;
+  overflow-y: auto;
+  margin: 5px 0;
+}
+.glyph-native-calendar .glyph-calendar-slot {
+  padding: 5px 2px;
+  white-space: normal;
+}

@@ -42,7 +42,12 @@ The required fast suite covers invalid dates/time zones, custom-hours validation
 DST conversion, busy-interval exclusion and the 30-suggestion cap. Isolated
 PostgreSQL/Google mocks cover owner-scoped preferences, incremental free/busy-only
 OAuth, primary-calendar requests and responses without event metadata. UI tests
-verify selected times are inserted into an existing rich draft. Anonymous HTTP
+verify selected times are inserted into an existing rich draft and that reconnect
+is available after a provider rejection. Extension contract tests cover native
+Gmail insertion, preserved drafts/quotes/attachments, unchanged Send, caller and
+account boundaries, allowed bridge routes, multiple windows and stale requests.
+Provider tests distinguish disabled API, scope and quota failures without leaking
+raw responses or erasing Gmail grants. Invalid busy ranges must fail closed. Anonymous HTTP
 probes discover every Calendar route. No test sends a real email, contacts a real
 Google account, or proves the published consent configuration.
 

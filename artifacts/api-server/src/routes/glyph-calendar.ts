@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getAuth } from '@clerk/express';
 import { GmailAuthorizationError } from '../lib/gmail-oauth-config';
+import { CalendarProviderError } from '../lib/calendar-provider-error';
 import {
   availabilityFor,
   calendarAvailabilityInput,
@@ -128,10 +129,19 @@ router.post('/glyph/calendar/slots', async (req, res): Promise<void> => {
 router.use(
   (
     error: unknown,
-    _req: import('express').Request,
+    req: import('express').Request,
     res: import('express').Response,
     next: import('express').NextFunction,
   ) => {
+    if (error instanceof CalendarProviderError)
+      req.log.warn(
+        {
+          providerStatus: error.providerStatus,
+          providerReason: error.providerReason,
+          failureKind: error.failureKind,
+        },
+        'Google Calendar free/busy request rejected',
+      );
     if (error instanceof GmailAuthorizationError && !res.headersSent) {
       res.status(error.status).json({ error: error.message });
       return;

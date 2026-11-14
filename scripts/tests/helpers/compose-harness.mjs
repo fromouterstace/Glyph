@@ -11,6 +11,10 @@ const messaging = await readFile(
   new URL('../../../extensions/glyph-gmail/messaging.js', import.meta.url),
   'utf8',
 );
+const calendar = await readFile(
+  new URL('../../../extensions/glyph-gmail/calendar.js', import.meta.url),
+  'utf8',
+);
 
 export async function trackedCompose(
   h,
@@ -80,6 +84,7 @@ export async function trackedCompose(
   };
   try {
     dom.window.eval(messaging);
+    dom.window.eval(calendar);
     dom.window.eval(script);
     await clock.tickAsync(0);
     dom.window.document.querySelector('.glyph-native-toolbar button').click();

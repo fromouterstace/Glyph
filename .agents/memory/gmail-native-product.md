@@ -9,6 +9,15 @@ The user clarified: "It should be native to gmail in the browser."
 
 **How to apply:** Prioritize adding controls inside Gmail's compose and keeping Gmail's own sending behavior. Treat the web dashboard as the setup/reporting companion, not the required place to compose emails.
 
+Calendar availability sharing must have an insertion option inside Gmail's
+compose window, not just the Glyph web composer.
+
+**Why:** The user reported the web-only Calendar implementation as incomplete and
+asked why Gmail had no insert option.
+
+**How to apply:** Include native Gmail entry points whenever adding email-draft
+features; a companion-page workflow alone does not meet this product scope.
+
 ## Labeled correspondence and contacts
 
 The user requires emails in the Gmail `Glyph` label to populate the app for

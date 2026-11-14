@@ -13,6 +13,26 @@ const originPolicySource = await readFile(
   new URL('../extensions/glyph-gmail/trusted-origin.js', import.meta.url),
   'utf8',
 );
+function bridgeData(action, options) {
+  switch (action) {
+    case 'connection':
+      return { authorized: true, email: 'owner@example.com' };
+    case 'activity':
+      return options.events ?? [];
+    case 'settings':
+      return options.settings ?? {};
+    case 'prepare':
+      return (
+        options.prepared ?? {
+          markerUrl: `${PUBLISHED_GLYPH_ORIGIN}/gmail?glyph=test`,
+          pixelUrl: `${PUBLISHED_GLYPH_ORIGIN}/api/glyph/t/test.gif`,
+          links: [],
+        }
+      );
+    default:
+      return {};
+  }
+}
 function makeChrome(options, stored, state, listeners) {
   const grantedOrigins = options.grantedOrigins ?? [
     `${PUBLISHED_GLYPH_ORIGIN}/*`,
@@ -72,22 +92,11 @@ function makeChrome(options, stored, state, listeners) {
         if (options.unavailable) throw new Error('Synthetic API unavailable');
         await options.beforeBridge?.(msg.action);
         state.calls.push([msg.action, msg.data]);
+        if (options.bridgeResponses?.[msg.action])
+          return options.bridgeResponses[msg.action];
         return {
           ok: true,
-          data:
-            msg.action === 'connection'
-              ? { authorized: true, email: 'owner@example.com' }
-              : msg.action === 'activity'
-                ? (options.events ?? [])
-                : msg.action === 'settings'
-                  ? (options.settings ?? {})
-                  : msg.action === 'prepare'
-                    ? (options.prepared ?? {
-                        markerUrl: `${PUBLISHED_GLYPH_ORIGIN}/gmail?glyph=test`,
-                        pixelUrl: `${PUBLISHED_GLYPH_ORIGIN}/api/glyph/t/test.gif`,
-                        links: [],
-                      })
-                    : {},
+          data: bridgeData(msg.action, options),
         };
       },
     },
@@ -235,6 +244,62 @@ test('tracking requests use the app tab bridge and never Gmail send API', async 
     f.calls.some((c) => c[0] === 'send'),
     false,
   );
+});
+test('Gmail Calendar operations use the signed-in app bridge without storing credentials', async () => {
+  const f = fixture({
+    bridgeResponses: {
+      calendarAvailability: { ok: true, data: { calendarConnected: true } },
+      calendarSlots: { ok: true, data: { timezone: 'UTC', slots: [] } },
+    },
+  });
+  assert.equal(
+    (await f.request('calendarAvailability')).data.calendarConnected,
+    true,
+  );
+  const input = { startDate: '2026-11-16', days: 7, durationMinutes: 30 };
+  assert.equal((await f.request('calendarSlots', { data: input })).ok, true);
+  assert.deepEqual(
+    f.calls.find(([action]) => action === 'calendarSlots')[1],
+    input,
+  );
+  assert.equal(
+    Object.keys(f.stored).some((key) => /token|password|secret/i.test(key)),
+    false,
+  );
+  const outside = await f.request('calendarSlots', { data: input }, f.popup);
+  assert.equal(outside.ok, false);
+});
+test('Calendar setup opens only canonical settings or a trusted Google authorization URL', async () => {
+  const f = fixture({
+    bridgeResponses: {
+      calendarAuthorization: {
+        ok: true,
+        data: {
+          authorizationUrl:
+            'https://accounts.google.com/o/oauth2/v2/auth?state=fixture',
+        },
+      },
+    },
+  });
+  assert.equal((await f.request('calendarSettings')).ok, true);
+  assert.equal(f.openedTabs[0].url, `${PUBLISHED_GLYPH_ORIGIN}/availability`);
+  assert.equal((await f.request('calendarConnect')).ok, true);
+  assert.equal(
+    new URL(f.openedTabs[1].url).origin,
+    'https://accounts.google.com',
+  );
+  for (const authorizationUrl of [
+    'https://attacker.invalid/consent',
+    'https://user@accounts.google.com/consent',
+  ]) {
+    const unsafe = fixture({
+      bridgeResponses: {
+        calendarAuthorization: { ok: true, data: { authorizationUrl } },
+      },
+    });
+    assert.equal((await unsafe.request('calendarConnect')).ok, false);
+    assert.equal(unsafe.openedTabs.length, 0);
+  }
 });
 test('missing connection tab fails explicitly instead of reporting success', async () => {
   const f = fixture({ closed: true });
@@ -582,6 +647,7 @@ test('updates and browser startup refresh only open top-level Gmail tabs in scri
     for (const [, injection] of injections) {
       assert.deepEqual(Array.from(injection.files), [
         'messaging.js',
+        'calendar.js',
         'gmail.js',
       ]);
       assert.deepEqual(Array.from(injection.target.frameIds), [0]);

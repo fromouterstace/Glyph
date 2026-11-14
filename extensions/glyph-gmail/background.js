@@ -35,7 +35,7 @@ async function recoverOpenGmailTabs() {
         await chrome.scripting.insertCSS({ target, files: ['gmail.css'] });
         await chrome.scripting.executeScript({
           target,
-          files: ['messaging.js', 'gmail.js'],
+          files: ['messaging.js', 'calendar.js', 'gmail.js'],
         });
       } catch {
         // A closing/restricted tab must not prevent recovery of the others.
@@ -288,6 +288,34 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         return { opened: true };
       case 'context':
         return context();
+      case 'calendarAvailability':
+      case 'calendarSlots':
+        if (!gmail)
+          throw new Error('Use Calendar availability from Gmail compose.');
+        return bridge(message.action, message.data);
+      case 'calendarConnect': {
+        if (!gmail) throw new Error('Connect Calendar from Gmail compose.');
+        const result = await bridge('calendarAuthorization');
+        const url = new URL(result.authorizationUrl);
+        if (
+          url.origin !== 'https://accounts.google.com' ||
+          url.username ||
+          url.password
+        )
+          throw new Error('Google authorization URL is not trusted.');
+        await chrome.tabs.create({ url: url.toString(), active: true });
+        return { opened: true };
+      }
+      case 'calendarSettings': {
+        if (!gmail)
+          throw new Error('Open Calendar settings from Gmail compose.');
+        const { origin } = await chrome.storage.local.get('origin');
+        await chrome.tabs.create({
+          url: `${appOrigin(origin)}/availability`,
+          active: true,
+        });
+        return { opened: true };
+      }
       case 'prepare': {
         if (!gmail) throw new Error('Prepare tracking from Gmail compose.');
         const { origin } = await chrome.storage.local.get('origin');
