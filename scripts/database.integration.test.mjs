@@ -19,7 +19,10 @@ import {
   TRACKING_BUDGETS,
 } from '../artifacts/api-server/src/lib/tracking-budget.ts';
 import { createReadinessProbe } from '../artifacts/api-server/src/lib/database-readiness.ts';
-import { inspectDatabaseAccess } from '../artifacts/api-server/src/lib/database-access.ts';
+import {
+  inspectDatabaseAccess,
+  inspectDatabaseRowSecurity,
+} from '../artifacts/api-server/src/lib/database-access.ts';
 import { withRestrictedWriter } from './lib/restricted-database-fixture.mjs';
 
 let database, server, base;
@@ -103,6 +106,75 @@ test('database-access preflight rejects the privileged fixture owner', async () 
   assert.ok(result.issues.includes('table_owner'));
   assert.ok(result.issues.includes('can_delete'));
   assert.ok(result.issues.includes('can_truncate'));
+});
+
+test('RLS preflight rejects application-shaped tables with no policies', async () => {
+  const { rows } = await sql('SELECT current_schema() AS schema');
+  const result = await inspectDatabaseRowSecurity(database, rows[0].schema);
+  assert.equal(result.configured, false);
+  assert.ok(result.tableCount >= 17);
+  assert.ok(result.issues.includes('rls_enabled_incomplete'));
+  assert.ok(result.issues.includes('rls_forced_incomplete'));
+});
+
+test('a real RLS fixture denies cross-owner reads, inserts and updates without leaking context', async () => {
+  await withRestrictedWriter(
+    database,
+    async (client) => {
+      assert.equal(
+        (await client.query('SELECT id FROM glyph_contacts')).rowCount,
+        0,
+      );
+      await client.query("SELECT set_config('glyph.owner_id',$1,true)", [
+        'fixture-a',
+      ]);
+      assert.deepEqual(
+        (await client.query('SELECT id FROM glyph_contacts')).rows,
+        [{ id: 'rls-a' }],
+      );
+      assert.equal(
+        (
+          await client.query(
+            "UPDATE glyph_contacts SET first_name='Unsafe' WHERE id='rls-b'",
+          )
+        ).rowCount,
+        0,
+      );
+      await client.query('SAVEPOINT deny_foreign_write');
+      await assert.rejects(
+        client.query(
+          `INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix)
+       VALUES('rls-foreign','fixture-b','','','foreign@example.invalid','example.invalid')`,
+        ),
+        { code: '42501' },
+      );
+      await client.query('ROLLBACK TO SAVEPOINT deny_foreign_write');
+      await client.query(
+        "UPDATE glyph_contacts SET first_name='Allowed' WHERE id='rls-a'",
+      );
+      await client.query("SELECT set_config('glyph.owner_id',$1,true)", [
+        'fixture-b',
+      ]);
+      assert.deepEqual(
+        (await client.query('SELECT id FROM glyph_contacts')).rows,
+        [{ id: 'rls-b' }],
+      );
+    },
+    async (client) => {
+      await client.query(
+        `INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix)
+       VALUES('rls-a','fixture-a','','','a@example.invalid','example.invalid'),
+             ('rls-b','fixture-b','','','b@example.invalid','example.invalid')`,
+      );
+      await client.query(
+        'ALTER TABLE glyph_contacts ENABLE ROW LEVEL SECURITY',
+      );
+      await client.query('ALTER TABLE glyph_contacts FORCE ROW LEVEL SECURITY');
+      await client.query(`CREATE POLICY fixture_owner ON glyph_contacts
+      USING(owner_id=nullif(current_setting('glyph.owner_id',true),''))
+      WITH CHECK(owner_id=nullif(current_setting('glyph.owner_id',true),''))`);
+    },
+  );
 });
 
 test('a restricted PostgreSQL writer can update but cannot delete, truncate or drop', async () => {

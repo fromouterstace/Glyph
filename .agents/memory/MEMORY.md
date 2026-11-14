@@ -18,6 +18,8 @@
 - [Managed auth environments](managed-auth-environments.md) — verify missing mail in the right database; managed accounts-domain TLS and proxy auth are distinct.
 - [Database catalog semantics](database-catalog-semantics.md) — reviewed SQL and Drizzle fixtures can use different constraint names; verify key/reference semantics.
 - [Database deletion policy](database-deletion-policy.md) — block physical deletion/destructive changes, allow normal updates; exceptions need both designated approvers.
+- [Production recovery evidence](production-recovery.md) — user confirmed seven-day PITR; successful restoration remains independently unverified.
+- [Database isolation rollout](database-isolation-rollout.md) — prepare owner/capability contexts before enabling RLS; Publish does not transfer dependent roles or FORCE.
 - [Company social profiles](company-social-scope.md) — the user chose external profile tabs rather than embedded social feeds.
 - [Proxy timeout ownership](proxy-timeout-ownership.md) — incoming sockets are reused; transport timeout callbacks can accumulate across requests.
 - [Router security boundaries](router-security-boundaries.md) — sibling Express routers do not inherit router-local authentication or same-origin checks.

@@ -27,7 +27,23 @@ function companyDocumentPath(path) {
 // Production only. Vite still owns Preview, including Replit's preview iframe.
 export const documentHeaders = Object.freeze({
   'Content-Security-Policy':
-    "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+    "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; script-src-attr 'none'",
+  // Candidate policy only: collect controlled browser compatibility evidence
+  // before enforcement. No report collector receives token-bearing URLs.
+  'Content-Security-Policy-Report-Only': [
+    "default-src 'self'",
+    "script-src 'self' https://challenges.cloudflare.com",
+    "script-src-attr 'none'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' https://fonts.gstatic.com",
+    "connect-src 'self' https://challenges.cloudflare.com",
+    "frame-src 'self' https://challenges.cloudflare.com",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; '),
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',

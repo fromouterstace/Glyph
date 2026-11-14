@@ -27,6 +27,12 @@ exits nonzero for:
 - Missing SELECT, INSERT or UPDATE permission, missing tables, incomplete catalog
   evidence or connection failure.
 
+The command additionally requires structural RLS evidence through a separate
+catalog inspection: enabled/forced policies and command coverage on every Glyph
+table, without trivially unconditional permissive access. See
+[security activation](security-activation.md). Passing this structural check does
+not prove that a policy is correctly scoped to its runtime role or every owner.
+
 It does not grant or revoke privileges, inspect customer rows, execute approved
 operations, install an approval workflow, or change the runtime connection. A
 successful report is evidence about the tested connection and these direct

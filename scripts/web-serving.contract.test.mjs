@@ -7,6 +7,31 @@ import { assertDocumentSecurity } from './lib/document-security.mjs';
 import { assertExtensionArchive } from './lib/extension-archive.mjs';
 import { pages } from './lib/smoke-checks.mjs';
 
+test('production blocks inline handlers and stages a no-eval script policy without reporting private URLs', async (t) => {
+  const web = await productionWebFixture(t);
+  for (const path of ['/', '/sign-in', `/book/${'A'.repeat(43)}`]) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await web.fetch(path, { method });
+      assert.match(
+        response.headers.get('content-security-policy'),
+        /script-src-attr 'none'/,
+      );
+      const candidate = response.headers.get(
+        'content-security-policy-report-only',
+      );
+      assert.match(
+        candidate,
+        /script-src 'self' https:\/\/challenges\.cloudflare\.com/,
+      );
+      assert.doesNotMatch(
+        candidate,
+        /unsafe-eval|script-src[^;]*unsafe-inline|report-uri|report-to/,
+      );
+      assert.match(candidate, /connect-src 'self'/);
+    }
+  }
+});
+
 test('web startup probe is JSON, uncached and independent of SPA routing', async (t) => {
   const manifest = await readFile(
     new URL(

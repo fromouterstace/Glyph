@@ -74,3 +74,65 @@ export async function inspectDatabaseAccess(
   const { rows } = await client.query(catalogSql, [schema]);
   return evaluateDatabaseAccess(rows.length === 1 ? rows[0] : null);
 }
+
+// Structural evidence only: policies still require cross-tenant execution tests.
+export function evaluateRowSecurity(value: unknown) {
+  const row = value as Record<string, unknown> | null;
+  const counts = ['enabled', 'forced', 'readable', 'insertable', 'updatable'];
+  if (
+    !row ||
+    !Number.isSafeInteger(row.total) ||
+    Number(row.total) <= 0 ||
+    [...counts, 'unrestricted'].some(
+      (key) =>
+        !Number.isSafeInteger(row[key]) ||
+        Number(row[key]) < 0 ||
+        Number(row[key]) > Number(row.total),
+    )
+  )
+    return {
+      configured: false,
+      tableCount: 0,
+      issues: ['invalid_rls_catalog'],
+    };
+  const issues = counts
+    .filter((key) => row[key] !== row.total)
+    .map((key) => `rls_${key}_incomplete`);
+  if (row.unrestricted !== 0) issues.push('rls_unrestricted_policy');
+  return {
+    configured: issues.length === 0,
+    tableCount: Number(row.total),
+    issues,
+  };
+}
+
+export async function inspectDatabaseRowSecurity(
+  client: CatalogClient,
+  schema = 'public',
+) {
+  const { rows } = await client.query(
+    `WITH protected AS (
+      SELECT c.oid,c.relrowsecurity,c.relforcerowsecurity FROM pg_class c
+      JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname=$1 AND left(c.relname,6)='glyph_' AND c.relkind IN ('r','p')
+    ) SELECT count(*)::int AS total,
+      count(*) FILTER (WHERE relrowsecurity)::int AS enabled,
+      count(*) FILTER (WHERE relforcerowsecurity)::int AS forced,
+      count(*) FILTER (WHERE EXISTS(SELECT 1 FROM pg_policy p
+        WHERE p.polrelid=c.oid AND p.polcmd IN ('r','*')))::int AS readable,
+      count(*) FILTER (WHERE EXISTS(SELECT 1 FROM pg_policy p
+        WHERE p.polrelid=c.oid AND p.polcmd IN ('a','*')))::int AS insertable,
+      count(*) FILTER (WHERE EXISTS(SELECT 1 FROM pg_policy p
+        WHERE p.polrelid=c.oid AND p.polcmd IN ('w','*')))::int AS updatable,
+      count(*) FILTER (WHERE EXISTS(SELECT 1 FROM pg_policy p
+        WHERE p.polrelid=c.oid AND p.polpermissive AND
+        ((p.polcmd IN ('r','d','w','*') AND
+          coalesce(pg_get_expr(p.polqual,p.polrelid),'true')='true') OR
+         (p.polcmd IN ('a','w','*') AND
+          coalesce(pg_get_expr(p.polwithcheck,p.polrelid),
+            pg_get_expr(p.polqual,p.polrelid),'true')='true'))
+      ))::int AS unrestricted FROM protected c`,
+    [schema],
+  );
+  return evaluateRowSecurity(rows.length === 1 ? rows[0] : null);
+}

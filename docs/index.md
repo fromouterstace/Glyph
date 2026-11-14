@@ -18,6 +18,7 @@ Start with the [README](../README.md) for product/setup and
 - [Product and engineering canon](glyph-canon.md)
 - [Testing canon and command requirements](testing-canon.md)
 - [Safeguard status and evidence boundaries](safety-status.md)
+- [Security activation and remaining evidence](security-activation.md)
 - [Database safety and Publish review](database-safety.md)
 - [Deletion policy and unfinished activation](database-deletion-protection.md)
 - [Operations, monitoring and release observations](operations-runbook.md)

@@ -362,6 +362,16 @@ regression checks are specified in [web-composer.md](web-composer.md).
 DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
   camera/microphone/geolocation, and no-store documents. Duplicate critical CSP
   directives must fail verification. Hashed assets may retain immutable caching.
+- Production documents also deny inline event-handler attributes with
+  `script-src-attr 'none'`. Keep the stricter script-source candidate in
+  report-only mode until sign-in, OAuth, booking and extension compatibility
+  are verified on both published hosts. Report-only is not enforcement; do not
+  send token-bearing document URLs to a new CSP-report collector.
+- Database security activation requires structural RLS and runtime-permission
+  preflights plus actual cross-owner execution tests. Publish does not transfer
+  dependent roles/functions or FORCE RLS. Do not enable default-deny policies
+  before trusted owner context and narrowly scoped public/background access
+  are implemented. See [security activation](security-activation.md).
 - Release safetyrails: run anonymous delivery and denied-write probes through
   `pnpm check:published` against both verified
   HTTPS origins. Every app document must pass GET and HEAD policies; public

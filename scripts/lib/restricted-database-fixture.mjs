@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 
 // Temporary role, grants and fixture writes are rolled back together. No role
 // or privilege is installed in an application schema or production database.
-export async function withRestrictedWriter(database, work) {
+export async function withRestrictedWriter(
+  database,
+  work,
+  setup = async () => {},
+) {
   assert.equal(process.env.GLYPH_DATABASE_TESTS, '1');
   assert.notEqual(process.env.NODE_ENV, 'production');
   const client = await database.connect();
@@ -20,6 +24,7 @@ export async function withRestrictedWriter(database, work) {
     await client.query(
       `GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA "${schema}" TO "${role}"`,
     );
+    await setup(client, schema);
     await client.query(`SET LOCAL ROLE "${role}"`);
     await work(client, schema);
   } finally {

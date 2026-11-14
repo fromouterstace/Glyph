@@ -38,6 +38,7 @@ export const requiredUnitSuites = [
   'test-conversation-evidence.mjs',
   'test-database-safety.mjs',
   'test-database-access.mjs',
+  'test-branch-protection.mjs',
   'test-document-security.mjs',
   'test-published-smoke.mjs',
   'test-built-assets.mjs',

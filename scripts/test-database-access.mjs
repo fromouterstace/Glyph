@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import {
   evaluateDatabaseAccess,
   inspectDatabaseAccess,
+  inspectDatabaseRowSecurity,
+  evaluateRowSecurity,
 } from '../artifacts/api-server/src/lib/database-access.ts';
 
 const safe = {
@@ -25,6 +27,76 @@ const safe = {
   can_insert: true,
   can_update: true,
 };
+
+const configuredRls = {
+  total: 17,
+  enabled: 17,
+  forced: 17,
+  readable: 17,
+  insertable: 17,
+  updatable: 17,
+  unrestricted: 0,
+};
+
+test('RLS preflight rejects one unprotected table or unconditional policy', () => {
+  assert.equal(evaluateRowSecurity(configuredRls).configured, true);
+  for (const key of [
+    'enabled',
+    'forced',
+    'readable',
+    'insertable',
+    'updatable',
+  ])
+    assert.deepEqual(
+      evaluateRowSecurity({ ...configuredRls, [key]: 16 }).issues,
+      [`rls_${key}_incomplete`],
+    );
+  assert.deepEqual(
+    evaluateRowSecurity({ ...configuredRls, unrestricted: 1 }).issues,
+    ['rls_unrestricted_policy'],
+  );
+});
+
+test('RLS preflight refuses empty, missing, impossible and malformed evidence', () => {
+  for (const row of [null, {}, { ...configuredRls, total: 0 }])
+    assert.equal(evaluateRowSecurity(row).configured, false);
+  for (const key of Object.keys(configuredRls))
+    for (const value of [undefined, '17', -1, 18, NaN, Infinity])
+      assert.equal(
+        evaluateRowSecurity({ ...configuredRls, [key]: value }).configured,
+        false,
+      );
+});
+
+test('RLS inspection binds the schema and never reads customer data or changes policies', async () => {
+  const client = {
+    query: async (sql, values) => {
+      assert.deepEqual(values, ['fixture']);
+      assert.match(sql, /pg_policy/);
+      assert.match(sql, /relforcerowsecurity/);
+      assert.doesNotMatch(sql, /\b(?:ALTER|CREATE|DELETE|UPDATE|GRANT)\b/);
+      return { rows: [configuredRls] };
+    },
+  };
+  assert.equal(
+    (await inspectDatabaseRowSecurity(client, 'fixture')).configured,
+    true,
+  );
+  for (const rows of [[], [configuredRls, configuredRls]])
+    assert.equal(
+      (await inspectDatabaseRowSecurity({ query: async () => ({ rows }) }))
+        .configured,
+      false,
+    );
+  await assert.rejects(
+    inspectDatabaseRowSecurity({
+      query: async () => {
+        throw new Error('offline');
+      },
+    }),
+    /offline/,
+  );
+});
 
 test('a restricted writer passes while every excessive privilege fails closed', () => {
   assert.deepEqual(evaluateDatabaseAccess(safe), {

@@ -22,6 +22,12 @@ message bodies, pixel tokens or signed URLs.
 | Company social profiles        | Manually saved HTTPS links open the selected platform in a new tab; suggested sites and domain-derived identities are labeled             | No automatic profile discovery, embedded feeds, social API connection or TikTok support is implemented. Link validation does not verify company ownership.                                           |
 | Retention and erasure          | Archived/retired records and attachments preserve history with documented limits                                                          | No promised universal retention period, automatic database purge or complete account-erasure/export contract. Do not silently invent one.                                                            |
 
+See [security activation](security-activation.md) for staged script-source
+protection, structural RLS checks, the remote branch-policy checker and the
+user-confirmed seven-day PITR setting. None is proof that production RLS,
+restricted credentials, a complete script policy, restoration or remote branch
+enforcement has been activated and verified.
+
 ## Before claiming a gap closed
 
 - Identify whether the statement is policy, code behavior, local verification or
