@@ -37,6 +37,12 @@ offers private previews and downloads.
 - Limits: 10 MiB per file, sharing the existing 100-file/100-MiB retained account
   quota with mail attachments. Incomplete reservations also count. No physical
   deletion or automatic cleanup of valid retained files is introduced.
+- These controls do not scan for malware, redact sensitive data or reconstruct
+  clean documents. A completed upload means the storage/size/generation contract
+  passed, not that a file is harmless. Do not label files virus-free or send
+  private bytes to an external scanner, analytics service or viewer without a
+  separately reviewed processing and privacy contract. Downloads can still
+  contain active content when opened in another application.
 
 ## Rollout and verification
 

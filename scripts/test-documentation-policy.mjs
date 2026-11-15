@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertDocumentationPolicy } from './lib/documentation-policy.mjs';
+import {
+  assertDocumentationPolicy,
+  maintainedDocuments,
+} from './lib/documentation-policy.mjs';
 
 function fixture() {
   return {
@@ -16,6 +19,59 @@ function fixture() {
     exists: (path) => ['README.md', 'docs/index.md'].includes(path),
     maintained: ['README.md', 'docs/index.md'],
   };
+}
+
+function maintainedFixture() {
+  const f = fixture();
+  f.maintained = maintainedDocuments;
+  f.files = new Map(maintainedDocuments.map((path) => [path, '# Contract']));
+  f.files.set(
+    'docs/index.md',
+    maintainedDocuments
+      .filter((path) => path !== 'docs/index.md')
+      .map((path) => `[Contract](../${path})`)
+      .join('\n'),
+  );
+  f.exists = (path) => maintainedDocuments.includes(path);
+  return f;
+}
+
+const criticalContracts = [
+  'docs/authentication.md',
+  'docs/guardrail-register.md',
+  'docs/library.md',
+  'docs/calendar-availability.md',
+  'docs/database-integrity-contract.md',
+  'docs/database-integrity-roadmap.md',
+  'docs/security-activation.md',
+];
+
+test('recent identity, file and schema safety contracts remain mandatory', () => {
+  for (const path of criticalContracts)
+    assert.ok(maintainedDocuments.includes(path), `Missing contract ${path}`);
+  assert.equal(
+    assertDocumentationPolicy(maintainedFixture()).documents,
+    maintainedDocuments.length,
+  );
+});
+
+for (const path of criticalContracts) {
+  test(`deleting maintained safety contract ${path} fails the gate`, () => {
+    const f = maintainedFixture();
+    f.files.delete(path);
+    assert.throws(
+      () => assertDocumentationPolicy(f),
+      /Missing maintained document/,
+    );
+  });
+  test(`unindexing maintained safety contract ${path} fails the gate`, () => {
+    const f = maintainedFixture();
+    f.files.set(
+      'docs/index.md',
+      f.files.get('docs/index.md').replace(`[Contract](../${path})`, ''),
+    );
+    assert.throws(() => assertDocumentationPolicy(f), /index omits/);
+  });
 }
 test('valid local targets, fragments and actual root commands pass offline', () => {
   assert.deepEqual(assertDocumentationPolicy(fixture()), {

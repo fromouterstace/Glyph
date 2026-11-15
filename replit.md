@@ -9,6 +9,7 @@ Use [`docs/index.md`](docs/index.md) for documentation authority and [`docs/safe
 
 - Read [`docs/glyph-canon.md`](docs/glyph-canon.md) before changing product behavior, ownership, Gmail/extension permissions, event data, tracking origins, security, or test policy.
 - `docs/testing-canon.md` defines the enforced test gates; `docs/test-gap-closure.md` records their scope and current limits. Treat dated audit reports as historical, not as current behavior guarantees.
+- Use `docs/guardrail-register.md` to identify affected contracts and stop conditions. `docs/authentication.md` distinguishes Clerk sign-in from mailbox consent and requires standalone-tab handoff for embedded authentication; never treat a generic Google 403 as proof of a Gmail test-user restriction.
 - `pnpm check:runtime` verifies fresh production web output with actual API auth in an isolated test schema. It requires valid Clerk test configuration; never bypass auth or target production to make it pass.
 - Track remediation status in [`docs/security-remediation-roadmap.md`](docs/security-remediation-roadmap.md). [`docs/security-audit-2026-11-05.md`](docs/security-audit-2026-11-05.md) is a dated historical audit snapshot, not evidence that findings remain unfixed or that production has been remediated.
 - Preserve Gmail-native Send, verified-mailbox and owner isolation, stable same-origin production tracking, database-backed activity, and truthful non-human-readable signal labels. Never infer pixel opens from clicks or replies, hardcode sample activity, log personal email content/secrets, send live test email, or edit production data without specific user authorization.
@@ -18,7 +19,7 @@ Use [`docs/index.md`](docs/index.md) for documentation authority and [`docs/safe
 - Use the configured `artifacts/api-server: API Server` workflow to run the API server on its managed port.
 - `pnpm run typecheck` — full typecheck across all packages
 - `PORT=3000 BASE_PATH=/ pnpm build` — fast quality gate followed by production artifact builds, not complete release acceptance
-- `pnpm check:all` — full local quality/integration/HTTP/smoke/runtime chain; needs the running local proxy, development/CI PostgreSQL and valid Clerk test configuration
+- `pnpm check:all` — full local quality/integration/HTTP/smoke/runtime chain; needs development/disposable CI PostgreSQL and valid Clerk test configuration. Its runtime harness starts ephemeral servers; standalone `check:http`/`check:smoke` instead need their target app running.
 - `pnpm check:docs` — offline maintained-command and local documentation-link checks
 - `pnpm check:structure` — compiler-resolved Glyph source reachability; fail closed on unsupported production import loading, retain intentional manifest/CLI/library entrypoints
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec

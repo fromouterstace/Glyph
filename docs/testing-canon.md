@@ -1,5 +1,19 @@
 # Glyph testing canon and regression gates
 
+## Authentication regression and evidence boundaries
+
+Follow [the authentication contract](authentication.md). Required auth-form
+coverage includes framed sign-in and sign-up handoff, base paths, same-origin
+destinations, no query/hash forwarding and opener isolation. Top-level forms must
+retain redirect OAuth and base-aware callback paths; frame handling must not
+bypass the private API's independent authentication checks.
+
+Programmatic Clerk sessions prove app behavior, not real Google SSO. A rendered
+sign-in card or HTTP 200 from Google's identifier page does not prove the affected
+account can finish callback, preserve its session or access private APIs.
+Distinguish Clerk login from Gmail/Calendar consent when recording a 403.
+Retain the same 50/100/150/200 test-body budgets.
+
 ## Type-aware async and complexity checks
 
 Frontend and API lint both enforce type-aware Promise handling. Negative controls
@@ -317,7 +331,12 @@ the quality/build chain rather than becoming an advisory warning.
 
 `pnpm check:docs` is mandatory in `pnpm check` and validates local links,
 maintained root-command references and documentation indexing without network
-or database access. `pnpm check:runtime` is also mandatory in `check:all`:
+or database access. Its maintained inventory includes authentication, Library,
+Calendar, database semantic integrity/roadmap, security activation and the
+guardrail register, not only the original product contracts. Negative controls
+must reject a missing maintained contract or an omitted index entry. This
+structural gate does not fact-check prose or authorize an operational action.
+`pnpm check:runtime` is also mandatory in `check:all`:
 it requires development/disposable CI PostgreSQL and valid Clerk test keys,
 refuses a production parent and verifies fresh web output with actual API auth.
 The full chain additionally requires the running local app/proxy for the

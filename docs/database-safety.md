@@ -124,7 +124,7 @@ Reviewed expansion plans may add nullable text/timestamptz columns or boolean
 columns with constant true/false defaults (including NOT NULL with that default).
 Expression defaults, type changes, renames, removals and arbitrary ALTER remain
 blocked. New-table foreign keys may use ON DELETE CASCADE to preserve existing
-message deletion semantics; this does not permit DROP CASCADE or data-changing
+relationship semantics; this does not permit DROP CASCADE or data-changing
 statements. The alert delivery expansion does not run DDL or backfill at startup.
 
 1. **Expand:** design additive structures and backwards-compatible readers.
@@ -144,9 +144,10 @@ statements. The alert delivery expansion does not run DDL or backfill at startup
    contractions by default. Never drop/recreate to work around a rename prompt.
 
 Sent-message tokens and historical events must remain resolvable. Deleting a
-message cascades to links, events, and tracking budgets; treat this as intentional
-data deletion, not cleanup. Application message deletion currently restricts
-deletion to the authenticated owner's unsent web drafts/failed messages.
+message can cascade to links, events, and tracking budgets; treat this as intentional
+data deletion, not cleanup. Normal removal of the authenticated owner's unsent
+web drafts/failed messages archives the row; it does not authorize physical
+deletion of those messages or dependent history.
 Attachments live in App Storage: a PostgreSQL restore alone cannot restore
 deleted attachment bytes or their exact object generations.
 
@@ -175,7 +176,7 @@ composite unique support keys on messages `(owner_id,id)` and events
 those keys have been published and verified; delivery pairing is still
 application-enforced. The readiness probe checks every table and column in the
 current reviewed inventory with a zero-row query, plus bounded catalog-only
-checks for all 18 primary keys, 30 secondary indexes, nine active foreign-key
+checks for the primary keys, secondary indexes, active foreign-key
 relationships and their reviewed actions, support-key semantics and every
 declared check expression in the
 [semantic integrity contract](database-integrity-contract.md), without

@@ -235,6 +235,9 @@ of approval.
 | Document                                                   | Read it for                                                                |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
 | [Product and engineering canon](docs/glyph-canon.md)       | Durable behavior, security boundaries and review rules.                    |
+| [Guardrail register](docs/guardrail-register.md)           | Change checklist, enforcement links, stop conditions and evidence limits.  |
+| [Authentication contract](docs/authentication.md)          | Glyph sign-in, standalone preview login and separate mailbox consent.      |
+| [Private document library](docs/library.md)                | File cohorts, private previews, retained quotas and processing limits.     |
 | [Testing canon](docs/testing-canon.md)                     | Test layers, discovery, coverage, smoke and release evidence.              |
 | [Database safety](docs/database-safety.md)                 | Schema reviews, destructive-change restrictions and recovery requirements. |
 | [Operations runbook](docs/operations-runbook.md)           | Health, startup, shutdown and operational checks.                          |

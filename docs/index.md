@@ -18,6 +18,8 @@ Start with the [README](../README.md) for product/setup and
 - [Product and engineering canon](glyph-canon.md)
 - [Testing canon and command requirements](testing-canon.md)
 - [Safeguard status and evidence boundaries](safety-status.md)
+- [Guardrail register and required change questions](guardrail-register.md)
+- [Authentication, embedded previews and callback boundaries](authentication.md)
 - [Security activation and remaining evidence](security-activation.md)
 - [Database safety and Publish review](database-safety.md)
 - [Database semantic integrity contract](database-integrity-contract.md)
@@ -30,6 +32,7 @@ Start with the [README](../README.md) for product/setup and
 - [Gmail label imports and contacts](gmail-label-import.md)
 - [Per-user Gmail OAuth](gmail-per-user-oauth.md)
 - [Calendar availability sharing](calendar-availability.md)
+- [Private document library and safe previews](library.md)
 - [Secondary web composer and attachments](web-composer.md)
 - [Production HTML security delivery](html-security-header-delivery.md)
 
@@ -52,6 +55,9 @@ reachability/complexity methodology, removals and remaining limits.
 The [transport and authentication audit](security-transport-audit-2026-11-14.md)
 records observed published headers, authentication probes and unresolved
 database security limits.
+The [November 15 canon/guardrail audit](canon-guardrail-audit-2026-11-15.md)
+records newly codified boundaries, stale-guidance corrections and the expanded
+documentation gate; it is not a new production attestation.
 
 ## Keeping documentation accurate
 

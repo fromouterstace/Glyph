@@ -191,6 +191,12 @@ regressions without review.
 
 ## Browser and live Gmail evidence
 
+For current Clerk sign-in and embedded-preview troubleshooting, follow
+[the authentication contract](authentication.md). A generic Google 403 does not
+identify the failed OAuth client. Distinguish app sign-in from Gmail/Calendar
+consent before changing configuration; collect sanitized host/path/status only.
+The browser observations below are historical, not a current login attestation.
+
 The real-browser development test used a fresh controlled identity and the
 supported programmatic Clerk session helper. It verified the anonymous `/emails`
 wall, authenticated `/gmail` instructions, session preservation on reload,
@@ -221,7 +227,7 @@ sender/recipient mailboxes:
 Without controlled mailbox access, send permission and recipient actions,
 the live Gmail/OS-notification acceptance remains **blocked**, not passed.
 
-## Verification recorded for this workspace change
+## Historical verification recorded in November 2026
 
 The full check and artifact-bundle pass completed with 308 passing automated
 tests: 115 units/coverage controls, 49 extension/configuration contracts, 24 UI,

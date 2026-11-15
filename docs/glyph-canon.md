@@ -2,6 +2,21 @@
 
 Use the [documentation map](index.md) to locate maintained contracts and
 [safeguard status](safety-status.md) to distinguish policy from proven enforcement.
+Use the [guardrail register](guardrail-register.md) to identify affected contracts,
+tests, authority boundaries and release stop conditions before a change.
+
+## Authentication is not mailbox authorization
+
+The [authentication contract](authentication.md) governs managed Clerk sign-in,
+base-aware callbacks, separate environments and embedded-preview handoff.
+Use explicit Glyph account language, not copy that implies Google sign-in grants
+mailbox access. Gmail/Calendar permissions are a separate opt-in.
+Embedded sign-in/sign-up opens the current app in a user-activated standalone tab
+without forwarding query strings, hashes or authentication state. Preserve managed
+Clerk wiring and independent server authorization; never bypass auth, copy
+credentials between environments or weaken security policy to resolve a 403.
+Diagnose the failing environment and OAuth flow before attributing a Google error
+to an unrelated client's consent configuration.
 
 ## Email conversation invariants
 
@@ -107,8 +122,9 @@ regression checks are specified in [web-composer.md](web-composer.md).
   Distinguish approved OAuth scope from a verified free/busy request. Show
   actionable provider failures without logging raw provider bodies or erasing
   a working Gmail grant solely because Calendar rejected a request.
-- Require Clerk sign-in for `/app`, `/email` (and `/emails`), `/activity`,
-  `/settings`, and `/gmail`, with account-data APIs independently enforcing
+- Require Clerk sign-in for `/app`, `/email` (and `/emails`), `/contacts` and
+  contact details, `/companies` and company details, `/library`, `/availability`,
+  `/activity`, `/settings`, `/settings/admin`, and `/gmail`, with account-data APIs independently enforcing
   authentication and owner scope. After sign-in or sign-up, send users to the
   Gmail instructions at `/gmail`. Keep `/` as a public, static landing page.
 - The earlier Frevana / QBR / NaturalQuoteTracker identifiers belong to a
@@ -194,7 +210,10 @@ regression checks are specified in [web-composer.md](web-composer.md).
   or other-account data.
 - The health check, sign-in/sign-up, and Clerk frontend API proxy are public
   protocol or availability surfaces; keep their responses limited to their
-  purpose. All other account-data reads and writes require a signed-in session.
+  purpose. Recipient `/book/:token` pages and booking APIs are also intentionally
+  public, limited to the opaque offer and explicit recipient-confirmation flow;
+  no booking side effects on GET. All other account-data reads and writes require
+  a signed-in session.
 - Administration lives under Settings at `/settings/admin`; `/system` redirects
   there for existing bookmarks. The Settings link is only a visibility hint.
   The server authorizes every system-data request using a verified Clerk email
@@ -541,6 +560,10 @@ locally to canvas with a bundled worker (not a sandboxed native-PDF iframe),
 allowlist raster image formats, and never embed SVG or use a remote viewer for
 private files. Unsupported formats remain downloadable. Do not auto-promote mail
 attachments into library assets or turn private storage paths into public URLs.
+Size verification, generation pinning and inert rendering are not malware
+scanning, sensitive-data redaction or content disarm/reconstruction. Do not label
+uploads clean or sanitized, or send private bytes to an external scanner/viewer,
+without an explicitly designed and authorized processing boundary.
 
 ## Companies and social profiles
 

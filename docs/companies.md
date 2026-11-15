@@ -37,6 +37,21 @@ This is not the user's complete Gmail history: it uses only messages already
 stored in Glyph. New imports and synchronization become visible through polling.
 Company views make no additional Gmail or website requests.
 
+## Contact and company directory ordering
+
+Both directories default to alphabetical order and support **Most recent touch**
+and **Longest since touch**. Sorting and case-insensitive search apply to the
+owner's matching records before the 50-row pagination, not only the visible
+page. Contact search covers first/last name, email and domain; company search
+covers the display name and domain. Escape SQL wildcard characters in search
+input rather than interpreting them as a caller-provided pattern.
+
+Recent sorts by descending last stored communication; longest-since-touch sorts
+ascending. Unknown dates sort last in either mode, never as zero days. Stable
+name/email/domain/ID tie-breakers prevent arbitrary page order. Search or sort
+changes reset the directory offset. Preserve unrelated correspondence history
+and never let tracking requests move the last-contact clock.
+
 ## Safety and persistence
 
 Optional profile overrides live in `glyph_companies`, keyed by owner and domain.
