@@ -172,7 +172,7 @@ composite unique support keys on messages `(owner_id,id)` and events
 those keys have been published and verified; delivery pairing is still
 application-enforced. The readiness probe checks every table and column in the
 current reviewed inventory with a zero-row query, plus bounded catalog-only
-checks for primary keys, critical unique indexes, required foreign-key
+checks for all 18 primary keys, 30 secondary indexes, nine active foreign-key
 relationships and their reviewed actions, support-key semantics and every
 declared check expression in the
 [semantic integrity contract](database-integrity-contract.md), without
@@ -200,11 +200,14 @@ mismatches and duplicate active positions are rejected while retired
 associations remain stored. These tests use only a guarded temporary schema and
 never mutate application tables.
 
-Readiness is not a full semantic schema verifier: it covers the declared check
-expressions and selected key/reference definitions, not every possible unique
-index, relationship, JSON invariant or application state transition. Nor does a
-green probe establish backup recoverability, least-privilege credentials or
-workload performance.
+The isolated catalog-inventory gate requires every generated CHECK, primary key,
+secondary index and foreign key to have a matching semantic contract. Readiness
+compares their reviewed definitions rather than accepting a matching name.
+It is not a universal semantic verifier: column types/defaults/nullability,
+custom collation/operator-class and index ordering options, triggers, RLS,
+unconstrained JSON and application state transitions remain separate boundaries.
+A green probe does not establish backup recoverability, least-privilege
+credentials or workload performance.
 
 Other integrity boundaries remain application-enforced: message/delivery
 state-transition history, delivery source, event type/source, attachment

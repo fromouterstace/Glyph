@@ -14,13 +14,75 @@ before(async () => {
 });
 after(async () => database?.close());
 
+test('every declared catalog object is required and equivalent generated names are accepted', async () => {
+  const client = await database.connect();
+  const readiness = createReadinessProbe(
+    async () => ({
+      query: (options) => client.query(options),
+      release() {},
+    }),
+    { cacheMs: 0 },
+  );
+  await client.query('BEGIN');
+  try {
+    const { rows } = await client.query(`
+      SELECT format('ALTER TABLE %I.%I DROP CONSTRAINT %I CASCADE',
+        ns.nspname, tbl.relname, c.conname) AS drop_sql,
+        format('ALTER TABLE %I.%I RENAME CONSTRAINT %I TO renamed_catalog_object',
+          ns.nspname, tbl.relname, c.conname) AS rename_sql,
+        c.contype AS kind
+      FROM pg_constraint c
+      JOIN pg_class tbl ON tbl.oid = c.conrelid
+      JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+      WHERE ns.nspname = current_schema() AND tbl.relname LIKE 'glyph_%'
+        AND c.contype IN ('p','f','c')
+      UNION ALL
+      SELECT COALESCE(
+        (SELECT format('ALTER TABLE %I.%I DROP CONSTRAINT %I CASCADE',
+          ns.nspname, tbl.relname, c.conname)
+          FROM pg_constraint c WHERE c.conindid = i.indexrelid AND c.contype = 'u'),
+        format('DROP INDEX %I.%I CASCADE', ns.nspname, idx.relname)),
+        format('ALTER INDEX %I.%I RENAME TO renamed_catalog_object',
+          ns.nspname, idx.relname), 'i'
+      FROM pg_index i
+      JOIN pg_class idx ON idx.oid = i.indexrelid
+      JOIN pg_class tbl ON tbl.oid = i.indrelid
+      JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+      WHERE ns.nspname = current_schema() AND tbl.relname LIKE 'glyph_%'
+        AND NOT i.indisprimary
+    `);
+    assert.equal(rows.length, 82);
+    for (const row of rows) {
+      await client.query('SAVEPOINT catalog_object');
+      await client.query(row.drop_sql);
+      assert.equal(await readiness(), false, row.drop_sql);
+      await client.query('ROLLBACK TO SAVEPOINT catalog_object');
+      if (row.kind !== 'c') {
+        await client.query(row.rename_sql);
+        assert.equal(await readiness(), true, row.rename_sql);
+        await client.query('ROLLBACK TO SAVEPOINT catalog_object');
+      }
+      await client.query('RELEASE SAVEPOINT catalog_object');
+    }
+    assert.equal(await readiness(), true);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
+});
+
 test('readiness rejects same-named checks, keys, indexes, and references with altered semantics', async () => {
   const readiness = createReadinessProbe(() => pool.connect(), {
     cacheMs: 0,
   });
   assert.equal(await readiness(), true);
 
-  const rejectAlteredDefinition = async (drop, weakened, restoreDrop, restore) => {
+  const rejectAlteredDefinition = async (
+    drop,
+    weakened,
+    restoreDrop,
+    restore,
+  ) => {
     await database.query(drop);
     try {
       await database.query(weakened);
@@ -77,6 +139,23 @@ test('readiness rejects same-named checks, keys, indexes, and references with al
       ON DELETE SET NULL ON UPDATE CASCADE`,
     'ALTER TABLE glyph_events DROP CONSTRAINT glyph_events_message_id_glyph_messages_id_fk',
     `ALTER TABLE glyph_events ADD CONSTRAINT glyph_events_message_id_glyph_messages_id_fk
+      FOREIGN KEY (message_id) REFERENCES glyph_messages(id) ON DELETE CASCADE`,
+  );
+  await rejectAlteredDefinition(
+    'ALTER TABLE glyph_links DROP CONSTRAINT glyph_links_message_id_glyph_messages_id_fk',
+    `ALTER TABLE glyph_links ADD CONSTRAINT glyph_links_message_id_glyph_messages_id_fk
+      FOREIGN KEY (message_id) REFERENCES glyph_messages(id) ON DELETE CASCADE NOT VALID`,
+    'ALTER TABLE glyph_links DROP CONSTRAINT glyph_links_message_id_glyph_messages_id_fk',
+    `ALTER TABLE glyph_links ADD CONSTRAINT glyph_links_message_id_glyph_messages_id_fk
+      FOREIGN KEY (message_id) REFERENCES glyph_messages(id) ON DELETE CASCADE`,
+  );
+  await rejectAlteredDefinition(
+    'ALTER TABLE glyph_links DROP CONSTRAINT glyph_links_message_id_glyph_messages_id_fk',
+    `ALTER TABLE glyph_links ADD CONSTRAINT glyph_links_message_id_glyph_messages_id_fk
+      FOREIGN KEY (message_id) REFERENCES glyph_messages(id) ON DELETE CASCADE
+      DEFERRABLE INITIALLY DEFERRED`,
+    'ALTER TABLE glyph_links DROP CONSTRAINT glyph_links_message_id_glyph_messages_id_fk',
+    `ALTER TABLE glyph_links ADD CONSTRAINT glyph_links_message_id_glyph_messages_id_fk
       FOREIGN KEY (message_id) REFERENCES glyph_messages(id) ON DELETE CASCADE`,
   );
 });

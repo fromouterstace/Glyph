@@ -118,6 +118,7 @@ FROM (
       AND c.contype = 'p' AND c.convalidated
       AND NOT c.condeferrable AND NOT c.condeferred
       AND i.indisvalid AND i.indisready AND i.indisprimary AND i.indisunique
+      AND i.indimmediate
       AND i.indexprs IS NULL
       AND i.indnkeyatts = cardinality(primary_required.key_columns)
       AND i.indnatts = i.indnkeyatts
@@ -143,6 +144,7 @@ FROM (
       AND tbl.relname = index_required.table_name
       AND i.indisvalid AND i.indisready
       AND i.indisunique = index_required.is_unique
+      AND (NOT i.indisunique OR i.indimmediate)
       AND am.amname = index_required.access_method
       AND i.indexprs IS NULL
       AND i.indnkeyatts = cardinality(index_required.key_columns)

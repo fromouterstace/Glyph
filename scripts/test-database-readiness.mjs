@@ -167,7 +167,9 @@ test('primary-key and index manifests cover all reviewed application tables', as
     assert.ok(['btree', 'gin'].includes(contract.accessMethod));
     assert.equal(typeof contract.unique, 'boolean');
     assert.ok(
-      contract.predicateExpressions.every((expression) => expression.length > 0),
+      contract.predicateExpressions.every(
+        (expression) => expression.length > 0,
+      ),
     );
   }
 });
@@ -203,11 +205,6 @@ test('reference manifest covers all foreign keys and records their actions', asy
       contract.preflightSql,
       /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/i,
     );
-    const source = await readFile(
-      new URL(`../${contract.source}`, import.meta.url),
-      'utf8',
-    );
-    assert.ok(source.length > 0, contract.source);
   }
   assert.deepEqual(
     [...names].sort(),
@@ -225,6 +222,16 @@ test('reference manifest covers all foreign keys and records their actions', asy
       'glyph_tracking_budgets_message_fk',
     ].sort(),
   );
+});
+
+test('all foreign-key contracts link to existing enforcement or rollout documentation', async () => {
+  for (const contract of databaseReferenceContracts) {
+    const source = await readFile(
+      new URL(`../${contract.source}`, import.meta.url),
+      'utf8',
+    );
+    assert.ok(source.length > 0, contract.source);
+  }
 });
 
 test('readiness references every table and column in the reviewed schema inventory', async () => {

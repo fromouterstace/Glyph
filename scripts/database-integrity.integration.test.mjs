@@ -841,7 +841,7 @@ test('each check and reference preflight is a read-only aggregate with zero fixt
   }
 });
 
-test('semantic manifests exactly cover application keys, indexes, checks and active references', async () => {
+test('semantic manifests exactly cover application primary keys and secondary indexes', async () => {
   const indexes = await client.query(`
     SELECT tbl.relname AS table_name, i.indisprimary AS is_primary,
       i.indisunique AS is_unique, i.indisvalid AS is_valid,
@@ -893,24 +893,28 @@ test('semantic manifests exactly cover application keys, indexes, checks and act
   ]
     .map(indexSignature)
     .sort();
-  const actualIndexes = indexes.rows.map((row) => {
-    assert.equal(row.is_valid, true, row.table_name);
-    assert.equal(row.is_ready, true, row.table_name);
-    assert.equal(row.has_no_expressions, true, row.table_name);
-    assert.equal(row.has_no_included_columns, true, row.table_name);
-    return indexSignature({
-      kind: row.is_primary ? 'primary' : 'index',
-      table: row.table_name,
-      columns: row.key_columns,
-      accessMethod: row.access_method,
-      unique: row.is_unique,
-      predicate: row.predicate
-        ? row.predicate.replaceAll(/\s/g, '').toLowerCase()
-        : null,
-    });
-  }).sort();
+  const actualIndexes = indexes.rows
+    .map((row) => {
+      assert.equal(row.is_valid, true, row.table_name);
+      assert.equal(row.is_ready, true, row.table_name);
+      assert.equal(row.has_no_expressions, true, row.table_name);
+      assert.equal(row.has_no_included_columns, true, row.table_name);
+      return indexSignature({
+        kind: row.is_primary ? 'primary' : 'index',
+        table: row.table_name,
+        columns: row.key_columns,
+        accessMethod: row.access_method,
+        unique: row.is_unique,
+        predicate: row.predicate
+          ? row.predicate.replaceAll(/\s/g, '').toLowerCase()
+          : null,
+      });
+    })
+    .sort();
   assert.deepEqual(actualIndexes, expectedIndexes);
+});
 
+test('semantic check manifest exactly covers all generated CHECK definitions', async () => {
   const checks = await client.query(`
     SELECT tbl.relname AS table_name, c.conname AS constraint_name
     FROM pg_constraint c
@@ -922,13 +926,17 @@ test('semantic manifests exactly cover application keys, indexes, checks and act
   `);
   assert.deepEqual(
     checks.rows
-      .map(({ table_name, constraint_name }) => `${table_name}.${constraint_name}`)
+      .map(
+        ({ table_name, constraint_name }) => `${table_name}.${constraint_name}`,
+      )
       .sort(),
     databaseCheckContracts
       .map((contract) => `${contract.table}.${contract.name}`)
       .sort(),
   );
+});
 
+test('semantic reference manifest covers generated and explicitly rehearsed foreign keys', async () => {
   const foreignKeys = await client.query(`
     SELECT tbl.relname AS table_name, ref.relname AS referenced_table,
       c.convalidated AS validated, c.confdeltype AS delete_action,
@@ -965,7 +973,8 @@ test('semantic manifests exactly cover application keys, indexes, checks and act
       entry.deferrable,
       entry.initiallyDeferred,
     ]);
-  const expectedReferences = databaseReferenceContracts.map((contract) =>
+  const expectedReferences = databaseReferenceContracts
+    .map((contract) =>
       referenceSignature({
         table: contract.table,
         columns: contract.columns,
@@ -977,20 +986,23 @@ test('semantic manifests exactly cover application keys, indexes, checks and act
         deferrable: contract.deferrable,
         initiallyDeferred: false,
       }),
-  ).sort();
-  const actualReferences = foreignKeys.rows.map((row) => {
-    assert.equal(row.validated, true, row.table_name);
-    return referenceSignature({
-      table: row.table_name,
-      columns: row.local_columns,
-      referencedTable: row.referenced_table,
-      referencedColumns: row.referenced_columns,
-      deleteAction: row.delete_action,
-      updateAction: row.update_action,
-      matchType: row.match_type,
-      deferrable: row.deferrable,
-      initiallyDeferred: row.initially_deferred,
-    });
-  }).sort();
+    )
+    .sort();
+  const actualReferences = foreignKeys.rows
+    .map((row) => {
+      assert.equal(row.validated, true, row.table_name);
+      return referenceSignature({
+        table: row.table_name,
+        columns: row.local_columns,
+        referencedTable: row.referenced_table,
+        referencedColumns: row.referenced_columns,
+        deleteAction: row.delete_action,
+        updateAction: row.update_action,
+        matchType: row.match_type,
+        deferrable: row.deferrable,
+        initiallyDeferred: row.initially_deferred,
+      });
+    })
+    .sort();
   assert.deepEqual(actualReferences, expectedReferences);
 });

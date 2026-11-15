@@ -52,6 +52,11 @@ chronological, non-overlapping choices. Six production offers passed
 read-only preflight; production still requires Publish and catalog verification.
 Company social-profile platform/host validation is now enforced in development;
 production Publish and catalog verification remain pending.
+Readiness now has manifests for all 18 primary keys, 30 secondary indexes, nine
+active foreign keys and 25 CHECKs. Isolated catalog-inventory and wrong-definition
+tests guard their semantics. Production activation still requires Publish;
+the current production catalog lacks the attachment relation and several recent
+CHECKs. No production schema or data was changed during this verification work.
 
 ## Roadmap
 
@@ -64,7 +69,7 @@ production Publish and catalog verification remain pending.
 | **Now**                             | Canonicalize contact email identity                      | The existing owner/email unique key is case-sensitive unless stored addresses are canonical; format and suffix consistency also need a database boundary.                                | Development checks require trimmed lowercase email and suffix, basic email shape, and suffix/domain equality. Together with the existing owner-scoped unique index, canonical storage prevents case-only duplicates. Six production contacts passed aggregate preflight; Publish and production verification remain pending. |
 | **Now**                              | Strengthen booking and availability invariants           | Booking JSON checks previously covered array size and broad state shape only; weekday arrays could contain duplicates.                                                                   | Development now rejects duplicate weekdays, malformed UTC slot intervals, wrong durations, and booked times not offered in the link. API tests also reject unordered or overlapping choices and unsupported durations. Existing timezone and API formats remain compatible. Production Publish and verification remain pending. |
 | **Next**                            | Validate company social-link records                     | The original array-size check did not validate each profile’s platform or URL structure.                                                                                                   | Development now rejects malformed entries, unsupported platforms, wrong HTTPS hosts and root-only URLs in PostgreSQL tests. The API continues enforcing URL length and one profile per platform. Production Publish and catalog verification remain pending.                                                                   |
-| **Next**                            | Expand semantic schema/readiness verification            | Readiness currently verifies the reviewed table/column inventory and selected critical constraints, not every integrity definition.                                                        | A semantic manifest checks required keys, foreign-key columns/targets/actions, check definitions, validation state, and relevant indexes. Wrong-definition controls—not just missing-name controls—fail. Public readiness stays generic and exposes no catalog detail.                                                     |
+| **Next**                            | Expand semantic schema/readiness verification            | The previous probe checked the table/column inventory and selected critical definitions only.                                                                                              | Implemented in development: manifests cover all declared CHECKs, primary keys, secondary indexes and active foreign keys; isolated catalog coverage and weakened-definition tests fail closed. Public readiness stays generic. Publish and production verification remain pending; RLS and application invariants are separate. |
 | **Later — separate security track** | Prepare tenant isolation with RLS                        | RLS is disabled on all 17 tables; owner isolation currently depends on application predicates. RLS changes are unsafe until trusted owner context and a restricted runtime role are ready. | Every table has tested owner policies and FORCE behavior; restricted credentials and background/public capabilities are verified; cross-owner reads and writes fail in real restricted-role tests. Production activation has independent administrative evidence. This is not inferred from the integrity work or Publish. |
 
 “Now,” “Next,” and “Later” indicate sequence, not calendar commitments. No
@@ -173,3 +178,4 @@ not been established.
 | 1.6     | 2026-11-14 | Added canonical contact identity checks and verification gates. |
 | 1.7     | 2026-11-15 | Added booking and availability invariants.                     |
 | 1.8     | 2026-11-15 | Added company social-profile database validation.              |
+| 1.9     | 2026-11-15 | Expanded semantic key, index and reference readiness verification. |

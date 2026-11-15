@@ -501,6 +501,10 @@ DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
   foreign keys, cascades, transaction boundaries, owner predicates, and one stored
   event for one accepted state change. Test a trigger only if the product actually
   uses one. Do not replace database tests with an in-memory database fake.
+- Keep every declared CHECK, primary key, secondary index and foreign key in the
+  semantic catalog manifest. Verify ordered columns, uniqueness, target/actions,
+  validation and partial predicates, not just names. A same-named weakened
+  definition must fail readiness; public probes must not reveal catalog details.
 - Test service/API shapes at their boundary. Stub a third party at its connector
   or transport edge, not the adapter or application code being verified. No
   automated test may send a real email or call production Gmail.

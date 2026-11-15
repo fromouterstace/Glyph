@@ -37,3 +37,16 @@ control the platform-generated diff.
 **How to apply:** Verify prerequisite key semantics in production after the
 first Publish; only then include dependent FKs in development for the next
 Publish. Do not claim key-only preparation enforces relationship consistency.
+
+Pair catalog-drift rejection tests with a real PostgreSQL healthy-schema check
+and recovery after restoration. Mocked SQL inspection alone is not sufficient.
+
+**Why:** A catalog query with a syntax or catalog-column error can make every
+negative readiness test return `not_ready`, falsely appearing to detect drift.
+Only a healthy-schema success distinguishes semantic rejection from a broken
+verifier.
+
+**How to apply:** Exercise the generated query against an isolated current
+schema, require readiness before each mutation batch, and require recovery after
+restoring definitions. Keep SQL-string tests for policy coverage, not execution
+correctness.

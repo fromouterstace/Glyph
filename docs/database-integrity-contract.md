@@ -8,10 +8,10 @@ perform schema changes.
 ## Source of truth
 
 `artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 25
-currently required PostgreSQL `CHECK` constraints and both **active attachment**
-and **pending delivery** composite references. Each entry records its enforcement owner, table, constraint
-name, rule, owning Drizzle schema file, reviewed catalog definition, positive and
-negative cases, and a count-only preflight query.
+currently required PostgreSQL `CHECK` constraints, 18 primary keys, 30 secondary
+indexes, nine active foreign keys, and two pending delivery composite references.
+Check/reference entries record enforcement meaning, behavior cases and count-only
+preflights; key/index entries declare ordered columns and index semantics.
 
 The readiness probe compares `pg_get_expr` against the reviewed expression
 forms, as well as checking that the constraint exists on the expected table and
@@ -21,6 +21,32 @@ MD5 of their normalized catalog expressions; SQL drift changes the pin and
 fails readiness until reviewed. The weekday and booking-duration checks allow
 the two catalog forms observed in development and production; those variants
 are explicit, not inferred.
+
+## Semantic key, index and relationship coverage
+
+Readiness compares primary-key columns, immediate enforcement, and valid/ready
+backing indexes. Secondary-index checks compare ordered key columns, exact
+uniqueness, access method (B-tree or GIN), absence of expression/include columns,
+and the reviewed partial predicate where applicable. Foreign-key checks compare
+local and target column order, target table/schema, delete/update actions,
+validation, match type and deferral behavior. Generated key/index/reference
+names are diagnostic labels rather than semantic identity.
+
+The isolated-schema inventory test compares the complete generated catalog with
+the manifest, including every CHECK, primary key, secondary index and foreign key.
+An added schema definition cannot silently remain outside that manifest. Pending
+delivery composite foreign keys remain rehearsals, not runtime requirements.
+Runtime readiness permits additional objects and does not scan application rows.
+
+Wrong-definition controls replace same-named primary keys, uniqueness columns,
+partial predicates and foreign targets/actions. Readiness must fail and recover
+after restoration. Public readiness remains a generic `ready` / `not_ready`
+response with no catalog or account information.
+
+This is a reviewed structural drift detector, not a proof of every integrity
+property. Column types/defaults/nullability, custom collations/operator classes,
+index sort/null-order options, RLS, triggers, application transitions and backup
+recovery are not all verified by the runtime manifest.
 
 ## Canonical contact identity
 
@@ -156,6 +182,9 @@ production schema is still changed only by Publish.
 - `pnpm check:integration` runs isolated PostgreSQL probes. For each declared
   check, a valid row is accepted and an invalid row is rejected by that exact
   constraint. The preflight query is executed against the isolated fixture.
+- The complete generated constraint/index inventory must match the maintained
+  manifests. Adding an index or relationship without its contract fails this
+  integration gate; generated names may differ when their semantics match.
 - Readiness integration coverage replaces one check with a same-named weaker
   rule, removes active attachment relationships and the partial index, and
   substitutes wrong-column/predicate or nonunique support indexes. Each case
