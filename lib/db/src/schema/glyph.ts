@@ -51,6 +51,14 @@ export const glyphMessages = pgTable(
     index('glyph_messages_attachments_idx').using('gin', t.attachments),
     uniqueIndex('glyph_messages_owner_id_unique').on(t.ownerId, t.id),
     uniqueIndex('glyph_native_compose_idx').on(t.ownerId, t.nativeComposeKey),
+    check(
+      'glyph_messages_status_check',
+      sql`${t.status} in ('draft', 'sending', 'uncertain', 'sent', 'failed')`,
+    ),
+    check(
+      'glyph_messages_sent_at_check',
+      sql`${t.status} <> 'sent' or ${t.sentAt} is not null`,
+    ),
   ],
 );
 
@@ -159,6 +167,14 @@ export const glyphDeliveries = pgTable(
     uniqueIndex('glyph_delivery_signal_idx').on(t.messageId, t.type),
     index('glyph_delivery_status_idx').on(t.status, t.updatedAt),
     index('glyph_delivery_owner_idx').on(t.ownerId, t.updatedAt),
+    check(
+      'glyph_deliveries_status_check',
+      sql`${t.status} in ('pending', 'sending', 'sent', 'uncertain', 'suppressed')`,
+    ),
+    check(
+      'glyph_deliveries_sent_gmail_id_check',
+      sql`${t.status} <> 'sent' or ${t.gmailId} is not null`,
+    ),
   ],
 );
 

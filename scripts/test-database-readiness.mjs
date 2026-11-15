@@ -71,6 +71,10 @@ function assertIntegrityQuery(text) {
     'glyph_deliveries_event_id_fkey',
     'glyph_tracking_budgets_kind_check',
     'glyph_tracking_budgets_counts_check',
+    'glyph_messages_status_check',
+    'glyph_messages_sent_at_check',
+    'glyph_deliveries_status_check',
+    'glyph_deliveries_sent_gmail_id_check',
     'c.confdeltype = required.expected',
     'ref.relname = required.reference_table',
     'glyph_messages_owner_id_unique',
@@ -101,7 +105,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 15);
+  assert.equal(names.size, 19);
 });
 
 test('staged composite reference contracts describe both pending delivery boundaries', async () => {

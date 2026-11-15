@@ -76,8 +76,8 @@ export async function messageFixture(sql, overrides = {}) {
   };
   await sql(
     `INSERT INTO glyph_messages
-      (id,owner_id,recipient_email,recipient_name,subject,body,pixel_token,rfc_message_id,status,track_opens,track_clicks,delivery_source)
-      VALUES ($1,$8,'recipient@example.invalid','Recipient','Fixture subject','Fixture body',$2,$3,$4,$5,$6,$7)`,
+      (id,owner_id,recipient_email,recipient_name,subject,body,pixel_token,rfc_message_id,status,track_opens,track_clicks,delivery_source,sent_at)
+      VALUES ($1,$8,'recipient@example.invalid','Recipient','Fixture subject','Fixture body',$2,$3,$4,$5,$6,$7,CASE WHEN $4='sent' THEN now() ELSE NULL END)`,
     [
       message.id,
       message.token,

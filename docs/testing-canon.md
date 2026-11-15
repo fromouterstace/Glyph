@@ -99,6 +99,15 @@ test schema; do not mistake rehearsal success for real database enforcement.
 Stage-one readiness negative controls remove or weaken the support indexes.
 Retain the existing alert queue retry and deduplication tests unchanged.
 
+Message and alert-delivery lifecycle checks are represented in the semantic
+contract and isolated PostgreSQL tests. Every accepted status is exercised;
+unknown values and sent rows missing their confirmation fields are rejected.
+Readiness negative controls remove each check and replace it with a same-named
+weaker rule. Application transaction tests remain responsible for serialized
+state transitions and uncertain-send recovery. Keep the existing
+50/100/150/200-line test-function budgets; do not infer a numerical regression
+probability from this coverage.
+
 `pnpm check:database` runs before quality/build and in post-merge. CI additionally
 supplies the PR/push base to reject edits/deletion of existing review history.
 The mandatory `test-database-safety.mjs` suite uses small independent unit and

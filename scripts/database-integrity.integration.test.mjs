@@ -14,6 +14,7 @@ let database;
 let client;
 let message;
 let bookingOfferId;
+let integrityEventId;
 let probeNumber = 0;
 let transactionOpen = false;
 
@@ -23,6 +24,12 @@ before(async () => {
   await client.query('BEGIN');
   transactionOpen = true;
   message = await messageFixture(client.query.bind(client));
+  integrityEventId = fixtureId();
+  await client.query(
+    `INSERT INTO glyph_events(id,message_id,type,source,fingerprint)
+     VALUES ($1,$2,'open','integrity-fixture',$1)`,
+    [integrityEventId, message.id],
+  );
   bookingOfferId = fixtureId();
   await client.query(
     `INSERT INTO glyph_calendar_booking_offers
@@ -180,6 +187,103 @@ test('booking check contracts accept complete valid offers and reject invalid of
     offerColumns,
     offerValues(offer()),
     offerValues(offer({ slots: '[]' })),
+  );
+});
+
+const messageStateColumns = [
+  'id',
+  'owner_id',
+  'recipient_email',
+  'recipient_name',
+  'subject',
+  'body',
+  'pixel_token',
+  'rfc_message_id',
+  'status',
+  'sent_at',
+];
+const messageState = (status, sentAt = null) => [
+  fixtureId(),
+  'integrity-owner',
+  'recipient@example.invalid',
+  'Recipient',
+  'State fixture',
+  'State fixture',
+  fixtureId(),
+  `<${fixtureId()}@integrity.invalid>`,
+  status,
+  sentAt,
+];
+const deliveryStateColumns = [
+  'id',
+  'owner_id',
+  'message_id',
+  'event_id',
+  'type',
+  'consent_at',
+  'mailbox',
+  'status',
+  'rfc_message_id',
+  'gmail_id',
+];
+const deliveryState = (status, type, gmailId = null) => [
+  fixtureId(),
+  message.ownerId,
+  message.id,
+  integrityEventId,
+  type,
+  new Date(),
+  'integrity@example.invalid',
+  status,
+  `<${fixtureId()}@integrity.invalid>`,
+  gmailId,
+];
+
+test('message status checks accept supported states and reject unknown states', async () => {
+  for (const status of ['draft', 'sending', 'uncertain', 'sent', 'failed'])
+    await verifyCase(
+      'glyph_messages_status_check',
+      messageStateColumns,
+      messageState(status, status === 'sent' ? new Date() : null),
+      messageState('unknown'),
+    );
+});
+
+test('sent messages require sent_at while other states may remain unsent', async () => {
+  await verifyCase(
+    'glyph_messages_sent_at_check',
+    messageStateColumns,
+    messageState('sent', new Date()),
+    messageState('sent'),
+  );
+});
+
+test('delivery status checks accept supported states and reject unknown states', async () => {
+  for (const status of [
+    'pending',
+    'sending',
+    'sent',
+    'uncertain',
+    'suppressed',
+  ])
+    await verifyCase(
+      'glyph_deliveries_status_check',
+      deliveryStateColumns,
+      deliveryState(
+        status,
+        `state-${status}`,
+        status === 'sent' ? 'gmail-id' : null,
+      ),
+      deliveryState('unknown', `state-invalid-${status}`),
+    );
+});
+
+test('sent deliveries require their Gmail confirmation ID', async () => {
+  await verifyCase(
+    'glyph_deliveries_sent_gmail_id_check',
+    deliveryStateColumns,
+    deliveryState('sent', 'sent-with-id', 'gmail-confirmed'),
+    deliveryState('sent', 'sent-without-id'),
   );
 });
 

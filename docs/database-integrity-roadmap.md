@@ -2,9 +2,9 @@
 
 ---
 
-Version: 1.2
+Version: 1.3
 Last updated: 2026-11-14  
-Status: In progress — delivery support-key stage prepared; foreign-key enforcement awaits a second rollout
+Status: In progress — development state checks and delivery support keys are prepared; production publication and composite foreign keys remain open
 Audience: Engineering  
 Team assumption: Solo or small team  
 Owner: Engineering driver (to assign)  
@@ -26,25 +26,25 @@ proposed.
 
 ## Current implementation state
 
-The first layer records semantics, examples, source schema and count-only
-preflights for the 15 currently required PostgreSQL `CHECK` constraints.
-The delivery rollout is deliberately split: stage one adds two unique support
-indexes, then a later stage adds the dependent composite foreign keys. Catalog
-inspection found both keys absent in production; the prior Publish failure
-demonstrated unsafe FK-before-key ordering when combined in one diff.
-Development and production aggregate preflights found no mismatches. Isolated
-tests rehearse the future pairing constraints, but neither live database has
-that enforcement yet. Publish and verify stage one's indexes before stage two.
-Attachment associations, state allowlists, contact identity, deeper booking rules
-and social-profile validation remain open.
+The semantic contract now covers 19 PostgreSQL `CHECK` constraints, including
+message/delivery status allowlists and the relationships between sent states and
+their confirmation fields. The two unique delivery support indexes and new state
+checks are applied and readiness-verified in development. Production is
+unchanged. The delivery rollout remains staged: publish and verify
+the support indexes before adding dependent composite foreign keys. Catalog
+inspection found both support keys absent in production; a prior Publish failure
+demonstrated unsafe FK-before-key ordering when combined in one diff. Aggregate
+preflights found no state violations in either environment. Attachment
+associations, contact identity, deeper booking rules and social-profile
+validation remain open.
 
 ## Roadmap
 
 | Horizon                             | Initiative                                               | Why / dependency                                                                                                                                                                           | Done when                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Now**                             | Define a semantic integrity contract and test harness    | The existing schema inventory records columns and types, but does not prove every constraint’s meaning. This is the foundation for safely adding constraints.                              | Implemented locally: each current CHECK and the new delivery relationships have source, enforcement meaning, positive/negative tests, and count-only preflights. Production remains subject to Publish and post-Publish verification.                                                                                    |
-| **Now**                             | Enforce delivery ownership and event/message consistency | Delivery currently has independent foreign keys; existing production rows have no detected mismatch. Support keys must precede dependent foreign keys in separate publishes. | Stage one prepared: support keys and readiness negative controls, plus isolated FK rejection rehearsals. Still open: publish and verify keys, then implement/publish both composite FKs with semantic readiness checks. Retry/deduplication behavior must remain unchanged. |
-| **Now**                             | Enforce message and delivery state invariants            | Status values and timestamp relationships are mostly application rules.                                                                                                                    | Database checks reject unknown states and invalid row combinations, including sent messages without `sent_at`. State transitions remain serialized and tested in application transactions; no trigger/function dependency is introduced.                                                                                   |
+| **Now**                             | Define a semantic integrity contract and test harness    | The existing schema inventory records columns and types, but does not prove every constraint’s meaning. This is the foundation for safely adding constraints.                              | Implemented locally: all 19 current CHECKs and the pending delivery relationships have source, enforcement meaning, positive/negative tests, and count-only preflights. Production remains subject to Publish and post-Publish verification.                                                                               |
+| **Now**                             | Enforce delivery ownership and event/message consistency | Delivery currently has independent foreign keys; existing production rows have no detected mismatch. Support keys must precede dependent foreign keys in separate publishes.               | Support keys are present in development and required by readiness; isolated FK rejection rehearsals pass. Still open: publish and verify keys, then implement/publish both composite FKs with semantic readiness checks. Retry/deduplication behavior must remain unchanged.                                               |
+| **Now**                             | Enforce message and delivery state invariants            | Status values and timestamp relationships are mostly application rules.                                                                                                                    | Development checks reject unknown message/delivery states, sent messages without `sent_at`, and sent alert deliveries without a Gmail confirmation ID. Readiness has missing/weakened-constraint controls. Production remains pending Publish; application transactions still own state transitions.                       |
 | **Next**                            | Make attachment associations relational                  | Message-to-attachment links are JSON, so the database cannot enforce existence, same-owner association, active state, or generation/size rules.                                            | A relational association is the canonical source for message attachments, with same-owner foreign keys and uniqueness/order rules. Existing JSON is preserved during expansion; backfill parity and old/new reader compatibility pass before the new relation is relied on.                                                |
 | **Next**                            | Canonicalize contact email identity                      | The current unique key is case-sensitive, and format/suffix consistency is not enforced by PostgreSQL.                                                                                     | Writers store a canonical address; an owner-scoped case-insensitive uniqueness boundary prevents duplicate identities. Production preflight finds no conflicting values before the index is proposed. Email parsing remains application validation, with database checks limited to stable invariants.                     |
 | **Next**                            | Strengthen booking and availability invariants           | Booking JSON checks cover array size and broad state shape, but not every slot’s interval, duration, or consistency with the selected time. Weekday arrays can contain duplicates.         | Slots and available weekdays have database-enforceable relational or validated representations. Invalid intervals, duration mismatches, duplicate weekdays, and inconsistent booked results fail integration tests. Timezone identifiers and app-facing formats remain compatible.                                         |
@@ -61,11 +61,11 @@ not been established.
 1. **Specify before changing schema.** Record each invariant and its current
    application enforcement. Keep owner identity derived from trusted server
    context, never from a client-supplied field.
-2. **Extend the database-plan gate safely.** The current SQL review gate does
-   not allow arbitrary `ALTER TABLE ... ADD CONSTRAINT`. Add only narrowly
-   parsed, explicitly reviewed additive constraint forms, with malformed,
-   destructive, wrong-target, and multi-statement negative controls. Do not add
-   a force flag or general SQL escape hatch.
+2. **Extend the database-plan gate safely.** The SQL review gate permits only the
+   exact version-12 message/delivery state-check statements; arbitrary
+   `ALTER TABLE ... ADD CONSTRAINT` remains blocked. Keep malformed, destructive,
+   wrong-target and multi-statement negative controls. Do not add a force flag or
+   general SQL escape hatch.
 3. **Prove current-data compatibility.** Run aggregate-only production
    preflights for duplicates, orphans, invalid states, and malformed values.
    Record counts and conclusions, not message contents, addresses, tokens, or
@@ -136,4 +136,5 @@ not been established.
 | ------- | ---------- | -------------------------------------------------------------- |
 | 1.0     | 2026-11-14 | Initial engineering roadmap from the database integrity audit. |
 | 1.1     | 2026-11-14 | Recorded the semantic-check contract and open boundaries.      |
-| 1.2     | 2026-11-14 | Staged delivery support keys before dependent foreign keys.   |
+| 1.2     | 2026-11-14 | Staged delivery support keys before dependent foreign keys.    |
+| 1.3     | 2026-11-14 | Added message and alert-delivery state invariants.             |

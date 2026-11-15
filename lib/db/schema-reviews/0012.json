@@ -1,0 +1,20 @@
+{
+  "version": 12,
+  "phase": "expand",
+  "reason": "Enforce supported message and alert-delivery states plus required confirmation fields at the database boundary.",
+  "compatibility": "Adds four CHECK constraints only. Existing message and delivery rows passed aggregate state and confirmation-field preflights in development and production. Valid application states and the existing transaction-based send/reconciliation flow are unchanged. These checks do not enforce transition history. Production schema changes remain Publish-only.",
+  "recovery": "No application rows were modified. Development preflight: 9 sent messages all had sent_at, 2 drafts had no sent_at, no unknown statuses; there were no delivery rows. Production preflight: 34 sent messages all had sent_at, 3 drafts had no sent_at, and all 10 sent deliveries had Gmail IDs; no unknown statuses. Recheck the actual Publish diff and recovery point before production application; backup restoration remains unverified.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "6edd814bbfe4c12e2be7f3c0b4d95429f6928cdf8a22275af4773304214ae830",
+    "lib/db/src/schema/glyph-calendar-confirmations.ts": "e12075c7588bd5d09f8ba97dd456e36224fd9aa084fee985e7a7a648121955f9",
+    "lib/db/src/schema/glyph-calendar.ts": "c6ee8576758aa52f0d09fbed0a86f9773b18c95333eca3a87db834f4cc995793",
+    "lib/db/src/schema/glyph-companies.ts": "e4268ec6c60baa93d8481c926e2d2a3ef6ff008d2d067f4a02847e373bf5362c",
+    "lib/db/src/schema/glyph-contacts.ts": "8b467d8cdadae3a6addc010b4367f2451bf4c8313f736c194e09a8db92358197",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "ed66cc2060dcb357aa334574ac03ed906d2ed0e9267f0f243f23a462927e1514",
+    "lib/db/src/schema/index.ts": "c3678a43d8ade9506545edc615924513fe5251de7c87ef9c3b4ec4519427e5f8"
+  },
+  "planSha256": "a579af5f1c2705e53d9490d309a775afbc971bf1ac4049dfd5d25f29cb9b2564"
+}

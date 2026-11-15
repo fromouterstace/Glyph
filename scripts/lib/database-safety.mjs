@@ -5,13 +5,27 @@ export const digest = (value) =>
 
 // Deliberately conservative: this is a blocker, not a PostgreSQL parser.
 // Unsupported SQL needs a separately reviewed policy change, not an override.
-export function assertSafePlan(sql) {
+const reviewedStateChecks = new Set([
+  "alter table glyph_messages add constraint glyph_messages_status_check check (status in ('draft','sending','uncertain','sent','failed'))",
+  "alter table glyph_messages add constraint glyph_messages_sent_at_check check (status <> 'sent' or sent_at is not null)",
+  "alter table glyph_deliveries add constraint glyph_deliveries_status_check check (status in ('pending','sending','sent','uncertain','suppressed'))",
+  "alter table glyph_deliveries add constraint glyph_deliveries_sent_gmail_id_check check (status <> 'sent' or gmail_id is not null)",
+]);
+
+export function assertSafePlan(sql, version) {
   if (!sql.trim()) throw new Error('Schema plan must not be empty.');
   if (/\/\*|--|\$\$|\\/.test(sql))
     throw new Error('Comments, dollar quoting and escapes are not allowed.');
   for (const statement of sql.split(';').filter((part) => part.trim())) {
+    if (
+      version === 12 &&
+      reviewedStateChecks.has(
+        statement.trim().replace(/\s+/g, ' ').toLowerCase(),
+      )
+    )
+      continue;
     // Expand-only preference columns. Never admit expression defaults, existing
-    // column changes, constraints on populated rows, or arbitrary ALTER SQL.
+    // column changes or arbitrary ALTER SQL.
     const identifier = '(?:"[a-z_][a-z0-9_]*"|[a-z_][a-z0-9_]*)';
     const additiveColumn = new RegExp(
       `^\\s*ALTER TABLE ${identifier} ADD COLUMN ${identifier} (?:text|timestamp with time zone|boolean(?: DEFAULT (?:true|false)(?: NOT NULL)?)?)\\s*$`,

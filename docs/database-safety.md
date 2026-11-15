@@ -54,7 +54,8 @@ Prisma solely to apply this guidance to an existing Drizzle app.
 - The conservative SQL blocker rejects DROP, TRUNCATE, DELETE, UPDATE, renames,
   existing-column ALTER, procedural/dynamic SQL, comments, dollar quoting, and unsupported
   statements. Its allowlist is CREATE TABLE / CREATE INDEX review plans and
-  the strictly validated nullable/constant-default ADD COLUMN forms below.
+  the strictly validated nullable/constant-default ADD COLUMN forms below, and
+  only the four exact version-12 message/delivery state-check statements.
   It is not Atlas or a full SQL parser, and it does not prove an additive
   statement has no locking/performance effects. It may reject harmless literals.
   Extending support (for example nullable ADD COLUMN) requires a reviewed policy
@@ -131,15 +132,18 @@ behavior, pool reuse and background jobs). Enabling policies ad hoc would break
 existing pooled queries; this audit does not apply that breaking schema change.
 
 Current DB-enforced integrity includes primary keys, unique pixel/link tokens,
-reply fingerprints, owner-scoped native-compose keys, and validated tracking-
-budget checks. The current delivery rollout adds composite unique support keys
-on messages `(owner_id,id)` and events `(message_id,id)`. The actual composite
-delivery foreign keys are deferred until those keys have been published and
-verified; delivery pairing is still application-enforced. The readiness probe
-checks every table and column in the current reviewed inventory with a zero-row
-query, plus bounded catalog-only checks for primary keys, critical unique
-indexes, required cascading foreign keys, delivery support-key
-semantics and every declared check expression in the
+reply fingerprints, owner-scoped native-compose keys, and declared tracking,
+message-state, delivery-state and booking checks. The development schema now
+requires supported message/delivery statuses, `sent_at` for sent messages and a
+Gmail ID for sent alert deliveries. These checks are not production enforcement
+until Publish and post-Publish verification. The current delivery rollout adds
+composite unique support keys on messages `(owner_id,id)` and events
+`(message_id,id)`. The actual composite delivery foreign keys are deferred until
+those keys have been published and verified; delivery pairing is still
+application-enforced. The readiness probe checks every table and column in the
+current reviewed inventory with a zero-row query, plus bounded catalog-only
+checks for primary keys, critical unique indexes, required cascading foreign
+keys, delivery support-key semantics and every declared check expression in the
 [semantic integrity contract](database-integrity-contract.md), without
 disclosing catalog data. Legacy delivery deduplication keys and single-column
 foreign references are checked by columns, target and delete action rather than
@@ -162,11 +166,12 @@ index, relationship, JSON invariant or application state transition. Nor does a
 green probe establish backup recoverability, least-privilege credentials or
 workload performance.
 
-Other integrity boundaries remain application-enforced: message status,
-delivery source, event type/source, attachment size/shape, attachment JSON-to-
-table ownership/generation, and owner IDs that refer to Clerk rather than an
-in-database account table do not all have PostgreSQL constraints. Preserve
-server-side validation, transaction/owner checks and focused integration tests.
+Other integrity boundaries remain application-enforced: message/delivery
+state-transition history, delivery source, event type/source, attachment
+size/shape, attachment JSON-to-table ownership/generation, and owner IDs that
+refer to Clerk rather than an in-database account table do not all have
+PostgreSQL constraints. Preserve server-side validation, transaction/owner
+checks and focused integration tests.
 Before adding a database constraint, inspect existing production values and
 exercise an expand/backfill/validate plan; do not infer safety just from the
 schema types. On the audit date, aggregate-only checks found zero unexpected

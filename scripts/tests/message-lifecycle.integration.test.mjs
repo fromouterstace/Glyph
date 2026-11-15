@@ -68,11 +68,11 @@ for (const [field, value] of [
     ]);
     expect(await claimDraftForSend(f.snapshot, [f.link])).toBe(false);
     const row = (
-      await h.sql('SELECT status FROM glyph_messages WHERE id=$1', [
+      await h.sql('SELECT status,sent_at FROM glyph_messages WHERE id=$1', [
         f.snapshot.id,
       ])
     ).rows[0];
-    expect(row.status).toBe('draft');
+    expect(row).toEqual({ status: 'draft', sent_at: null });
     expect(
       (
         await h.sql('SELECT id FROM glyph_links WHERE message_id=$1', [
@@ -206,6 +206,12 @@ test('uncertain send reconciliation records Sent once without resending', async 
     [message.id],
   );
   expect(rows).toEqual([{ type: 'sent', read: true }]);
+  const sent = await h.sql(
+    'SELECT status,sent_at FROM glyph_messages WHERE id=$1',
+    [message.id],
+  );
+  expect(sent.rows[0].status).toBe('sent');
+  expect(sent.rows[0].sent_at).toBeInstanceOf(Date);
   expect(
     edge.proxy.mock.calls.some(([, path]) => path.endsWith('/messages/send')),
   ).toBe(false);

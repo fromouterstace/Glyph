@@ -46,6 +46,7 @@ test('live requests persist separately while email deliveries deduplicate and ho
     pixelToken: randomUUID(),
     rfcMessageId: randomUUID(),
     status: 'sent',
+    sentAt: new Date(),
   });
   await signal('open', 'Before consent');
   assert.equal((await deliveries()).length, 0);

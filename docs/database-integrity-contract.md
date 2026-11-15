@@ -7,10 +7,10 @@ perform schema changes.
 
 ## Source of truth
 
-`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 15
+`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 19
 currently required PostgreSQL `CHECK` constraints and the **pending** composite
-delivery references. Each entry records its enforcement owner, table, constraint name,
-rule, owning Drizzle schema file, reviewed catalog definition, positive and
+delivery references. Each entry records its enforcement owner, table, constraint
+name, rule, owning Drizzle schema file, reviewed catalog definition, positive and
 negative cases, and a count-only preflight query.
 
 The readiness probe compares `pg_get_expr` against the reviewed expression
@@ -31,18 +31,36 @@ The pending delivery relationship contracts specify:
   event belonging to a different message.
 
 Neither composite reference is active in the application schema yet. Catalog
-inspection found that the support indexes from an earlier abandoned expansion
-were absent in both databases. The previous Publish failure also demonstrated
-that dependent foreign keys can be generated before their unique keys.
+inspection found the support keys absent in production and present in
+development. The previous Publish failure demonstrated that dependent foreign
+keys can be generated before their unique keys.
 
-Stage one therefore adds only unique `(owner_id,id)` on messages and
-`(message_id,id)` on events. The ID primary keys already guarantee these pairs
-are unique. Readiness requires valid, ready, nonpartial unique indexes on those
-exact column pairs. Existing single-column cascade references remain unchanged.
-Publish and verify both support indexes before introducing the composite
-foreign keys into the source or development database in stage two. Stage two
-must add semantic readiness checks for the composite FK columns, targets,
-validation state, delete/update actions and deferral behavior.
+Stage one therefore adds unique `(owner_id,id)` on messages and `(message_id,id)`
+on events. The ID primary keys already guarantee these pairs are unique.
+Readiness requires valid, ready, nonpartial unique indexes on those exact column
+pairs. Independent message/delivery state checks are also present in the current
+development schema; neither depends on those indexes. Existing single-column
+cascade references remain unchanged. Publish and verify both support indexes
+before introducing the composite foreign keys into the source or development
+database in stage two. Stage two must add semantic readiness checks for the
+composite FK columns, targets, validation state, delete/update actions and
+deferral behavior.
+
+## Message and alert-delivery states
+
+Message rows allow `draft`, `sending`, `uncertain`, `sent` and `failed`.
+`sent` requires `sent_at`; other states may have no send timestamp. Alert
+deliveries allow `pending`, `sending`, `sent`, `uncertain` and `suppressed`;
+`sent` requires a Gmail message ID. These checks protect row shape, not transition
+history. The application continues to serialize claims, confirmation, retries
+and uncertain-send reconciliation in transactions; no trigger or function was
+added.
+
+Development and production aggregate checks found no unknown message or delivery
+states, no sent messages missing `sent_at`, and no sent alert deliveries missing a
+Gmail ID. Development currently has no delivery rows; production has 10 sent
+delivery rows, all with a Gmail ID. These observations do not mean the new
+constraints are active in production.
 
 Read-only aggregate preflights found no owner mismatch, event/message mismatch,
 or orphaned delivery rows in development or production at review time. The
@@ -62,9 +80,9 @@ production schema is still changed only by Publish.
   nonunique support indexes. Each case must return generic
   `not_ready`; the test restores the original definition before proceeding.
 - All integration writes are confined to disposable schemas. This work does
-  not write development or production application rows. Stage one separately
-  applies the two additive support indexes to development through the reviewed
-  development push; production changes remain Publish-only.
+  not write development or production application rows. The two additive support
+  indexes and new state checks were applied to development through the guarded
+  push. Production changes remain Publish-only.
 - Composite relationship rejection tests are explicitly labeled rehearsals:
   they add stage-two foreign keys only inside a disposable, rolled-back fixture.
   Passing them is not evidence that either real database enforces the pairing.
@@ -84,7 +102,8 @@ requirements are recorded in the [roadmap](database-integrity-roadmap.md):
 - Delivery ownership and event/message association remain application-enforced
   until stage two is published and independently verified.
 - Attachment-reference existence, ownership, active state and metadata matching.
-- Message and delivery state allowlists and timestamp consistency.
+- Message/delivery state-transition history and delivery timestamps beyond the
+  sent-state confirmation rules above.
 - Case-insensitive contact identity and email/suffix consistency.
 - Slot interval and duration semantics, offered-slot membership, and duplicate
   availability weekdays.

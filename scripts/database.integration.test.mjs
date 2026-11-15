@@ -409,6 +409,55 @@ test('database readiness fails closed when delivery storage or constraints are m
   }
 });
 
+test('database readiness rejects missing or weakened message and delivery state checks', async () => {
+  const checks = [
+    {
+      name: 'glyph_messages_status_check',
+      table: 'glyph_messages',
+      definition: "status IN ('draft','sending','uncertain','sent','failed')",
+      weak: 'status IS NOT NULL',
+    },
+    {
+      name: 'glyph_messages_sent_at_check',
+      table: 'glyph_messages',
+      definition: "status <> 'sent' OR sent_at IS NOT NULL",
+      weak: 'sent_at IS NULL OR id IS NOT NULL',
+    },
+    {
+      name: 'glyph_deliveries_status_check',
+      table: 'glyph_deliveries',
+      definition:
+        "status IN ('pending','sending','sent','uncertain','suppressed')",
+      weak: 'status IS NOT NULL',
+    },
+    {
+      name: 'glyph_deliveries_sent_gmail_id_check',
+      table: 'glyph_deliveries',
+      definition: "status <> 'sent' OR gmail_id IS NOT NULL",
+      weak: 'gmail_id IS NULL OR id IS NOT NULL',
+    },
+  ];
+  for (const check of checks) {
+    const remove = `ALTER TABLE ${check.table} DROP CONSTRAINT ${check.name}`;
+    const add = (definition) =>
+      `ALTER TABLE ${check.table} ADD CONSTRAINT ${check.name} CHECK (${definition})`;
+    await sql(remove);
+    try {
+      assert.equal(await isDatabaseReady(), false, `${check.name} missing`);
+    } finally {
+      await sql(add(check.definition));
+    }
+    await sql(remove);
+    try {
+      await sql(add(check.weak));
+      assert.equal(await isDatabaseReady(), false, `${check.name} weakened`);
+    } finally {
+      await sql(remove);
+      await sql(add(check.definition));
+    }
+  }
+});
+
 test('a real pixel GET durably records one PostgreSQL event', async () => {
   const message = await messageFixture(sql);
   const response = await pixel(message);
