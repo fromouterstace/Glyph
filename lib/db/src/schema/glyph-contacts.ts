@@ -1,4 +1,6 @@
+import { sql } from 'drizzle-orm';
 import {
+  check,
   pgTable,
   text,
   timestamp,
@@ -22,6 +24,14 @@ export const glyphContacts = pgTable(
   (t) => [
     uniqueIndex('glyph_contacts_owner_email_idx').on(t.ownerId, t.email),
     index('glyph_contacts_owner_name_idx').on(t.ownerId, t.lastName, t.id),
+    check(
+      'glyph_contacts_email_canonical_check',
+      sql`email = lower(btrim(email)) AND length(email) <= 254 AND email ~ '^[^[:space:]@<>]+@[^[:space:]@<>]+[.][^[:space:]@<>]+$'`,
+    ),
+    check(
+      'glyph_contacts_email_suffix_check',
+      sql`email_suffix = lower(btrim(email_suffix)) AND length(email_suffix) <= 253 AND email_suffix = split_part(email, '@', 2)`,
+    ),
   ],
 );
 

@@ -12,16 +12,20 @@ const reviewedStateChecks = new Set([
   "alter table glyph_deliveries add constraint glyph_deliveries_sent_gmail_id_check check (status <> 'sent' or gmail_id is not null)",
 ]);
 
+const reviewedContactChecks = new Set([
+  'alter table "glyph_contacts" add constraint "glyph_contacts_email_canonical_check" check (email = lower(btrim(email)) and length(email) <= 254 and email ~ \'^[^[:space:]@<>]+@[^[:space:]@<>]+[.][^[:space:]@<>]+$\')',
+  'alter table "glyph_contacts" add constraint "glyph_contacts_email_suffix_check" check (email_suffix = lower(btrim(email_suffix)) and length(email_suffix) <= 253 and email_suffix = split_part(email, \'@\', 2))',
+]);
+
 export function assertSafePlan(sql, version) {
   if (!sql.trim()) throw new Error('Schema plan must not be empty.');
   if (/\/\*|--|\$\$|\\/.test(sql))
     throw new Error('Comments, dollar quoting and escapes are not allowed.');
   for (const statement of sql.split(';').filter((part) => part.trim())) {
+    const normalized = statement.trim().replace(/\s+/g, ' ').toLowerCase();
     if (
-      version === 12 &&
-      reviewedStateChecks.has(
-        statement.trim().replace(/\s+/g, ' ').toLowerCase(),
-      )
+      (version === 12 && reviewedStateChecks.has(normalized)) ||
+      (version === 15 && reviewedContactChecks.has(normalized))
     )
       continue;
     // Expand-only preference columns. Never admit expression defaults, existing

@@ -498,8 +498,22 @@ test('database readiness fails closed when delivery storage or constraints are m
   }
 });
 
-test('database readiness rejects missing or weakened message and delivery state checks', async () => {
+test('database readiness rejects missing or weakened contact and message checks', async () => {
   const checks = [
+    {
+      name: 'glyph_contacts_email_canonical_check',
+      table: 'glyph_contacts',
+      definition:
+        "email = lower(btrim(email)) AND length(email) <= 254 AND email ~ '^[^[:space:]@<>]+@[^[:space:]@<>]+[.][^[:space:]@<>]+$'",
+      weak: 'length(email) > 0',
+    },
+    {
+      name: 'glyph_contacts_email_suffix_check',
+      table: 'glyph_contacts',
+      definition:
+        "email_suffix = lower(btrim(email_suffix)) AND length(email_suffix) <= 253 AND email_suffix = split_part(email, '@', 2)",
+      weak: 'email_suffix IS NOT NULL',
+    },
     {
       name: 'glyph_messages_status_check',
       table: 'glyph_messages',

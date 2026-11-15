@@ -406,6 +406,63 @@ test('company and tracking-budget check contracts reject invalid values', async 
   );
 });
 
+test('contact email and suffix checks enforce canonical identity and matching domains', async () => {
+  const columns = [
+    'id',
+    'owner_id',
+    'first_name',
+    'last_name',
+    'email',
+    'email_suffix',
+  ];
+  const row = (email, suffix) => [
+    fixtureId(),
+    'integrity-owner',
+    'Contact',
+    'Fixture',
+    email,
+    suffix,
+  ];
+  await verifyCase(
+    'glyph_contacts_email_canonical_check',
+    columns,
+    row('person@example.invalid', 'example.invalid'),
+    row('Person@example.invalid', 'example.invalid'),
+  );
+  await verifyCase(
+    'glyph_contacts_email_suffix_check',
+    columns,
+    row('person@example.invalid', 'example.invalid'),
+    row('person@example.invalid', 'wrong.invalid'),
+  );
+});
+
+test('contact uniqueness is owner-scoped and normalized emails cannot vary by case', async () => {
+  const insert = (id, owner, email, suffix) =>
+    client.query(
+      `INSERT INTO glyph_contacts
+        (id,owner_id,first_name,last_name,email,email_suffix)
+       VALUES ($1,$2,'Contact','Fixture',$3,$4)`,
+      [id, owner, email, suffix],
+    );
+  const email = 'same@example.invalid';
+  const suffix = 'example.invalid';
+  await insert(fixtureId(), 'contact-owner-a', email, suffix);
+  await assert.rejects(
+    insert(fixtureId(), 'contact-owner-a', email, suffix),
+    (error) =>
+      error.code === '23505' &&
+      error.constraint === 'glyph_contacts_owner_email_idx',
+  );
+  await assert.rejects(
+    insert(fixtureId(), 'contact-owner-a', 'Same@example.invalid', suffix),
+    (error) =>
+      error.code === '23514' &&
+      error.constraint === 'glyph_contacts_email_canonical_check',
+  );
+  await insert(fixtureId(), 'contact-owner-b', email, suffix);
+});
+
 test('delivery preflights detect rows that the legacy independent references still permit', async () => {
   await client.query('SAVEPOINT delivery_preflight');
   try {

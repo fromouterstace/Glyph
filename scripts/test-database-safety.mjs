@@ -95,6 +95,23 @@ test('only the reviewed state checks are allowed in schema review version twelve
     assert.throws(() => assertSafePlan(invalid, 12));
 });
 
+test('only the exact reviewed contact identity checks are allowed in version fifteen', () => {
+  const plan = [
+    'ALTER TABLE "glyph_contacts" ADD CONSTRAINT "glyph_contacts_email_canonical_check" CHECK (email = lower(btrim(email)) AND length(email) <= 254 AND email ~ \'^[^[:space:]@<>]+@[^[:space:]@<>]+[.][^[:space:]@<>]+$\');',
+    'ALTER TABLE "glyph_contacts" ADD CONSTRAINT "glyph_contacts_email_suffix_check" CHECK (email_suffix = lower(btrim(email_suffix)) AND length(email_suffix) <= 253 AND email_suffix = split_part(email, \'@\', 2));',
+  ].join('\n');
+  assert.doesNotThrow(() => assertSafePlan(plan, 15));
+  assert.throws(() => assertSafePlan(plan, 14));
+  assert.throws(() => assertSafePlan(plan, 16));
+  for (const invalid of [
+    'ALTER TABLE glyph_contacts ADD CONSTRAINT glyph_contacts_email_canonical_check CHECK (email IS NOT NULL);',
+    'ALTER TABLE glyph_contacts ADD CONSTRAINT glyph_contacts_email_suffix_check CHECK (email_suffix = email);',
+    'ALTER TABLE glyph_contacts ADD CONSTRAINT other_table_email_check CHECK (email IS NOT NULL);',
+    `${plan}\nALTER TABLE glyph_contacts DROP CONSTRAINT glyph_contacts_owner_email_idx;`,
+  ])
+    assert.throws(() => assertSafePlan(invalid, 15));
+});
+
 test('schema review sequence and evidence are mandatory; no contract bypass', () => {
   const valid = {
     version: 2,

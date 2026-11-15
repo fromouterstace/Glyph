@@ -185,6 +185,32 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
     'Six profile entries are rejected.',
   ),
   check(
+    'glyph_contacts_email_canonical_check',
+    'glyph_contacts',
+    'Contact email is trimmed, lowercase, length-bounded, and has a basic address shape.',
+    'lib/db/src/schema/glyph-contacts.ts',
+    [
+      "(((email=lower(btrim(email)))and(length(email)<=254))and(email~'^[^[:space:]@<>]+@[^[:space:]@<>]+[.][^[:space:]@<>]+$'::text))",
+      "(((email=lower(btrim(email)))and(length(email)<=254))and(email~'^[^[:space:]@<>]+@[^[:space:]@<>]+[.][^[:space:]@<>]+$'))",
+    ],
+    "email = lower(btrim(email)) and length(email) <= 254 and email ~ '^[^[:space:]@<>]+@[^[:space:]@<>]+[.][^[:space:]@<>]+$'",
+    'A normalized address such as person@example.invalid is accepted.',
+    'Mixed-case, whitespace, malformed, or overlong addresses are rejected.',
+  ),
+  check(
+    'glyph_contacts_email_suffix_check',
+    'glyph_contacts',
+    'Contact email suffix is normalized and matches its email domain.',
+    'lib/db/src/schema/glyph-contacts.ts',
+    [
+      "(((email_suffix=lower(btrim(email_suffix)))and(length(email_suffix)<=253))and(email_suffix=split_part(email,'@'::text,2)))",
+      "(((email_suffix=lower(btrim(email_suffix)))and(length(email_suffix)<=253))and(email_suffix=split_part(email,'@',2)))",
+    ],
+    "email_suffix = lower(btrim(email_suffix)) and length(email_suffix) <= 253 and email_suffix = split_part(email, '@', 2)",
+    'A normalized suffix matching the address domain is accepted.',
+    'A mixed-case, blank, overlong, or mismatched suffix is rejected.',
+  ),
+  check(
     'glyph_messages_status_check',
     'glyph_messages',
     'Message status is draft, sending, uncertain, sent, or failed.',

@@ -91,6 +91,8 @@ SELECT required.name FROM (VALUES
   ('check', 'glyph_calendar_confirmations_status_check', 'glyph_calendar_confirmations', '', ''),
   ('check', 'glyph_calendar_confirmations_sent_check', 'glyph_calendar_confirmations', '', ''),
   ('check', 'glyph_calendar_confirmations_payload_check', 'glyph_calendar_confirmations', '', ''),
+  ('check', 'glyph_contacts_email_canonical_check', 'glyph_contacts', '', ''),
+  ('check', 'glyph_contacts_email_suffix_check', 'glyph_contacts', '', ''),
   ('primary', 'glyph_message_threads_pkey', 'glyph_message_threads', '', ''),
   ('foreign_pair', 'glyph_threads_message_fk', 'glyph_message_threads', 'message_id', 'glyph_messages'),
   ('primary', 'glyph_messages_pkey', 'glyph_messages', '', ''),
