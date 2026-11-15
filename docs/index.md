@@ -20,6 +20,7 @@ Start with the [README](../README.md) for product/setup and
 - [Safeguard status and evidence boundaries](safety-status.md)
 - [Security activation and remaining evidence](security-activation.md)
 - [Database safety and Publish review](database-safety.md)
+- [Database integrity implementation roadmap](database-integrity-roadmap.md)
 - [Deletion policy and unfinished activation](database-deletion-protection.md)
 - [Operations, monitoring and release observations](operations-runbook.md)
 - [Company identity, contacts and external social profiles](companies.md)
