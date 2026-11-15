@@ -123,6 +123,17 @@ test('only the exact calendar integrity plan is allowed in version sixteen', asy
   assert.throws(() => assertSafePlan(plan.replace('<= 1', '<= 2'), 16));
 });
 
+test('only the exact company social-link constraint is allowed in version seventeen', async () => {
+  const plan = await readFile(
+    new URL('../lib/db/schema-reviews/0017.sql', import.meta.url),
+    'utf8',
+  );
+  assert.doesNotThrow(() => assertSafePlan(plan, 17));
+  assert.throws(() => assertSafePlan(`${plan}\nSELECT 1;`, 17));
+  assert.throws(() => assertSafePlan(plan, 16));
+  assert.throws(() => assertSafePlan(plan.replace('linkedin', 'attacker'), 17));
+});
+
 test('schema review sequence and evidence are mandatory; no contract bypass', () => {
   const valid = {
     version: 2,

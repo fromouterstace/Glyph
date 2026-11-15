@@ -253,6 +253,17 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
     'Six profile entries are rejected.',
   ),
   check(
+    'glyph_companies_social_links_semantics_check',
+    'glyph_companies',
+    'Every company social profile is an object with a supported platform and a non-root HTTPS URL on that platform’s own host.',
+    'lib/db/src/schema/glyph-companies.ts',
+    [],
+    'NOT jsonb_path_exists(social_links, \'$[*] ? (@.type() != "object" || !exists(@.platform) || @.platform.type() != "string" || !exists(@.url) || @.url.type() != "string" || !((@.platform == "linkedin" && @.url like_regex "^https://(www[.])?linkedin[.]com/[^/?#].*") || (@.platform == "x" && @.url like_regex "^https://(www[.])?(x[.]com|twitter[.]com)/[^/?#].*") || (@.platform == "facebook" && @.url like_regex "^https://(www[.])?facebook[.]com/[^/?#].*") || (@.platform == "instagram" && @.url like_regex "^https://(www[.])?instagram[.]com/[^/?#].*") || (@.platform == "youtube" && @.url like_regex "^https://(www[.])?youtube[.]com/[^/?#].*")))\')',
+    'A profile URL uses an HTTPS host matching its supported platform.',
+    'Missing fields, unknown platforms, mismatched hosts, non-HTTPS URLs, credentials, ports, and root-only URLs are rejected.',
+    '798eda41a9683636a7b3f08cc9bdaefb',
+  ),
+  check(
     'glyph_contacts_email_canonical_check',
     'glyph_contacts',
     'Contact email is trimmed, lowercase, length-bounded, and has a basic address shape.',

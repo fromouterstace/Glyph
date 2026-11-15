@@ -521,6 +521,48 @@ test('company and tracking-budget check contracts reject invalid values', async 
   );
 });
 
+test('company social-link database check enforces supported HTTPS platform URLs', async () => {
+  const validProfiles = [
+    {
+      platform: 'linkedin',
+      url: 'https://www.linkedin.com/company/magfast/posts/?feedView=all',
+    },
+    { platform: 'x', url: 'https://x.com/example' },
+    { platform: 'facebook', url: 'https://www.facebook.com/example' },
+    { platform: 'instagram', url: 'https://www.instagram.com/example' },
+    { platform: 'youtube', url: 'https://youtube.com/@example' },
+  ];
+  const invalidProfiles = [
+    [{ platform: 'mastodon', url: 'https://social.example/@company' }],
+    [{ platform: 'linkedin', url: 'https://evil.example/company/example' }],
+    [{ platform: 'linkedin', url: 'http://linkedin.com/company/example' }],
+    [
+      {
+        platform: 'linkedin',
+        url: 'https://user@linkedin.com/company/example',
+      },
+    ],
+    [
+      {
+        platform: 'linkedin',
+        url: 'https://linkedin.com:8443/company/example',
+      },
+    ],
+    [{ platform: 'linkedin', url: 'https://linkedin.com/?query=profile' }],
+    [{ platform: 'linkedin' }],
+    [{ platform: 'linkedin', url: 42 }],
+    [null],
+  ];
+  for (const invalid of invalidProfiles) {
+    await verifyCase(
+      'glyph_companies_social_links_semantics_check',
+      companyColumns,
+      company('integrity.example', 'Integrity', validProfiles),
+      company('invalid-social.example', 'Invalid', invalid),
+    );
+  }
+});
+
 test('contact email and suffix checks enforce canonical identity and matching domains', async () => {
   const columns = [
     'id',

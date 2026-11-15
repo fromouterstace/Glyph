@@ -87,6 +87,7 @@ const requiredIntegrityMarkers = [
   'glyph_contacts_email_suffix_check',
   'glyph_calendar_booking_slots_semantics_check',
   'glyph_calendar_days_unique_check',
+  'glyph_companies_social_links_semantics_check',
 ];
 
 function assertIntegrityQuery(text) {
@@ -128,7 +129,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 24);
+  assert.equal(names.size, 25);
 });
 
 test('composite reference contracts describe staged delivery and active attachment boundaries', async () => {

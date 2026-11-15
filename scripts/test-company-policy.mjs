@@ -81,6 +81,7 @@ test('social profiles require distinct supported platforms and their own genuine
     { platform: 'linkedin', url: 'https://evil.com/linkedin' },
     { platform: 'x', url: 'https://x.com/' },
     { platform: 'other', url: 'https://example.com/profile' },
+    { platform: 'linkedin', url: 'https://linkedin.com:8443/company/a' },
   ])
     assert.throws(() => companyProfile({ ...input, socialLinks: [link] }));
   const link = { platform: 'x', url: 'https://twitter.com/example' };

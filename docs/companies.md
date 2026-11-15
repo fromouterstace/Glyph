@@ -47,9 +47,13 @@ write middleware.
 
 Names are bounded; website/profile URLs require public HTTPS without credentials
 or custom ports. Social hosts must match the selected platform, with one profile
-per platform. No user URL is fetched by the server. Links use new tabs and
-`noopener noreferrer`. Clearing a profile field updates the retained company
-record; there is no physical delete endpoint.
+per platform. The API validates these rules, and PostgreSQL additionally rejects
+social-link entries without a supported platform and HTTPS URL on that
+platform's own host. URL length and one-profile-per-platform remain API
+validation; the database check does not verify company ownership or fetch URLs.
+No user URL is fetched by the server. Links use new tabs and `noopener
+noreferrer`. Clearing a profile field updates the retained company record;
+there is no physical delete endpoint.
 
 Schema review `0007` is additive and introduces only the profile table. It does
 not change contacts, messages, tracking identities or engagement events.

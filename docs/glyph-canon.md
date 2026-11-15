@@ -525,6 +525,10 @@ or social profiles. Last-contact dates use stored communication, not engagement.
 Social links open the saved external profile in a new tab; no feed is embedded.
 Links are manually supplied and are not independently verified. No automatic
 social-profile discovery, social API feed or TikTok support is implemented.
+The API validates profile count, unique platforms, URL length and HTTPS
+host/platform pairing. PostgreSQL also rejects malformed entries and
+unsupported/mismatched platform URLs; this constraint must be separately
+published and verified in production.
 
 ## 8. Required review checklist
 

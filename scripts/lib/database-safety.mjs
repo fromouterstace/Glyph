@@ -17,13 +17,17 @@ const reviewedContactChecks = new Set([
   'alter table "glyph_contacts" add constraint "glyph_contacts_email_suffix_check" check (email_suffix = lower(btrim(email_suffix)) and length(email_suffix) <= 253 and email_suffix = split_part(email, \'@\', 2))',
 ]);
 
-const reviewedCalendarPlanHashes = new Map([
+const reviewedHashPinnedPlans = new Map([
   [16, 'ed300ef07d7e1f515c25ce1edbf4409679c7d7ed8adb2d01ce3da1fa5934a397'],
+  [17, '192c18a61c68da0bc1941beb1a0f76958d91375e6ea173fb7a384a00f7ed1c96'],
 ]);
 
 export function assertSafePlan(sql, version) {
   if (!sql.trim()) throw new Error('Schema plan must not be empty.');
-  if (version === 16 && digest(sql) === reviewedCalendarPlanHashes.get(version))
+  if (
+    reviewedHashPinnedPlans.has(version) &&
+    digest(sql) === reviewedHashPinnedPlans.get(version)
+  )
     return;
   if (/\/\*|--|\$\$|\\/.test(sql))
     throw new Error('Comments, dollar quoting and escapes are not allowed.');

@@ -1,0 +1,21 @@
+{
+  "version": 17,
+  "phase": "expand",
+  "reason": "Require every company social profile to use a supported platform with a non-root HTTPS URL on that platform's own host.",
+  "compatibility": "Adds one CHECK constraint only. Existing social_links JSON shape and API responses remain unchanged. The API retains its existing URL normalization, length and per-platform uniqueness validation.",
+  "recovery": "Read-only preflight found zero development company profile rows and two production rows, with zero values violating the new rule. No production schema or data was changed. Isolated PostgreSQL acceptance/rejection and readiness tests verify the additive constraint; production Publish and read-only catalog verification remain pending.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "67cc459d53acd43e4aa64ec89c494f1d9284a0044a2a2420dcf8a00ad4ede08e",
+    "lib/db/src/schema/glyph-calendar-confirmations.ts": "e12075c7588bd5d09f8ba97dd456e36224fd9aa084fee985e7a7a648121955f9",
+    "lib/db/src/schema/glyph-calendar.ts": "e7d37441a9895e3aa21ecc9f5d0aae97491c332837266e536d542dc4b247efc2",
+    "lib/db/src/schema/glyph-companies.ts": "35b7d9cc0ae75109a6fa34b0acd1ce2a7482079303df8e1c17569ac4d1058172",
+    "lib/db/src/schema/glyph-contacts.ts": "c04239ad12ddb5befe0e945e0206911f6d918dff445332809e0322ab18718a1b",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-message-attachments.ts": "79b1608fbe0e26c75d2c87c0de5a65230f66dfdaaf664773a691ea26f6ec86c3",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "ed66cc2060dcb357aa334574ac03ed906d2ed0e9267f0f243f23a462927e1514",
+    "lib/db/src/schema/index.ts": "0d460f1fc828ef96ad4fa352cc4376ed5e814f008ee395c524aa591229fe2d69"
+  },
+  "planSha256": "192c18a61c68da0bc1941beb1a0f76958d91375e6ea173fb7a384a00f7ed1c96"
+}

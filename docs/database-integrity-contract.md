@@ -7,7 +7,7 @@ perform schema changes.
 
 ## Source of truth
 
-`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 24
+`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 25
 currently required PostgreSQL `CHECK` constraints and both **active attachment**
 and **pending delivery** composite references. Each entry records its enforcement owner, table, constraint
 name, rule, owning Drizzle schema file, reviewed catalog definition, positive and
@@ -16,11 +16,11 @@ negative cases, and a count-only preflight query.
 The readiness probe compares `pg_get_expr` against the reviewed expression
 forms, as well as checking that the constraint exists on the expected table and
 is validated. A same-named constraint with weaker logic fails readiness. The
-long fixed-slot booking expression is pinned by the MD5 of its normalized
-catalog expression; any SQL edit changes the pin and fails readiness until
-reviewed. The weekday and booking-duration checks allow the two catalog forms
-observed in development and production; those variants are explicit, not
-inferred.
+long fixed-slot booking and company social-link expressions are pinned by the
+MD5 of their normalized catalog expressions; SQL drift changes the pin and
+fails readiness until reviewed. The weekday and booking-duration checks allow
+the two catalog forms observed in development and production; those variants
+are explicit, not inferred.
 
 ## Canonical contact identity
 
@@ -64,6 +64,20 @@ arrays, intervals, durations, or selected results in development or production.
 Development had no offers; production had six. The additive checks were applied
 and validated in development only. Production remains unchanged until Publish
 and a separate read-only catalog/readiness verification.
+
+## Company social-profile invariants
+
+Version 17 adds `glyph_companies_social_links_semantics_check` in development.
+Each JSON array entry must be an object with string `platform` and `url` fields;
+the platform must be LinkedIn, X, Facebook, Instagram or YouTube, and the URL
+must use that platform's own HTTPS host with a non-root path. The existing
+array check still caps the list at five. The API additionally normalizes URLs,
+limits them to 500 characters, and allows at most one link per platform.
+
+Read-only preflight found no invalid rows: development had no saved company
+profiles and production had two valid rows. The new check is additive and keeps
+the existing JSON/API representation. Development is the only environment
+changed; production remains subject to Publish and catalog verification.
 
 ## Delivery ownership and event association
 
@@ -177,7 +191,8 @@ requirements are recorded in the [roadmap](database-integrity-roadmap.md):
   and read-only verification.
 - Slot interval and duration semantics, offered-slot membership, and duplicate
   availability weekdays.
-- The platform and URL structure of each company social profile.
+- Production enforcement of supported company social-profile platforms and
+  matching HTTPS hosts remains pending Publish and read-only verification.
 - Database-enforced tenant isolation. RLS remains a separate security rollout.
 
 Passing this contract is not proof that these other invariants are enforced, that
