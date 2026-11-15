@@ -114,12 +114,6 @@ export async function listCompanies(
   };
 }
 
-export async function companySummary(ownerId: string, value: string) {
-  return withOwnerTransaction(ownerId, (database) =>
-    readCompanySummary(database, ownerId, value),
-  );
-}
-
 async function readCompanySummary(
   database: OwnerTransaction,
   ownerId: string,

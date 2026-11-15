@@ -588,6 +588,10 @@ public exports, manifest/CLI entrypoints or active compatibility paths as dead
 merely because a text search finds no direct app import. When a test-only facade
 is obsolete, move its safety assertions to the shipped service/query boundary
 before removing it; do not remove tests to make an audit green.
+The structure gate must include both shipped frontend and API entrypoints, with
+real-CLI orphan and unsupported-import negative controls for each. Before removing
+a dependency, check CSS/plugin loading, peer requirements, package ownership,
+code generation and build/runtime usage, not just static JavaScript imports.
 
 Type-aware Promise checks apply to both the API and Glyph frontend. Await
 operations whose completion matters; catch asynchronous UI failures and show

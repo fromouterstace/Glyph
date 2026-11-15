@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 
+export const sourceAuditProjects = [
+  { directory: 'artifacts/glyph/src', entry: 'main.tsx', label: 'Glyph' },
+  { directory: 'artifacts/api-server/src', entry: 'index.ts', label: 'API' },
+];
+
 /** Literal module edges only; reject unsupported production loading explicitly. */
 export function moduleRequests(source, file, strict = false) {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);

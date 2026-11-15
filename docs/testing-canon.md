@@ -322,10 +322,13 @@ They are included in `check:all`, not silently treated as CI-passing unit tests.
 
 ## Repeatable commands
 
-`pnpm check:structure` rejects unreachable Glyph production sources using
+`pnpm check:structure` rejects unreachable Glyph frontend and API production sources using
 compiler-resolved app/test/config roots. Opaque production imports require
 explicit graph support. This conservative gate does not classify every unused
-export or generated library API; see the
+export or generated library API. Real-CLI contract fixtures must fail for an
+orphan file or opaque import in either shipped app, and retain each actual
+entrypoint. Source roots remain conservative: test/config references may retain
+a file that production alone does not use. See the
 [simplification audit](simplification-audit-2026-11-12.md). Its failure must stop
 the quality/build chain rather than becoming an advisory warning.
 

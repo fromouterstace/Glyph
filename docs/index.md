@@ -58,6 +58,9 @@ database security limits.
 The [November 15 canon/guardrail audit](canon-guardrail-audit-2026-11-15.md)
 records newly codified boundaries, stale-guidance corrections and the expanded
 documentation gate; it is not a new production attestation.
+The [November 15 build/code audit](build-code-audit-2026-11-15.md) records
+unused-dependency cleanup, the removed internal wrapper and new frontend/API
+dead-file contract checks, including retained runtime and compatibility code.
 
 ## Keeping documentation accurate
 

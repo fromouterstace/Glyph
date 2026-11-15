@@ -3,7 +3,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { moduleRequests, unreachableSources } from './lib/source-structure.mjs';
+import {
+  moduleRequests,
+  sourceAuditProjects,
+  unreachableSources,
+} from './lib/source-structure.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const files = [];
@@ -18,7 +22,13 @@ function scan(directory) {
 }
 for (const directory of ['artifacts', 'extensions', 'lib', 'scripts'])
   scan(resolve(root, directory));
-const prefix = resolve(root, 'artifacts/glyph/src') + '/';
+const projects = sourceAuditProjects.map((project) => ({
+  ...project,
+  prefix: resolve(root, project.directory) + '/',
+  entrypoint: resolve(root, project.directory, project.entry),
+}));
+const isProductionSource = (file) =>
+  projects.some((project) => file.startsWith(project.prefix));
 const configs = new Map();
 function optionsFor(file) {
   const path = ts.findConfigFile(dirname(file), ts.sys.fileExists);
@@ -44,7 +54,7 @@ const graph = new Map(
     const requests = moduleRequests(
       readFileSync(file, 'utf8'),
       file,
-      file.startsWith(prefix),
+      isProductionSource(file),
     );
     const options = optionsFor(file);
     const dependencies = requests.flatMap((specifier) => {
@@ -59,17 +69,25 @@ const graph = new Map(
     return [file, dependencies];
   }),
 );
-const entry = resolve(prefix, 'main.tsx');
-const roots = [...files.filter((file) => !file.startsWith(prefix)), entry];
+const roots = [
+  ...files.filter((file) => !isProductionSource(file)),
+  ...projects.map((project) => project.entrypoint),
+];
 const targets = files.filter(
-  (file) => file.startsWith(prefix) && !file.endsWith('.d.ts'),
+  (file) => isProductionSource(file) && !file.endsWith('.d.ts'),
 );
 const unused = unreachableSources(graph, roots, targets);
 assert.deepEqual(
   unused.map((file) => relative(root, file)),
   [],
-  'Unreachable Glyph production sources',
+  'Unreachable app production sources',
 );
+const summary = projects
+  .map(
+    (project) =>
+      `${targets.filter((file) => file.startsWith(project.prefix)).length} ${project.label}`,
+  )
+  .join(', ');
 console.log(
-  `Source structure passed: ${files.length} modules scanned, ${targets.length} Glyph source files reachable from app/test/config roots. No source or dependency is automatically deleted.`,
+  `Source structure passed: ${files.length} modules scanned; ${summary} source files reachable from app/test/config roots. No source or dependency is automatically deleted.`,
 );

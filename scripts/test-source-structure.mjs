@@ -1,6 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moduleRequests, unreachableSources } from './lib/source-structure.mjs';
+import {
+  moduleRequests,
+  sourceAuditProjects,
+  unreachableSources,
+} from './lib/source-structure.mjs';
+
+test('source discovery includes both shipped apps and their actual entrypoints', () => {
+  assert.deepEqual(
+    sourceAuditProjects.map(({ directory, entry }) => [directory, entry]),
+    [
+      ['artifacts/glyph/src', 'main.tsx'],
+      ['artifacts/api-server/src', 'index.ts'],
+    ],
+  );
+});
 
 test('imports, reexports, side effects and lazy imports are graph edges', () => {
   const source =
