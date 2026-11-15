@@ -1,0 +1,23 @@
+{
+  "status": "draft-awaiting-two-person-approval",
+  "target": "development/public",
+  "productionApplication": "Replit Publish only",
+  "approvalPolicy": "docs/database-deletion-protection.md",
+  "authorizationRecorded": false,
+  "appliedToDevelopment": false,
+  "appliedToProduction": false,
+  "payloads": [
+    {
+      "stage": 1,
+      "path": "stage-1-development.sql",
+      "sha256": "16257c72a6a32d34f911e1bdd4b0aff60afcbed5396df0f5be68580842475af3",
+      "purpose": "Defer two attachment owner FKs, adopt existing unique indexes as constraints, and replace the booking CHECK atomically."
+    },
+    {
+      "stage": 2,
+      "path": "stage-2-development.sql",
+      "sha256": "7e9df96a20f92e63b5c378c38db7575252b1fb6d949af9c137fe624f67a79722",
+      "purpose": "Restore the two validated attachment owner FKs only after production prerequisite verification."
+    }
+  ]
+}

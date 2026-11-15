@@ -27,8 +27,10 @@ semantics after schema application. Never select truncation to resolve an
 additive uniqueness change. Production application remains owned by Publish;
 never introduce startup DDL or custom production migration scripts.
 
-Publish prerequisite composite unique indexes separately before introducing
-dependent foreign keys when those indexes do not already exist in production.
+Publish prerequisite composite uniqueness separately before introducing
+dependent foreign keys when the keys do not already exist in production.
+Prefer explicit UNIQUE constraints; the referenced-index introspection
+limitation below can invalidate an otherwise correctly staged index-only key.
 
 **Why:** The generated Publish diff has previously placed a dependent foreign
 key before its unique target key. A reviewed SQL plan's ordering does not
@@ -50,3 +52,29 @@ verifier.
 schema, require readiness before each mutation batch, and require recovery after
 restoring definitions. Keep SQL-string tests for policy coverage, not execution
 correctness.
+
+Standalone unique indexes used as foreign-key targets can disappear from
+Drizzle's introspected index inventory.
+
+**Why:** The introspector joins `pg_constraint.conindid` without restricting the
+constraint type, treating an index referenced by a foreign key as though a
+primary/unique constraint owns it. Development with a new FK and production
+without it can therefore produce a DROP of a valid production supporting index.
+Converting to explicit UNIQUE constraints in the same diff is insufficient:
+the generator can add foreign keys before those constraints.
+
+**How to apply:** Compare live index OIDs and constraint types in both catalogs.
+Use separately published prerequisite UNIQUE constraints before dependent FKs,
+with explicit approval before deferring/removing development constraints.
+Never remove supporting uniqueness or reorder production DDL outside Publish.
+
+CASE-led CHECK expressions require a catalog-to-migration round-trip check.
+
+**Why:** PostgreSQL can deparse them as `CHECK (\nCASE ... END)`, while the
+introspector strips only a double-parenthesized CHECK wrapper. A generated diff
+can then contain invalid `CHECK (CHECK (...))` despite a valid source constraint.
+
+**How to apply:** Prefer an equivalent explicit boolean predicate such as
+`(CASE ... END) IS TRUE`, verify its catalog rendering and recomputed Publish
+diff, and retain accepted/rejected-row tests. Replacing an existing constraint
+still requires the project's reviewed development-change permissions.

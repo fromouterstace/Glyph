@@ -202,7 +202,7 @@ test('contacts enrich names without duplicating already tracked messages', async
 });
 
 test('completed imports avoid repeated full reads, refresh after TTL and remain owner-scoped', async () => {
-  provider({ ids: Array.from({ length: 25 }, (_, i) => `cached-${i}`) });
+  provider({ ids: Array.from({ length: 5 }, (_, i) => `cached-${i}`) });
   const a = h.identity();
   const b = h.identity();
   const fullReads = () =>
@@ -214,13 +214,13 @@ test('completed imports avoid repeated full reads, refresh after TTL and remain 
   await h.request('/label-import', { user: a, method: 'POST' });
   expect(fullReads()).toBe(initial);
   await h.request('/label-import', { user: b, method: 'POST' });
-  expect(fullReads()).toBe(initial + 25);
+  expect(fullReads()).toBe(initial + 5);
   edge.now += 5 * 60_000;
   await h.request('/label-import', { user: a, method: 'POST' });
-  expect(fullReads()).toBe(initial + 50);
+  expect(fullReads()).toBe(initial + 10);
   expect(
     (await h.sql('SELECT id FROM glyph_messages WHERE owner_id=$1', [a])).rows,
-  ).toHaveLength(25);
+  ).toHaveLength(5);
 });
 
 test('failed imports are not marked complete and can recover without losing records', async () => {
@@ -234,4 +234,127 @@ test('failed imports are not marked complete and can recover without losing reco
     (await h.request('/label-import', { user, method: 'POST' })).status,
   ).toBe(200);
   expect((await (await h.request('/contacts', { user })).json()).total).toBe(1);
+});
+
+test('five-message requests drain a larger label through durable page tokens without skipping records', async () => {
+  provider();
+  const details = edge.proxy.getMockImplementation();
+  const user = h.identity();
+  const fullReads = () =>
+    edge.proxy.mock.calls.filter(([, path]) => path.includes('/messages/'))
+      .length;
+  edge.proxy.mockImplementation((integration, path) => {
+    if (!path.includes('/messages?')) return details(integration, path);
+    const params = new URL(path, 'https://gmail.invalid').searchParams;
+    expect(params.get('maxResults')).toBe('5');
+    const offset = Number(params.get('pageToken') ?? '0');
+    return json({
+      messages: Array.from({ length: 5 }, (_, i) => ({
+        id: `paged-${offset + i}`,
+      })),
+      ...(offset < 20 ? { nextPageToken: String(offset + 5) } : {}),
+    });
+  });
+  for (let page = 0; page < 5; page++) {
+    const before = fullReads();
+    const response = await h.request('/label-import', { user, method: 'POST' });
+    expect(response.status).toBe(200);
+    expect((await response.json()).status).toBe(
+      page < 4 ? 'syncing' : 'synced',
+    );
+    expect(fullReads() - before).toBe(5);
+    expect(
+      (
+        await h.sql(
+          'SELECT page_token FROM glyph_label_imports WHERE owner_id=$1',
+          [user],
+        )
+      ).rows[0].page_token,
+    ).toBe(page < 4 ? String((page + 1) * 5) : null);
+    edge.now += 60_000;
+  }
+  expect(
+    (
+      await h.sql('SELECT gmail_id FROM glyph_messages WHERE owner_id=$1', [
+        user,
+      ])
+    ).rows
+      .map((row) => row.gmail_id)
+      .sort(),
+  ).toEqual(Array.from({ length: 25 }, (_, i) => `paged-${i}`).sort());
+});
+
+test('a partial resumed batch preserves its cursor and retries without duplicate or lost records', async () => {
+  const user = h.identity();
+  provider({ ids: ['initial'], nextPageToken: 'resume-here' });
+  await h.request('/label-import', { user, method: 'POST' });
+  edge.now += 60_000;
+  provider({ ids: ['resume-a', 'resume-b'], nextPageToken: 'later-page' });
+  const read = edge.proxy.getMockImplementation();
+  edge.proxy.mockImplementation((integration, path) =>
+    path.includes('/messages/resume-b?')
+      ? json({ error: 'unavailable' }, 503)
+      : read(integration, path),
+  );
+  expect(
+    (await h.request('/label-import', { user, method: 'POST' })).status,
+  ).toBe(502);
+  expect(
+    (
+      await h.sql(
+        'SELECT page_token, status FROM glyph_label_imports WHERE owner_id=$1',
+        [user],
+      )
+    ).rows[0],
+  ).toEqual({ page_token: 'resume-here', status: 'error' });
+  provider({ ids: ['resume-a', 'resume-b'], nextPageToken: 'later-page' });
+  expect(
+    (await h.request('/label-import', { user, method: 'POST' })).status,
+  ).toBe(200);
+  expect(
+    (
+      await h.sql('SELECT gmail_id FROM glyph_messages WHERE owner_id=$1', [
+        user,
+      ])
+    ).rows
+      .map((row) => row.gmail_id)
+      .sort(),
+  ).toEqual(['initial', 'resume-a', 'resume-b']);
+  expect(
+    (
+      await h.sql(
+        'SELECT page_token FROM glyph_label_imports WHERE owner_id=$1',
+        [user],
+      )
+    ).rows[0].page_token,
+  ).toBe('later-page');
+});
+
+test('oversized provider pages fail without truncating data or advancing the cursor', async () => {
+  const user = h.identity();
+  const callsBefore = edge.proxy.mock.calls.length;
+  provider({
+    ids: Array.from({ length: 6 }, (_, i) => `oversized-${i}`),
+    nextPageToken: 'must-not-advance',
+  });
+  expect(
+    (await h.request('/label-import', { user, method: 'POST' })).status,
+  ).toBe(502);
+  expect(
+    edge.proxy.mock.calls
+      .slice(callsBefore)
+      .some(([, path]) => path.includes('/messages/')),
+  ).toBe(false);
+  expect(
+    (
+      await h.sql(
+        'SELECT page_token, status FROM glyph_label_imports WHERE owner_id=$1',
+        [user],
+      )
+    ).rows[0],
+  ).toEqual({ page_token: null, status: 'error' });
+  expect(
+    (await h.sql('SELECT id FROM glyph_messages WHERE owner_id=$1', [user]))
+      .rows,
+  ).toHaveLength(0);
 });

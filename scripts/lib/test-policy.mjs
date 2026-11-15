@@ -38,6 +38,7 @@ export const requiredUnitSuites = [
   'test-company-policy.mjs',
   'test-conversation-evidence.mjs',
   'test-database-safety.mjs',
+  'test-publish-repair-approval.mjs',
   'test-database-access.mjs',
   'test-owner-database.mjs',
   'test-bundle-budget.mjs',

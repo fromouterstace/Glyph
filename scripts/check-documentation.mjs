@@ -7,6 +7,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const paths = [
   'README.md',
   'replit.md',
+  'docs/approvals/publish-constraint-repair/README.md',
   ...readdirSync(resolve(root, 'docs'))
     .filter((name) => name.endsWith('.md'))
     .map((name) => `docs/${name}`),

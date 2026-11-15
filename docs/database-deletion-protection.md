@@ -14,6 +14,11 @@ There must be no generic unlock, arbitrary-SQL HTTP endpoint, client-supplied
 approver identity, or `--force` bypass. No such approval workflow is implemented
 yet; this document does not authorize an exception or claim one is enforced.
 
+The [publish constraint repair approval package](approvals/publish-constraint-repair/README.md)
+is a proposed, digest-bound development repair, not an approved exception.
+Its isolated rehearsals and preparation acknowledgment do not establish either
+approver's verified authorization.
+
 ## Implemented permission verification
 
 `pnpm check:database-access` makes catalog-only SELECT queries through the

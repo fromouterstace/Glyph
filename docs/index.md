@@ -23,6 +23,7 @@ Start with the [README](../README.md) for product/setup and
 - [Database semantic integrity contract](database-integrity-contract.md)
 - [Database integrity implementation roadmap](database-integrity-roadmap.md)
 - [Deletion policy and unfinished activation](database-deletion-protection.md)
+- [Proposed publish constraint repair and approval requirements](approvals/publish-constraint-repair/README.md)
 - [Operations, monitoring and release observations](operations-runbook.md)
 - [Company identity, contacts and external social profiles](companies.md)
 - [Conversation grouping and historical recovery](email-conversations.md)

@@ -10,6 +10,7 @@ export const maintainedDocuments = [
   'docs/safety-status.md',
   'docs/database-safety.md',
   'docs/database-deletion-protection.md',
+  'docs/approvals/publish-constraint-repair/README.md',
   'docs/operations-runbook.md',
   'docs/companies.md',
   'docs/email-conversations.md',

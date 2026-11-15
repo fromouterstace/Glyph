@@ -56,3 +56,17 @@ mtime_ms = 1794544522396
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/59e5df33-6c6f-4e56-a890-5a24ad6fd97f/4afe0513-4cdd-4d61-9465-8fb3238d13c6"
 storage_version_token = "1794544549966663"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "jmZo43njZPbe6KCAfEKqV"
+uri = "file://docs/approvals/publish-constraint-repair/README.md"
+type = "text"
+title = "Staged database repair approval package"
+description = "Review the proposed operations, two-person approval requirements, verification gates and two-publish sequence. Not authorized or applied."
+logical_id = "e44d2a38-1b8e-4a22-9463-ed83693e300d"
+content_hash = "sha256:b4011b906f39a65452b4960aa08ea3b7c97fc462f0930df16934553be3077a75"
+size = 9091
+mtime_ms = 1794765633248
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/e44d2a38-1b8e-4a22-9463-ed83693e300d/664430ad-13f8-4dd1-8191-7104076079a9"
+storage_version_token = "1794765931568026"
+content_type = "text/markdown"

@@ -14,6 +14,9 @@ const flights = new Map<string, Promise<unknown>>();
 // Identity-scoped and short-lived so reconnects and legacy HTML repair still work.
 const completed = new Map<string, number>();
 const completedTtlMs = 5 * 60_000;
+// Keep synchronous provider/storage work small; the durable cursor drains
+// subsequent pages without parallelizing reads or weakening owner checks.
+const pageSize = 5;
 async function importedIds(ownerId: string, ids: string[]) {
   if (!ids.length) return new Set<string | null>();
   const rows = await db
@@ -154,7 +157,7 @@ async function importPage(
   if (!matches.length) return labelImportStatus(ownerId);
   const params = new URLSearchParams({
     labelIds: matches[0].id,
-    maxResults: '25',
+    maxResults: String(pageSize),
     q: '-in:drafts',
   });
   if (old?.mailboxIdentity === mailbox.identity && old.pageToken)
@@ -165,6 +168,10 @@ async function importPage(
       nextPageToken?: string;
     }>(ownerId, mailbox, `/messages?${params}`),
   );
+  // Never truncate an oversized provider page and then advance its cursor:
+  // that would silently skip the omitted messages.
+  if ((page.messages?.length ?? 0) > pageSize)
+    throw new Error('Gmail label import exceeded the requested page size.');
   const ids = (page.messages ?? []).map((row) => row.id);
   const imported = await importedIds(ownerId, ids);
   for (const row of page.messages ?? []) {

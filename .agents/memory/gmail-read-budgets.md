@@ -9,6 +9,17 @@ Rate limits belong to the connected Gmail mailbox, not to an individual dashboar
 
 **How to apply:** Respect provider retry windows; stop upstream requests during cooldown; preserve successful matches before a later read fails; distinguish paused/partial checks from proof that no replies exist. Process-local protection alone is not a cross-instance or restart-persistent quota guarantee.
 
+Bound synchronous imports by requesting smaller provider pages, not by fetching
+a full page and discarding entries beyond a local cap.
+
+**Why:** Provider reads and per-message storage are both latency contributors.
+Increasing concurrency can exhaust shared mailbox quotas, while truncating a
+page and advancing its token silently loses correspondence.
+
+**How to apply:** Keep reads sequential, preserve durable cursors across partial
+failures, and test complete multi-page scans. Smaller requests trade backfill
+speed for shorter synchronous work; they are not a wall-clock latency guarantee.
+
 Share overlapping ownership verification only while the same owner's check is
 pending, not through a new success/failure TTL.
 
