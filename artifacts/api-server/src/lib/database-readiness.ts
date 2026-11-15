@@ -1,5 +1,7 @@
 import {
   databaseCheckContracts,
+  databaseIndexContracts,
+  databasePrimaryKeyContracts,
   databaseReferenceContracts,
 } from './database-integrity-contract';
 
@@ -60,286 +62,177 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_calendar_booking_offers bo ON false
   LEFT JOIN glyph_calendar_confirmations bc ON false LIMIT 0`;
 
-// A schema can contain every required column and still have lost the database
-// constraints that protect idempotency and prevent orphan activity. Inspect
-// PostgreSQL catalogs only; never expose constraint names/details publicly.
-// Delivery SQL and Drizzle fixtures use different generated constraint names;
-// check those key columns and reference semantics instead of name aliases.
+// Constraint/index names are diagnostic labels. Runtime readiness compares
+// catalog semantics so equivalent PostgreSQL-generated names remain valid.
 const sqlLiteral = (value: string) => `'${value.replaceAll("'", "''")}'`;
+const sqlTextArray = (values: readonly string[]) =>
+  `ARRAY[${values.map(sqlLiteral).join(',')}]::text[]`;
 const requiredChecks = databaseCheckContracts
   .map(
     (contract) =>
-      `(${sqlLiteral(contract.table)}, ${sqlLiteral(contract.name)}, ARRAY[${contract.expectedExpressions.map(sqlLiteral).join(',')}]::text[], ${contract.expectedExpressionMd5 ? sqlLiteral(contract.expectedExpressionMd5) : 'NULL'})`,
+      `(${sqlLiteral(contract.table)}, ${sqlLiteral(contract.name)}, ${sqlTextArray(contract.expectedExpressions)}, ${contract.expectedExpressionMd5 ? sqlLiteral(contract.expectedExpressionMd5) : 'NULL'})`,
+  )
+  .join(',\n');
+const requiredPrimaryKeys = databasePrimaryKeyContracts
+  .map(
+    (contract) =>
+      `(${sqlLiteral(contract.name)}, ${sqlLiteral(contract.table)}, ${sqlTextArray(contract.columns)})`,
+  )
+  .join(',\n');
+const requiredIndexes = databaseIndexContracts
+  .map(
+    (contract) =>
+      `(${sqlLiteral(contract.name)}, ${sqlLiteral(contract.table)}, ${sqlTextArray(contract.columns)}, ${sqlLiteral(contract.accessMethod)}, ${contract.unique}, ${contract.predicateExpressions.length ? sqlTextArray(contract.predicateExpressions) : 'NULL::text[]'})`,
   )
   .join(',\n');
 const requiredReferences = databaseReferenceContracts
   .filter((contract) => contract.rolloutStatus === 'active')
   .map(
     (contract) =>
-      `(${sqlLiteral(contract.name)}, ${sqlLiteral(contract.table)}, ${sqlLiteral(contract.columns.join(','))}, ${sqlLiteral(contract.referencedTable)}, ${sqlLiteral(contract.referencedColumns.join(','))}, ${sqlLiteral(contract.onDelete === 'no action' ? 'a' : 'c')})`,
+      `(${sqlLiteral(contract.name)}, ${sqlLiteral(contract.table)}, ${sqlTextArray(contract.columns)}, ${sqlLiteral(contract.referencedTable)}, ${sqlTextArray(contract.referencedColumns)}, ${sqlLiteral(contract.onDelete === 'no action' ? 'a' : 'c')}, ${sqlLiteral('a')}, ${sqlLiteral('s')}, ${contract.deferrable})`,
   )
   .join(',\n');
 
 const integritySql = `WITH required_checks(table_name, name, expected_expressions, expected_expression_md5) AS (
   VALUES ${requiredChecks}
-), required_references(name, table_name, local_columns, reference_table, reference_columns, delete_action) AS (
+), required_primary_keys(name, table_name, key_columns) AS (
+  VALUES ${requiredPrimaryKeys}
+), required_indexes(name, table_name, key_columns, access_method, is_unique, expected_predicates) AS (
+  VALUES ${requiredIndexes}
+), required_references(name, table_name, local_columns, reference_table, reference_columns, delete_action, update_action, match_type, is_deferrable) AS (
   VALUES ${requiredReferences}
 )
-SELECT required.name FROM (VALUES
-  ('primary', 'glyph_calendar_confirmations_pkey', 'glyph_calendar_confirmations', '', ''),
-  ('index_columns', 'glyph_calendar_confirmations_status_idx', 'glyph_calendar_confirmations', 'status,updated_at', ''),
-  ('check', 'glyph_calendar_confirmations_status_check', 'glyph_calendar_confirmations', '', ''),
-  ('check', 'glyph_calendar_confirmations_sent_check', 'glyph_calendar_confirmations', '', ''),
-  ('check', 'glyph_calendar_confirmations_payload_check', 'glyph_calendar_confirmations', '', ''),
-  ('check', 'glyph_contacts_email_canonical_check', 'glyph_contacts', '', ''),
-  ('check', 'glyph_contacts_email_suffix_check', 'glyph_contacts', '', ''),
-  ('primary', 'glyph_message_threads_pkey', 'glyph_message_threads', '', ''),
-  ('foreign_pair', 'glyph_threads_message_fk', 'glyph_message_threads', 'message_id', 'glyph_messages'),
-  ('primary', 'glyph_messages_pkey', 'glyph_messages', '', ''),
-  ('primary', 'glyph_contacts_pkey', 'glyph_contacts', '', ''),
-  ('primary', 'glyph_companies_owner_id_domain_pk', 'glyph_companies', '', ''),
-  ('primary', 'glyph_label_imports_pkey', 'glyph_label_imports', '', ''),
-  ('index', 'glyph_contacts_owner_email_idx', 'glyph_contacts', '', ''),
-  ('primary', 'glyph_events_pkey', 'glyph_events', '', ''),
-  ('primary', 'glyph_links_pkey', 'glyph_links', '', ''),
-  ('primary', 'glyph_settings_pkey', 'glyph_settings', '', ''),
-  ('primary', 'glyph_calendar_availability_pkey', 'glyph_calendar_availability', '', ''),
-  ('primary', 'glyph_calendar_booking_offers_pkey', 'glyph_calendar_booking_offers', '', ''),
-  ('index', 'glyph_calendar_booking_token_hash_idx', 'glyph_calendar_booking_offers', '', ''),
-  ('index_columns', 'glyph_calendar_booking_owner_time_idx', 'glyph_calendar_booking_offers', 'owner_id,booked_start,booked_end', ''),
-  ('check', 'glyph_calendar_booking_duration_check', 'glyph_calendar_booking_offers', '', ''),
-  ('check', 'glyph_calendar_booking_state_check', 'glyph_calendar_booking_offers', '', ''),
-  ('check', 'glyph_calendar_booking_result_check', 'glyph_calendar_booking_offers', '', ''),
-  ('check', 'glyph_calendar_booking_slots_check', 'glyph_calendar_booking_offers', '', ''),
-  ('check', 'glyph_calendar_booking_slots_semantics_check', 'glyph_calendar_booking_offers', '', ''),
-  ('check', 'glyph_calendar_days_check', 'glyph_calendar_availability', '', ''),
-  ('check', 'glyph_calendar_days_unique_check', 'glyph_calendar_availability', '', ''),
-  ('check', 'glyph_calendar_hours_check', 'glyph_calendar_availability', '', ''),
-  ('check', 'glyph_calendar_slot_check', 'glyph_calendar_availability', '', ''),
-  ('primary', 'glyph_system_events_pkey', 'glyph_system_events', '', ''),
-  ('primary', 'glyph_attachments_pkey', 'glyph_attachments', '', ''),
-  ('primary', 'glyph_message_attachments_pkey', 'glyph_message_attachments', '', ''),
-  ('primary', 'glyph_gmail_connections_pkey', 'glyph_gmail_connections', '', ''),
-  ('primary', 'glyph_gmail_oauth_states_pkey', 'glyph_gmail_oauth_states', '', ''),
-  ('primary', 'glyph_deliveries_pkey', 'glyph_deliveries', '', ''),
-  ('primary', 'glyph_tracking_budgets_message_id_kind_pk', 'glyph_tracking_budgets', '', ''),
-  ('index', 'glyph_messages_pixel_token_unique', 'glyph_messages', '', ''),
-  ('index', 'glyph_events_fingerprint_unique', 'glyph_events', '', ''),
-  ('index', 'glyph_links_token_unique', 'glyph_links', '', ''),
-  ('index', 'glyph_native_compose_idx', 'glyph_messages', '', ''),
-  ('index', 'glyph_gmail_connections_email_idx', 'glyph_gmail_connections', '', ''),
-  ('unique_columns', 'glyph_delivery_signal_idx', 'glyph_deliveries', 'message_id,type', ''),
-  ('unique_columns', 'glyph_deliveries_rfc_message_id_key', 'glyph_deliveries', 'rfc_message_id', ''),
-  ('unique_columns', 'glyph_messages_owner_id_unique', 'glyph_messages', 'owner_id,id', ''),
-  ('unique_columns', 'glyph_events_message_id_id_unique', 'glyph_events', 'message_id,id', ''),
-  ('unique_columns', 'glyph_attachments_owner_id_unique', 'glyph_attachments', 'owner_id,id', ''),
-  ('unique_columns', 'glyph_message_attachments_pkey', 'glyph_message_attachments', 'owner_id,message_id,attachment_id', ''),
-  ('active_unique', 'glyph_message_attachments_active_position_unique', 'glyph_message_attachments', 'owner_id,message_id,position', ''),
-  ('check', 'glyph_message_attachments_position_check', 'glyph_message_attachments', '', ''),
-  ('foreign', 'glyph_events_message_id_glyph_messages_id_fk', 'glyph_events', 'c', 'glyph_messages'),
-  ('foreign', 'glyph_links_message_id_glyph_messages_id_fk', 'glyph_links', 'c', 'glyph_messages'),
-  ('foreign', 'glyph_tracking_budgets_message_id_glyph_messages_id_fk', 'glyph_tracking_budgets', 'c', 'glyph_messages'),
-  ('foreign_column', 'glyph_deliveries_message_id_fkey', 'glyph_deliveries', 'message_id', 'glyph_messages'),
-  ('foreign_column', 'glyph_deliveries_event_id_fkey', 'glyph_deliveries', 'event_id', 'glyph_events'),
-  ('check', 'glyph_tracking_budgets_kind_check', 'glyph_tracking_budgets', '', ''),
-  ('check', 'glyph_tracking_budgets_counts_check', 'glyph_tracking_budgets', '', '')
-) AS required(kind, name, table_name, expected, reference_table)
-WHERE CASE required.kind
-  WHEN 'foreign_pair' THEN NOT EXISTS (
-    SELECT 1 FROM pg_constraint c
-    JOIN pg_class tbl ON tbl.oid = c.conrelid
-    JOIN pg_class ref ON ref.oid = c.confrelid
-    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
-    WHERE ns.nspname = current_schema()
-      AND tbl.relname = required.table_name
-      AND ref.relname = required.reference_table
-      AND ref.relnamespace = tbl.relnamespace
-      AND c.contype = 'f' AND c.convalidated AND c.confdeltype = 'a'
-      AND ARRAY(
-        SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum, position)
-        JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = k.attnum
-        ORDER BY k.position
-      ) = string_to_array(required.expected, ',')
-      AND ARRAY(
-        SELECT a.attname::text FROM unnest(c.confkey) WITH ORDINALITY AS k(attnum, position)
-        JOIN pg_attribute a ON a.attrelid = ref.oid AND a.attnum = k.attnum
-        ORDER BY k.position
-      ) = ARRAY['id']
-  )
-  WHEN 'primary' THEN NOT EXISTS (
+SELECT missing.name
+FROM (
+  SELECT primary_required.name
+  FROM required_primary_keys primary_required
+  WHERE NOT EXISTS (
     SELECT 1 FROM pg_constraint c
     JOIN pg_class tbl ON tbl.oid = c.conrelid
     JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
     JOIN pg_index i ON i.indexrelid = c.conindid
+    JOIN pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_am am ON am.oid = idx.relam
     WHERE ns.nspname = current_schema()
-      AND c.conname = required.name
-      AND tbl.relname = required.table_name
+      AND tbl.relname = primary_required.table_name
       AND c.contype = 'p' AND c.convalidated
-      AND i.indisvalid AND i.indisready AND i.indisprimary
-  )
-  WHEN 'index' THEN NOT EXISTS (
-    SELECT 1 FROM pg_index i
-    JOIN pg_class idx ON idx.oid = i.indexrelid
-    JOIN pg_class tbl ON tbl.oid = i.indrelid
-    JOIN pg_namespace ns ON ns.oid = idx.relnamespace
-    WHERE ns.nspname = current_schema()
-      AND idx.relname = required.name
-      AND tbl.relname = required.table_name
-      AND i.indisvalid AND i.indisready AND i.indisunique
-      AND i.indpred IS NULL AND i.indexprs IS NULL
-  )
-  WHEN 'foreign' THEN NOT EXISTS (
-    SELECT 1 FROM pg_constraint c
-    JOIN pg_class tbl ON tbl.oid = c.conrelid
-    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
-    JOIN pg_class ref ON ref.oid = c.confrelid
-    WHERE ns.nspname = current_schema()
-      AND c.conname = required.name
-      AND tbl.relname = required.table_name
-      AND ref.relname = required.reference_table
-      AND ref.relnamespace = tbl.relnamespace
-      AND c.contype = 'f'
-      AND c.confdeltype = required.expected
-      AND c.convalidated
-  )
-  WHEN 'unique_columns' THEN NOT EXISTS (
-    SELECT 1 FROM pg_index i
-    JOIN pg_class tbl ON tbl.oid = i.indrelid
-    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
-    WHERE ns.nspname = current_schema()
-      AND tbl.relname = required.table_name
-      AND i.indisvalid AND i.indisready AND i.indisunique
-      AND i.indpred IS NULL AND i.indexprs IS NULL
+      AND NOT c.condeferrable AND NOT c.condeferred
+      AND i.indisvalid AND i.indisready AND i.indisprimary AND i.indisunique
+      AND i.indexprs IS NULL
+      AND i.indnkeyatts = cardinality(primary_required.key_columns)
+      AND i.indnatts = i.indnkeyatts
+      AND am.amname = 'btree'
       AND ARRAY(
         SELECT a.attname::text
         FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS key(attnum, position)
         JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = key.attnum
         WHERE key.position <= i.indnkeyatts
         ORDER BY key.position
-      ) = string_to_array(required.expected, ',')
+      ) = primary_required.key_columns
   )
-  WHEN 'index_columns' THEN NOT EXISTS (
+  UNION ALL
+  SELECT index_required.name
+  FROM required_indexes index_required
+  WHERE NOT EXISTS (
     SELECT 1 FROM pg_index i
-    JOIN pg_class idx ON idx.oid = i.indexrelid
     JOIN pg_class tbl ON tbl.oid = i.indrelid
-    JOIN pg_namespace ns ON ns.oid = idx.relnamespace
+    JOIN pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+    JOIN pg_am am ON am.oid = idx.relam
     WHERE ns.nspname = current_schema()
-      AND idx.relname = required.name
-      AND tbl.relname = required.table_name
+      AND tbl.relname = index_required.table_name
       AND i.indisvalid AND i.indisready
-      AND i.indpred IS NULL AND i.indexprs IS NULL
+      AND i.indisunique = index_required.is_unique
+      AND am.amname = index_required.access_method
+      AND i.indexprs IS NULL
+      AND i.indnkeyatts = cardinality(index_required.key_columns)
+      AND i.indnatts = i.indnkeyatts
+      AND (
+        (
+          index_required.expected_predicates IS NULL
+          AND i.indpred IS NULL
+        )
+        OR (
+          index_required.expected_predicates IS NOT NULL
+          AND i.indpred IS NOT NULL
+          AND regexp_replace(
+            lower(pg_get_expr(i.indpred, i.indrelid)),
+            '[[:space:]]',
+            '',
+            'g'
+          ) = ANY(index_required.expected_predicates)
+        )
+      )
       AND ARRAY(
         SELECT a.attname::text
         FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS key(attnum, position)
         JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = key.attnum
         WHERE key.position <= i.indnkeyatts
         ORDER BY key.position
-      ) = string_to_array(required.expected, ',')
+      ) = index_required.key_columns
   )
-  WHEN 'active_unique' THEN NOT EXISTS (
-    SELECT 1 FROM pg_index i
-    JOIN pg_class idx ON idx.oid = i.indexrelid
-    JOIN pg_class tbl ON tbl.oid = i.indrelid
-    JOIN pg_namespace ns ON ns.oid = idx.relnamespace
-    WHERE ns.nspname = current_schema()
-      AND idx.relname = required.name
-      AND tbl.relname = required.table_name
-      AND i.indisvalid AND i.indisready AND i.indisunique
-      AND i.indpred IS NOT NULL AND i.indexprs IS NULL
-      AND regexp_replace(lower(pg_get_expr(i.indpred, i.indrelid)), '[[:space:]]', '', 'g') = '(retired_atisnull)'
-      AND ARRAY(
-        SELECT a.attname::text
-        FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS key(attnum, position)
-        JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = key.attnum
-        WHERE key.position <= i.indnkeyatts
-        ORDER BY key.position
-      ) = string_to_array(required.expected, ',')
-  )
-  WHEN 'foreign_column' THEN NOT EXISTS (
+  UNION ALL
+  SELECT ref_required.name
+  FROM required_references ref_required
+  WHERE NOT EXISTS (
     SELECT 1 FROM pg_constraint c
     JOIN pg_class tbl ON tbl.oid = c.conrelid
-    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
     JOIN pg_class ref ON ref.oid = c.confrelid
-    JOIN pg_attribute local_column ON local_column.attrelid = tbl.oid
-      AND local_column.attname = required.expected AND NOT local_column.attisdropped
-    JOIN pg_attribute remote_column ON remote_column.attrelid = ref.oid
-      AND remote_column.attname = 'id' AND NOT remote_column.attisdropped
+    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
     WHERE ns.nspname = current_schema()
-      AND tbl.relname = required.table_name
-      AND ref.relname = required.reference_table
+      AND tbl.relname = ref_required.table_name
+      AND ref.relname = ref_required.reference_table
       AND ref.relnamespace = tbl.relnamespace
-      AND c.contype = 'f' AND c.confdeltype = 'c' AND c.convalidated
-      AND c.conkey = ARRAY[local_column.attnum]
-      AND c.confkey = ARRAY[remote_column.attnum]
+      AND c.contype = 'f' AND c.convalidated
+      AND c.confdeltype = ref_required.delete_action
+      AND c.confupdtype = ref_required.update_action
+      AND c.confmatchtype = ref_required.match_type
+      AND c.condeferrable = ref_required.is_deferrable
+      AND NOT c.condeferred
+      AND ARRAY(
+        SELECT a.attname::text
+        FROM unnest(c.conkey) WITH ORDINALITY AS key(attnum, position)
+        JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = key.attnum
+        ORDER BY key.position
+      ) = ref_required.local_columns
+      AND ARRAY(
+        SELECT a.attname::text
+        FROM unnest(c.confkey) WITH ORDINALITY AS key(attnum, position)
+        JOIN pg_attribute a ON a.attrelid = ref.oid AND a.attnum = key.attnum
+        ORDER BY key.position
+      ) = ref_required.reference_columns
   )
-  WHEN 'check' THEN NOT EXISTS (
+  UNION ALL
+  SELECT check_required.name
+  FROM required_checks check_required
+  WHERE NOT EXISTS (
     SELECT 1 FROM pg_constraint c
     JOIN pg_class tbl ON tbl.oid = c.conrelid
     JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
     WHERE ns.nspname = current_schema()
-      AND c.conname = required.name
-      AND tbl.relname = required.table_name
+      AND tbl.relname = check_required.table_name
+      AND c.conname = check_required.name
       AND c.contype = 'c'
       AND c.convalidated
-  )
- END
- OR EXISTS (
-   SELECT 1 FROM required_checks check_required
-   WHERE NOT EXISTS (
-     SELECT 1 FROM pg_constraint c
-     JOIN pg_class tbl ON tbl.oid = c.conrelid
-     JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
-     WHERE ns.nspname = current_schema()
-       AND tbl.relname = check_required.table_name
-       AND c.conname = check_required.name
-       AND c.contype = 'c'
-       AND c.convalidated
-        AND (
-          regexp_replace(
+      AND (
+        regexp_replace(
+          lower(pg_get_expr(c.conbin, c.conrelid)),
+          '[[:space:]]',
+          '',
+          'g'
+        ) = ANY(check_required.expected_expressions)
+        OR (
+          check_required.expected_expression_md5 IS NOT NULL
+          AND md5(regexp_replace(
             lower(pg_get_expr(c.conbin, c.conrelid)),
             '[[:space:]]',
             '',
             'g'
-          ) = ANY(check_required.expected_expressions)
-          OR (
-            check_required.expected_expression_md5 IS NOT NULL
-            AND md5(regexp_replace(
-              lower(pg_get_expr(c.conbin, c.conrelid)),
-              '[[:space:]]',
-              '',
-              'g'
-            )) = check_required.expected_expression_md5
-          )
+          )) = check_required.expected_expression_md5
         )
-   )
- )
- OR EXISTS (
-   SELECT 1 FROM required_references ref_required
-   WHERE NOT EXISTS (
-     SELECT 1 FROM pg_constraint c
-     JOIN pg_class tbl ON tbl.oid = c.conrelid
-     JOIN pg_class ref ON ref.oid = c.confrelid
-     JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
-     WHERE ns.nspname = current_schema()
-       AND tbl.relname = ref_required.table_name
-       AND ref.relname = ref_required.reference_table
-       AND ref.relnamespace = tbl.relnamespace
-       AND c.conname = ref_required.name
-       AND c.contype = 'f' AND c.convalidated
-       AND c.confdeltype = ref_required.delete_action
-       AND c.confupdtype = 'a'
-       AND ARRAY(
-         SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum, position)
-         JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = k.attnum
-         ORDER BY k.position
-       ) = string_to_array(ref_required.local_columns, ',')
-       AND ARRAY(
-         SELECT a.attname::text FROM unnest(c.confkey) WITH ORDINALITY AS k(attnum, position)
-         JOIN pg_attribute a ON a.attrelid = ref.oid AND a.attnum = k.attnum
-         ORDER BY k.position
-       ) = string_to_array(ref_required.reference_columns, ',')
-   )
- )
+      )
+  )
+) AS missing
 LIMIT 1`;
 
 export function createReadinessProbe(

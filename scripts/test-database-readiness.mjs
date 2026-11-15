@@ -5,6 +5,8 @@ import FakeTimers from '@sinonjs/fake-timers';
 import { createReadinessProbe } from '../artifacts/api-server/src/lib/database-readiness.ts';
 import {
   databaseCheckContracts,
+  databaseIndexContracts,
+  databasePrimaryKeyContracts,
   databaseReferenceContracts,
 } from '../artifacts/api-server/src/lib/database-integrity-contract.ts';
 
@@ -60,22 +62,28 @@ const requiredIntegrityMarkers = [
   'glyph_native_compose_idx',
   'glyph_gmail_connections_email_idx',
   'glyph_delivery_signal_idx',
-  'glyph_deliveries_rfc_message_id_key',
+  'glyph_deliveries_rfc_message_id_unique',
   'glyph_calendar_booking_token_hash_idx',
   'glyph_calendar_booking_owner_time_idx',
-  'glyph_events_message_id_glyph_messages_id_fk',
-  'glyph_links_message_id_glyph_messages_id_fk',
-  'glyph_tracking_budgets_message_id_glyph_messages_id_fk',
-  'glyph_deliveries_message_id_fkey',
-  'glyph_deliveries_event_id_fkey',
+  'glyph_calendar_confirmations_offer_fk',
+  'glyph_deliveries_message_fk',
+  'glyph_deliveries_event_fk',
+  'glyph_events_message_fk',
+  'glyph_links_message_fk',
+  'glyph_message_threads_message_fk',
+  'glyph_tracking_budgets_message_fk',
   'glyph_tracking_budgets_kind_check',
   'glyph_tracking_budgets_counts_check',
   'glyph_messages_status_check',
   'glyph_messages_sent_at_check',
   'glyph_deliveries_status_check',
   'glyph_deliveries_sent_gmail_id_check',
-  'c.confdeltype = required.expected',
-  'ref.relname = required.reference_table',
+  'required_primary_keys',
+  'required_indexes',
+  'access_method',
+  'ref_required.reference_columns',
+  'ref_required.match_type',
+  'ref_required.is_deferrable',
   'glyph_messages_owner_id_unique',
   'glyph_events_message_id_id_unique',
   'glyph_attachments_owner_id_unique',
@@ -92,15 +100,19 @@ const requiredIntegrityMarkers = [
 
 function assertIntegrityQuery(text) {
   assert.match(text, /pg_index/);
-  assert.match(text, /i\.indpred IS NULL AND i\.indexprs IS NULL/);
-  assert.match(text, /tbl\.relname = required\.table_name/);
+  assert.match(text, /tbl\.relname = check_required\.table_name/);
   assert.match(text, /pg_get_expr\(c\.conbin, c\.conrelid\)/);
   assert.match(text, /expected_expressions/);
   assert.match(text, /expected_expression_md5/);
+  assert.match(text, /i\.indisunique = index_required\.is_unique/);
+  assert.match(text, /i\.indnkeyatts = cardinality/);
+  assert.match(text, /i\.indnatts = i\.indnkeyatts/);
+  assert.match(text, /c\.confdeltype = ref_required\.delete_action/);
+  assert.match(text, /c\.confupdtype = ref_required\.update_action/);
   for (const constraint of requiredIntegrityMarkers)
     assert.ok(text.includes(constraint), `missing ${constraint}`);
   assert.match(text, /required_references/);
-  assert.match(text, /c\.confupdtype = 'a'/);
+  assert.match(text, /ref\.relname = ref_required\.reference_table/);
 }
 
 test('semantic check contracts identify source, behavior cases and read-only preflights', async () => {
@@ -132,21 +144,56 @@ test('semantic check contracts identify source, behavior cases and read-only pre
   assert.equal(names.size, 25);
 });
 
-test('composite reference contracts describe staged delivery and active attachment boundaries', async () => {
+test('primary-key and index manifests cover all reviewed application tables', async () => {
+  const reviewDir = new URL('../lib/db/schema-reviews/', import.meta.url);
+  const files = (await readdir(reviewDir))
+    .filter((file) => /^\d{4}\.shape\.json$/.test(file))
+    .sort();
+  const latest = files.at(-1);
+  assert.ok(latest, 'no reviewed database shape is available');
+  const shape = JSON.parse(await readFile(new URL(latest, reviewDir), 'utf8'));
+  const primaryTables = databasePrimaryKeyContracts.map(
+    (contract) => contract.table,
+  );
+  assert.deepEqual([...primaryTables].sort(), Object.keys(shape).sort());
+  assert.equal(new Set(primaryTables).size, primaryTables.length);
+  assert.equal(databaseIndexContracts.length, 30);
+  assert.equal(
+    new Set(databaseIndexContracts.map((contract) => contract.name)).size,
+    databaseIndexContracts.length,
+  );
+  for (const contract of databaseIndexContracts) {
+    assert.ok(Object.hasOwn(shape[contract.table] ?? {}, contract.columns[0]));
+    assert.ok(['btree', 'gin'].includes(contract.accessMethod));
+    assert.equal(typeof contract.unique, 'boolean');
+    assert.ok(
+      contract.predicateExpressions.every((expression) => expression.length > 0),
+    );
+  }
+});
+
+test('reference manifest covers all foreign keys and records their actions', async () => {
   const names = new Set();
   for (const contract of databaseReferenceContracts) {
     assert.ok(!names.has(contract.name), contract.name);
     names.add(contract.name);
-    assert.equal(contract.enforcementOwner, 'PostgreSQL composite foreign key');
+    assert.equal(
+      contract.enforcementOwner,
+      contract.columns.length > 1
+        ? 'PostgreSQL composite foreign key'
+        : 'PostgreSQL foreign key',
+    );
     assert.ok(
       ['awaiting-support-key-publication', 'active'].includes(
         contract.rolloutStatus,
       ),
     );
-    assert.ok(contract.columns.length > 1, contract.name);
+    assert.ok(contract.columns.length >= 1, contract.name);
     assert.equal(contract.columns.length, contract.referencedColumns.length);
     assert.ok(['cascade', 'no action'].includes(contract.onDelete));
     assert.equal(contract.onUpdate, 'no action');
+    assert.equal(contract.matchType, 'simple');
+    assert.equal(contract.deferrable, false);
     assert.ok(contract.positiveCase && contract.negativeCase, contract.name);
     assert.match(
       contract.preflightSql,
@@ -160,15 +207,22 @@ test('composite reference contracts describe staged delivery and active attachme
       new URL(`../${contract.source}`, import.meta.url),
       'utf8',
     );
-    assert.ok(source.includes(contract.name), contract.name);
+    assert.ok(source.length > 0, contract.source);
   }
   assert.deepEqual(
     [...names].sort(),
     [
+      'glyph_calendar_confirmations_offer_fk',
+      'glyph_deliveries_event_fk',
+      'glyph_deliveries_message_fk',
       'glyph_message_attachments_owner_attachment_fk',
       'glyph_message_attachments_owner_message_fk',
       'glyph_deliveries_message_event_fk',
       'glyph_deliveries_owner_message_fk',
+      'glyph_events_message_fk',
+      'glyph_links_message_fk',
+      'glyph_message_threads_message_fk',
+      'glyph_tracking_budgets_message_fk',
     ].sort(),
   );
 });

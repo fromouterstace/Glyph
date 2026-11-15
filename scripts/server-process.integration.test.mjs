@@ -1,6 +1,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { pool } from '@workspace/db';
+import { createReadinessProbe } from '../artifacts/api-server/src/lib/database-readiness.ts';
 import { isolatedDatabase, messageFixture } from './lib/database-fixture.mjs';
 import { startProcess, waitUntil } from './tests/helpers/process-harness.mjs';
 
@@ -12,6 +13,73 @@ before(async () => {
     .name;
 });
 after(async () => database?.close());
+
+test('readiness rejects same-named checks, keys, indexes, and references with altered semantics', async () => {
+  const readiness = createReadinessProbe(() => pool.connect(), {
+    cacheMs: 0,
+  });
+  assert.equal(await readiness(), true);
+
+  const rejectAlteredDefinition = async (drop, weakened, restoreDrop, restore) => {
+    await database.query(drop);
+    try {
+      await database.query(weakened);
+      assert.equal(await readiness(), false);
+    } finally {
+      await database.query(restoreDrop);
+      await database.query(restore);
+    }
+    assert.equal(await readiness(), true);
+  };
+
+  await rejectAlteredDefinition(
+    'ALTER TABLE glyph_messages DROP CONSTRAINT glyph_messages_status_check',
+    `ALTER TABLE glyph_messages ADD CONSTRAINT glyph_messages_status_check
+      CHECK (status IS NOT NULL)`,
+    'ALTER TABLE glyph_messages DROP CONSTRAINT glyph_messages_status_check',
+    `ALTER TABLE glyph_messages ADD CONSTRAINT glyph_messages_status_check
+      CHECK (status IN ('draft', 'sending', 'uncertain', 'sent', 'failed'))`,
+  );
+  await rejectAlteredDefinition(
+    'ALTER TABLE glyph_message_threads DROP CONSTRAINT glyph_message_threads_pkey',
+    'ALTER TABLE glyph_message_threads ADD PRIMARY KEY (conversation_id)',
+    'ALTER TABLE glyph_message_threads DROP CONSTRAINT glyph_message_threads_pkey',
+    'ALTER TABLE glyph_message_threads ADD PRIMARY KEY (message_id)',
+  );
+  await rejectAlteredDefinition(
+    'ALTER TABLE glyph_events DROP CONSTRAINT glyph_events_fingerprint_unique',
+    'CREATE UNIQUE INDEX glyph_events_fingerprint_unique ON glyph_events(id)',
+    'DROP INDEX glyph_events_fingerprint_unique',
+    'ALTER TABLE glyph_events ADD CONSTRAINT glyph_events_fingerprint_unique UNIQUE (fingerprint)',
+  );
+  await rejectAlteredDefinition(
+    'DROP INDEX glyph_message_attachments_active_position_unique',
+    `CREATE UNIQUE INDEX glyph_message_attachments_active_position_unique
+      ON glyph_message_attachments(owner_id, message_id, "position")
+      WHERE retired_at IS NOT NULL`,
+    'DROP INDEX glyph_message_attachments_active_position_unique',
+    `CREATE UNIQUE INDEX glyph_message_attachments_active_position_unique
+      ON glyph_message_attachments(owner_id, message_id, "position")
+      WHERE retired_at IS NULL`,
+  );
+  await rejectAlteredDefinition(
+    'ALTER TABLE glyph_links DROP CONSTRAINT glyph_links_message_id_glyph_messages_id_fk',
+    `ALTER TABLE glyph_links ADD CONSTRAINT glyph_links_message_id_glyph_messages_id_fk
+      FOREIGN KEY (message_id) REFERENCES glyph_events(id) ON DELETE CASCADE`,
+    'ALTER TABLE glyph_links DROP CONSTRAINT glyph_links_message_id_glyph_messages_id_fk',
+    `ALTER TABLE glyph_links ADD CONSTRAINT glyph_links_message_id_glyph_messages_id_fk
+      FOREIGN KEY (message_id) REFERENCES glyph_messages(id) ON DELETE CASCADE`,
+  );
+  await rejectAlteredDefinition(
+    'ALTER TABLE glyph_events DROP CONSTRAINT glyph_events_message_id_glyph_messages_id_fk',
+    `ALTER TABLE glyph_events ADD CONSTRAINT glyph_events_message_id_glyph_messages_id_fk
+      FOREIGN KEY (message_id) REFERENCES glyph_messages(id)
+      ON DELETE SET NULL ON UPDATE CASCADE`,
+    'ALTER TABLE glyph_events DROP CONSTRAINT glyph_events_message_id_glyph_messages_id_fk',
+    `ALTER TABLE glyph_events ADD CONSTRAINT glyph_events_message_id_glyph_messages_id_fk
+      FOREIGN KEY (message_id) REFERENCES glyph_messages(id) ON DELETE CASCADE`,
+  );
+});
 
 test('SIGINT closes an idle API and its database pool cleanly', async (t) => {
   const worker = await startProcess(schema);

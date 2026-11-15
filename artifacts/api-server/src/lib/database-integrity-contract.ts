@@ -367,6 +367,215 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
   ),
 ];
 
+export type DatabasePrimaryKeyContract = {
+  name: string;
+  table: string;
+  columns: readonly string[];
+};
+
+function primaryKey(
+  name: string,
+  table: string,
+  columns: readonly string[],
+): DatabasePrimaryKeyContract {
+  return { name, table, columns };
+}
+
+export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] =
+  [
+    primaryKey('glyph_attachments_pkey', 'glyph_attachments', ['id']),
+    primaryKey('glyph_calendar_availability_pkey', 'glyph_calendar_availability', [
+      'owner_id',
+    ]),
+    primaryKey('glyph_calendar_booking_offers_pkey', 'glyph_calendar_booking_offers', [
+      'id',
+    ]),
+    primaryKey('glyph_calendar_confirmations_pkey', 'glyph_calendar_confirmations', [
+      'offer_id',
+    ]),
+    primaryKey('glyph_companies_owner_id_domain_pk', 'glyph_companies', [
+      'owner_id',
+      'domain',
+    ]),
+    primaryKey('glyph_contacts_pkey', 'glyph_contacts', ['id']),
+    primaryKey('glyph_deliveries_pkey', 'glyph_deliveries', ['id']),
+    primaryKey('glyph_events_pkey', 'glyph_events', ['id']),
+    primaryKey('glyph_gmail_connections_pkey', 'glyph_gmail_connections', [
+      'owner_id',
+    ]),
+    primaryKey('glyph_gmail_oauth_states_pkey', 'glyph_gmail_oauth_states', [
+      'state_hash',
+    ]),
+    primaryKey('glyph_label_imports_pkey', 'glyph_label_imports', ['owner_id']),
+    primaryKey('glyph_links_pkey', 'glyph_links', ['id']),
+    primaryKey('glyph_message_attachments_pkey', 'glyph_message_attachments', [
+      'owner_id',
+      'message_id',
+      'attachment_id',
+    ]),
+    primaryKey('glyph_message_threads_pkey', 'glyph_message_threads', [
+      'message_id',
+    ]),
+    primaryKey('glyph_messages_pkey', 'glyph_messages', ['id']),
+    primaryKey('glyph_settings_pkey', 'glyph_settings', ['owner_id']),
+    primaryKey('glyph_system_events_pkey', 'glyph_system_events', ['id']),
+    primaryKey('glyph_tracking_budgets_message_id_kind_pk', 'glyph_tracking_budgets', [
+      'message_id',
+      'kind',
+    ]),
+  ];
+
+export type DatabaseIndexContract = {
+  name: string;
+  table: string;
+  columns: readonly string[];
+  accessMethod: 'btree' | 'gin';
+  unique: boolean;
+  predicateExpressions: readonly string[];
+};
+
+function index(
+  name: string,
+  table: string,
+  columns: readonly string[],
+  options: {
+    accessMethod?: DatabaseIndexContract['accessMethod'];
+    unique?: boolean;
+    predicateExpressions?: readonly string[];
+  } = {},
+): DatabaseIndexContract {
+  return {
+    name,
+    table,
+    columns,
+    accessMethod: options.accessMethod ?? 'btree',
+    unique: options.unique ?? false,
+    predicateExpressions: options.predicateExpressions ?? [],
+  };
+}
+
+// Names are diagnostic labels only. Readiness matches the index's table,
+// ordered key columns, access method, uniqueness and predicate semantics.
+export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
+  index('glyph_attachments_owner_id_unique', 'glyph_attachments', [
+    'owner_id',
+    'id',
+  ], { unique: true }),
+  index('glyph_attachments_owner_idx', 'glyph_attachments', [
+    'owner_id',
+    'created_at',
+  ]),
+  index('glyph_calendar_booking_owner_state_idx', 'glyph_calendar_booking_offers', [
+    'owner_id',
+    'state',
+    'expires_at',
+  ]),
+  index('glyph_calendar_booking_owner_time_idx', 'glyph_calendar_booking_offers', [
+    'owner_id',
+    'booked_start',
+    'booked_end',
+  ]),
+  index(
+    'glyph_calendar_booking_token_hash_idx',
+    'glyph_calendar_booking_offers',
+    ['token_hash'],
+    { unique: true },
+  ),
+  index('glyph_calendar_confirmations_status_idx', 'glyph_calendar_confirmations', [
+    'status',
+    'updated_at',
+  ]),
+  index('glyph_contacts_owner_email_idx', 'glyph_contacts', ['owner_id', 'email'], {
+    unique: true,
+  }),
+  index('glyph_contacts_owner_name_idx', 'glyph_contacts', [
+    'owner_id',
+    'last_name',
+    'id',
+  ]),
+  index('glyph_deliveries_rfc_message_id_unique', 'glyph_deliveries', [
+    'rfc_message_id',
+  ], { unique: true }),
+  index('glyph_delivery_owner_idx', 'glyph_deliveries', [
+    'owner_id',
+    'updated_at',
+  ]),
+  index('glyph_delivery_signal_idx', 'glyph_deliveries', ['message_id', 'type'], {
+    unique: true,
+  }),
+  index('glyph_delivery_status_idx', 'glyph_deliveries', [
+    'status',
+    'updated_at',
+  ]),
+  index('glyph_events_fingerprint_unique', 'glyph_events', ['fingerprint'], {
+    unique: true,
+  }),
+  index('glyph_events_message_id_id_unique', 'glyph_events', [
+    'message_id',
+    'id',
+  ], { unique: true }),
+  index('glyph_events_message_idx', 'glyph_events', [
+    'message_id',
+    'occurred_at',
+    'id',
+  ]),
+  index('glyph_events_time_idx', 'glyph_events', ['occurred_at', 'id']),
+  index('glyph_events_type_time_idx', 'glyph_events', ['type', 'occurred_at']),
+  index('glyph_gmail_connections_email_idx', 'glyph_gmail_connections', ['email'], {
+    unique: true,
+  }),
+  index('glyph_gmail_oauth_states_expiry_idx', 'glyph_gmail_oauth_states', [
+    'expires_at',
+  ]),
+  index('glyph_links_token_unique', 'glyph_links', ['token'], { unique: true }),
+  index(
+    'glyph_message_attachments_active_position_unique',
+    'glyph_message_attachments',
+    ['owner_id', 'message_id', 'position'],
+    {
+      unique: true,
+      predicateExpressions: ['(retired_atisnull)'],
+    },
+  ),
+  index('glyph_threads_conversation_idx', 'glyph_message_threads', [
+    'conversation_id',
+    'message_id',
+  ]),
+  index(
+    'glyph_threads_references_idx',
+    'glyph_message_threads',
+    ['reference_ids'],
+    { accessMethod: 'gin' },
+  ),
+  index('glyph_messages_attachments_idx', 'glyph_messages', ['attachments'], {
+    accessMethod: 'gin',
+  }),
+  index('glyph_messages_owner_id_unique', 'glyph_messages', ['owner_id', 'id'], {
+    unique: true,
+  }),
+  index('glyph_messages_owner_idx', 'glyph_messages', [
+    'owner_id',
+    'created_at',
+    'id',
+  ]),
+  index('glyph_messages_pixel_token_unique', 'glyph_messages', ['pixel_token'], {
+    unique: true,
+  }),
+  index('glyph_native_compose_idx', 'glyph_messages', [
+    'owner_id',
+    'native_compose_key',
+  ], { unique: true }),
+  index('glyph_system_events_session_idx', 'glyph_system_events', [
+    'owner_id',
+    'event_type',
+    'session_fingerprint',
+  ], { unique: true }),
+  index('glyph_system_events_type_time_idx', 'glyph_system_events', [
+    'event_type',
+    'occurred_at',
+  ]),
+];
+
 export type DatabaseReferenceContract = {
   rolloutStatus: 'awaiting-support-key-publication' | 'active';
   name: string;
@@ -376,6 +585,8 @@ export type DatabaseReferenceContract = {
   referencedColumns: readonly string[];
   onDelete: 'cascade' | 'no action';
   onUpdate: 'no action';
+  matchType: 'simple';
+  deferrable: boolean;
   enforcementOwner: string;
   meaning: string;
   source: string;
@@ -397,6 +608,7 @@ function reference(
     rolloutStatus?: DatabaseReferenceContract['rolloutStatus'];
     onDelete?: DatabaseReferenceContract['onDelete'];
     source?: string;
+    deferrable?: boolean;
   } = {},
 ): DatabaseReferenceContract {
   const child =
@@ -426,7 +638,12 @@ function reference(
     referencedColumns,
     onDelete: options.onDelete ?? 'cascade',
     onUpdate: 'no action',
-    enforcementOwner: 'PostgreSQL composite foreign key',
+    matchType: 'simple',
+    deferrable: options.deferrable ?? false,
+    enforcementOwner:
+      columns.length > 1
+        ? 'PostgreSQL composite foreign key'
+        : 'PostgreSQL foreign key',
     meaning,
     source: options.source ?? 'docs/database-integrity-contract.md',
     positiveCase,
@@ -439,6 +656,21 @@ function reference(
 // deliberately excludes these FKs until support keys are verified in production.
 export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
   [
+    reference(
+      'glyph_calendar_confirmations_offer_fk',
+      'glyph_calendar_confirmations',
+      ['offer_id'],
+      'glyph_calendar_booking_offers',
+      ['id'],
+      'A confirmation belongs to one booking offer.',
+      'A confirmation with an existing offer is accepted.',
+      'A confirmation with no offer is rejected.',
+      {
+        rolloutStatus: 'active',
+        onDelete: 'no action',
+        source: 'lib/db/src/schema/glyph-calendar-confirmations.ts',
+      },
+    ),
     reference(
       'glyph_deliveries_owner_message_fk',
       'glyph_deliveries',
@@ -458,6 +690,50 @@ export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
       'A delivery event must belong to the delivery message.',
       'A delivery referencing an event on its message is accepted.',
       'A delivery referencing a real event from another message is rejected.',
+    ),
+    reference(
+      'glyph_deliveries_message_fk',
+      'glyph_deliveries',
+      ['message_id'],
+      'glyph_messages',
+      ['id'],
+      'Every delivery references an existing message.',
+      'A delivery with an existing message is accepted.',
+      'A delivery with a missing message is rejected.',
+      { rolloutStatus: 'active' },
+    ),
+    reference(
+      'glyph_deliveries_event_fk',
+      'glyph_deliveries',
+      ['event_id'],
+      'glyph_events',
+      ['id'],
+      'Every delivery references an existing event.',
+      'A delivery with an existing event is accepted.',
+      'A delivery with a missing event is rejected.',
+      { rolloutStatus: 'active' },
+    ),
+    reference(
+      'glyph_events_message_fk',
+      'glyph_events',
+      ['message_id'],
+      'glyph_messages',
+      ['id'],
+      'Every engagement event references an existing message.',
+      'An event with an existing message is accepted.',
+      'An event with a missing message is rejected.',
+      { rolloutStatus: 'active' },
+    ),
+    reference(
+      'glyph_links_message_fk',
+      'glyph_links',
+      ['message_id'],
+      'glyph_messages',
+      ['id'],
+      'Every tracked link references an existing message.',
+      'A link with an existing message is accepted.',
+      'A link with a missing message is rejected.',
+      { rolloutStatus: 'active' },
     ),
     reference(
       'glyph_message_attachments_owner_message_fk',
@@ -488,5 +764,31 @@ export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
         onDelete: 'no action',
         source: 'lib/db/src/schema/glyph-message-attachments.ts',
       },
+    ),
+    reference(
+      'glyph_message_threads_message_fk',
+      'glyph_message_threads',
+      ['message_id'],
+      'glyph_messages',
+      ['id'],
+      'Every conversation thread row references an existing message.',
+      'A thread row with an existing message is accepted.',
+      'A thread row with a missing message is rejected.',
+      {
+        rolloutStatus: 'active',
+        onDelete: 'no action',
+        source: 'lib/db/src/schema/conversations.ts',
+      },
+    ),
+    reference(
+      'glyph_tracking_budgets_message_fk',
+      'glyph_tracking_budgets',
+      ['message_id'],
+      'glyph_messages',
+      ['id'],
+      'Every tracking budget references an existing message.',
+      'A budget with an existing message is accepted.',
+      'A budget with a missing message is rejected.',
+      { rolloutStatus: 'active' },
     ),
   ];

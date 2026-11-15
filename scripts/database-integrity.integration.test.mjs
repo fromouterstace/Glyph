@@ -2,6 +2,8 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   databaseCheckContracts,
+  databaseIndexContracts,
+  databasePrimaryKeyContracts,
   databaseReferenceContracts,
 } from '../artifacts/api-server/src/lib/database-integrity-contract.ts';
 import {
@@ -837,4 +839,158 @@ test('each check and reference preflight is a read-only aggregate with zero fixt
     const { rows } = await client.query(contract.preflightSql);
     assert.equal(Number(rows[0].violations), 0, contract.name);
   }
+});
+
+test('semantic manifests exactly cover application keys, indexes, checks and active references', async () => {
+  const indexes = await client.query(`
+    SELECT tbl.relname AS table_name, i.indisprimary AS is_primary,
+      i.indisunique AS is_unique, i.indisvalid AS is_valid,
+      i.indisready AS is_ready, i.indexprs IS NULL AS has_no_expressions,
+      i.indnatts = i.indnkeyatts AS has_no_included_columns,
+      am.amname AS access_method,
+      regexp_replace(lower(pg_get_expr(i.indpred, i.indrelid)), '[[:space:]]', '', 'g') AS predicate,
+      ARRAY(
+        SELECT a.attname::text
+        FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS key(attnum, position)
+        JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = key.attnum
+        WHERE key.position <= i.indnkeyatts
+        ORDER BY key.position
+      ) AS key_columns
+    FROM pg_index i
+    JOIN pg_class tbl ON tbl.oid = i.indrelid
+    JOIN pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_am am ON am.oid = idx.relam
+    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+    WHERE ns.nspname = current_schema() AND tbl.relname LIKE 'glyph_%'
+    ORDER BY tbl.relname, i.indisprimary DESC
+  `);
+  const indexSignature = (entry) =>
+    JSON.stringify([
+      entry.kind,
+      entry.table,
+      entry.columns,
+      entry.accessMethod,
+      entry.unique,
+      entry.predicate,
+    ]);
+  const expectedIndexes = [
+    ...databasePrimaryKeyContracts.map((contract) => ({
+      kind: 'primary',
+      table: contract.table,
+      columns: contract.columns,
+      accessMethod: 'btree',
+      unique: true,
+      predicate: null,
+    })),
+    ...databaseIndexContracts.map((contract) => ({
+      kind: 'index',
+      table: contract.table,
+      columns: contract.columns,
+      accessMethod: contract.accessMethod,
+      unique: contract.unique,
+      predicate: contract.predicateExpressions[0] ?? null,
+    })),
+  ]
+    .map(indexSignature)
+    .sort();
+  const actualIndexes = indexes.rows.map((row) => {
+    assert.equal(row.is_valid, true, row.table_name);
+    assert.equal(row.is_ready, true, row.table_name);
+    assert.equal(row.has_no_expressions, true, row.table_name);
+    assert.equal(row.has_no_included_columns, true, row.table_name);
+    return indexSignature({
+      kind: row.is_primary ? 'primary' : 'index',
+      table: row.table_name,
+      columns: row.key_columns,
+      accessMethod: row.access_method,
+      unique: row.is_unique,
+      predicate: row.predicate
+        ? row.predicate.replaceAll(/\s/g, '').toLowerCase()
+        : null,
+    });
+  }).sort();
+  assert.deepEqual(actualIndexes, expectedIndexes);
+
+  const checks = await client.query(`
+    SELECT tbl.relname AS table_name, c.conname AS constraint_name
+    FROM pg_constraint c
+    JOIN pg_class tbl ON tbl.oid = c.conrelid
+    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+    WHERE ns.nspname = current_schema()
+      AND tbl.relname LIKE 'glyph_%' AND c.contype = 'c'
+    ORDER BY tbl.relname, c.conname
+  `);
+  assert.deepEqual(
+    checks.rows
+      .map(({ table_name, constraint_name }) => `${table_name}.${constraint_name}`)
+      .sort(),
+    databaseCheckContracts
+      .map((contract) => `${contract.table}.${contract.name}`)
+      .sort(),
+  );
+
+  const foreignKeys = await client.query(`
+    SELECT tbl.relname AS table_name, ref.relname AS referenced_table,
+      c.convalidated AS validated, c.confdeltype AS delete_action,
+      c.confupdtype AS update_action, c.confmatchtype AS match_type,
+      c.condeferrable AS deferrable, c.condeferred AS initially_deferred,
+      ARRAY(
+        SELECT a.attname::text
+        FROM unnest(c.conkey) WITH ORDINALITY AS key(attnum, position)
+        JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = key.attnum
+        ORDER BY key.position
+      ) AS local_columns,
+      ARRAY(
+        SELECT a.attname::text
+        FROM unnest(c.confkey) WITH ORDINALITY AS key(attnum, position)
+        JOIN pg_attribute a ON a.attrelid = ref.oid AND a.attnum = key.attnum
+        ORDER BY key.position
+      ) AS referenced_columns
+    FROM pg_constraint c
+    JOIN pg_class tbl ON tbl.oid = c.conrelid
+    JOIN pg_class ref ON ref.oid = c.confrelid
+    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+    WHERE ns.nspname = current_schema()
+      AND tbl.relname LIKE 'glyph_%' AND c.contype = 'f'
+  `);
+  const referenceSignature = (entry) =>
+    JSON.stringify([
+      entry.table,
+      entry.columns,
+      entry.referencedTable,
+      entry.referencedColumns,
+      entry.deleteAction,
+      entry.updateAction,
+      entry.matchType,
+      entry.deferrable,
+      entry.initiallyDeferred,
+    ]);
+  const expectedReferences = databaseReferenceContracts.map((contract) =>
+      referenceSignature({
+        table: contract.table,
+        columns: contract.columns,
+        referencedTable: contract.referencedTable,
+        referencedColumns: contract.referencedColumns,
+        deleteAction: contract.onDelete === 'cascade' ? 'c' : 'a',
+        updateAction: 'a',
+        matchType: 's',
+        deferrable: contract.deferrable,
+        initiallyDeferred: false,
+      }),
+  ).sort();
+  const actualReferences = foreignKeys.rows.map((row) => {
+    assert.equal(row.validated, true, row.table_name);
+    return referenceSignature({
+      table: row.table_name,
+      columns: row.local_columns,
+      referencedTable: row.referenced_table,
+      referencedColumns: row.referenced_columns,
+      deleteAction: row.delete_action,
+      updateAction: row.update_action,
+      matchType: row.match_type,
+      deferrable: row.deferrable,
+      initiallyDeferred: row.initially_deferred,
+    });
+  }).sort();
+  assert.deepEqual(actualReferences, expectedReferences);
 });
