@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import FakeTimers from '@sinonjs/fake-timers';
 import { createReadinessProbe } from '../artifacts/api-server/src/lib/database-readiness.ts';
-import { databaseCheckContracts } from '../artifacts/api-server/src/lib/database-integrity-contract.ts';
+import {
+  databaseCheckContracts,
+  databaseReferenceContracts,
+} from '../artifacts/api-server/src/lib/database-integrity-contract.ts';
 
 function assertProbeQuery(text) {
   if (text.includes('LIMIT 0')) {
@@ -70,6 +73,10 @@ function assertIntegrityQuery(text) {
     'glyph_tracking_budgets_counts_check',
     'c.confdeltype = required.expected',
     'ref.relname = required.reference_table',
+    'glyph_deliveries_owner_message_fk',
+    'glyph_deliveries_message_event_fk',
+    'reference_required.reference_columns',
+    'c.confupdtype = reference_required.update_action',
   ])
     assert.ok(text.includes(constraint), `missing ${constraint}`);
 }
@@ -97,6 +104,37 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     assert.ok(source.includes(contract.name), contract.name);
   }
   assert.equal(names.size, 15);
+});
+
+test('composite reference contracts describe both delivery ownership boundaries', async () => {
+  const names = new Set();
+  for (const contract of databaseReferenceContracts) {
+    assert.ok(!names.has(contract.name), contract.name);
+    names.add(contract.name);
+    assert.equal(contract.enforcementOwner, 'PostgreSQL composite foreign key');
+    assert.ok(contract.columns.length > 1, contract.name);
+    assert.equal(contract.columns.length, contract.referencedColumns.length);
+    assert.equal(contract.onDelete, 'cascade');
+    assert.equal(contract.onUpdate, 'no action');
+    assert.ok(contract.positiveCase && contract.negativeCase, contract.name);
+    assert.match(
+      contract.preflightSql,
+      /^SELECT count\(\*\)::bigint AS violations/,
+    );
+    assert.doesNotMatch(
+      contract.preflightSql,
+      /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/i,
+    );
+    const source = await readFile(
+      new URL(`../${contract.source}`, import.meta.url),
+      'utf8',
+    );
+    assert.ok(source.includes(contract.name), contract.name);
+  }
+  assert.deepEqual([...names].sort(), [
+    'glyph_deliveries_message_event_fk',
+    'glyph_deliveries_owner_message_fk',
+  ]);
 });
 
 test('readiness references every table and column in the reviewed schema inventory', async () => {

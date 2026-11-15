@@ -2,9 +2,9 @@
 
 ---
 
-Version: 1.1
+Version: 1.2
 Last updated: 2026-11-14  
-Status: In progress — current CHECK-constraint contract is implemented locally
+Status: In progress — delivery relationship constraints are implemented in the reviewed schema; production Publish remains pending
 Audience: Engineering  
 Team assumption: Solo or small team  
 Owner: Engineering driver (to assign)  
@@ -26,20 +26,21 @@ proposed.
 
 ## Current implementation state
 
-The first layer now records the semantics, examples, source schema and
-count-only preflight for the 15 currently required PostgreSQL `CHECK`
-constraints. Isolated PostgreSQL tests prove valid/invalid cases and reject a
-same-named weaker constraint at readiness. Delivery ownership, attachment
-associations, state allowlists, contact identity, deeper booking rules and
-social-profile validation remain open roadmap items; this foundation does not
-enforce them or change any database schema.
+The first layer records semantics, examples, source schema and count-only
+preflights for the 15 currently required PostgreSQL `CHECK` constraints. The
+delivery layer adds owner/message and message/event composite foreign keys,
+their supporting event key, isolated positive/negative tests and readiness
+catalog checks. Development and production preflights found no mismatches; the
+production schema still requires the user-controlled Publish flow and
+post-Publish verification. Attachment associations, state allowlists, contact
+identity, deeper booking rules and social-profile validation remain open.
 
 ## Roadmap
 
 | Horizon                             | Initiative                                               | Why / dependency                                                                                                                                                                           | Done when                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Now**                             | Define a semantic integrity contract and test harness    | The existing schema inventory records columns and types, but does not prove every constraint’s meaning. This is the foundation for safely adding constraints.                              | Each invariant has an owner, source of truth, positive case, negative case, and production preflight query. PostgreSQL tests verify that broken or incorrectly defined constraints are rejected.                                                                                                                           |
-| **Now**                             | Enforce delivery ownership and event/message consistency | Delivery currently has independent foreign keys to a message and event. PostgreSQL does not ensure those records belong together or that the delivery owner matches the message owner.     | Composite keys/references or an equivalent relational design reject mismatched owners and events. Tests prove correct rows work and each mismatch fails. Existing alert retry and deduplication behavior remains unchanged.                                                                                                |
+| **Now**                             | Define a semantic integrity contract and test harness    | The existing schema inventory records columns and types, but does not prove every constraint’s meaning. This is the foundation for safely adding constraints.                              | Implemented locally: each current CHECK and the new delivery relationships have source, enforcement meaning, positive/negative tests, and count-only preflights. Production remains subject to Publish and post-Publish verification.                                                                                    |
+| **Now**                             | Enforce delivery ownership and event/message consistency | Delivery previously had independent foreign keys to a message and event. PostgreSQL did not ensure those records belonged together or that the delivery owner matched the message owner. | Implemented in the reviewed schema: composite references reject mismatched owners/events; readiness checks full FK semantics; isolated PostgreSQL tests cover success, each mismatch and wrong-definition readiness controls. Production remains pending Publish and live verification; retry/deduplication behavior is unchanged. |
 | **Now**                             | Enforce message and delivery state invariants            | Status values and timestamp relationships are mostly application rules.                                                                                                                    | Database checks reject unknown states and invalid row combinations, including sent messages without `sent_at`. State transitions remain serialized and tested in application transactions; no trigger/function dependency is introduced.                                                                                   |
 | **Next**                            | Make attachment associations relational                  | Message-to-attachment links are JSON, so the database cannot enforce existence, same-owner association, active state, or generation/size rules.                                            | A relational association is the canonical source for message attachments, with same-owner foreign keys and uniqueness/order rules. Existing JSON is preserved during expansion; backfill parity and old/new reader compatibility pass before the new relation is relied on.                                                |
 | **Next**                            | Canonicalize contact email identity                      | The current unique key is case-sensitive, and format/suffix consistency is not enforced by PostgreSQL.                                                                                     | Writers store a canonical address; an owner-scoped case-insensitive uniqueness boundary prevents duplicate identities. Production preflight finds no conflicting values before the index is proposed. Email parsing remains application validation, with database checks limited to stable invariants.                     |
@@ -90,6 +91,8 @@ not been established.
   for every new constraint, with temporary isolated schemas only.
 - Readiness tests must fail closed when a required constraint is absent,
   unvalidated, targets the wrong columns/table, or has the wrong delete action.
+  Delivery owner/message and message/event pairing must be checked in that
+  relationship, not just as independent references.
 - Smoke and HTTP checks must confirm database readiness remains generic and
   does not disclose constraint names, customer rows, or query details.
 - The full quality and release checks must pass before publication. A green

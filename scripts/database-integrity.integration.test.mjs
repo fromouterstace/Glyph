@@ -1,6 +1,9 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { databaseCheckContracts } from '../artifacts/api-server/src/lib/database-integrity-contract.ts';
+import {
+  databaseCheckContracts,
+  databaseReferenceContracts,
+} from '../artifacts/api-server/src/lib/database-integrity-contract.ts';
 import {
   fixtureId,
   isolatedDatabase,
@@ -279,8 +282,93 @@ test('company and tracking-budget check contracts reject invalid values', async 
   );
 });
 
-test('each contract preflight is a read-only aggregate and reports zero fixture violations', async () => {
-  for (const contract of databaseCheckContracts) {
+test('delivery rows must match both message owner and event message', async () => {
+  const otherMessage = await messageFixture(client.query.bind(client), {
+    ownerId: 'other-integrity-owner',
+  });
+  assert.deepEqual(
+    (
+      await client.query('SELECT owner_id FROM glyph_messages WHERE id=$1', [
+        message.id,
+      ])
+    ).rows,
+    [{ owner_id: 'fixture-owner' }],
+  );
+  const primaryEventId = fixtureId();
+  const otherEventId = fixtureId();
+  for (const [eventId, messageId] of [
+    [primaryEventId, message.id],
+    [otherEventId, otherMessage.id],
+  ]) {
+    await client.query(
+      `INSERT INTO glyph_events(id,message_id,type,source,fingerprint)
+       VALUES ($1,$2,'open','integrity-fixture',$1)`,
+      [eventId, messageId],
+    );
+  }
+
+  const insertDelivery = (row) =>
+    client.query(
+      `INSERT INTO glyph_deliveries
+        (id,owner_id,message_id,event_id,type,consent_at,mailbox,rfc_message_id)
+       VALUES ($1,$2,$3,$4,$5,now(),'integrity@example.invalid',$6)`,
+      [
+        fixtureId(),
+        row.ownerId,
+        row.messageId,
+        row.eventId,
+        row.type,
+        `<${fixtureId()}@integrity.invalid>`,
+      ],
+    );
+
+  await insertDelivery({
+    ownerId: 'fixture-owner',
+    messageId: message.id,
+    eventId: primaryEventId,
+    type: 'valid-owner-event',
+  });
+
+  for (const [expectedConstraint, row] of [
+    [
+      'glyph_deliveries_owner_message_fk',
+      {
+        ownerId: 'other-integrity-owner',
+        messageId: message.id,
+        eventId: primaryEventId,
+        type: 'wrong-owner',
+      },
+    ],
+    [
+      'glyph_deliveries_message_event_fk',
+      {
+        ownerId: 'fixture-owner',
+        messageId: message.id,
+        eventId: otherEventId,
+        type: 'wrong-event-message',
+      },
+    ],
+  ]) {
+    const savepoint = `delivery_reference_${++probeNumber}`;
+    await client.query(`SAVEPOINT ${savepoint}`);
+    try {
+      await assert.rejects(insertDelivery(row), (error) => {
+        assert.equal(error.code, '23503');
+        assert.equal(error.constraint, expectedConstraint);
+        return true;
+      });
+    } finally {
+      await client.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+      await client.query(`RELEASE SAVEPOINT ${savepoint}`);
+    }
+  }
+});
+
+test('each check and reference preflight is a read-only aggregate with zero fixture violations', async () => {
+  for (const contract of [
+    ...databaseCheckContracts,
+    ...databaseReferenceContracts,
+  ]) {
     const { rows } = await client.query(contract.preflightSql);
     assert.equal(Number(rows[0].violations), 0, contract.name);
   }

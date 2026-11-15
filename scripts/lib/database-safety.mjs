@@ -5,11 +5,27 @@ export const digest = (value) =>
 
 // Deliberately conservative: this is a blocker, not a PostgreSQL parser.
 // Unsupported SQL needs a separately reviewed policy change, not an override.
-export function assertSafePlan(sql) {
+const normalizeStatement = (statement) =>
+  statement.trim().replace(/\s+/g, ' ').replace(/;$/, '').toLowerCase();
+
+const reviewedDeliveryIntegrityExpansion = new Set(
+  [
+    'CREATE UNIQUE INDEX glyph_events_message_id_id_unique ON glyph_events (message_id, id)',
+    'ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_owner_message_fk FOREIGN KEY (owner_id, message_id) REFERENCES glyph_messages (owner_id, id) ON DELETE CASCADE',
+    'ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_message_event_fk FOREIGN KEY (message_id, event_id) REFERENCES glyph_events (message_id, id) ON DELETE CASCADE',
+  ].map(normalizeStatement),
+);
+
+export function assertSafePlan(sql, version) {
   if (!sql.trim()) throw new Error('Schema plan must not be empty.');
   if (/\/\*|--|\$\$|\\/.test(sql))
     throw new Error('Comments, dollar quoting and escapes are not allowed.');
   for (const statement of sql.split(';').filter((part) => part.trim())) {
+    if (
+      version === 11 &&
+      reviewedDeliveryIntegrityExpansion.has(normalizeStatement(statement))
+    )
+      continue;
     // Expand-only preference columns. Never admit expression defaults, existing
     // column changes, constraints on populated rows, or arbitrary ALTER SQL.
     const identifier = '(?:"[a-z_][a-z0-9_]*"|[a-z_][a-z0-9_]*)';

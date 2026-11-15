@@ -43,7 +43,7 @@ for (const [index, name] of reviews.entries()) {
       `${root}/${directory}/${name.replace('.json', '.sql')}`,
       'utf8',
     );
-    assertSafePlan(sql);
+    assertSafePlan(sql, record.version);
     if (digest(sql) !== record.planSha256)
       throw new Error('SQL plan digest mismatch.');
   }

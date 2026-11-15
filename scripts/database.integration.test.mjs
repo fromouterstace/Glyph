@@ -331,6 +331,34 @@ test('database readiness fails closed when delivery storage or constraints are m
         'ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_message_id_glyph_messages_id_fk FOREIGN KEY (message_id) REFERENCES glyph_messages(id) ON DELETE CASCADE',
     },
     {
+      label: 'delivery owner/message pairing',
+      remove:
+        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_owner_message_fk',
+      restore:
+        'ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id) ON DELETE CASCADE',
+    },
+    {
+      label: 'delivery event/message pairing',
+      remove:
+        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_message_event_fk',
+      restore:
+        'ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_message_event_fk FOREIGN KEY (message_id,event_id) REFERENCES glyph_events(message_id,id) ON DELETE CASCADE',
+    },
+    {
+      label: 'same-named owner key protecting the wrong columns',
+      remove:
+        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_owner_message_fk; ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_owner_message_fk FOREIGN KEY (message_id) REFERENCES glyph_messages(id) ON DELETE CASCADE',
+      restore:
+        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_owner_message_fk; ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id) ON DELETE CASCADE',
+    },
+    {
+      label: 'same-named event key targeting the wrong table',
+      remove:
+        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_message_event_fk; ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_message_event_fk FOREIGN KEY (event_id) REFERENCES glyph_messages(id) ON DELETE CASCADE',
+      restore:
+        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_message_event_fk; ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_message_event_fk FOREIGN KEY (message_id,event_id) REFERENCES glyph_events(message_id,id) ON DELETE CASCADE',
+    },
+    {
       label: 'delivery idempotency',
       remove:
         'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_rfc_message_id_unique',

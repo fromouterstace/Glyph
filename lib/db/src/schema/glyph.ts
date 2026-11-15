@@ -49,6 +49,7 @@ export const glyphMessages = pgTable(
   (t) => [
     index('glyph_messages_owner_idx').on(t.ownerId, t.createdAt, t.id),
     index('glyph_messages_attachments_idx').using('gin', t.attachments),
+    uniqueIndex('glyph_messages_owner_id_unique').on(t.ownerId, t.id),
     uniqueIndex('glyph_native_compose_idx').on(t.ownerId, t.nativeComposeKey),
   ],
 );
@@ -81,6 +82,7 @@ export const glyphEvents = pgTable(
       .defaultNow(),
   },
   (t) => [
+    uniqueIndex('glyph_events_message_id_id_unique').on(t.messageId, t.id),
     index('glyph_events_message_idx').on(t.messageId, t.occurredAt, t.id),
     index('glyph_events_time_idx').on(t.occurredAt, t.id),
     index('glyph_events_type_time_idx').on(t.type, t.occurredAt),

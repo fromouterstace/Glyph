@@ -205,3 +205,75 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
     'A zero counter is rejected.',
   ),
 ];
+
+export type DatabaseReferenceContract = {
+  name: string;
+  table: string;
+  columns: readonly string[];
+  referencedTable: string;
+  referencedColumns: readonly string[];
+  onDelete: 'cascade' | 'no action';
+  onUpdate: 'no action';
+  enforcementOwner: string;
+  meaning: string;
+  source: string;
+  positiveCase: string;
+  negativeCase: string;
+  preflightSql: string;
+};
+
+function reference(
+  name: string,
+  table: string,
+  columns: readonly string[],
+  referencedTable: string,
+  referencedColumns: readonly string[],
+  meaning: string,
+  positiveCase: string,
+  negativeCase: string,
+): DatabaseReferenceContract {
+  const child = table === 'glyph_deliveries' ? 'd' : 'child';
+  const parent = referencedTable === 'glyph_messages' ? 'm' : 'e';
+  const joins = columns
+    .map((column, index) => `${child}.${column} = ${parent}.${referencedColumns[index]}`)
+    .join(' AND ');
+  return {
+    name,
+    table,
+    columns,
+    referencedTable,
+    referencedColumns,
+    onDelete: 'cascade',
+    onUpdate: 'no action',
+    enforcementOwner: 'PostgreSQL composite foreign key',
+    meaning,
+    source: 'lib/db/src/schema/glyph.ts',
+    positiveCase,
+    negativeCase,
+    preflightSql: `SELECT count(*)::bigint AS violations FROM ${table} ${child} LEFT JOIN ${referencedTable} ${parent} ON ${joins} WHERE ${parent}.id IS NULL`,
+  };
+}
+
+export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
+  [
+    reference(
+      'glyph_deliveries_owner_message_fk',
+      'glyph_deliveries',
+      ['owner_id', 'message_id'],
+      'glyph_messages',
+      ['owner_id', 'id'],
+      'A delivery owner must own its referenced message.',
+      'A delivery with the message owner and message ID is accepted.',
+      'A delivery with another owner and the same message ID is rejected.',
+    ),
+    reference(
+      'glyph_deliveries_message_event_fk',
+      'glyph_deliveries',
+      ['message_id', 'event_id'],
+      'glyph_events',
+      ['message_id', 'id'],
+      'A delivery event must belong to the delivery message.',
+      'A delivery referencing an event on its message is accepted.',
+      'A delivery referencing a real event from another message is rejected.',
+    ),
+  ];
