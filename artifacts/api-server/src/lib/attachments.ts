@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { glyphAttachments, glyphMessages } from '@workspace/db';
+import {
+  glyphAttachments,
+  glyphMessages,
+  glyphMessageAttachments,
+} from '@workspace/db';
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { ObjectStorageService } from './objectStorage';
 import {
@@ -71,6 +75,93 @@ export async function attachmentMetadata(tx: Tx, owner: string, ids: string[]) {
   );
   validateAttachmentTotal(files);
   return files;
+}
+export async function syncMessageAttachmentLinks(
+  tx: Tx,
+  owner: string,
+  messageId: string,
+  files: ReturnType<typeof attachmentView>[],
+) {
+  const retiredAt = new Date();
+  await tx
+    .update(glyphMessageAttachments)
+    .set({ retiredAt })
+    .where(
+      and(
+        eq(glyphMessageAttachments.ownerId, owner),
+        eq(glyphMessageAttachments.messageId, messageId),
+        isNull(glyphMessageAttachments.retiredAt),
+      ),
+    );
+  for (const [position, file] of files.entries()) {
+    await tx
+      .insert(glyphMessageAttachments)
+      .values({
+        ownerId: owner,
+        messageId,
+        attachmentId: file.id,
+        position,
+      })
+      .onConflictDoUpdate({
+        target: [
+          glyphMessageAttachments.ownerId,
+          glyphMessageAttachments.messageId,
+          glyphMessageAttachments.attachmentId,
+        ],
+        set: { position, retiredAt: null },
+      });
+  }
+}
+
+// Reconcile one legacy JSON-backed message at a time. This is deliberately not
+// called at startup or by an HTTP route; production backfill requires a separate
+// bounded operational authorization after the expanded schema is published.
+export async function backfillMessageAttachmentAssociations(
+  owner: string,
+  messageId: string,
+) {
+  return withComposerLock(owner, async (tx) => {
+    const [message] = await tx
+      .select({ attachments: glyphMessages.attachments })
+      .from(glyphMessages)
+      .where(
+        and(eq(glyphMessages.ownerId, owner), eq(glyphMessages.id, messageId)),
+      );
+    if (!message) throw new ComposerError(404, 'Message not found.');
+    const stored = message.attachments;
+    if (
+      !Array.isArray(stored) ||
+      stored.length > 10 ||
+      stored.some(
+        (file) =>
+          !file ||
+          typeof file.id !== 'string' ||
+          typeof file.name !== 'string' ||
+          typeof file.size !== 'number' ||
+          typeof file.contentType !== 'string',
+      )
+    )
+      throw new ComposerError(409, 'Stored attachment metadata is invalid.');
+    const files = await attachmentMetadata(
+      tx,
+      owner,
+      stored.map((file) => file.id),
+    );
+    if (
+      files.some(
+        (file, position) =>
+          file.name !== stored[position].name ||
+          file.size !== stored[position].size ||
+          file.contentType !== stored[position].contentType,
+      )
+    )
+      throw new ComposerError(
+        409,
+        'Stored attachment metadata does not match the retained file.',
+      );
+    await syncMessageAttachmentLinks(tx, owner, messageId, files);
+    return files.length;
+  });
 }
 export async function requestUpload(
   owner: string,

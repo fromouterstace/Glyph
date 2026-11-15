@@ -25,8 +25,7 @@ export const glyphAttachments = pgTable(
   },
   (t) => [
     index('glyph_attachments_owner_idx').on(t.ownerId, t.createdAt),
-    // Stage-one support key for the future same-owner message/attachment FK.
-    // Publish and verify this key before adding the dependent relationship.
+    // Supports the same-owner message/attachment foreign key.
     uniqueIndex('glyph_attachments_owner_id_unique').on(t.ownerId, t.id),
   ],
 );

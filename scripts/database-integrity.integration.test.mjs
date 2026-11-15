@@ -15,6 +15,7 @@ let client;
 let message;
 let bookingOfferId;
 let integrityEventId;
+let integrityAttachmentIds;
 let probeNumber = 0;
 let transactionOpen = false;
 
@@ -30,6 +31,19 @@ before(async () => {
      VALUES ($1,$2,'open','integrity-fixture',$1)`,
     [integrityEventId, message.id],
   );
+  integrityAttachmentIds = [fixtureId(), fixtureId(), fixtureId()];
+  for (const [index, ownerId] of [
+    [0, message.ownerId],
+    [1, message.ownerId],
+    [2, 'other-integrity-owner'],
+  ]) {
+    await client.query(
+      `INSERT INTO glyph_attachments
+        (id,owner_id,name,size,content_type,object_path,generation)
+       VALUES ($1,$2,'fixture.txt',3,'text/plain',$3,'fixture-generation')`,
+      [integrityAttachmentIds[index], ownerId, `/fixture/${index}`],
+    );
+  }
   bookingOfferId = fixtureId();
   await client.query(
     `INSERT INTO glyph_calendar_booking_offers
@@ -371,6 +385,12 @@ test('company and tracking-budget check contracts reject invalid values', async 
     company('integrity.example', 'Integrity', []),
     company('too-many.example', 'Integrity', [1, 2, 3, 4, 5, 6]),
   );
+  await verifyCase(
+    'glyph_message_attachments_position_check',
+    ['owner_id', 'message_id', 'attachment_id', 'position'],
+    [message.ownerId, message.id, integrityAttachmentIds[0], 0],
+    [message.ownerId, message.id, integrityAttachmentIds[1], -1],
+  );
 
   await verifyCase(
     'glyph_tracking_budgets_kind_check',
@@ -404,7 +424,9 @@ test('delivery preflights detect rows that the legacy independent references sti
        VALUES ($1,'preflight-other',$2,$3,'open',now(),'fixture@example.invalid',$1)`,
       [fixtureId(), message.id, eventId],
     );
-    for (const contract of databaseReferenceContracts) {
+    for (const contract of databaseReferenceContracts.filter(
+      (entry) => entry.rolloutStatus === 'awaiting-support-key-publication',
+    )) {
       const { rows } = await client.query(contract.preflightSql);
       assert.equal(Number(rows[0].violations), 1, contract.name);
     }
@@ -412,6 +434,92 @@ test('delivery preflights detect rows that the legacy independent references sti
     await client.query('ROLLBACK TO SAVEPOINT delivery_preflight');
     await client.query('RELEASE SAVEPOINT delivery_preflight');
   }
+});
+
+test('relational attachment links enforce owner pairs, active ordering, and retention', async () => {
+  const [firstAttachment, secondAttachment, otherOwnerAttachment] =
+    integrityAttachmentIds;
+  const insertLink = (ownerId, messageId, attachmentId, position) =>
+    client.query(
+      `INSERT INTO glyph_message_attachments
+        (owner_id,message_id,attachment_id,position)
+       VALUES ($1,$2,$3,$4)`,
+      [ownerId, messageId, attachmentId, position],
+    );
+  await insertLink(message.ownerId, message.id, firstAttachment, 0);
+
+  for (const [name, ownerId, messageId, attachmentId] of [
+    [
+      'glyph_message_attachments_owner_message_fk',
+      'other-integrity-owner',
+      message.id,
+      secondAttachment,
+    ],
+    [
+      'glyph_message_attachments_owner_attachment_fk',
+      message.ownerId,
+      message.id,
+      otherOwnerAttachment,
+    ],
+  ]) {
+    const savepoint = `attachment_reference_${++probeNumber}`;
+    await client.query(`SAVEPOINT ${savepoint}`);
+    try {
+      await assert.rejects(
+        insertLink(ownerId, messageId, attachmentId, 1),
+        (error) => {
+          assert.equal(error.code, '23503');
+          assert.equal(error.constraint, name);
+          return true;
+        },
+      );
+    } finally {
+      await client.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+      await client.query(`RELEASE SAVEPOINT ${savepoint}`);
+    }
+  }
+
+  const duplicatePosition = `attachment_position_${++probeNumber}`;
+  await client.query(`SAVEPOINT ${duplicatePosition}`);
+  try {
+    await assert.rejects(
+      insertLink(message.ownerId, message.id, secondAttachment, 0),
+      (error) => {
+        assert.equal(error.code, '23505');
+        assert.equal(
+          error.constraint,
+          'glyph_message_attachments_active_position_unique',
+        );
+        return true;
+      },
+    );
+  } finally {
+    await client.query(`ROLLBACK TO SAVEPOINT ${duplicatePosition}`);
+    await client.query(`RELEASE SAVEPOINT ${duplicatePosition}`);
+  }
+
+  await client.query(
+    `UPDATE glyph_message_attachments SET retired_at=now()
+     WHERE owner_id=$1 AND message_id=$2 AND attachment_id=$3`,
+    [message.ownerId, message.id, firstAttachment],
+  );
+  await insertLink(message.ownerId, message.id, secondAttachment, 0);
+  const { rows } = await client.query(
+    `SELECT attachment_id, position, retired_at
+     FROM glyph_message_attachments WHERE owner_id=$1 AND message_id=$2
+     ORDER BY attachment_id`,
+    [message.ownerId, message.id],
+  );
+  assert.equal(rows.length, 2);
+  assert.ok(
+    rows.some((row) => row.attachment_id === firstAttachment && row.retired_at),
+  );
+  assert.ok(
+    rows.some(
+      (row) =>
+        row.attachment_id === secondAttachment && row.retired_at === null,
+    ),
+  );
 });
 
 test('rehearsal: delivery composite foreign keys reject owner and event mismatches after support keys exist', async () => {

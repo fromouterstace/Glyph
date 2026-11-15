@@ -307,8 +307,8 @@ test('database readiness covers every current application table and delivery inv
   assert.equal(await isDatabaseReady(), true);
 });
 
-test('database readiness fails closed when delivery storage or constraints are missing', async () => {
-  const missingBoundaries = [
+const readinessMissingBoundaries = (() => {
+  return [
     {
       label: 'delivery table',
       remove:
@@ -335,6 +335,12 @@ test('database readiness fails closed when delivery storage or constraints are m
       remove: 'DROP INDEX glyph_messages_owner_id_unique',
       restore:
         'CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages(owner_id,id)',
+      before: [
+        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_message_fk',
+      ],
+      after: [
+        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id)',
+      ],
     },
     {
       label: 'event/message support key',
@@ -347,6 +353,47 @@ test('database readiness fails closed when delivery storage or constraints are m
       remove: 'DROP INDEX glyph_attachments_owner_id_unique',
       restore:
         'CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
+      before: [
+        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_attachment_fk',
+      ],
+      after: [
+        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_attachment_fk FOREIGN KEY (owner_id,attachment_id) REFERENCES glyph_attachments(owner_id,id)',
+      ],
+    },
+    {
+      label: 'attachment association message ownership relationship',
+      remove:
+        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_message_fk',
+      restore:
+        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id)',
+    },
+    {
+      label: 'attachment association file ownership relationship',
+      remove:
+        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_attachment_fk',
+      restore:
+        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_attachment_fk FOREIGN KEY (owner_id,attachment_id) REFERENCES glyph_attachments(owner_id,id)',
+    },
+    {
+      label:
+        'same-named attachment association targeting the wrong message columns',
+      remove:
+        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_message_fk; ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_message_fk FOREIGN KEY (message_id) REFERENCES glyph_messages(id)',
+      restore:
+        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_message_fk; ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id)',
+    },
+    {
+      label: 'attachment association active ordering index',
+      remove: 'DROP INDEX glyph_message_attachments_active_position_unique',
+      restore:
+        'CREATE UNIQUE INDEX glyph_message_attachments_active_position_unique ON glyph_message_attachments(owner_id,message_id,position) WHERE retired_at IS NULL',
+    },
+    {
+      label: 'same-named active ordering index with incorrect predicate',
+      remove:
+        'DROP INDEX glyph_message_attachments_active_position_unique; CREATE UNIQUE INDEX glyph_message_attachments_active_position_unique ON glyph_message_attachments(owner_id,message_id,position) WHERE retired_at IS NOT NULL',
+      restore:
+        'DROP INDEX glyph_message_attachments_active_position_unique; CREATE UNIQUE INDEX glyph_message_attachments_active_position_unique ON glyph_message_attachments(owner_id,message_id,position) WHERE retired_at IS NULL',
     },
     {
       label: 'same-named attachment ownership key protecting the wrong columns',
@@ -354,6 +401,12 @@ test('database readiness fails closed when delivery storage or constraints are m
         'DROP INDEX glyph_attachments_owner_id_unique; CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(id)',
       restore:
         'DROP INDEX glyph_attachments_owner_id_unique; CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
+      before: [
+        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_attachment_fk',
+      ],
+      after: [
+        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_attachment_fk FOREIGN KEY (owner_id,attachment_id) REFERENCES glyph_attachments(owner_id,id)',
+      ],
     },
     {
       label: 'non-unique attachment ownership support index',
@@ -361,6 +414,12 @@ test('database readiness fails closed when delivery storage or constraints are m
         'DROP INDEX glyph_attachments_owner_id_unique; CREATE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
       restore:
         'DROP INDEX glyph_attachments_owner_id_unique; CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
+      before: [
+        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_attachment_fk',
+      ],
+      after: [
+        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_attachment_fk FOREIGN KEY (owner_id,attachment_id) REFERENCES glyph_attachments(owner_id,id)',
+      ],
     },
     {
       label: 'same-named ownership support index protecting the wrong columns',
@@ -368,6 +427,12 @@ test('database readiness fails closed when delivery storage or constraints are m
         'DROP INDEX glyph_messages_owner_id_unique; CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages(id)',
       restore:
         'DROP INDEX glyph_messages_owner_id_unique; CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages(owner_id,id)',
+      before: [
+        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_message_fk',
+      ],
+      after: [
+        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id)',
+      ],
     },
     {
       label: 'non-unique event support index',
@@ -418,13 +483,17 @@ test('database readiness fails closed when delivery storage or constraints are m
         'ALTER TABLE glyph_tracking_budgets DROP CONSTRAINT glyph_tracking_budgets_counts_check; ALTER TABLE glyph_tracking_budgets ADD CONSTRAINT glyph_tracking_budgets_counts_check CHECK (window_count >= 1 AND day_count >= 1)',
     },
   ];
+})();
 
-  for (const boundary of missingBoundaries) {
+test('database readiness fails closed when delivery storage or constraints are missing', async () => {
+  for (const boundary of readinessMissingBoundaries) {
+    for (const statement of boundary.before ?? []) await sql(statement);
     await sql(boundary.remove);
     try {
       assert.equal(await isDatabaseReady(), false, boundary.label);
     } finally {
       await sql(boundary.restore);
+      for (const statement of boundary.after ?? []) await sql(statement);
     }
   }
 });

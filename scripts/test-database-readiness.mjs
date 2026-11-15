@@ -16,6 +16,7 @@ function assertProbeQuery(text) {
       'glyph_links',
       'glyph_system_events',
       'glyph_attachments',
+      'glyph_message_attachments',
       'glyph_settings',
       'glyph_tracking_budgets',
       'glyph_contacts',
@@ -27,6 +28,8 @@ function assertProbeQuery(text) {
       'l.retired_at',
       'a.generation',
       'a.retired_at',
+      'ma.attachment_id',
+      'ma.position',
       'd.event_id',
       'd.rfc_message_id',
       'o.expires_at',
@@ -38,50 +41,59 @@ function assertProbeQuery(text) {
   assertIntegrityQuery(text);
 }
 
+const requiredIntegrityMarkers = [
+  'glyph_messages_pkey',
+  'glyph_events_pkey',
+  'glyph_links_pkey',
+  'glyph_settings_pkey',
+  'glyph_system_events_pkey',
+  'glyph_attachments_pkey',
+  'glyph_message_attachments_pkey',
+  'glyph_gmail_connections_pkey',
+  'glyph_gmail_oauth_states_pkey',
+  'glyph_deliveries_pkey',
+  'glyph_tracking_budgets_message_id_kind_pk',
+  'glyph_messages_pixel_token_unique',
+  'glyph_events_fingerprint_unique',
+  'glyph_links_token_unique',
+  'glyph_native_compose_idx',
+  'glyph_gmail_connections_email_idx',
+  'glyph_delivery_signal_idx',
+  'glyph_deliveries_rfc_message_id_key',
+  'glyph_calendar_booking_token_hash_idx',
+  'glyph_calendar_booking_owner_time_idx',
+  'glyph_events_message_id_glyph_messages_id_fk',
+  'glyph_links_message_id_glyph_messages_id_fk',
+  'glyph_tracking_budgets_message_id_glyph_messages_id_fk',
+  'glyph_deliveries_message_id_fkey',
+  'glyph_deliveries_event_id_fkey',
+  'glyph_tracking_budgets_kind_check',
+  'glyph_tracking_budgets_counts_check',
+  'glyph_messages_status_check',
+  'glyph_messages_sent_at_check',
+  'glyph_deliveries_status_check',
+  'glyph_deliveries_sent_gmail_id_check',
+  'c.confdeltype = required.expected',
+  'ref.relname = required.reference_table',
+  'glyph_messages_owner_id_unique',
+  'glyph_events_message_id_id_unique',
+  'glyph_attachments_owner_id_unique',
+  'glyph_message_attachments_active_position_unique',
+  'glyph_message_attachments_position_check',
+  'glyph_message_attachments_owner_message_fk',
+  'glyph_message_attachments_owner_attachment_fk',
+];
+
 function assertIntegrityQuery(text) {
   assert.match(text, /pg_index/);
   assert.match(text, /i\.indpred IS NULL AND i\.indexprs IS NULL/);
   assert.match(text, /tbl\.relname = required\.table_name/);
   assert.match(text, /pg_get_expr\(c\.conbin, c\.conrelid\)/);
   assert.match(text, /expected_expressions/);
-  for (const constraint of [
-    'glyph_messages_pkey',
-    'glyph_events_pkey',
-    'glyph_links_pkey',
-    'glyph_settings_pkey',
-    'glyph_system_events_pkey',
-    'glyph_attachments_pkey',
-    'glyph_gmail_connections_pkey',
-    'glyph_gmail_oauth_states_pkey',
-    'glyph_deliveries_pkey',
-    'glyph_tracking_budgets_message_id_kind_pk',
-    'glyph_messages_pixel_token_unique',
-    'glyph_events_fingerprint_unique',
-    'glyph_links_token_unique',
-    'glyph_native_compose_idx',
-    'glyph_gmail_connections_email_idx',
-    'glyph_delivery_signal_idx',
-    'glyph_deliveries_rfc_message_id_key',
-    'glyph_calendar_booking_token_hash_idx',
-    'glyph_calendar_booking_owner_time_idx',
-    'glyph_events_message_id_glyph_messages_id_fk',
-    'glyph_links_message_id_glyph_messages_id_fk',
-    'glyph_tracking_budgets_message_id_glyph_messages_id_fk',
-    'glyph_deliveries_message_id_fkey',
-    'glyph_deliveries_event_id_fkey',
-    'glyph_tracking_budgets_kind_check',
-    'glyph_tracking_budgets_counts_check',
-    'glyph_messages_status_check',
-    'glyph_messages_sent_at_check',
-    'glyph_deliveries_status_check',
-    'glyph_deliveries_sent_gmail_id_check',
-    'c.confdeltype = required.expected',
-    'ref.relname = required.reference_table',
-    'glyph_messages_owner_id_unique',
-    'glyph_events_message_id_id_unique',
-    'glyph_attachments_owner_id_unique',
-  ])
+  for (const constraint of requiredIntegrityMarkers)
     assert.ok(text.includes(constraint), `missing ${constraint}`);
+  assert.match(text, /required_references/);
+  assert.match(text, /c\.confupdtype = 'a'/);
 }
 
 test('semantic check contracts identify source, behavior cases and read-only preflights', async () => {
@@ -106,19 +118,23 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 19);
+  assert.equal(names.size, 20);
 });
 
-test('staged composite reference contracts describe both pending delivery boundaries', async () => {
+test('composite reference contracts describe staged delivery and active attachment boundaries', async () => {
   const names = new Set();
   for (const contract of databaseReferenceContracts) {
     assert.ok(!names.has(contract.name), contract.name);
     names.add(contract.name);
     assert.equal(contract.enforcementOwner, 'PostgreSQL composite foreign key');
-    assert.equal(contract.rolloutStatus, 'awaiting-support-key-publication');
+    assert.ok(
+      ['awaiting-support-key-publication', 'active'].includes(
+        contract.rolloutStatus,
+      ),
+    );
     assert.ok(contract.columns.length > 1, contract.name);
     assert.equal(contract.columns.length, contract.referencedColumns.length);
-    assert.equal(contract.onDelete, 'cascade');
+    assert.ok(['cascade', 'no action'].includes(contract.onDelete));
     assert.equal(contract.onUpdate, 'no action');
     assert.ok(contract.positiveCase && contract.negativeCase, contract.name);
     assert.match(
@@ -135,10 +151,15 @@ test('staged composite reference contracts describe both pending delivery bounda
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.deepEqual([...names].sort(), [
-    'glyph_deliveries_message_event_fk',
-    'glyph_deliveries_owner_message_fk',
-  ]);
+  assert.deepEqual(
+    [...names].sort(),
+    [
+      'glyph_message_attachments_owner_attachment_fk',
+      'glyph_message_attachments_owner_message_fk',
+      'glyph_deliveries_message_event_fk',
+      'glyph_deliveries_owner_message_fk',
+    ].sort(),
+  );
 });
 
 test('readiness references every table and column in the reviewed schema inventory', async () => {

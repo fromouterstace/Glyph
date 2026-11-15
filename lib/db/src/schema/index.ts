@@ -20,6 +20,7 @@ export * from './conversations';
 //   export type Post = typeof postsTable.$inferSelect;
 
 export * from './glyph';
+export * from './glyph-message-attachments';
 export * from './glyph-system';
 export * from './glyph-gmail';
 export * from './glyph-calendar';

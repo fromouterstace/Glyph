@@ -7,9 +7,9 @@ perform schema changes.
 
 ## Source of truth
 
-`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 19
-currently required PostgreSQL `CHECK` constraints and the **pending** composite
-delivery references. Each entry records its enforcement owner, table, constraint
+`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 20
+currently required PostgreSQL `CHECK` constraints and both **active attachment**
+and **pending delivery** composite references. Each entry records its enforcement owner, table, constraint
 name, rule, owning Drizzle schema file, reviewed catalog definition, positive and
 negative cases, and a count-only preflight query.
 
@@ -35,37 +35,37 @@ inspection found the support keys absent in production and present in
 development. The previous Publish failure demonstrated that dependent foreign
 keys can be generated before their unique keys.
 
-Stage one therefore adds unique `(owner_id,id)` on messages and `(message_id,id)`
-on events. The ID primary keys already guarantee these pairs are unique.
-Readiness requires valid, ready, nonpartial unique indexes on those exact column
-pairs. Independent message/delivery state checks are also present in the current
-development schema; neither depends on those indexes. Existing single-column
-cascade references remain unchanged. Publish and verify both support indexes
-before introducing the composite foreign keys into the source or development
-database in stage two. Stage two must add semantic readiness checks for the
-composite FK columns, targets, validation state, delete/update actions and
-deferral behavior.
+Unique `(owner_id,id)` on messages and `(message_id,id)` on events are present in
+development; all three support indexes have now been confirmed in production
+after the user's Publish. The delivery composite foreign keys remain pending;
+existing single-column cascade references are unchanged. Isolated delivery
+rehearsals prove the proposed constraints reject mismatched ownership and
+event/message pairs, not that production enforces them.
 
 ## Attachment associations
 
-The current attachment references remain JSON in `glyph_messages.attachments`.
-Development now has a unique `(owner_id,id)` attachment support index, and
-readiness checks its valid, ready, nonpartial unique-key semantics. This key is a
-prerequisite for a future same-owner attachment foreign key; it does not make the
-current JSON relationship relational. Production still requires Publish and
-read-only verification of this key before any dependent foreign key is added.
+`glyph_message_attachments` now stores owner, message, attachment, order, and
+retirement state. Its two composite foreign keys reference the matching owner and
+ID in `glyph_messages` and `glyph_attachments`; PostgreSQL's default `NO ACTION`
+prevents deleting referenced rows through these relationships. The active
+position index prevents two live files occupying the same order slot, and a
+check rejects negative positions. The production support keys required by these
+references were confirmed after Publish; the new table and references themselves
+still require a separate Publish and read-only verification.
 
-The aggregate preflight found one development reference and three production
-references. All matched an existing, active, finalized attachment owned by the
-message owner, with matching size, name and content type. There were no malformed
-or duplicate references. No relation table, application writer change, or
-backfill has been added; the JSON remains authoritative. The next expansion must
-add owner-scoped foreign keys to both `glyph_messages(owner_id,id)` and
-`glyph_attachments(owner_id,id)`, uniqueness for one attachment per message and
-one row per position, and preserve JSON-compatible readers until bounded,
-idempotent backfill parity is proven. Active-state and pinned-generation
-validation remain application-enforced unless a separately reviewed database
-mechanism can enforce them without weakening retained-file behavior.
+Web draft create/edit now dual-write JSON and relational associations in the
+same owner-scoped transaction. JSON remains authoritative for the API shape,
+legacy readers and Gmail send path. Removed associations are soft-retired, not
+deleted; reattaching reuses the retained row. The manual backfill helper handles
+one message per transaction, validates owner, active/finalized state and exact
+stored metadata, and is idempotent. It is not called at startup or exposed as an
+HTTP endpoint. Database constraints cannot verify object-storage generation,
+active state, or byte size; these remain application checks before attachment
+and send.
+
+Readiness verifies the association primary key, nonnegative-position check,
+active partial unique-index predicate, and exact validated composite FK column
+and target pairs with `NO ACTION` update/delete behavior.
 
 ## Message and alert-delivery states
 
@@ -97,13 +97,13 @@ production schema is still changed only by Publish.
   check, a valid row is accepted and an invalid row is rejected by that exact
   constraint. The preflight query is executed against the isolated fixture.
 - Readiness integration coverage replaces one check with a same-named weaker
-  rule, removes required delivery and attachment support keys, and substitutes
-  wrong-column or nonunique support indexes. Each case must return generic
+  rule, removes active attachment relationships and the partial index, and
+  substitutes wrong-column/predicate or nonunique support indexes. Each case
+  must return generic
   `not_ready`; the test restores the original definition before proceeding.
-- All integration writes are confined to disposable schemas. This work does
-  not write development or production application rows. The two delivery
-  support indexes, attachment support key and new state checks were applied to
-  development through the guarded push. Production changes remain Publish-only.
+- All integration writes are confined to disposable schemas. Development schema
+  push is separate from isolated tests; production changes remain Publish-only.
+  Current tests do not run a production backfill.
 - Composite relationship rejection tests are explicitly labeled rehearsals:
   they add stage-two foreign keys only inside a disposable, rolled-back fixture.
   Passing them is not evidence that either real database enforces the pairing.
@@ -122,9 +122,9 @@ requirements are recorded in the [roadmap](database-integrity-roadmap.md):
 
 - Delivery ownership and event/message association remain application-enforced
   until stage two is published and independently verified.
-- Attachment-reference existence, ownership, active state and metadata matching.
-  The attachment `(owner_id,id)` support key is only a future-FK prerequisite;
-  the JSON references are not yet relational.
+- Attachment active state, pinned object generation and exact byte integrity
+  remain application-enforced; relational rows establish database existence and
+  owner pairing only.
 - Message/delivery state-transition history and delivery timestamps beyond the
   sent-state confirmation rules above.
 - Case-insensitive contact identity and email/suffix consistency.

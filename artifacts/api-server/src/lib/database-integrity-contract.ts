@@ -207,6 +207,16 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
     'A sent message without sent_at is rejected.',
   ),
   check(
+    'glyph_message_attachments_position_check',
+    'glyph_message_attachments',
+    'Attachment order positions are zero or greater.',
+    'lib/db/src/schema/glyph-message-attachments.ts',
+    ['("position">=0)'],
+    'position >= 0',
+    'A zero-based attachment position is accepted.',
+    'A negative attachment position is rejected.',
+  ),
+  check(
     'glyph_deliveries_status_check',
     'glyph_deliveries',
     'Alert delivery status is pending, sending, sent, uncertain, or suppressed.',
@@ -251,7 +261,7 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
 ];
 
 export type DatabaseReferenceContract = {
-  rolloutStatus: 'awaiting-support-key-publication';
+  rolloutStatus: 'awaiting-support-key-publication' | 'active';
   name: string;
   table: string;
   columns: readonly string[];
@@ -276,9 +286,24 @@ function reference(
   meaning: string,
   positiveCase: string,
   negativeCase: string,
+  options: {
+    rolloutStatus?: DatabaseReferenceContract['rolloutStatus'];
+    onDelete?: DatabaseReferenceContract['onDelete'];
+    source?: string;
+  } = {},
 ): DatabaseReferenceContract {
-  const child = table === 'glyph_deliveries' ? 'd' : 'child';
-  const parent = referencedTable === 'glyph_messages' ? 'm' : 'e';
+  const child =
+    table === 'glyph_deliveries'
+      ? 'd'
+      : table === 'glyph_message_attachments'
+        ? 'ma'
+        : 'child';
+  const parent =
+    referencedTable === 'glyph_messages'
+      ? 'm'
+      : referencedTable === 'glyph_events'
+        ? 'e'
+        : 'a';
   const joins = columns
     .map(
       (column, index) =>
@@ -286,17 +311,17 @@ function reference(
     )
     .join(' AND ');
   return {
-    rolloutStatus: 'awaiting-support-key-publication',
+    rolloutStatus: options.rolloutStatus ?? 'awaiting-support-key-publication',
     name,
     table,
     columns,
     referencedTable,
     referencedColumns,
-    onDelete: 'cascade',
+    onDelete: options.onDelete ?? 'cascade',
     onUpdate: 'no action',
     enforcementOwner: 'PostgreSQL composite foreign key',
     meaning,
-    source: 'docs/database-integrity-contract.md',
+    source: options.source ?? 'docs/database-integrity-contract.md',
     positiveCase,
     negativeCase,
     preflightSql: `SELECT count(*)::bigint AS violations FROM ${table} ${child} LEFT JOIN ${referencedTable} ${parent} ON ${joins} WHERE ${parent}.id IS NULL`,
@@ -326,5 +351,35 @@ export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
       'A delivery event must belong to the delivery message.',
       'A delivery referencing an event on its message is accepted.',
       'A delivery referencing a real event from another message is rejected.',
+    ),
+    reference(
+      'glyph_message_attachments_owner_message_fk',
+      'glyph_message_attachments',
+      ['owner_id', 'message_id'],
+      'glyph_messages',
+      ['owner_id', 'id'],
+      'An attachment association must reference a message owned by the same account.',
+      'An association with the message owner and ID is accepted.',
+      'An association with another owner and the same message ID is rejected.',
+      {
+        rolloutStatus: 'active',
+        onDelete: 'no action',
+        source: 'lib/db/src/schema/glyph-message-attachments.ts',
+      },
+    ),
+    reference(
+      'glyph_message_attachments_owner_attachment_fk',
+      'glyph_message_attachments',
+      ['owner_id', 'attachment_id'],
+      'glyph_attachments',
+      ['owner_id', 'id'],
+      'An attachment association must reference an attachment owned by the same account.',
+      'An association with the attachment owner and ID is accepted.',
+      'An association with another owner and the same attachment ID is rejected.',
+      {
+        rolloutStatus: 'active',
+        onDelete: 'no action',
+        source: 'lib/db/src/schema/glyph-message-attachments.ts',
+      },
     ),
   ];

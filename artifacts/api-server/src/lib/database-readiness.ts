@@ -1,4 +1,7 @@
-import { databaseCheckContracts } from './database-integrity-contract';
+import {
+  databaseCheckContracts,
+  databaseReferenceContracts,
+} from './database-integrity-contract';
 
 interface Connection {
   query(options: { text: string; query_timeout: number }): Promise<unknown>;
@@ -33,6 +36,7 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   imports.owner_id, imports.mailbox_identity, imports.page_token, imports.status, imports.last_synced_at,
   d.id, d.owner_id, d.message_id, d.event_id, d.type, d.consent_at,
   d.mailbox, d.status, d.rfc_message_id, d.gmail_id, d.created_at, d.updated_at
+  , ma.owner_id, ma.message_id, ma.attachment_id, ma.position, ma.created_at, ma.retired_at
   , cal.owner_id, cal.timezone, cal.days, cal.start_time, cal.end_time,
   cal.slot_minutes, cal.updated_at,
   bo.id, bo.owner_id, bo.token_hash, bo.timezone, bo.duration_minutes,
@@ -51,6 +55,7 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_message_threads threads ON false
   LEFT JOIN glyph_label_imports imports ON false
   LEFT JOIN glyph_deliveries d ON false
+  LEFT JOIN glyph_message_attachments ma ON false
   LEFT JOIN glyph_calendar_availability cal ON false
   LEFT JOIN glyph_calendar_booking_offers bo ON false
   LEFT JOIN glyph_calendar_confirmations bc ON false LIMIT 0`;
@@ -67,9 +72,18 @@ const requiredChecks = databaseCheckContracts
       `(${sqlLiteral(contract.table)}, ${sqlLiteral(contract.name)}, ARRAY[${contract.expectedExpressions.map(sqlLiteral).join(',')}]::text[])`,
   )
   .join(',\n');
+const requiredReferences = databaseReferenceContracts
+  .filter((contract) => contract.rolloutStatus === 'active')
+  .map(
+    (contract) =>
+      `(${sqlLiteral(contract.name)}, ${sqlLiteral(contract.table)}, ${sqlLiteral(contract.columns.join(','))}, ${sqlLiteral(contract.referencedTable)}, ${sqlLiteral(contract.referencedColumns.join(','))}, ${sqlLiteral(contract.onDelete === 'no action' ? 'a' : 'c')})`,
+  )
+  .join(',\n');
 
 const integritySql = `WITH required_checks(table_name, name, expected_expressions) AS (
   VALUES ${requiredChecks}
+), required_references(name, table_name, local_columns, reference_table, reference_columns, delete_action) AS (
+  VALUES ${requiredReferences}
 )
 SELECT required.name FROM (VALUES
   ('primary', 'glyph_calendar_confirmations_pkey', 'glyph_calendar_confirmations', '', ''),
@@ -100,6 +114,7 @@ SELECT required.name FROM (VALUES
   ('check', 'glyph_calendar_slot_check', 'glyph_calendar_availability', '', ''),
   ('primary', 'glyph_system_events_pkey', 'glyph_system_events', '', ''),
   ('primary', 'glyph_attachments_pkey', 'glyph_attachments', '', ''),
+  ('primary', 'glyph_message_attachments_pkey', 'glyph_message_attachments', '', ''),
   ('primary', 'glyph_gmail_connections_pkey', 'glyph_gmail_connections', '', ''),
   ('primary', 'glyph_gmail_oauth_states_pkey', 'glyph_gmail_oauth_states', '', ''),
   ('primary', 'glyph_deliveries_pkey', 'glyph_deliveries', '', ''),
@@ -114,6 +129,9 @@ SELECT required.name FROM (VALUES
   ('unique_columns', 'glyph_messages_owner_id_unique', 'glyph_messages', 'owner_id,id', ''),
   ('unique_columns', 'glyph_events_message_id_id_unique', 'glyph_events', 'message_id,id', ''),
   ('unique_columns', 'glyph_attachments_owner_id_unique', 'glyph_attachments', 'owner_id,id', ''),
+  ('unique_columns', 'glyph_message_attachments_pkey', 'glyph_message_attachments', 'owner_id,message_id,attachment_id', ''),
+  ('active_unique', 'glyph_message_attachments_active_position_unique', 'glyph_message_attachments', 'owner_id,message_id,position', ''),
+  ('check', 'glyph_message_attachments_position_check', 'glyph_message_attachments', '', ''),
   ('foreign', 'glyph_events_message_id_glyph_messages_id_fk', 'glyph_events', 'c', 'glyph_messages'),
   ('foreign', 'glyph_links_message_id_glyph_messages_id_fk', 'glyph_links', 'c', 'glyph_messages'),
   ('foreign', 'glyph_tracking_budgets_message_id_glyph_messages_id_fk', 'glyph_tracking_budgets', 'c', 'glyph_messages'),
@@ -214,6 +232,25 @@ WHERE CASE required.kind
         ORDER BY key.position
       ) = string_to_array(required.expected, ',')
   )
+  WHEN 'active_unique' THEN NOT EXISTS (
+    SELECT 1 FROM pg_index i
+    JOIN pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_class tbl ON tbl.oid = i.indrelid
+    JOIN pg_namespace ns ON ns.oid = idx.relnamespace
+    WHERE ns.nspname = current_schema()
+      AND idx.relname = required.name
+      AND tbl.relname = required.table_name
+      AND i.indisvalid AND i.indisready AND i.indisunique
+      AND i.indpred IS NOT NULL AND i.indexprs IS NULL
+      AND regexp_replace(lower(pg_get_expr(i.indpred, i.indrelid)), '[[:space:]]', '', 'g') = '(retired_atisnull)'
+      AND ARRAY(
+        SELECT a.attname::text
+        FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS key(attnum, position)
+        JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = key.attnum
+        WHERE key.position <= i.indnkeyatts
+        ORDER BY key.position
+      ) = string_to_array(required.expected, ',')
+  )
   WHEN 'foreign_column' THEN NOT EXISTS (
     SELECT 1 FROM pg_constraint c
     JOIN pg_class tbl ON tbl.oid = c.conrelid
@@ -259,6 +296,33 @@ WHERE CASE required.kind
          '',
          'g'
        ) = ANY(check_required.expected_expressions)
+   )
+ )
+ OR EXISTS (
+   SELECT 1 FROM required_references ref_required
+   WHERE NOT EXISTS (
+     SELECT 1 FROM pg_constraint c
+     JOIN pg_class tbl ON tbl.oid = c.conrelid
+     JOIN pg_class ref ON ref.oid = c.confrelid
+     JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+     WHERE ns.nspname = current_schema()
+       AND tbl.relname = ref_required.table_name
+       AND ref.relname = ref_required.reference_table
+       AND ref.relnamespace = tbl.relnamespace
+       AND c.conname = ref_required.name
+       AND c.contype = 'f' AND c.convalidated
+       AND c.confdeltype = ref_required.delete_action
+       AND c.confupdtype = 'a'
+       AND ARRAY(
+         SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum, position)
+         JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = k.attnum
+         ORDER BY k.position
+       ) = string_to_array(ref_required.local_columns, ',')
+       AND ARRAY(
+         SELECT a.attname::text FROM unnest(c.confkey) WITH ORDINALITY AS k(attnum, position)
+         JOIN pg_attribute a ON a.attrelid = ref.oid AND a.attnum = k.attnum
+         ORDER BY k.position
+       ) = string_to_array(ref_required.reference_columns, ',')
    )
  )
 LIMIT 1`;

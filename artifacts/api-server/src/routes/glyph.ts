@@ -58,7 +58,11 @@ import {
 } from '../middlewares/clerkProxyMiddleware';
 import { webRecipients } from '../lib/web-recipients';
 import { messageHtml } from '../lib/email-html';
-import { attachmentMetadata, withComposerLock } from '../lib/attachments';
+import {
+  attachmentMetadata,
+  withComposerLock,
+  syncMessageAttachmentLinks,
+} from '../lib/attachments';
 import glyphAttachmentsRouter from './glyph-attachments';
 import { resolveTrackingOrigin } from '../lib/tracking-origin';
 import { logSafeError } from '../lib/logger';
@@ -294,6 +298,7 @@ router.post('/glyph/messages', async (req, res): Promise<void> => {
       pixelToken: newToken(),
       rfcMessageId: `${id}@glyph.mail`,
     });
+    await syncMessageAttachmentLinks(tx, ownerId, id, attachments);
   });
   res
     .status(201)
@@ -338,7 +343,7 @@ router.patch('/glyph/messages/:id', async (req, res): Promise<void> => {
       attachmentIds === undefined
         ? undefined
         : await attachmentMetadata(tx, ownerId, attachmentIds);
-    return tx
+    const saved = await tx
       .update(glyphMessages)
       .set({
         ...fields,
@@ -357,6 +362,9 @@ router.patch('/glyph/messages/:id', async (req, res): Promise<void> => {
         ),
       )
       .returning();
+    if (saved.length && attachments !== undefined)
+      await syncMessageAttachmentLinks(tx, ownerId, id, attachments);
+    return saved;
   });
   if (!updated.length) {
     res.status(409).json({ error: 'This draft is already sending.' });

@@ -142,8 +142,9 @@ composite unique support keys on messages `(owner_id,id)` and events
 those keys have been published and verified; delivery pairing is still
 application-enforced. The readiness probe checks every table and column in the
 current reviewed inventory with a zero-row query, plus bounded catalog-only
-checks for primary keys, critical unique indexes, required cascading foreign
-keys, delivery support-key semantics and every declared check expression in the
+checks for primary keys, critical unique indexes, required foreign-key
+relationships and their reviewed actions, support-key semantics and every
+declared check expression in the
 [semantic integrity contract](database-integrity-contract.md), without
 disclosing catalog data. Legacy delivery deduplication keys and single-column
 foreign references are checked by columns, target and delete action rather than
@@ -151,20 +152,23 @@ generated names. The existing `/api/readyz` smoke path exercises these
 checks in Preview and published smoke; an unhealthy database returns only
 `not_ready`.
 
-Development also has a valid unique `(owner_id,id)` support key on
-`glyph_attachments`, required before an owner-scoped message/attachment foreign
-key can be added. Production must receive and verify this key through Publish
-first. The key alone does not make `glyph_messages.attachments` JSON relational;
-do not add dependent foreign keys in the same Publish diff.
+The message, event and attachment support keys needed for composite ownership
+relationships were confirmed in production after Publish. The additive
+`glyph_message_attachments` expansion now defines same-owner message and file
+foreign keys, a nonnegative position check, and a partial unique index for
+active ordering. The web composer dual-writes this relation and the existing
+JSON; JSON stays authoritative until compatibility is observed and a separately
+authorized backfill is complete. Backfill is manual, one message per
+transaction, and is not run at startup or through a public route.
 
 The unit gate compares the probe with the latest reviewed schema shape, so a new
 table or column cannot silently be omitted. Isolated PostgreSQL negative controls
-remove delivery storage, keys and references and replace same-named constraints
-with incorrect definitions; readiness must fail closed. Additional positive/
-negative rehearsal tests add the future composite FKs inside a fixture, then
-verify owner and event/message mismatches are rejected. They do not establish
-live enforcement. These tests use only a guarded,
-temporary test schema. They never mutate application tables.
+remove delivery storage and support keys, remove attachment relationships and
+its partial index, and replace same-named definitions with incorrect targets or
+predicates; readiness must fail closed. PostgreSQL tests verify attachment owner
+mismatches and duplicate active positions are rejected while retired
+associations remain stored. These tests use only a guarded temporary schema and
+never mutate application tables.
 
 Readiness is not a full semantic schema verifier: it covers the declared check
 expressions and selected key/reference definitions, not every possible unique
@@ -174,7 +178,7 @@ workload performance.
 
 Other integrity boundaries remain application-enforced: message/delivery
 state-transition history, delivery source, event type/source, attachment
-size/shape, attachment JSON-to-table ownership/active-state/generation, and owner IDs that
+size/shape and active-state/generation, and owner IDs that
 refer to Clerk rather than an in-database account table do not all have
 PostgreSQL constraints. Preserve server-side validation, transaction/owner
 checks and focused integration tests.

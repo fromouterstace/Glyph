@@ -5,6 +5,7 @@ import {
   defaultProvider,
   json,
 } from './helpers/service-harness.mjs';
+import { backfillMessageAttachmentAssociations } from '../../artifacts/api-server/src/lib/attachments.ts';
 
 const store = vi.hoisted(() => ({ files: new Map(), next: 0 }));
 vi.mock('../../artifacts/api-server/src/lib/objectStorage', () => ({
@@ -131,6 +132,88 @@ test('files are private, generation-pinned, persisted with rich drafts and never
   expect(file.headers.get('content-disposition')).toContain('attachment;');
   expect(file.headers.get('cache-control')).toBe('private, no-store');
   expect(await file.text()).toBe('abc');
+});
+test('attachment associations dual-write, preserve JSON compatibility, and backfill idempotently', async () => {
+  const user = h.identity();
+  const first = await upload(user);
+  const second = await upload(user);
+  const message = await (
+    await h.request('/messages', {
+      user,
+      method: 'POST',
+      body: draft([first.attachment.id]),
+    })
+  ).json();
+
+  let { rows } = await h.sql(
+    `SELECT attachment_id, position, retired_at
+     FROM glyph_message_attachments WHERE owner_id=$1 AND message_id=$2`,
+    [user, message.id],
+  );
+  expect(rows).toEqual([
+    { attachment_id: first.attachment.id, position: 0, retired_at: null },
+  ]);
+  expect(message.attachments).toEqual([first.attachment]);
+
+  const reordered = await h.request(`/messages/${message.id}`, {
+    user,
+    method: 'PATCH',
+    body: draft([second.attachment.id, first.attachment.id]),
+  });
+  expect(reordered.status).toBe(200);
+  expect((await reordered.json()).attachments).toEqual([
+    second.attachment,
+    first.attachment,
+  ]);
+  ({ rows } = await h.sql(
+    `SELECT attachment_id, position, retired_at
+     FROM glyph_message_attachments WHERE owner_id=$1 AND message_id=$2
+     ORDER BY position`,
+    [user, message.id],
+  ));
+  expect(rows).toEqual([
+    { attachment_id: second.attachment.id, position: 0, retired_at: null },
+    { attachment_id: first.attachment.id, position: 1, retired_at: null },
+  ]);
+
+  await h.sql(
+    `UPDATE glyph_message_attachments SET retired_at=now()
+     WHERE owner_id=$1 AND message_id=$2`,
+    [user, message.id],
+  );
+  expect(await backfillMessageAttachmentAssociations(user, message.id)).toBe(2);
+  expect(await backfillMessageAttachmentAssociations(user, message.id)).toBe(2);
+  ({ rows } = await h.sql(
+    `SELECT attachment_id, position, retired_at
+     FROM glyph_message_attachments WHERE owner_id=$1 AND message_id=$2
+     ORDER BY position`,
+    [user, message.id],
+  ));
+  expect(rows).toEqual([
+    { attachment_id: second.attachment.id, position: 0, retired_at: null },
+    { attachment_id: first.attachment.id, position: 1, retired_at: null },
+  ]);
+  expect(
+    (
+      await h.sql(
+        'SELECT attachments FROM glyph_messages WHERE id=$1 AND owner_id=$2',
+        [message.id, user],
+      )
+    ).rows[0].attachments,
+  ).toEqual([second.attachment, first.attachment]);
+
+  await h.sql(
+    `UPDATE glyph_messages SET attachments=$1::jsonb
+     WHERE id=$2 AND owner_id=$3`,
+    [
+      JSON.stringify([{ ...first.attachment, name: 'mismatch.txt' }]),
+      message.id,
+      user,
+    ],
+  );
+  await expect(
+    backfillMessageAttachmentAssociations(user, message.id),
+  ).rejects.toMatchObject({ status: 409 });
 });
 test('cross-owner read, finalization, deletion and attachment reuse are all rejected', async () => {
   const owner = h.identity(),

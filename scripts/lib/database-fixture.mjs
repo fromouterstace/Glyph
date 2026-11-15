@@ -51,7 +51,22 @@ export async function isolatedDatabase() {
     );
     // Export uses explicit public references for foreign keys. Retarget only
     // this generated DDL, never the application's schema or connection string.
-    await pool.query(ddl.replaceAll('"public".', `"${schema}".`));
+    // Build unique indexes before ALTER TABLE composite FKs: PostgreSQL requires
+    // their referenced keys to exist first, while drizzle-kit export emits FKs
+    // before its trailing CREATE INDEX statements.
+    const statements = ddl
+      .replaceAll('"public".', `"${schema}".`)
+      .split(';')
+      .map((statement) => statement.trim())
+      .filter(Boolean);
+    const phase = (statement) =>
+      /^CREATE TABLE\b/i.test(statement)
+        ? 0
+        : /^CREATE (?:UNIQUE )?INDEX\b/i.test(statement)
+          ? 1
+          : 2;
+    statements.sort((a, b) => phase(a) - phase(b));
+    await pool.query(`${statements.join(';\n')};`);
     return {
       query: pool.query.bind(pool),
       connect: pool.connect.bind(pool),
