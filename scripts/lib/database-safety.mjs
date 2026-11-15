@@ -18,6 +18,7 @@ const reviewedContactChecks = new Set([
 ]);
 
 const reviewedHashPinnedPlans = new Map([
+  [19, '16257c72a6a32d34f911e1bdd4b0aff60afcbed5396df0f5be68580842475af3'],
   [18, '04e2aab15ad28f1f7675ae3837c956b62c84624c721a7039903d20043ee11f89'],
   [16, 'ed300ef07d7e1f515c25ce1edbf4409679c7d7ed8adb2d01ce3da1fa5934a397'],
   [17, '192c18a61c68da0bc1941beb1a0f76958d91375e6ea173fb7a384a00f7ed1c96'],
@@ -63,16 +64,30 @@ export function assertSafePlan(sql, version) {
   }
 }
 
+function assertRepairAuthorization(record) {
+  if (
+    record.version === 19 &&
+    (record.phase !== 'repair-publish-prerequisites' ||
+      record.authorization?.kind !== 'explicit-user-development-exception' ||
+      record.authorization.target !== 'development/public' ||
+      record.authorization.independentlyVerifiedAccountApprovals !== false ||
+      record.authorization.payloadSha256 !== reviewedHashPinnedPlans.get(19) ||
+      record.planSha256 !== reviewedHashPinnedPlans.get(19))
+  )
+    throw new Error(
+      'Stage-one repair authorization does not match the review.',
+    );
+}
+
 export function assertReview(record, previousVersion) {
+  assertRepairAuthorization(record);
+  const phases = ['expand'];
+  if (record.version === 1) phases.push('baseline');
+  if (record.version === 6) phases.push('normalize-unpublished');
+  if (record.version === 19) phases.push('repair-publish-prerequisites');
   if (
     record.version !== previousVersion + 1 ||
-    !(
-      ['baseline', 'expand'].includes(record.phase) ||
-      (record.version === 6 && record.phase === 'normalize-unpublished')
-    ) ||
-    (record.version > 1 &&
-      record.phase !== 'expand' &&
-      !(record.version === 6 && record.phase === 'normalize-unpublished')) ||
+    !phases.includes(record.phase) ||
     !record.reason?.trim() ||
     !record.compatibility?.trim() ||
     !record.recovery?.trim() ||

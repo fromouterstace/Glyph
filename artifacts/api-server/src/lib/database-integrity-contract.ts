@@ -196,7 +196,7 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
     END`,
     'Each offered UTC interval matches the stored meeting duration.',
     'A wrong-length interval or unoffered booked interval is rejected.',
-    '438ce59dc9d155cd4d9364c9ee01b8bb',
+    'e4df14061a3d44a13bab3b12bbba5c2e',
   ),
   check(
     'glyph_calendar_confirmations_status_check',
@@ -450,6 +450,7 @@ export type DatabaseIndexContract = {
   columns: readonly string[];
   accessMethod: 'btree' | 'gin';
   unique: boolean;
+  uniqueConstraint: boolean;
   predicateExpressions: readonly string[];
 };
 
@@ -460,6 +461,7 @@ function index(
   options: {
     accessMethod?: DatabaseIndexContract['accessMethod'];
     unique?: boolean;
+    uniqueConstraint?: boolean;
     predicateExpressions?: readonly string[];
   } = {},
 ): DatabaseIndexContract {
@@ -469,6 +471,7 @@ function index(
     columns,
     accessMethod: options.accessMethod ?? 'btree',
     unique: options.unique ?? false,
+    uniqueConstraint: options.uniqueConstraint ?? false,
     predicateExpressions: options.predicateExpressions ?? [],
   };
 }
@@ -480,7 +483,7 @@ export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
     'glyph_attachments_owner_id_unique',
     'glyph_attachments',
     ['owner_id', 'id'],
-    { unique: true },
+    { unique: true, uniqueConstraint: true },
   ),
   index('glyph_attachments_owner_idx', 'glyph_attachments', [
     'owner_id',
@@ -598,6 +601,7 @@ export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
     ['owner_id', 'id'],
     {
       unique: true,
+      uniqueConstraint: true,
     },
   ),
   index('glyph_messages_owner_idx', 'glyph_messages', [
@@ -800,7 +804,7 @@ export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
       'An association with the message owner and ID is accepted.',
       'An association with another owner and the same message ID is rejected.',
       {
-        rolloutStatus: 'active',
+        rolloutStatus: 'awaiting-support-key-publication',
         onDelete: 'no action',
         source: 'lib/db/src/schema/glyph-message-attachments.ts',
       },
@@ -815,7 +819,7 @@ export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
       'An association with the attachment owner and ID is accepted.',
       'An association with another owner and the same attachment ID is rejected.',
       {
-        rolloutStatus: 'active',
+        rolloutStatus: 'awaiting-support-key-publication',
         onDelete: 'no action',
         source: 'lib/db/src/schema/glyph-message-attachments.ts',
       },

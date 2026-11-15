@@ -4,7 +4,7 @@ import {
   integer,
   timestamp,
   index,
-  uniqueIndex,
+  unique,
   check,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
@@ -33,7 +33,7 @@ export const glyphAttachments = pgTable(
     ),
     index('glyph_attachments_owner_idx').on(t.ownerId, t.createdAt),
     // Supports the same-owner message/attachment foreign key.
-    uniqueIndex('glyph_attachments_owner_id_unique').on(t.ownerId, t.id),
+    unique('glyph_attachments_owner_id_unique').on(t.ownerId, t.id),
   ],
 );
 export const insertGlyphAttachmentSchema = createInsertSchema(glyphAttachments);

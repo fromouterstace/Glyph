@@ -1,10 +1,17 @@
 {
-  "status": "draft-awaiting-two-person-approval",
+  "status": "stage-one-applied-awaiting-prerequisite-publish",
   "target": "development/public",
   "productionApplication": "Replit Publish only",
   "approvalPolicy": "docs/database-deletion-protection.md",
-  "authorizationRecorded": false,
-  "appliedToDevelopment": false,
+  "authorizationRecorded": true,
+  "authorization": {
+    "kind": "explicit-user-development-exception",
+    "independentlyVerifiedAccountApprovals": false,
+    "scope": "stage-one-development-only",
+    "stageTwoAuthorized": false,
+    "productionExecutionAuthorized": false
+  },
+  "appliedToDevelopment": true,
   "appliedToProduction": false,
   "payloads": [
     {

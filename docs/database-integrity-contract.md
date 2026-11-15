@@ -131,13 +131,18 @@ event/message pairs, not that production enforces them.
 ## Attachment associations
 
 `glyph_message_attachments` now stores owner, message, attachment, order, and
-retirement state. Its two composite foreign keys reference the matching owner and
-ID in `glyph_messages` and `glyph_attachments`; PostgreSQL's default `NO ACTION`
-prevents deleting referenced rows through these relationships. The active
+retirement state. Its two proposed composite foreign keys reference the matching
+owner and ID in `glyph_messages` and `glyph_attachments`. During the staged
+[Publish repair](approvals/publish-constraint-repair/README.md), these references
+are **not active**: stage one introduces explicit parent UNIQUE constraints,
+and stage two must wait for production prerequisite verification and separate
+authorization. Application owner checks remain mandatory. Isolated stage-two
+rehearsals validate the intended `NO ACTION` relationships. The active
 position index prevents two live files occupying the same order slot, and a
 check rejects negative positions. The production support keys required by these
-references were confirmed after Publish; the new table and references themselves
-still require a separate Publish and read-only verification.
+references existed as standalone indexes, but explicit parent UNIQUE constraints
+must be published first. The new table and later references still require their
+separate Publish stages and read-only verification.
 
 Web draft create/edit now dual-write JSON and relational associations in the
 same owner-scoped transaction. JSON remains authoritative for the API shape,
@@ -150,8 +155,10 @@ active state, or byte size; these remain application checks before attachment
 and send.
 
 Readiness verifies the association primary key, nonnegative-position check,
-active partial unique-index predicate, and exact validated composite FK column
-and target pairs with `NO ACTION` update/delete behavior.
+active partial unique-index predicate, and explicit validated, nondeferrable parent
+UNIQUE constraints. The two owner-FK contracts are marked awaiting publication,
+not claimed as active readiness requirements. Stage two must reactivate their
+exact validated column/target and `NO ACTION` checks alongside the schema source.
 
 ## Message and alert-delivery states
 

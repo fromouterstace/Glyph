@@ -1,10 +1,41 @@
 # Publish constraint repair — approval package
 
-**Status: proposed, not authorized, not applied. Do not retry Publish yet.**
+**Status: stage one applied to development under explicit chat authorization;
+stage two remains deferred.**
+
+On 2026-11-15 the user explicitly instructed proceeding without independent
+verification of the two accounts. This is a one-time development exception,
+not two verified signatures. Review 0019 pins the exact stage-one payload;
+the approval manifest records its actual scope and application state.
+Production changes still require the normal Publish review/validation flow.
+
+### Verified stage-one outcome
+
+- Development retained all 11 messages and three attachments, with no
+  association or booking rows removed. Both adopted index identities were
+  unchanged, and both parent UNIQUE constraints are validated/nondeferrable.
+- The recomputed 13-statement Publish diff contains neither dependent attachment
+  FKs nor nested `CHECK (CHECK (...))`. It still replaces the two production
+  standalone indexes with explicit UNIQUE constraints, so locks and the actual
+  Publish validation/review remain relevant.
+- Read-only production preflights returned zero violations for the five pending
+  CHECKs using existing columns and zero duplicate parent owner keys. The new
+  nullable Library category column does not yet exist there; its NULL
+  compatibility is covered by isolated tests, not a nonexistent-column query.
+- The full quality gate, PostgreSQL integrity/readiness checks, five migration
+  rehearsals and 220 service integration tests passed. After restarting the API,
+  health and readiness both returned HTTP 200.
+
+Retry the normal Publish flow for stage one. If it offers to truncate existing
+tables while adding uniqueness, **do not select deletion**; choose adding the
+constraint as-is. The existing keys and read-only checks found no duplicate
+owner pairs. Stage two must still wait for production prerequisite verification
+and its separate authorization.
 
 Approval to **prepare** this package is not approval to remove constraints.
-Neither development's public schema nor production was changed by preparing or
-rehearsing it. Test SQL runs only in disposable, guarded test schemas.
+Neither development's public schema nor production was changed by the original
+preparation or rehearsals. The subsequently authorized stage-one transaction has
+now changed development only. Test SQL runs only in guarded disposable schemas.
 
 ## Confirmed failure
 
@@ -31,8 +62,9 @@ The introspector's wrapper removal expects double parentheses, leaving a nested
 
 Payload paths and SHA-256 digests are pinned in [approval.json](approval.json).
 Any payload edit invalidates the proposed approval scope. These are review
-artifacts, **not** approved schema history or automatically executed migrations.
-The ordinary database safety gate continues to reject them.
+artifacts, not automatically executed migrations. The safety gate rejects
+unversioned use and permits only the exact stage-one payload in review 0019.
+Stage two is not admitted by that exception.
 
 | Stage | Development-only operation | Rows and protection |
 | --- | --- | --- |
@@ -54,6 +86,9 @@ platform's disposable production fork. Do not describe it as lock-free.
 
 ## Required approvals
 
+The following is the default policy, with the one-time stage-one development
+exception described above. Do not fabricate signatures or extend that exception.
+
 Follow [the two-person policy](../../database-deletion-protection.md). Both named
 approvers must authorize each protected operation's exact target and digest.
 Evidence must identify two distinct verified identities, an expiration and
@@ -68,10 +103,10 @@ The actual future Publish diff is a separate payload: review and bind its digest
 after it is recomputed. Approval for these development scripts does not authorize
 unexpected production statements or schema/data replacement.
 
-## Source and readiness changes required after authorization
+## Matching stage-one source and readiness changes
 
-No runtime/schema source changes have been activated in this preparation.
-Before applying stage 1 through normal development permissions:
+The applied development transaction is paired with these source/readiness
+changes; applying the SQL alone is not sufficient:
 
 1. In the attachment and message Drizzle definitions, replace the two matching
    `uniqueIndex(...).on(ownerId,id)` declarations with explicit

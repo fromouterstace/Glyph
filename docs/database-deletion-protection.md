@@ -15,9 +15,12 @@ approver identity, or `--force` bypass. No such approval workflow is implemented
 yet; this document does not authorize an exception or claim one is enforced.
 
 The [publish constraint repair approval package](approvals/publish-constraint-repair/README.md)
-is a proposed, digest-bound development repair, not an approved exception.
-Its isolated rehearsals and preparation acknowledgment do not establish either
-approver's verified authorization.
+records one narrowly scoped exception authorized explicitly by the user on
+2026-11-15: apply its exact stage-one development repair without independent
+verification of both accounts. Schema review 0019 pins that payload and records
+**no independently verified account approvals**. This is not an implemented
+two-person workflow, a generic unlock, authorization for direct production SQL,
+or authorization for stage two. The default policy remains unchanged otherwise.
 
 ## Implemented permission verification
 

@@ -78,3 +78,14 @@ can then contain invalid `CHECK (CHECK (...))` despite a valid source constraint
 `(CASE ... END) IS TRUE`, verify its catalog rendering and recomputed Publish
 diff, and retain accepted/rejected-row tests. Replacing an existing constraint
 still requires the project's reviewed development-change permissions.
+
+Require actual result rows from read-only production preflights, not just a
+successful callback envelope.
+
+**Why:** A preflight referencing a not-yet-published column returned only
+`START TRANSACTION` / `ROLLBACK` with `success: true`, without the expected counts.
+That response did not prove the data satisfied any constraints.
+
+**How to apply:** Require the expected named rows and counts. Check existing
+columns separately; validate newly added nullable-column defaults and checks in
+isolated schema tests rather than querying nonexistent production columns.

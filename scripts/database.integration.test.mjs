@@ -332,15 +332,10 @@ const readinessMissingBoundaries = (() => {
     },
     {
       label: 'message ownership support key',
-      remove: 'DROP INDEX glyph_messages_owner_id_unique',
+      remove:
+        'ALTER TABLE glyph_messages DROP CONSTRAINT glyph_messages_owner_id_unique',
       restore:
-        'CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages(owner_id,id)',
-      before: [
-        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_message_fk',
-      ],
-      after: [
-        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id)',
-      ],
+        'ALTER TABLE glyph_messages ADD CONSTRAINT glyph_messages_owner_id_unique UNIQUE(owner_id,id)',
     },
     {
       label: 'event/message support key',
@@ -350,37 +345,10 @@ const readinessMissingBoundaries = (() => {
     },
     {
       label: 'attachment ownership support key',
-      remove: 'DROP INDEX glyph_attachments_owner_id_unique',
-      restore:
-        'CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
-      before: [
-        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_attachment_fk',
-      ],
-      after: [
-        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_attachment_fk FOREIGN KEY (owner_id,attachment_id) REFERENCES glyph_attachments(owner_id,id)',
-      ],
-    },
-    {
-      label: 'attachment association message ownership relationship',
       remove:
-        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_message_fk',
+        'ALTER TABLE glyph_attachments DROP CONSTRAINT glyph_attachments_owner_id_unique',
       restore:
-        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id)',
-    },
-    {
-      label: 'attachment association file ownership relationship',
-      remove:
-        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_attachment_fk',
-      restore:
-        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_attachment_fk FOREIGN KEY (owner_id,attachment_id) REFERENCES glyph_attachments(owner_id,id)',
-    },
-    {
-      label:
-        'same-named attachment association targeting the wrong message columns',
-      remove:
-        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_message_fk; ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_message_fk FOREIGN KEY (message_id) REFERENCES glyph_messages(id)',
-      restore:
-        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_message_fk; ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id)',
+        'ALTER TABLE glyph_attachments ADD CONSTRAINT glyph_attachments_owner_id_unique UNIQUE(owner_id,id)',
     },
     {
       label: 'attachment association active ordering index',
@@ -398,41 +366,31 @@ const readinessMissingBoundaries = (() => {
     {
       label: 'same-named attachment ownership key protecting the wrong columns',
       remove:
-        'DROP INDEX glyph_attachments_owner_id_unique; CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(id)',
+        'ALTER TABLE glyph_attachments DROP CONSTRAINT glyph_attachments_owner_id_unique; CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(id)',
       restore:
-        'DROP INDEX glyph_attachments_owner_id_unique; CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
-      before: [
-        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_attachment_fk',
-      ],
-      after: [
-        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_attachment_fk FOREIGN KEY (owner_id,attachment_id) REFERENCES glyph_attachments(owner_id,id)',
-      ],
+        'DROP INDEX glyph_attachments_owner_id_unique; ALTER TABLE glyph_attachments ADD CONSTRAINT glyph_attachments_owner_id_unique UNIQUE(owner_id,id)',
     },
     {
       label: 'non-unique attachment ownership support index',
       remove:
-        'DROP INDEX glyph_attachments_owner_id_unique; CREATE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
+        'ALTER TABLE glyph_attachments DROP CONSTRAINT glyph_attachments_owner_id_unique; CREATE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
       restore:
-        'DROP INDEX glyph_attachments_owner_id_unique; CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
-      before: [
-        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_attachment_fk',
-      ],
-      after: [
-        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_attachment_fk FOREIGN KEY (owner_id,attachment_id) REFERENCES glyph_attachments(owner_id,id)',
-      ],
+        'DROP INDEX glyph_attachments_owner_id_unique; ALTER TABLE glyph_attachments ADD CONSTRAINT glyph_attachments_owner_id_unique UNIQUE(owner_id,id)',
     },
     {
       label: 'same-named ownership support index protecting the wrong columns',
       remove:
-        'DROP INDEX glyph_messages_owner_id_unique; CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages(id)',
+        'ALTER TABLE glyph_messages DROP CONSTRAINT glyph_messages_owner_id_unique; CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages(id)',
       restore:
-        'DROP INDEX glyph_messages_owner_id_unique; CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages(owner_id,id)',
-      before: [
-        'ALTER TABLE glyph_message_attachments DROP CONSTRAINT glyph_message_attachments_owner_message_fk',
-      ],
-      after: [
-        'ALTER TABLE glyph_message_attachments ADD CONSTRAINT glyph_message_attachments_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id)',
-      ],
+        'DROP INDEX glyph_messages_owner_id_unique; ALTER TABLE glyph_messages ADD CONSTRAINT glyph_messages_owner_id_unique UNIQUE(owner_id,id)',
+    },
+    {
+      label:
+        'standalone owner index cannot replace the explicit UNIQUE constraint',
+      remove:
+        'ALTER TABLE glyph_attachments DROP CONSTRAINT glyph_attachments_owner_id_unique; CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
+      restore:
+        'DROP INDEX glyph_attachments_owner_id_unique; ALTER TABLE glyph_attachments ADD CONSTRAINT glyph_attachments_owner_id_unique UNIQUE(owner_id,id)',
     },
     {
       label: 'non-unique event support index',

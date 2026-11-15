@@ -672,7 +672,9 @@ test('delivery preflights detect rows that the legacy independent references sti
       [fixtureId(), message.id, eventId],
     );
     for (const contract of databaseReferenceContracts.filter(
-      (entry) => entry.rolloutStatus === 'awaiting-support-key-publication',
+      (entry) =>
+        entry.table === 'glyph_deliveries' &&
+        entry.rolloutStatus === 'awaiting-support-key-publication',
     )) {
       const { rows } = await client.query(contract.preflightSql);
       assert.equal(Number(rows[0].violations), 1, contract.name);
@@ -683,7 +685,16 @@ test('delivery preflights detect rows that the legacy independent references sti
   }
 });
 
-test('relational attachment links enforce owner pairs, active ordering, and retention', async () => {
+test('rehearsal: attachment owner FKs enforce owner pairs after support keys exist', async () => {
+  for (const contract of databaseReferenceContracts.filter(
+    (entry) => entry.table === 'glyph_message_attachments',
+  )) {
+    assert.equal(contract.rolloutStatus, 'awaiting-support-key-publication');
+    await client.query(`ALTER TABLE glyph_message_attachments
+      ADD CONSTRAINT "${contract.name}"
+      FOREIGN KEY (${contract.columns.join(',')})
+      REFERENCES "${contract.referencedTable}" (${contract.referencedColumns.join(',')})`);
+  }
   const [firstAttachment, secondAttachment, otherOwnerAttachment] =
     integrityAttachmentIds;
   const insertLink = (ownerId, messageId, attachmentId, position) =>

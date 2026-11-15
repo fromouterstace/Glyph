@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
-  foreignKey,
   integer,
   pgTable,
   primaryKey,
@@ -9,8 +8,6 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { glyphAttachments } from './glyph-attachments';
-import { glyphMessages } from './glyph';
 
 export const glyphMessageAttachments = pgTable(
   'glyph_message_attachments',
@@ -29,16 +26,9 @@ export const glyphMessageAttachments = pgTable(
       name: 'glyph_message_attachments_pkey',
       columns: [t.ownerId, t.messageId, t.attachmentId],
     }),
-    foreignKey({
-      name: 'glyph_message_attachments_owner_message_fk',
-      columns: [t.ownerId, t.messageId],
-      foreignColumns: [glyphMessages.ownerId, glyphMessages.id],
-    }),
-    foreignKey({
-      name: 'glyph_message_attachments_owner_attachment_fk',
-      columns: [t.ownerId, t.attachmentId],
-      foreignColumns: [glyphAttachments.ownerId, glyphAttachments.id],
-    }),
+    // Stage one: publish explicit parent UNIQUE constraints first. Restore the
+    // two composite owner FKs only after their production keys are verified.
+    // Application ownership checks remain mandatory during this interval.
     uniqueIndex('glyph_message_attachments_active_position_unique')
       .on(t.ownerId, t.messageId, t.position)
       .where(sql`${t.retiredAt} IS NULL`),

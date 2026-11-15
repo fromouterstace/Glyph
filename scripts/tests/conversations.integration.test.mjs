@@ -118,7 +118,7 @@ test('conversation metadata uses the existing message primary key, not a new own
     (SELECT count(*)::int FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid
       WHERE t.relnamespace=to_regnamespace(current_schema())
       AND t.relname='glyph_messages' AND c.contype='u'
-      AND pg_get_constraintdef(c.oid)='UNIQUE (owner_id, id)') AS new_parent_keys,
+      AND pg_get_constraintdef(c.oid)='UNIQUE (owner_id, id)') AS attachment_support_keys,
     (SELECT count(*)::int FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid
       WHERE t.relnamespace=to_regnamespace(current_schema())
       AND t.relname='glyph_message_threads' AND c.contype='f'
@@ -128,7 +128,7 @@ test('conversation metadata uses the existing message primary key, not a new own
       WHERE table_schema=current_schema() AND table_name='glyph_message_threads'
       AND column_name='owner_id') AS duplicate_owner_columns`);
   expect(catalog.rows[0]).toEqual({
-    new_parent_keys: 0,
+    attachment_support_keys: 1,
     message_fks: 1,
     duplicate_owner_columns: 0,
   });

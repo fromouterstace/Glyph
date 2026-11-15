@@ -109,8 +109,14 @@ function assertIntegrityQuery(text) {
   assert.match(text, /i\.indnatts = i\.indnkeyatts/);
   assert.match(text, /c\.confdeltype = ref_required\.delete_action/);
   assert.match(text, /c\.confupdtype = ref_required\.update_action/);
-  for (const constraint of requiredIntegrityMarkers)
+  for (const constraint of requiredIntegrityMarkers) {
+    const reference = databaseReferenceContracts.find(
+      (contract) => contract.name === constraint,
+    );
+    if (reference?.rolloutStatus === 'awaiting-support-key-publication')
+      continue;
     assert.ok(text.includes(constraint), `missing ${constraint}`);
+  }
   assert.match(text, /required_references/);
   assert.match(text, /ref\.relname = ref_required\.reference_table/);
 }

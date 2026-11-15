@@ -183,9 +183,12 @@ checks in Preview and published smoke; an unhealthy database returns only
 `not_ready`.
 
 The message, event and attachment support keys needed for composite ownership
-relationships were confirmed in production after Publish. The additive
-`glyph_message_attachments` expansion now defines same-owner message and file
-foreign keys, a nonnegative position check, and a partial unique index for
+relationships were confirmed as standalone indexes in production. The staged
+[Publish repair](approvals/publish-constraint-repair/README.md) first requires
+explicit parent UNIQUE constraints, then introduces the dependent same-owner
+message/file foreign keys in a later, independently verified stage.
+The two FK contracts are currently pending, not enforced by readiness or the
+development schema. The additive relation retains a position check and index for
 active ordering. The web composer dual-writes this relation and the existing
 JSON; JSON stays authoritative until compatibility is observed and a separately
 authorized backfill is complete. Backfill is manual, one message per
@@ -193,10 +196,12 @@ transaction, and is not run at startup or through a public route.
 
 The unit gate compares the probe with the latest reviewed schema shape, so a new
 table or column cannot silently be omitted. Isolated PostgreSQL negative controls
-remove delivery storage and support keys, remove attachment relationships and
-its partial index, and replace same-named definitions with incorrect targets or
+remove delivery storage and support keys, reject a standalone owner index in place
+of an explicit UNIQUE constraint, remove the attachment partial index,
+and replace same-named active definitions with incorrect targets or
 predicates; readiness must fail closed. PostgreSQL tests verify attachment owner
-mismatches and duplicate active positions are rejected while retired
+mismatches are rejected after installing stage-two FKs in a disposable fixture;
+duplicate active positions are rejected while retired
 associations remain stored. These tests use only a guarded temporary schema and
 never mutate application tables.
 

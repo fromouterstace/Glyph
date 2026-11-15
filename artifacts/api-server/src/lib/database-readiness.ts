@@ -82,7 +82,7 @@ const requiredPrimaryKeys = databasePrimaryKeyContracts
 const requiredIndexes = databaseIndexContracts
   .map(
     (contract) =>
-      `(${sqlLiteral(contract.name)}, ${sqlLiteral(contract.table)}, ${sqlTextArray(contract.columns)}, ${sqlLiteral(contract.accessMethod)}, ${contract.unique}, ${contract.predicateExpressions.length ? sqlTextArray(contract.predicateExpressions) : 'NULL::text[]'})`,
+      `(${sqlLiteral(contract.name)}, ${sqlLiteral(contract.table)}, ${sqlTextArray(contract.columns)}, ${sqlLiteral(contract.accessMethod)}, ${contract.unique}, ${contract.predicateExpressions.length ? sqlTextArray(contract.predicateExpressions) : 'NULL::text[]'}, ${contract.uniqueConstraint})`,
   )
   .join(',\n');
 const requiredReferences = databaseReferenceContracts
@@ -97,7 +97,7 @@ const integritySql = `WITH required_checks(table_name, name, expected_expression
   VALUES ${requiredChecks}
 ), required_primary_keys(name, table_name, key_columns) AS (
   VALUES ${requiredPrimaryKeys}
-), required_indexes(name, table_name, key_columns, access_method, is_unique, expected_predicates) AS (
+), required_indexes(name, table_name, key_columns, access_method, is_unique, expected_predicates, requires_unique_constraint) AS (
   VALUES ${requiredIndexes}
 ), required_references(name, table_name, local_columns, reference_table, reference_columns, delete_action, update_action, match_type, is_deferrable) AS (
   VALUES ${requiredReferences}
@@ -145,6 +145,15 @@ FROM (
       AND i.indisvalid AND i.indisready
       AND i.indisunique = index_required.is_unique
       AND (NOT i.indisunique OR i.indimmediate)
+      AND (
+        NOT index_required.requires_unique_constraint
+        OR EXISTS (
+          SELECT 1 FROM pg_constraint u
+          WHERE u.conrelid = tbl.oid AND u.conindid = i.indexrelid
+            AND u.contype = 'u' AND u.convalidated
+            AND NOT u.condeferrable AND NOT u.condeferred
+        )
+      )
       AND am.amname = index_required.access_method
       AND i.indexprs IS NULL
       AND i.indnkeyatts = cardinality(index_required.key_columns)

@@ -144,7 +144,7 @@ export const glyphCalendarBookingOffers = pgTable(
       ),
       check(
         'glyph_calendar_booking_slots_semantics_check',
-        sql`CASE
+        sql`(CASE
           WHEN jsonb_typeof(${slots}) = 'array' THEN
             jsonb_array_length(${slots}) between 1 and 5
             AND (${sql.join(offeredSlotsAreValid, sql` AND `)})
@@ -158,7 +158,7 @@ export const glyphCalendarBookingOffers = pgTable(
               )
             )
           ELSE false
-        END`,
+        END) IS TRUE`,
       ),
     ];
   },

@@ -26,6 +26,7 @@ before(async () => {
   client = await database.connect();
   schema = (await client.query('SELECT current_schema() AS name')).rows[0].name;
   assert.match(schema, /^glyph_test_[a-f0-9]{32}$/);
+  await legacyFixture();
   const original = (
     await client.query(`SELECT pg_get_constraintdef(oid) AS value,
     pg_get_expr(conbin,conrelid) AS expression
@@ -58,6 +59,32 @@ async function applyDraft(stage) {
   );
 }
 
+// The current source is stage one. Reconstruct the pre-repair catalog only
+// inside this guarded disposable schema, never in the application's public.
+async function legacyFixture() {
+  for (const table of ['glyph_messages', 'glyph_attachments'])
+    await client.query(`ALTER TABLE "${table}" DROP CONSTRAINT "${table}_owner_id_unique";
+      CREATE UNIQUE INDEX "${table}_owner_id_unique" ON "${table}" (owner_id,id)`);
+  const oldReview = await readFile(
+    new URL('../lib/db/schema-reviews/0016.sql', import.meta.url),
+    'utf8',
+  );
+  const oldCheck = oldReview
+    .split(';')
+    .find((sql) =>
+      sql.includes('"glyph_calendar_booking_slots_semantics_check"'),
+    );
+  assert.ok(oldCheck);
+  await client.query(`ALTER TABLE glyph_calendar_booking_offers
+    DROP CONSTRAINT glyph_calendar_booking_slots_semantics_check; ${oldCheck}`);
+  const restore = await readFile(
+    new URL('stage-2-development.sql', drafts),
+    'utf8',
+  );
+  for (const statement of restore.split(';'))
+    if (statement.trim().startsWith('ALTER TABLE'))
+      await client.query(statement.replaceAll('"public".', `"${schema}".`));
+}
 function model(constraint, child) {
   const parent = pgTable(
     'approval_parent',
@@ -104,6 +131,34 @@ test('one-shot key conversion reproduces FK ordering failure on disposable table
         for (const sql of broken) await client.query(local(sql));
       },
       { code: '42830' },
+    );
+  } finally {
+    await client.query('ROLLBACK');
+  }
+});
+
+test('generated prerequisite and dependent migrations both succeed when applied separately', async () => {
+  const empty = generateDrizzleJson({});
+  const initial = generateDrizzleJson(model(false, false));
+  const prerequisite = generateDrizzleJson(model(true, false));
+  const dependent = generateDrizzleJson(model(true, true));
+  const baseline = await generateMigration(empty, initial);
+  const stageOne = await generateMigration(initial, prerequisite);
+  const stageTwo = await generateMigration(prerequisite, dependent);
+  assert.doesNotMatch(stageOne.join('\n'), /FOREIGN KEY/);
+  assert.doesNotMatch(stageTwo.join('\n'), /DROP INDEX/);
+  assert.match(stageTwo.join('\n'), /FOREIGN KEY/);
+  await client.query('BEGIN');
+  try {
+    for (const plan of [baseline, stageOne, stageTwo])
+      for (const sql of plan)
+        await client.query(sql.replaceAll('"public".', `"${schema}".`));
+    assert.equal(
+      (
+        await client.query(`SELECT count(*)::int AS count FROM pg_constraint
+          WHERE conrelid='approval_link'::regclass AND contype='f' AND convalidated`)
+      ).rows[0].count,
+      1,
     );
   } finally {
     await client.query('ROLLBACK');

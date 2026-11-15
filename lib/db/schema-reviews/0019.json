@@ -1,0 +1,28 @@
+{
+  "version": 19,
+  "phase": "repair-publish-prerequisites",
+  "reason": "Stage-one repair of referenced-index introspection and CASE CHECK serialization before dependent attachment foreign keys are introduced through Publish.",
+  "compatibility": "Retain every table, column, row and file. Adopt the existing owner indexes as explicit UNIQUE constraints; replace the booking predicate with its equivalent IS TRUE form. Temporarily defer only two attachment owner FKs; retain application owner checks and mark these references pending in readiness. Stage two must wait for read-only production prerequisite verification.",
+  "recovery": "Development-only, atomic transaction with lock/statement budgets and checkpoint recovery. No automatic production executor or runtime DDL. Normal Publish owns production schema changes; review its actual diff and validate it on the platform disposable fork. Existing PITR does not establish a successful restore rehearsal.",
+  "authorization": {
+    "kind": "explicit-user-development-exception",
+    "independentlyVerifiedAccountApprovals": false,
+    "target": "development/public",
+    "scope": "One execution of the exact stage-one SQL and its matching source/readiness changes; no general policy waiver, production execution or stage-two authorization.",
+    "payloadSha256": "16257c72a6a32d34f911e1bdd4b0aff60afcbed5396df0f5be68580842475af3"
+  },
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "983805566f4dc1a5c529e609d4a4b2a6932fc50d3e16ac1c42254a9ad10de4f3",
+    "lib/db/src/schema/glyph-calendar-confirmations.ts": "e12075c7588bd5d09f8ba97dd456e36224fd9aa084fee985e7a7a648121955f9",
+    "lib/db/src/schema/glyph-calendar.ts": "b9c83770f758348ab5a128f7f0c6bcec5e2e4f86e52a0bd559bfe522f0472556",
+    "lib/db/src/schema/glyph-companies.ts": "35b7d9cc0ae75109a6fa34b0acd1ce2a7482079303df8e1c17569ac4d1058172",
+    "lib/db/src/schema/glyph-contacts.ts": "c04239ad12ddb5befe0e945e0206911f6d918dff445332809e0322ab18718a1b",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-message-attachments.ts": "c67c0d786979f25f698e4c4ac061c19f47bc623a7568f97fd7b7df0b9cee2f7f",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "dafdb0df9defc38af6a1296aa06682171fb448fa5abbb4c9335eff839e243427",
+    "lib/db/src/schema/index.ts": "0d460f1fc828ef96ad4fa352cc4376ed5e814f008ee395c524aa591229fe2d69"
+  },
+  "planSha256": "16257c72a6a32d34f911e1bdd4b0aff60afcbed5396df0f5be68580842475af3"
+}
