@@ -9,7 +9,8 @@ perform schema changes.
 
 `artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 26
 currently required PostgreSQL `CHECK` constraints, 18 primary keys, 30 secondary
-indexes, nine active foreign keys, and two pending delivery composite references.
+indexes, seven active foreign keys, and four pending composite references
+(two delivery and two attachment relationships).
 Check/reference entries record enforcement meaning, behavior cases and count-only
 preflights; key/index entries declare ordered columns and index semantics.
 
@@ -18,7 +19,13 @@ forms, as well as checking that the constraint exists on the expected table and
 is validated. A same-named constraint with weaker logic fails readiness. The
 long fixed-slot booking and company social-link expressions are pinned by the
 MD5 of their normalized catalog expressions; SQL drift changes the pin and
-fails readiness until reviewed. The weekday and booking-duration checks allow
+fails readiness until reviewed. Booking semantics accept exactly two reviewed
+fingerprints: source `BETWEEN` grouping and its Publish-deparsed/reparsed
+associative `AND` grouping. The full expressions were compared; no other terms
+or rules differ. Company social links retain their single reviewed fingerprint.
+This is a code-only compatibility allowance, not permission to alter or drop
+either database's constraints. No global parenthesis removal or generic
+fingerprint bypass is permitted. The weekday and booking-duration checks allow
 the two catalog forms observed in development and production; those variants
 are explicit, not inferred.
 
@@ -193,10 +200,16 @@ production schema is still changed only by Publish.
   manifests. Adding an index or relationship without its contract fails this
   integration gate; generated names may differ when their semantics match.
 - Readiness integration coverage replaces one check with a same-named weaker
-  rule, removes active attachment relationships and the partial index, and
+  rule, removes the attachment partial index, and
   substitutes wrong-column/predicate or nonunique support indexes. Each case
   must return generic
   `not_ready`; the test restores the original definition before proceeding.
+- The booking readiness regression exercises both the source-generated and
+  Publish-deparsed/reparsed expressions against PostgreSQL, rejects an invalid
+  interval, rejects an unvalidated constraint and a weaker same-named rule, and
+  verifies recovery plus retention of a pre-existing booking row. The unit
+  manifest test pins the complete fingerprint allowlist so no third form is
+  accepted silently. The 50/100/150/200 test-layer line budgets still apply.
 - All integration writes are confined to disposable schemas. Development schema
   push is separate from isolated tests; production changes remain Publish-only.
   Current tests do not run a production backfill.

@@ -70,7 +70,7 @@ const sqlTextArray = (values: readonly string[]) =>
 const requiredChecks = databaseCheckContracts
   .map(
     (contract) =>
-      `(${sqlLiteral(contract.table)}, ${sqlLiteral(contract.name)}, ${sqlTextArray(contract.expectedExpressions)}, ${contract.expectedExpressionMd5 ? sqlLiteral(contract.expectedExpressionMd5) : 'NULL'})`,
+      `(${sqlLiteral(contract.table)}, ${sqlLiteral(contract.name)}, ${sqlTextArray(contract.expectedExpressions)}, ${sqlTextArray(contract.expectedExpressionMd5s ?? [])})`,
   )
   .join(',\n');
 const requiredPrimaryKeys = databasePrimaryKeyContracts
@@ -93,7 +93,7 @@ const requiredReferences = databaseReferenceContracts
   )
   .join(',\n');
 
-const integritySql = `WITH required_checks(table_name, name, expected_expressions, expected_expression_md5) AS (
+const integritySql = `WITH required_checks(table_name, name, expected_expressions, expected_expression_md5s) AS (
   VALUES ${requiredChecks}
 ), required_primary_keys(name, table_name, key_columns) AS (
   VALUES ${requiredPrimaryKeys}
@@ -233,13 +233,12 @@ FROM (
           'g'
         ) = ANY(check_required.expected_expressions)
         OR (
-          check_required.expected_expression_md5 IS NOT NULL
-          AND md5(regexp_replace(
+          md5(regexp_replace(
             lower(pg_get_expr(c.conbin, c.conrelid)),
             '[[:space:]]',
             '',
             'g'
-          )) = check_required.expected_expression_md5
+          )) = ANY(check_required.expected_expression_md5s)
         )
       )
   )

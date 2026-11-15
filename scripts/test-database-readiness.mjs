@@ -103,7 +103,7 @@ function assertIntegrityQuery(text) {
   assert.match(text, /tbl\.relname = check_required\.table_name/);
   assert.match(text, /pg_get_expr\(c\.conbin, c\.conrelid\)/);
   assert.match(text, /expected_expressions/);
-  assert.match(text, /expected_expression_md5/);
+  assert.match(text, /= ANY\(check_required\.expected_expression_md5s\)/);
   assert.match(text, /i\.indisunique = index_required\.is_unique/);
   assert.match(text, /i\.indnkeyatts = cardinality/);
   assert.match(text, /i\.indnatts = i\.indnkeyatts/);
@@ -129,7 +129,10 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     assert.ok(contract.enforcementOwner, contract.name);
     assert.ok(
       contract.expectedExpressions.length > 0 ||
-        /^[a-f0-9]{32}$/.test(contract.expectedExpressionMd5 ?? ''),
+        (contract.expectedExpressionMd5s?.length > 0 &&
+          contract.expectedExpressionMd5s.every((hash) =>
+            /^[a-f0-9]{32}$/.test(hash),
+          )),
       contract.name,
     );
     assert.ok(contract.positiveCase && contract.negativeCase, contract.name);
@@ -148,6 +151,25 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     assert.ok(source.includes(contract.name), contract.name);
   }
   assert.equal(names.size, 26);
+});
+
+test('fingerprint alternatives are limited to the reviewed booking round-trip pair', () => {
+  assert.deepEqual(
+    Object.fromEntries(
+      databaseCheckContracts
+        .filter((contract) => contract.expectedExpressionMd5s?.length)
+        .map((contract) => [contract.name, contract.expectedExpressionMd5s]),
+    ),
+    {
+      glyph_calendar_booking_slots_semantics_check: [
+        'e4df14061a3d44a13bab3b12bbba5c2e',
+        '6f502affd1a657f7f4e521aac643fd65',
+      ],
+      glyph_companies_social_links_semantics_check: [
+        '798eda41a9683636a7b3f08cc9bdaefb',
+      ],
+    },
+  );
 });
 
 test('primary-key and index manifests cover all reviewed application tables', async () => {

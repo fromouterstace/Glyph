@@ -526,6 +526,82 @@ test('database readiness rejects missing or weakened calendar, contact, and mess
   }
 });
 
+test('readiness accepts the published booking round-trip but rejects unvalidated and weaker checks', async () => {
+  const name = 'glyph_calendar_booking_slots_semantics_check';
+  const { rows } = await sql(
+    `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+     WHERE conrelid='glyph_calendar_booking_offers'::regclass AND conname=$1`,
+    [name],
+  );
+  assert.equal(rows.length, 1);
+  const original = rows[0].definition;
+  // Reproduce the actual Publish introspector's wrapper removal and reparse.
+  const published = `CHECK (${original.replace(/^CHECK\s*\(\(/, '').replace(/\)\)\s*$/, '')})`;
+  const replace = async (definition) => {
+    await sql(
+      `ALTER TABLE glyph_calendar_booking_offers DROP CONSTRAINT ${name}`,
+    );
+    await sql(
+      `ALTER TABLE glyph_calendar_booking_offers ADD CONSTRAINT ${name} ${definition}`,
+    );
+  };
+  const slots = JSON.stringify([
+    { start: '2030-01-01T18:00:00.000Z', end: '2030-01-01T18:30:00.000Z' },
+  ]);
+  const insert = (id, duration) =>
+    sql(
+      `INSERT INTO glyph_calendar_booking_offers
+       (id,owner_id,token_hash,timezone,duration_minutes,offered_slots,expires_at)
+       VALUES ($1,'roundtrip-fixture',$1,'America/Los_Angeles',$2,$3::jsonb,now()+interval '1 day')`,
+      [id, duration, slots],
+    );
+  const retainedId = fixtureId();
+  await insert(retainedId, 30);
+  assert.equal(await isDatabaseReady(), true, 'source form is healthy');
+  try {
+    await replace(published);
+    const fingerprint = await sql(
+      `SELECT md5(regexp_replace(lower(pg_get_expr(conbin,conrelid)),
+       '[[:space:]]','','g')) AS value FROM pg_constraint
+       WHERE conrelid='glyph_calendar_booking_offers'::regclass AND conname=$1`,
+      [name],
+    );
+    assert.equal(fingerprint.rows[0].value, '6f502affd1a657f7f4e521aac643fd65');
+    assert.equal(await isDatabaseReady(), true, 'published form is healthy');
+    await assert.rejects(insert(fixtureId(), 15), {
+      code: '23514',
+      constraint: name,
+    });
+    await replace(`${published} NOT VALID`);
+    assert.equal(
+      await isDatabaseReady(),
+      false,
+      'unvalidated form is rejected',
+    );
+    await sql(
+      `ALTER TABLE glyph_calendar_booking_offers VALIDATE CONSTRAINT ${name}`,
+    );
+    assert.equal(await isDatabaseReady(), true, 'validated form recovers');
+    await replace("CHECK (jsonb_typeof(offered_slots) = 'array')");
+    assert.equal(await isDatabaseReady(), false, 'weakened form is rejected');
+  } finally {
+    await sql(
+      `ALTER TABLE glyph_calendar_booking_offers DROP CONSTRAINT IF EXISTS ${name}`,
+    );
+    await sql(
+      `ALTER TABLE glyph_calendar_booking_offers ADD CONSTRAINT ${name} ${original}`,
+    );
+  }
+  assert.equal(await isDatabaseReady(), true, 'original form recovers');
+  const retained = await sql(
+    'SELECT duration_minutes,offered_slots FROM glyph_calendar_booking_offers WHERE id=$1',
+    [retainedId],
+  );
+  assert.deepEqual(retained.rows, [
+    { duration_minutes: 30, offered_slots: JSON.parse(slots) },
+  ]);
+});
+
 test('a real pixel GET durably records one PostgreSQL event', async () => {
   const message = await messageFixture(sql);
   const response = await pixel(message);
