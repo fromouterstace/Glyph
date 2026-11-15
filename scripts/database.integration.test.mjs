@@ -343,6 +343,26 @@ test('database readiness fails closed when delivery storage or constraints are m
         'CREATE UNIQUE INDEX glyph_events_message_id_id_unique ON glyph_events(message_id,id)',
     },
     {
+      label: 'attachment ownership support key',
+      remove: 'DROP INDEX glyph_attachments_owner_id_unique',
+      restore:
+        'CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
+    },
+    {
+      label: 'same-named attachment ownership key protecting the wrong columns',
+      remove:
+        'DROP INDEX glyph_attachments_owner_id_unique; CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(id)',
+      restore:
+        'DROP INDEX glyph_attachments_owner_id_unique; CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
+    },
+    {
+      label: 'non-unique attachment ownership support index',
+      remove:
+        'DROP INDEX glyph_attachments_owner_id_unique; CREATE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
+      restore:
+        'DROP INDEX glyph_attachments_owner_id_unique; CREATE UNIQUE INDEX glyph_attachments_owner_id_unique ON glyph_attachments(owner_id,id)',
+    },
+    {
       label: 'same-named ownership support index protecting the wrong columns',
       remove:
         'DROP INDEX glyph_messages_owner_id_unique; CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages(id)',

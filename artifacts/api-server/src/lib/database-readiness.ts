@@ -113,6 +113,7 @@ SELECT required.name FROM (VALUES
   ('unique_columns', 'glyph_deliveries_rfc_message_id_key', 'glyph_deliveries', 'rfc_message_id', ''),
   ('unique_columns', 'glyph_messages_owner_id_unique', 'glyph_messages', 'owner_id,id', ''),
   ('unique_columns', 'glyph_events_message_id_id_unique', 'glyph_events', 'message_id,id', ''),
+  ('unique_columns', 'glyph_attachments_owner_id_unique', 'glyph_attachments', 'owner_id,id', ''),
   ('foreign', 'glyph_events_message_id_glyph_messages_id_fk', 'glyph_events', 'c', 'glyph_messages'),
   ('foreign', 'glyph_links_message_id_glyph_messages_id_fk', 'glyph_links', 'c', 'glyph_messages'),
   ('foreign', 'glyph_tracking_budgets_message_id_glyph_messages_id_fk', 'glyph_tracking_budgets', 'c', 'glyph_messages'),

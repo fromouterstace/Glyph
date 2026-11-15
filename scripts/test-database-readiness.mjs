@@ -79,6 +79,7 @@ function assertIntegrityQuery(text) {
     'ref.relname = required.reference_table',
     'glyph_messages_owner_id_unique',
     'glyph_events_message_id_id_unique',
+    'glyph_attachments_owner_id_unique',
   ])
     assert.ok(text.includes(constraint), `missing ${constraint}`);
 }

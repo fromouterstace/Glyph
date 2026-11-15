@@ -2,9 +2,9 @@
 
 ---
 
-Version: 1.3
+Version: 1.4
 Last updated: 2026-11-14  
-Status: In progress — development state checks and delivery support keys are prepared; production publication and composite foreign keys remain open
+Status: In progress — development state checks and delivery/attachment support keys are prepared; production publication and composite foreign keys remain open
 Audience: Engineering  
 Team assumption: Solo or small team  
 Owner: Engineering driver (to assign)  
@@ -28,14 +28,20 @@ proposed.
 
 The semantic contract now covers 19 PostgreSQL `CHECK` constraints, including
 message/delivery status allowlists and the relationships between sent states and
-their confirmation fields. The two unique delivery support indexes and new state
-checks are applied and readiness-verified in development. Production is
-unchanged. The delivery rollout remains staged: publish and verify
-the support indexes before adding dependent composite foreign keys. Catalog
-inspection found both support keys absent in production; a prior Publish failure
-demonstrated unsafe FK-before-key ordering when combined in one diff. Aggregate
-preflights found no state violations in either environment. Attachment
-associations, contact identity, deeper booking rules and social-profile
+their confirmation fields. The two unique delivery support indexes, the
+attachment `(owner_id,id)` support index, and new state checks are
+readiness-verified in development. Production is unchanged. The delivery and
+attachment rollouts remain staged: publish and verify prerequisite support keys
+before adding dependent composite foreign keys. Catalog inspection previously
+found the delivery keys absent in production; a Publish failure demonstrated
+unsafe FK-before-key ordering when combined in one diff.
+
+Attachment preflights found 1 development and 3 production JSON references, all
+matching an active, finalized, same-owner attachment with matching metadata; no
+duplicates or malformed references were found. The JSON remains authoritative:
+no association table, backfill, or writer change has been introduced. The
+attachment owner key must be published and verified before the relational
+association expansion. Contact identity, deeper booking rules and social-profile
 validation remain open.
 
 ## Roadmap
@@ -45,7 +51,7 @@ validation remain open.
 | **Now**                             | Define a semantic integrity contract and test harness    | The existing schema inventory records columns and types, but does not prove every constraint’s meaning. This is the foundation for safely adding constraints.                              | Implemented locally: all 19 current CHECKs and the pending delivery relationships have source, enforcement meaning, positive/negative tests, and count-only preflights. Production remains subject to Publish and post-Publish verification.                                                                               |
 | **Now**                             | Enforce delivery ownership and event/message consistency | Delivery currently has independent foreign keys; existing production rows have no detected mismatch. Support keys must precede dependent foreign keys in separate publishes.               | Support keys are present in development and required by readiness; isolated FK rejection rehearsals pass. Still open: publish and verify keys, then implement/publish both composite FKs with semantic readiness checks. Retry/deduplication behavior must remain unchanged.                                               |
 | **Now**                             | Enforce message and delivery state invariants            | Status values and timestamp relationships are mostly application rules.                                                                                                                    | Development checks reject unknown message/delivery states, sent messages without `sent_at`, and sent alert deliveries without a Gmail confirmation ID. Readiness has missing/weakened-constraint controls. Production remains pending Publish; application transactions still own state transitions.                       |
-| **Next**                            | Make attachment associations relational                  | Message-to-attachment links are JSON, so the database cannot enforce existence, same-owner association, active state, or generation/size rules.                                            | A relational association is the canonical source for message attachments, with same-owner foreign keys and uniqueness/order rules. Existing JSON is preserved during expansion; backfill parity and old/new reader compatibility pass before the new relation is relied on.                                                |
+| **Next**                            | Make attachment associations relational                  | Message-to-attachment links are JSON, so the database cannot enforce existence, same-owner association, active state, or generation/size rules.                                            | **Stage 1 prepared:** the `(owner_id,id)` attachment support key is in development and readiness-tested. Publish and verify it alongside the pending delivery support keys before adding dependent foreign keys. **Still open:** add the relational table and same-owner message/attachment foreign keys, retain JSON during dual-read/dual-write, and prove bounded backfill parity before relying on the relation. |
 | **Next**                            | Canonicalize contact email identity                      | The current unique key is case-sensitive, and format/suffix consistency is not enforced by PostgreSQL.                                                                                     | Writers store a canonical address; an owner-scoped case-insensitive uniqueness boundary prevents duplicate identities. Production preflight finds no conflicting values before the index is proposed. Email parsing remains application validation, with database checks limited to stable invariants.                     |
 | **Next**                            | Strengthen booking and availability invariants           | Booking JSON checks cover array size and broad state shape, but not every slot’s interval, duration, or consistency with the selected time. Weekday arrays can contain duplicates.         | Slots and available weekdays have database-enforceable relational or validated representations. Invalid intervals, duration mismatches, duplicate weekdays, and inconsistent booked results fail integration tests. Timezone identifiers and app-facing formats remain compatible.                                         |
 | **Next**                            | Validate company social-link records                     | The current check limits the JSON array but does not validate each profile’s platform or URL structure.                                                                                    | Each saved profile must use an allowed platform and valid HTTPS URL, enforced by a database constraint or normalized table. Invalid entries fail both API and PostgreSQL tests.                                                                                                                                            |
@@ -96,6 +102,10 @@ not been established.
   unvalidated, targets the wrong columns/table, or has the wrong delete action.
   Delivery owner/message and message/event pairing must be checked in that
   relationship, not just as independent references.
+- The attachment `(owner_id,id)` support index is a prerequisite only; it does
+  not make JSON attachment references relational. Do not add dependent
+  attachment foreign keys until the support keys are visible and verified in
+  production after Publish.
 - Smoke and HTTP checks must confirm database readiness remains generic and
   does not disclose constraint names, customer rows, or query details.
 - The full quality and release checks must pass before publication. A green
@@ -138,3 +148,4 @@ not been established.
 | 1.1     | 2026-11-14 | Recorded the semantic-check contract and open boundaries.      |
 | 1.2     | 2026-11-14 | Staged delivery support keys before dependent foreign keys.    |
 | 1.3     | 2026-11-14 | Added message and alert-delivery state invariants.             |
+| 1.4     | 2026-11-14 | Prepared the attachment owner key before relational links.    |

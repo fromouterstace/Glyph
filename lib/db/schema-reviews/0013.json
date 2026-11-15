@@ -1,0 +1,20 @@
+{
+  "version": 13,
+  "phase": "expand",
+  "reason": "Prepare the attachment owner/id key required by a future same-owner message-to-attachment foreign key.",
+  "compatibility": "Adds one unique support index to glyph_attachments only. It does not add an association table, alter message JSON, backfill rows, or change application behavior. Existing JSON remains authoritative. Do not introduce dependent attachment foreign keys until prerequisite keys are published and verified in production.",
+  "recovery": "No application rows were modified. Aggregate-only preflight: development has 11 messages, 1 attachment and 1 JSON reference; production has 38 messages, 3 attachments and 3 JSON references. Both environments reported zero malformed references, missing rows, owner mismatches, retired or unfinalized references, metadata mismatches, or duplicate attachment IDs. The attachment ID primary key makes owner/id duplicates impossible; still verify the actual Publish diff and recovery point before production application. Backup restoration remains unverified.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "8e21937c3bd14fcb90357eb36c684d1b3b54ab7c57def47ce4f3bcb8d21fb607",
+    "lib/db/src/schema/glyph-calendar-confirmations.ts": "e12075c7588bd5d09f8ba97dd456e36224fd9aa084fee985e7a7a648121955f9",
+    "lib/db/src/schema/glyph-calendar.ts": "c6ee8576758aa52f0d09fbed0a86f9773b18c95333eca3a87db834f4cc995793",
+    "lib/db/src/schema/glyph-companies.ts": "e4268ec6c60baa93d8481c926e2d2a3ef6ff008d2d067f4a02847e373bf5362c",
+    "lib/db/src/schema/glyph-contacts.ts": "8b467d8cdadae3a6addc010b4367f2451bf4c8313f736c194e09a8db92358197",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "ed66cc2060dcb357aa334574ac03ed906d2ed0e9267f0f243f23a462927e1514",
+    "lib/db/src/schema/index.ts": "c3678a43d8ade9506545edc615924513fe5251de7c87ef9c3b4ec4519427e5f8"
+  },
+  "planSha256": "712fe47c6ba9cc87e6733f0f614588514a51444e9996cadc78f77213bfa11c41"
+}

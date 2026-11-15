@@ -46,6 +46,27 @@ database in stage two. Stage two must add semantic readiness checks for the
 composite FK columns, targets, validation state, delete/update actions and
 deferral behavior.
 
+## Attachment associations
+
+The current attachment references remain JSON in `glyph_messages.attachments`.
+Development now has a unique `(owner_id,id)` attachment support index, and
+readiness checks its valid, ready, nonpartial unique-key semantics. This key is a
+prerequisite for a future same-owner attachment foreign key; it does not make the
+current JSON relationship relational. Production still requires Publish and
+read-only verification of this key before any dependent foreign key is added.
+
+The aggregate preflight found one development reference and three production
+references. All matched an existing, active, finalized attachment owned by the
+message owner, with matching size, name and content type. There were no malformed
+or duplicate references. No relation table, application writer change, or
+backfill has been added; the JSON remains authoritative. The next expansion must
+add owner-scoped foreign keys to both `glyph_messages(owner_id,id)` and
+`glyph_attachments(owner_id,id)`, uniqueness for one attachment per message and
+one row per position, and preserve JSON-compatible readers until bounded,
+idempotent backfill parity is proven. Active-state and pinned-generation
+validation remain application-enforced unless a separately reviewed database
+mechanism can enforce them without weakening retained-file behavior.
+
 ## Message and alert-delivery states
 
 Message rows allow `draft`, `sending`, `uncertain`, `sent` and `failed`.
@@ -76,13 +97,13 @@ production schema is still changed only by Publish.
   check, a valid row is accepted and an invalid row is rejected by that exact
   constraint. The preflight query is executed against the isolated fixture.
 - Readiness integration coverage replaces one check with a same-named weaker
-  rule, removes required delivery support keys, and substitutes wrong-column or
-  nonunique support indexes. Each case must return generic
+  rule, removes required delivery and attachment support keys, and substitutes
+  wrong-column or nonunique support indexes. Each case must return generic
   `not_ready`; the test restores the original definition before proceeding.
 - All integration writes are confined to disposable schemas. This work does
-  not write development or production application rows. The two additive support
-  indexes and new state checks were applied to development through the guarded
-  push. Production changes remain Publish-only.
+  not write development or production application rows. The two delivery
+  support indexes, attachment support key and new state checks were applied to
+  development through the guarded push. Production changes remain Publish-only.
 - Composite relationship rejection tests are explicitly labeled rehearsals:
   they add stage-two foreign keys only inside a disposable, rolled-back fixture.
   Passing them is not evidence that either real database enforces the pairing.
@@ -102,6 +123,8 @@ requirements are recorded in the [roadmap](database-integrity-roadmap.md):
 - Delivery ownership and event/message association remain application-enforced
   until stage two is published and independently verified.
 - Attachment-reference existence, ownership, active state and metadata matching.
+  The attachment `(owner_id,id)` support key is only a future-FK prerequisite;
+  the JSON references are not yet relational.
 - Message/delivery state-transition history and delivery timestamps beyond the
   sent-state confirmation rules above.
 - Case-insensitive contact identity and email/suffix consistency.

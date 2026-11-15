@@ -151,6 +151,12 @@ generated names. The existing `/api/readyz` smoke path exercises these
 checks in Preview and published smoke; an unhealthy database returns only
 `not_ready`.
 
+Development also has a valid unique `(owner_id,id)` support key on
+`glyph_attachments`, required before an owner-scoped message/attachment foreign
+key can be added. Production must receive and verify this key through Publish
+first. The key alone does not make `glyph_messages.attachments` JSON relational;
+do not add dependent foreign keys in the same Publish diff.
+
 The unit gate compares the probe with the latest reviewed schema shape, so a new
 table or column cannot silently be omitted. Isolated PostgreSQL negative controls
 remove delivery storage, keys and references and replace same-named constraints
@@ -168,7 +174,7 @@ workload performance.
 
 Other integrity boundaries remain application-enforced: message/delivery
 state-transition history, delivery source, event type/source, attachment
-size/shape, attachment JSON-to-table ownership/generation, and owner IDs that
+size/shape, attachment JSON-to-table ownership/active-state/generation, and owner IDs that
 refer to Clerk rather than an in-database account table do not all have
 PostgreSQL constraints. Preserve server-side validation, transaction/owner
 checks and focused integration tests.
