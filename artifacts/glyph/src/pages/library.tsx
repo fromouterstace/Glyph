@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useUser } from '@clerk/react';
-import { Download, FileText, Loader2, Search } from 'lucide-react';
+import { Download, Eye, FileText, Loader2, Search } from 'lucide-react';
 import {
   downloadLibraryDocument,
   getListLibraryDocumentsQueryKey,
@@ -14,6 +14,7 @@ import { CATEGORY_LABEL, LibraryUploader } from '@/components/library-uploader';
 import { errorText, stamp, useSession } from '@/lib/glyph';
 import { formatBytes } from '@/lib/library-upload';
 import { cn } from '@/lib/utils';
+import { LibraryFilePreview } from '@/components/library-file-preview';
 
 type Filter = 'all' | LibraryDocumentCategory;
 
@@ -34,7 +35,15 @@ export default function LibraryPage() {
   const docs = q.data;
 
   const counts = useMemo(() => {
-    const c = { all: 0, foundational: 0, sales: 0 };
+    const c: Record<Filter, number> = {
+      all: 0,
+      foundational: 0,
+      sales: 0,
+      inbound_copy: 0,
+      outbound_copy: 0,
+      sequitor_copy: 0,
+      other: 0,
+    };
     for (const d of docs ?? []) {
       c.all++;
       c[d.category]++;
@@ -86,7 +95,17 @@ export default function LibraryPage() {
             aria-label="Filter by category"
             className="flex flex-wrap gap-1"
           >
-            {(['all', 'foundational', 'sales'] as Filter[]).map((f) => (
+            {(
+              [
+                'all',
+                'foundational',
+                'sales',
+                'inbound_copy',
+                'outbound_copy',
+                'sequitor_copy',
+                'other',
+              ] as Filter[]
+            ).map((f) => (
               <button
                 key={f}
                 role="tab"
@@ -177,6 +196,7 @@ export default function LibraryPage() {
 function DocRow({ doc }: { doc: LibraryDocument }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   async function download() {
     setBusy(true);
@@ -226,13 +246,23 @@ function DocRow({ doc }: { doc: LibraryDocument }) {
       <span
         className={cn(
           'rounded-sm px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider',
-          doc.category === 'sales'
+          doc.category !== 'foundational'
             ? 'bg-primary/10 text-primary'
             : 'bg-accent text-accent-foreground',
         )}
       >
-        {doc.category === 'sales' ? 'Sales' : 'Foundational'}
+        {CATEGORY_LABEL[doc.category]}
       </span>
+      <button
+        type="button"
+        onClick={() => setPreviewOpen(true)}
+        aria-label={`View ${doc.name}`}
+        data-testid={`button-view-${doc.id}`}
+        className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-3 py-1.5 text-xs font-medium transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Eye className="size-3.5" aria-hidden />
+        View
+      </button>
       <button
         type="button"
         onClick={download}
@@ -248,6 +278,12 @@ function DocRow({ doc }: { doc: LibraryDocument }) {
         )}
         Download
       </button>
+      <LibraryFilePreview
+        document={doc}
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        onDownload={download}
+      />
     </li>
   );
 }

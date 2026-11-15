@@ -147,6 +147,25 @@ test('library schema expansion admits only the exact reviewed additive plan', as
   assert.throws(() => assertSafePlan(plan, 17));
 });
 
+test('library cohort expansion admits only its exact pinned column and CHECK plan', async () => {
+  const plan = await readFile(
+    new URL('../lib/db/schema-reviews/0020.sql', import.meta.url),
+    'utf8',
+  );
+  assert.doesNotThrow(() => assertSafePlan(plan, 20));
+  for (const invalid of [
+    `${plan}\nSELECT 1;`,
+    plan.replace('inbound_copy', 'external_value'),
+    plan.replace(
+      'ADD COLUMN "library_cohort"',
+      'DROP COLUMN "library_cohort"; ALTER TABLE "glyph_attachments" ADD COLUMN "library_cohort"',
+    ),
+    `${plan}\nALTER TABLE glyph_attachments DROP CONSTRAINT glyph_attachments_library_category_check;`,
+  ])
+    assert.throws(() => assertSafePlan(invalid, 20));
+  assert.throws(() => assertSafePlan(plan, 19));
+});
+
 test('schema review sequence and evidence are mandatory; no contract bypass', () => {
   const valid = {
     version: 2,

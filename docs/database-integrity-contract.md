@@ -7,7 +7,7 @@ perform schema changes.
 
 ## Source of truth
 
-`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 26
+`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 27
 currently required PostgreSQL `CHECK` constraints, 18 primary keys, 30 secondary
 indexes, seven active foreign keys, and four pending composite references
 (two delivery and two attachment relationships).
@@ -111,6 +111,18 @@ Read-only preflight found no invalid rows: development had no saved company
 profiles and production had two valid rows. The new check is additive and keeps
 the existing JSON/API representation. Development is the only environment
 changed; production remains subject to Publish and catalog verification.
+
+## Library cohort values
+
+Schema review 20 adds nullable `glyph_attachments.library_cohort` without
+rewriting or reclassifying existing attachments. It preserves the existing
+`library_category` values (`foundational` and `sales`); the four named cohorts
+are stored separately and remain broad sales assets in the category field.
+`glyph_attachments_library_cohort_check` allows only `inbound_copy`,
+`outbound_copy`, `sequitor_copy`, `other`, or legacy/non-cohort `NULL`. API
+validation and list filtering use the same fixed set. The versioned SQL plan is
+hash-pinned so this additive constraint does not weaken the general migration
+lint restrictions.
 
 ## Delivery ownership and event association
 

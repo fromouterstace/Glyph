@@ -21,6 +21,7 @@ export const glyphAttachments = pgTable(
     objectPath: text('object_path').notNull(),
     generation: text('generation'),
     libraryCategory: text('library_category'),
+    libraryCohort: text('library_cohort'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -30,6 +31,10 @@ export const glyphAttachments = pgTable(
     check(
       'glyph_attachments_library_category_check',
       sql`${t.libraryCategory} is null or ${t.libraryCategory} in ('foundational', 'sales')`,
+    ),
+    check(
+      'glyph_attachments_library_cohort_check',
+      sql`${t.libraryCohort} is null or ${t.libraryCohort} in ('inbound_copy', 'outbound_copy', 'sequitor_copy', 'other')`,
     ),
     index('glyph_attachments_owner_idx').on(t.ownerId, t.createdAt),
     // Supports the same-owner message/attachment foreign key.

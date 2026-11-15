@@ -16,6 +16,9 @@ import {
 const storage = new ObjectStorageService();
 type Tx = OwnerTransaction;
 type AttachmentRow = typeof glyphAttachments.$inferSelect;
+type LibraryCategory = 'foundational' | 'sales';
+type LibraryCohort =
+  'inbound_copy' | 'outbound_copy' | 'sequitor_copy' | 'other';
 export const attachmentView = (row: AttachmentRow) => ({
   id: row.id,
   name: row.name,
@@ -166,7 +169,8 @@ export async function backfillMessageAttachmentAssociations(
 export async function requestUpload(
   owner: string,
   input: { name: string; size: number; contentType: string },
-  libraryCategory?: 'foundational' | 'sales',
+  libraryCategory?: LibraryCategory,
+  libraryCohort?: LibraryCohort,
 ) {
   validateAttachmentInput(input);
   const uploadUrl = await storage.getObjectEntityUploadURL();
@@ -191,6 +195,7 @@ export async function requestUpload(
         id: randomUUID(),
         ownerId: owner,
         libraryCategory: libraryCategory ?? null,
+        libraryCohort: libraryCohort ?? null,
         objectPath: storage.normalizeObjectEntityPath(uploadUrl),
       })
       .returning();

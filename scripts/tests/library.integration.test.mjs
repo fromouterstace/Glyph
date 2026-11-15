@@ -97,6 +97,14 @@ test('only finalized owner library files are listed; mail attachments and other 
   expect(pending.status).toBe(201);
   const first = await completed(user, 'foundational');
   const second = await completed(user);
+  const cohortFiles = [];
+  for (const category of [
+    'inbound_copy',
+    'outbound_copy',
+    'sequitor_copy',
+    'other',
+  ])
+    cohortFiles.push(await completed(user, category));
   await completed(other);
   await h.sql(
     `INSERT INTO glyph_attachments
@@ -108,11 +116,19 @@ test('only finalized owner library files are listed; mail attachments and other 
   expect(response.headers.get('cache-control')).toBe('private, no-store');
   const files = await response.json();
   expect(files.map((f) => f.id).sort()).toEqual(
-    [first.attachment.id, second.attachment.id].sort(),
+    [
+      first.attachment.id,
+      second.attachment.id,
+      ...cohortFiles.map((f) => f.attachment.id),
+    ].sort(),
   );
   expect(files.map((f) => f.category).sort()).toEqual([
     'foundational',
+    'inbound_copy',
+    'other',
+    'outbound_copy',
     'sales',
+    'sequitor_copy',
   ]);
   expect(JSON.stringify(files)).not.toMatch(
     /ownerId|objectPath|generation|storage.googleapis/,

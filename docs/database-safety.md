@@ -56,14 +56,17 @@ Prisma solely to apply this guidance to an existing Drizzle app.
   statements. Its allowlist is CREATE TABLE / CREATE INDEX review plans and
   the strictly validated nullable/constant-default ADD COLUMN forms below, and
   the exact version-12 message/delivery and version-15 contact checks, plus the
-  hash-pinned version-16 calendar and version-17 company-profile plans. Arbitrary
+  hash-pinned version-16 calendar, version-17 company-profile, version-18
+  original-library and version-20 library-cohort plans. Arbitrary
   `ALTER TABLE ... ADD CONSTRAINT` remains blocked. The v16 pin covers exactly
   the duplicate-weekday and booking-slot semantic checks, not arbitrary SQL.
   The v17 pin covers exactly one company social-profile semantic check.
   It is not Atlas or a full SQL parser, and it does not prove an additive
   statement has no locking/performance effects. It may reject harmless literals.
-  Extending support (for example nullable ADD COLUMN) requires a reviewed policy
-  change and positive/negative tests, not a force flag or local waiver.
+  Extending support requires a reviewed policy change and positive/negative
+  tests, not a force flag or local waiver. Version 20 pins exactly one nullable
+  `library_cohort` column and its additive four-value-or-null CHECK; it does not
+  authorize dropping or replacing the existing library category constraint.
 - Runtime API/web-server source and artifact run/build configuration are checked
   for direct schema-execution patterns. This is defense-in-depth, not whole-program
   analysis of imported tools or arbitrary dynamically constructed SQL.

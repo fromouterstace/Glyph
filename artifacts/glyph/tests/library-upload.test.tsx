@@ -87,3 +87,31 @@ it('rejects oversized files before reserving', async () => {
   expect(out.failedAt).toBe('invalid');
   expect(deps.request).not.toHaveBeenCalled();
 });
+
+it('preserves each selected Library cohort through reservation', async () => {
+  const categories = [
+    'foundational',
+    'sales',
+    'inbound_copy',
+    'outbound_copy',
+    'sequitor_copy',
+    'other',
+  ] as const;
+  for (const category of categories) {
+    const deps = {
+      request: vi.fn(async () => reservation),
+      put: vi.fn(async () => {}),
+      complete: vi.fn(async () => reservation.attachment),
+    };
+    const out = await runUpload(
+      { ...item(), category },
+      deps,
+      errText,
+      () => {},
+    );
+    expect(out.stage).toBe('done');
+    expect(deps.request).toHaveBeenCalledWith(
+      expect.objectContaining({ category }),
+    );
+  }
+});

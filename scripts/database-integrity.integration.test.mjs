@@ -96,6 +96,42 @@ test('library category CHECK permits both categories and legacy nulls but reject
   }
 });
 
+test('library cohort CHECK permits supported cohorts and null while rejecting unknown values', async () => {
+  const columns = [
+    'id',
+    'owner_id',
+    'name',
+    'size',
+    'content_type',
+    'object_path',
+    'library_category',
+    'library_cohort',
+  ];
+  for (const cohort of [
+    'inbound_copy',
+    'outbound_copy',
+    'sequitor_copy',
+    'other',
+    null,
+  ]) {
+    const base = [
+      fixtureId(),
+      'library-fixture',
+      'cohort.pdf',
+      3,
+      'application/pdf',
+      '/fixture/cohort',
+      'sales',
+    ];
+    await verifyCase(
+      'glyph_attachments_library_cohort_check',
+      columns,
+      [...base, cohort],
+      [...base, 'unsupported'],
+    );
+  }
+});
+
 function rowCase(table, columns, values) {
   const identifiers = [table, ...columns];
   assert.ok(identifiers.every((name) => /^[a-z_]+$/.test(name)));

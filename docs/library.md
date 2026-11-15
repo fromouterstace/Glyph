@@ -1,9 +1,10 @@
 # Private document library
 
 The authenticated **Library** navigation item opens `/library`. Users upload
-foundational documents and sales assets into two explicit categories. The page
-lists only completed files owned by the signed-in account, supports local search
-and category filters, and offers private downloads.
+foundational documents, sales assets, and four cohort types: Inbound Copy,
+Outbound Copy, Sequitor Copy and Other. The page lists only completed files
+owned by the signed-in account, supports local search and cohort filters, and
+offers private previews and downloads.
 
 ## Storage and safety contract
 
@@ -11,26 +12,32 @@ and category filters, and offers private downloads.
   database stores ownership, category, filename, size, content type and an
   immutable finalized storage generation, never the file bytes.
 - The library reuses attachment reservations and completion/size verification.
-  A nullable `library_category` distinguishes library assets from ordinary email
-  attachments. Existing mail attachments are not automatically imported.
+  Nullable `library_category` and `library_cohort` fields distinguish library
+  assets from ordinary email attachments. Cohort selections are stored in the
+  new cohort field while retaining their broad sales-asset classification.
+  Existing mail attachments are not automatically imported.
 - Every library endpoint enforces a valid user/session independently of sibling
   routers. Mutations require a trusted same-origin request. Gmail connection and
   mailbox permissions are not prerequisites for document storage.
 - Ownership and library membership are checked before completion and download.
   Pending, retired, quarantined and other users' files are not listed.
-- Downloads are forced attachments with private/no-store, nosniff and sandbox CSP.
-  No public share links, inline HTML rendering, automatic document execution,
-  malware scanning, text extraction or AI indexing are implemented.
+- Download responses remain forced attachments with private/no-store, nosniff
+  and sandbox CSP. The in-app preview fetches the same owner-checked,
+  immutable-generation bytes and renders only PDFs in a sandboxed frame,
+  allowlisted raster images, and text as inert React text. SVG and office/archive
+  formats are not embedded; unsupported types remain downloadable. No third-party
+  viewer or public share link is used.
 - Limits: 10 MiB per file, sharing the existing 100-file/100-MiB retained account
   quota with mail attachments. Incomplete reservations also count. No physical
   deletion or automatic cleanup of valid retained files is introduced.
 
 ## Rollout and verification
 
-Schema review 18 adds one nullable column and one category CHECK. It changes no
-existing rows and leaves uncategorized email attachments compatible. Runtime
-readiness verifies both the new column and the reviewed CHECK expression.
-Production changes use Publish; there is no startup/deployment DDL or backfill.
+Schema review 18 added the original library category and schema review 20 adds
+one nullable cohort column and a CHECK permitting only the four supported cohort
+values. Both preserve existing rows and uncategorized email attachments. Runtime
+readiness verifies the reviewed column and CHECK. Production changes use Publish;
+there is no startup/deployment DDL or backfill.
 
 The guarded development push added the column but stopped on a pre-existing
 support-index naming collision. Catalog inspection confirmed the partial
@@ -38,9 +45,11 @@ application; only the missing reviewed category CHECK was then applied through
 the development SQL tool. No support indexes were dropped or recreated, and no
 production schema/data was changed.
 
-The database integration gate covers both categories, legacy nulls and invalid
-values. Service contracts cover independent authentication/origin checks,
-cross-owner isolation, category validation, pending-file visibility, generation
-pinning, safe download headers, size rejection and retry-safe finalization.
-Frontend tests cover upload sequencing and failure handling. End-to-end smoke
-uses a small uniquely named test document and never deletes existing files.
+The database integration gate covers both original categories, all four cohorts,
+legacy nulls and invalid values. Service contracts cover independent
+authentication/origin checks, cross-owner isolation, category validation,
+pending-file visibility, generation pinning, safe download headers, size
+rejection and retry-safe finalization. Frontend tests cover upload sequencing,
+cohort preservation, safe text rendering, sandboxed PDF preview, image preview
+and unsupported-format fallback. End-to-end smoke uses a small uniquely named
+test document and never deletes existing files.

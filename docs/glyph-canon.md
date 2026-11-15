@@ -523,10 +523,14 @@ DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
 ## Private foundational documents and sales assets
 
 The [Library contract](library.md) governs `/library`: account-private files,
-direct-to-storage uploads, size-verified generation pinning, explicit categories,
-same-origin authenticated mutations and forced downloads. Library access must not
-depend on Gmail connectivity. Do not auto-promote mail attachments into library
-assets or turn private storage paths into public URLs.
+direct-to-storage uploads, size-verified generation pinning, foundational and
+sales categories plus the Inbound Copy, Outbound Copy, Sequitor Copy and Other
+cohort types, same-origin authenticated mutations, private previews and forced
+downloads. Library access must not depend on Gmail connectivity. Previews must
+use owner-authorized immutable bytes; render text as inert text, sandbox PDFs,
+allowlist raster image formats, and never embed SVG or use a remote viewer for
+private files. Unsupported formats remain downloadable. Do not auto-promote mail
+attachments into library assets or turn private storage paths into public URLs.
 
 ## Companies and social profiles
 

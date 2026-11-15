@@ -25,6 +25,10 @@ import {
 export const CATEGORY_LABEL: Record<LibraryDocumentCategory, string> = {
   foundational: 'Foundational documents',
   sales: 'Sales assets',
+  inbound_copy: 'Inbound Copy',
+  outbound_copy: 'Outbound Copy',
+  sequitor_copy: 'Sequitor Copy',
+  other: 'Other',
 };
 
 const STAGE_LABEL: Record<QueueItem['stage'], string> = {

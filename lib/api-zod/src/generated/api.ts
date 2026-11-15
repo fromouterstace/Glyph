@@ -1238,7 +1238,7 @@ export const ListLibraryDocumentsResponseItem = zod.object({
   "name": zod.string(),
   "size": zod.int(),
   "contentType": zod.string(),
-  "category": zod.enum(['foundational', 'sales']),
+  "category": zod.enum(['foundational', 'sales', 'inbound_copy', 'outbound_copy', 'sequitor_copy', 'other']),
   "createdAt": zod.coerce.date()
 })
 export const ListLibraryDocumentsResponse = zod.array(ListLibraryDocumentsResponseItem)
@@ -1256,7 +1256,7 @@ export const RequestLibraryUploadBody = zod.object({
   "name": zod.string().min(1).max(requestLibraryUploadBodyNameMax),
   "size": zod.int().min(1).max(requestLibraryUploadBodySizeMax),
   "contentType": zod.string().min(1).max(requestLibraryUploadBodyContentTypeMax),
-  "category": zod.enum(['foundational', 'sales'])
+  "category": zod.enum(['foundational', 'sales', 'inbound_copy', 'outbound_copy', 'sequitor_copy', 'other'])
 })
 
 export const RequestLibraryUploadResponse = zod.object({

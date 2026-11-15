@@ -54,6 +54,18 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
     'An unsupported library category is rejected.',
   ),
   check(
+    'glyph_attachments_library_cohort_check',
+    'glyph_attachments',
+    'Library cohort is null or one of the supported copy/other cohorts.',
+    'lib/db/src/schema/glyph-attachments.ts',
+    [
+      "((library_cohortisnull)or(library_cohort=any(array['inbound_copy'::text,'outbound_copy'::text,'sequitor_copy'::text,'other'::text])))",
+    ],
+    "library_cohort IS NULL OR library_cohort IN ('inbound_copy','outbound_copy','sequitor_copy','other')",
+    'A supported cohort and a legacy null cohort are accepted.',
+    'An unsupported cohort is rejected.',
+  ),
+  check(
     'glyph_calendar_days_check',
     'glyph_calendar_availability',
     'Availability contains one to seven supported weekdays.',

@@ -150,7 +150,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 26);
+  assert.equal(names.size, 27);
 });
 
 test('fingerprint alternatives are limited to the reviewed booking round-trip pair', () => {

@@ -45,6 +45,7 @@ router.get('/glyph/library', async (req, res): Promise<void> => {
     ListLibraryDocumentsResponse.parse(
       files.map((file) => ({
         ...file,
+        category: file.category,
         createdAt: file.createdAt.toISOString(),
       })),
     ),

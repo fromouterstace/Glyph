@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import { glyphAttachments } from '@workspace/db';
 import { withOwnerTransaction } from './owner-database';
 import {
@@ -9,8 +9,19 @@ import {
 } from './attachments';
 import { ComposerError } from './composer-policy';
 
-export const libraryCategories = ['foundational', 'sales'] as const;
+export const libraryCohorts = [
+  'inbound_copy',
+  'outbound_copy',
+  'sequitor_copy',
+  'other',
+] as const;
+export const libraryCategories = [
+  'foundational',
+  'sales',
+  ...libraryCohorts,
+] as const;
 export type LibraryCategory = (typeof libraryCategories)[number];
+type LibraryCohort = (typeof libraryCohorts)[number];
 
 export async function listLibrary(owner: string) {
   return withOwnerTransaction(owner, (tx) =>
@@ -21,19 +32,34 @@ export async function listLibrary(owner: string) {
         size: glyphAttachments.size,
         contentType: glyphAttachments.contentType,
         category: glyphAttachments.libraryCategory,
+        cohort: glyphAttachments.libraryCohort,
         createdAt: glyphAttachments.createdAt,
       })
       .from(glyphAttachments)
       .where(
         and(
           eq(glyphAttachments.ownerId, owner),
-          inArray(glyphAttachments.libraryCategory, [...libraryCategories]),
+          or(
+            inArray(glyphAttachments.libraryCategory, [
+              'foundational',
+              'sales',
+            ]),
+            inArray(glyphAttachments.libraryCohort, [...libraryCohorts]),
+          ),
           isNotNull(glyphAttachments.generation),
           isNull(glyphAttachments.retiredAt),
         ),
       )
       .orderBy(desc(glyphAttachments.createdAt), desc(glyphAttachments.id))
-      .limit(100),
+      .limit(100)
+      .then((files) =>
+        files.map((file) => ({
+          ...file,
+          category:
+            (file.cohort as LibraryCohort | null) ??
+            (file.category as 'foundational' | 'sales'),
+        })),
+      ),
   );
 }
 
@@ -47,18 +73,23 @@ export function requestLibraryUpload(
   },
 ) {
   if (!libraryCategories.includes(input.category))
-    throw new ComposerError(
-      400,
-      'Choose foundational documents or sales assets.',
-    );
+    throw new ComposerError(400, 'Choose a supported Library cohort.');
   // Never spread client-supplied identity/storage fields into the reservation.
   const { name, size, contentType } = input;
-  return requestUpload(owner, { name, size, contentType }, input.category);
+  const cohort = libraryCohorts.includes(input.category as LibraryCohort)
+    ? (input.category as LibraryCohort)
+    : undefined;
+  const category = input.category === 'foundational' ? 'foundational' : 'sales';
+  return requestUpload(owner, { name, size, contentType }, category, cohort);
 }
 
 async function requireLibraryFile(owner: string, id: string) {
   const file = await ownedAttachment(owner, id);
-  if (!libraryCategories.includes(file.libraryCategory as LibraryCategory))
+  if (
+    !libraryCategories.includes(
+      (file.libraryCohort ?? file.libraryCategory) as LibraryCategory,
+    )
+  )
     throw new ComposerError(404, 'Library document not found.');
 }
 

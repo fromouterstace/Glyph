@@ -1,6 +1,12 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { pool } from '@workspace/db';
+import {
+  databaseCheckContracts,
+  databaseIndexContracts,
+  databasePrimaryKeyContracts,
+  databaseReferenceContracts,
+} from '../artifacts/api-server/src/lib/database-integrity-contract.ts';
 import { createReadinessProbe } from '../artifacts/api-server/src/lib/database-readiness.ts';
 import { isolatedDatabase, messageFixture } from './lib/database-fixture.mjs';
 import { startProcess, waitUntil } from './tests/helpers/process-harness.mjs';
@@ -51,7 +57,14 @@ test('every declared catalog object is required and equivalent generated names a
       WHERE ns.nspname = current_schema() AND tbl.relname LIKE 'glyph_%'
         AND NOT i.indisprimary
     `);
-    assert.equal(rows.length, 83);
+    const expectedCatalogObjects =
+      databaseCheckContracts.length +
+      databaseIndexContracts.length +
+      databasePrimaryKeyContracts.length +
+      databaseReferenceContracts.filter(
+        (reference) => reference.rolloutStatus === 'active',
+      ).length;
+    assert.equal(rows.length, expectedCatalogObjects);
     for (const row of rows) {
       await client.query('SAVEPOINT catalog_object');
       await client.query(row.drop_sql);

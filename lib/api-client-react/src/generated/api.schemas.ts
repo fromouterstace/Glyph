@@ -379,6 +379,10 @@ export type LibraryUploadInputCategory = typeof LibraryUploadInputCategory[keyof
 export const LibraryUploadInputCategory = {
   foundational: 'foundational',
   sales: 'sales',
+  inbound_copy: 'inbound_copy',
+  outbound_copy: 'outbound_copy',
+  sequitor_copy: 'sequitor_copy',
+  other: 'other',
 } as const;
 
 export interface LibraryUploadInput {
@@ -406,6 +410,10 @@ export type LibraryDocumentCategory = typeof LibraryDocumentCategory[keyof typeo
 export const LibraryDocumentCategory = {
   foundational: 'foundational',
   sales: 'sales',
+  inbound_copy: 'inbound_copy',
+  outbound_copy: 'outbound_copy',
+  sequitor_copy: 'sequitor_copy',
+  other: 'other',
 } as const;
 
 export interface LibraryDocument {
