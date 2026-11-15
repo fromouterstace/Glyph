@@ -6,6 +6,7 @@ import {
   calendarSearchInput,
   zonedInstant,
 } from '../artifacts/api-server/src/lib/calendar-availability-core.ts';
+import { calendarBookingOfferInput } from '../artifacts/api-server/src/lib/calendar-booking.ts';
 
 const prefs = {
   timezone: 'America/Los_Angeles',
@@ -42,6 +43,42 @@ test('validates real dates, unique weekdays, hour order and IANA time zones', ()
   );
   assert.equal(
     calendarSearchInput.safeParse({ ...search, days: 15 }).success,
+    false,
+  );
+  assert.equal(
+    calendarSearchInput.safeParse({ ...search, durationMinutes: 17 }).success,
+    false,
+  );
+});
+
+test('booking offers require ordered, nonoverlapping slots of the requested length', () => {
+  const valid = {
+    ...search,
+    slots: [
+      { start: '2026-11-16T17:00:00.000Z', end: '2026-11-16T17:30:00.000Z' },
+      { start: '2026-11-16T18:00:00.000Z', end: '2026-11-16T18:30:00.000Z' },
+    ],
+  };
+  assert.equal(calendarBookingOfferInput.safeParse(valid).success, true);
+  assert.equal(
+    calendarBookingOfferInput.safeParse({
+      ...valid,
+      slots: [{ ...valid.slots[0], end: '2026-11-16T17:45:00.000Z' }],
+    }).success,
+    false,
+  );
+  assert.equal(
+    calendarBookingOfferInput.safeParse({
+      ...valid,
+      slots: [valid.slots[0], { ...valid.slots[1], start: valid.slots[0].end }],
+    }).success,
+    false,
+  );
+  assert.equal(
+    calendarBookingOfferInput.safeParse({
+      ...valid,
+      slots: [...valid.slots].reverse(),
+    }).success,
     false,
   );
 });

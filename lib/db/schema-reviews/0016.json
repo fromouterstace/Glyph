@@ -1,0 +1,21 @@
+{
+  "version": 16,
+  "phase": "expand",
+  "reason": "Reject duplicate availability weekdays and booking offers with malformed, wrong-duration, or unselected booking intervals.",
+  "compatibility": "Adds two CHECK constraints only. Existing availability and booking data remain in their current columns and formats. Booking timestamps are already stored as canonical UTC ISO strings, and existing offers retain the same JSON shape and API format. The application now validates slot order and overlap in addition to the database-enforced interval duration and booked-slot membership.",
+  "recovery": "Read-only development and production preflights found no duplicate weekdays, malformed slot arrays, invalid slot intervals or durations, or booked results that differed from offered slots. Production contains six offers; development contains none. No production DDL or data changes are authorized. The exact additive checks are versioned in 0016.sql; verify their catalog definitions and readiness after development application and again after Publish.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "67cc459d53acd43e4aa64ec89c494f1d9284a0044a2a2420dcf8a00ad4ede08e",
+    "lib/db/src/schema/glyph-calendar-confirmations.ts": "e12075c7588bd5d09f8ba97dd456e36224fd9aa084fee985e7a7a648121955f9",
+    "lib/db/src/schema/glyph-calendar.ts": "adf05b43a76d6e1780ff6502a23c480ebe9e94353d90b987c9a246c74a3ff92f",
+    "lib/db/src/schema/glyph-companies.ts": "e4268ec6c60baa93d8481c926e2d2a3ef6ff008d2d067f4a02847e373bf5362c",
+    "lib/db/src/schema/glyph-contacts.ts": "c04239ad12ddb5befe0e945e0206911f6d918dff445332809e0322ab18718a1b",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-message-attachments.ts": "79b1608fbe0e26c75d2c87c0de5a65230f66dfdaaf664773a691ea26f6ec86c3",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "ed66cc2060dcb357aa334574ac03ed906d2ed0e9267f0f243f23a462927e1514",
+    "lib/db/src/schema/index.ts": "0d460f1fc828ef96ad4fa352cc4376ed5e814f008ee395c524aa591229fe2d69"
+  },
+  "planSha256": "ed300ef07d7e1f515c25ce1edbf4409679c7d7ed8adb2d01ce3da1fa5934a397"
+}

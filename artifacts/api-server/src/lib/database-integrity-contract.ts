@@ -5,6 +5,7 @@ export type DatabaseCheckContract = {
   meaning: string;
   source: string;
   expectedExpressions: readonly string[];
+  expectedExpressionMd5?: string;
   violationPredicate: string;
   positiveCase: string;
   negativeCase: string;
@@ -20,6 +21,7 @@ function check(
   violationPredicate: string,
   positiveCase: string,
   negativeCase: string,
+  expectedExpressionMd5?: string,
 ): DatabaseCheckContract {
   return {
     name,
@@ -28,6 +30,7 @@ function check(
     meaning,
     source,
     expectedExpressions,
+    expectedExpressionMd5,
     violationPredicate,
     positiveCase,
     negativeCase,
@@ -50,6 +53,21 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
     'cardinality(days) between 1 and 7 and days <@ ARRAY[1,2,3,4,5,6,7]::integer[]',
     'A valid weekday array is accepted.',
     'Weekday 0 is rejected.',
+  ),
+  check(
+    'glyph_calendar_days_unique_check',
+    'glyph_calendar_availability',
+    'Availability weekday arrays contain no duplicates.',
+    'lib/db/src/schema/glyph-calendar.ts',
+    [
+      '((cardinality(array_positions(days,1))<=1)and(cardinality(array_positions(days,2))<=1)and(cardinality(array_positions(days,3))<=1)and(cardinality(array_positions(days,4))<=1)and(cardinality(array_positions(days,5))<=1)and(cardinality(array_positions(days,6))<=1)and(cardinality(array_positions(days,7))<=1))',
+    ],
+    Array.from(
+      { length: 7 },
+      (_, index) => `cardinality(array_positions(days, ${index + 1})) <= 1`,
+    ).join(' and '),
+    'Each weekday appears once.',
+    'A repeated weekday is rejected.',
   ),
   check(
     'glyph_calendar_hours_check',
@@ -117,6 +135,56 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
     "jsonb_typeof(offered_slots) = 'array' and jsonb_array_length(offered_slots) between 1 and 5 and expires_at > created_at",
     'One valid offered slot and future expiry are accepted.',
     'An empty slot list is rejected.',
+  ),
+  check(
+    'glyph_calendar_booking_slots_semantics_check',
+    'glyph_calendar_booking_offers',
+    'Every offered interval is canonical UTC and matches the duration; a booking matches an offered interval.',
+    'lib/db/src/schema/glyph-calendar.ts',
+    [],
+    `CASE
+      WHEN jsonb_typeof(offered_slots) = 'array' THEN
+        jsonb_array_length(offered_slots) between 1 and 5
+        AND NOT EXISTS (
+          SELECT 1
+          FROM jsonb_array_elements(offered_slots) AS entries(slot)
+          WHERE NOT COALESCE(
+            jsonb_typeof(slot) = 'object'
+            AND jsonb_typeof(slot -> 'start') = 'string'
+            AND jsonb_typeof(slot -> 'end') = 'string'
+            AND CASE
+              WHEN (slot ->> 'start') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$'
+                AND (slot ->> 'end') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$'
+              THEN (slot ->> 'end')::timestamptz - (slot ->> 'start')::timestamptz = duration_minutes * interval '1 minute'
+              ELSE false
+            END,
+            false
+          )
+        )
+        AND (
+          state <> 'booked'
+          OR (
+            booked_start IS NOT NULL
+            AND booked_end IS NOT NULL
+            AND booked_end - booked_start = duration_minutes * interval '1 minute'
+            AND EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements(offered_slots) AS entries(slot)
+              WHERE CASE
+                WHEN (slot ->> 'start') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$'
+                  AND (slot ->> 'end') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$'
+                THEN (slot ->> 'start')::timestamptz = booked_start
+                  AND (slot ->> 'end')::timestamptz = booked_end
+                ELSE false
+              END
+            )
+          )
+        )
+      ELSE false
+    END`,
+    'Slots are sorted and generated from the requested meeting length.',
+    'A wrong-length interval or unmatched booked result is rejected.',
+    '438ce59dc9d155cd4d9364c9ee01b8bb',
   ),
   check(
     'glyph_calendar_confirmations_status_check',

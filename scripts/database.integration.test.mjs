@@ -498,57 +498,64 @@ test('database readiness fails closed when delivery storage or constraints are m
   }
 });
 
-test('database readiness rejects missing or weakened contact and message checks', async () => {
+test('database readiness rejects missing or weakened calendar, contact, and message checks', async () => {
   const checks = [
     {
       name: 'glyph_contacts_email_canonical_check',
       table: 'glyph_contacts',
-      definition:
-        "email = lower(btrim(email)) AND length(email) <= 254 AND email ~ '^[^[:space:]@<>]+@[^[:space:]@<>]+[.][^[:space:]@<>]+$'",
-      weak: 'length(email) > 0',
+      weak: 'CHECK (length(email) > 0)',
     },
     {
       name: 'glyph_contacts_email_suffix_check',
       table: 'glyph_contacts',
-      definition:
-        "email_suffix = lower(btrim(email_suffix)) AND length(email_suffix) <= 253 AND email_suffix = split_part(email, '@', 2)",
-      weak: 'email_suffix IS NOT NULL',
+      weak: 'CHECK (email_suffix IS NOT NULL)',
+    },
+    {
+      name: 'glyph_calendar_days_unique_check',
+      table: 'glyph_calendar_availability',
+      weak: 'CHECK (cardinality(days) between 1 and 7)',
+    },
+    {
+      name: 'glyph_calendar_booking_slots_semantics_check',
+      table: 'glyph_calendar_booking_offers',
+      weak: "CHECK (jsonb_typeof(offered_slots) = 'array')",
     },
     {
       name: 'glyph_messages_status_check',
       table: 'glyph_messages',
-      definition: "status IN ('draft','sending','uncertain','sent','failed')",
-      weak: 'status IS NOT NULL',
+      weak: 'CHECK (status IS NOT NULL)',
     },
     {
       name: 'glyph_messages_sent_at_check',
       table: 'glyph_messages',
-      definition: "status <> 'sent' OR sent_at IS NOT NULL",
-      weak: 'sent_at IS NULL OR id IS NOT NULL',
+      weak: 'CHECK (sent_at IS NULL OR id IS NOT NULL)',
     },
     {
       name: 'glyph_deliveries_status_check',
       table: 'glyph_deliveries',
-      definition:
-        "status IN ('pending','sending','sent','uncertain','suppressed')",
-      weak: 'status IS NOT NULL',
+      weak: 'CHECK (status IS NOT NULL)',
     },
     {
       name: 'glyph_deliveries_sent_gmail_id_check',
       table: 'glyph_deliveries',
-      definition: "status <> 'sent' OR gmail_id IS NOT NULL",
-      weak: 'gmail_id IS NULL OR id IS NOT NULL',
+      weak: 'CHECK (gmail_id IS NULL OR id IS NOT NULL)',
     },
   ];
   for (const check of checks) {
+    const current = await sql(
+      'SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname=$1 AND conrelid=to_regclass($2)',
+      [check.name, check.table],
+    );
+    assert.equal(current.rows.length, 1, `${check.name} exists`);
+    const definition = current.rows[0].definition;
     const remove = `ALTER TABLE ${check.table} DROP CONSTRAINT ${check.name}`;
-    const add = (definition) =>
-      `ALTER TABLE ${check.table} ADD CONSTRAINT ${check.name} CHECK (${definition})`;
+    const add = (constraint) =>
+      `ALTER TABLE ${check.table} ADD CONSTRAINT ${check.name} ${constraint}`;
     await sql(remove);
     try {
       assert.equal(await isDatabaseReady(), false, `${check.name} missing`);
     } finally {
-      await sql(add(check.definition));
+      await sql(add(definition));
     }
     await sql(remove);
     try {
@@ -556,7 +563,7 @@ test('database readiness rejects missing or weakened contact and message checks'
       assert.equal(await isDatabaseReady(), false, `${check.name} weakened`);
     } finally {
       await sql(remove);
-      await sql(add(check.definition));
+      await sql(add(definition));
     }
   }
 });

@@ -69,7 +69,7 @@ const sqlLiteral = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const requiredChecks = databaseCheckContracts
   .map(
     (contract) =>
-      `(${sqlLiteral(contract.table)}, ${sqlLiteral(contract.name)}, ARRAY[${contract.expectedExpressions.map(sqlLiteral).join(',')}]::text[])`,
+      `(${sqlLiteral(contract.table)}, ${sqlLiteral(contract.name)}, ARRAY[${contract.expectedExpressions.map(sqlLiteral).join(',')}]::text[], ${contract.expectedExpressionMd5 ? sqlLiteral(contract.expectedExpressionMd5) : 'NULL'})`,
   )
   .join(',\n');
 const requiredReferences = databaseReferenceContracts
@@ -80,7 +80,7 @@ const requiredReferences = databaseReferenceContracts
   )
   .join(',\n');
 
-const integritySql = `WITH required_checks(table_name, name, expected_expressions) AS (
+const integritySql = `WITH required_checks(table_name, name, expected_expressions, expected_expression_md5) AS (
   VALUES ${requiredChecks}
 ), required_references(name, table_name, local_columns, reference_table, reference_columns, delete_action) AS (
   VALUES ${requiredReferences}
@@ -111,7 +111,9 @@ SELECT required.name FROM (VALUES
   ('check', 'glyph_calendar_booking_state_check', 'glyph_calendar_booking_offers', '', ''),
   ('check', 'glyph_calendar_booking_result_check', 'glyph_calendar_booking_offers', '', ''),
   ('check', 'glyph_calendar_booking_slots_check', 'glyph_calendar_booking_offers', '', ''),
+  ('check', 'glyph_calendar_booking_slots_semantics_check', 'glyph_calendar_booking_offers', '', ''),
   ('check', 'glyph_calendar_days_check', 'glyph_calendar_availability', '', ''),
+  ('check', 'glyph_calendar_days_unique_check', 'glyph_calendar_availability', '', ''),
   ('check', 'glyph_calendar_hours_check', 'glyph_calendar_availability', '', ''),
   ('check', 'glyph_calendar_slot_check', 'glyph_calendar_availability', '', ''),
   ('primary', 'glyph_system_events_pkey', 'glyph_system_events', '', ''),
@@ -292,12 +294,23 @@ WHERE CASE required.kind
        AND c.conname = check_required.name
        AND c.contype = 'c'
        AND c.convalidated
-       AND regexp_replace(
-         lower(pg_get_expr(c.conbin, c.conrelid)),
-         '[[:space:]]',
-         '',
-         'g'
-       ) = ANY(check_required.expected_expressions)
+        AND (
+          regexp_replace(
+            lower(pg_get_expr(c.conbin, c.conrelid)),
+            '[[:space:]]',
+            '',
+            'g'
+          ) = ANY(check_required.expected_expressions)
+          OR (
+            check_required.expected_expression_md5 IS NOT NULL
+            AND md5(regexp_replace(
+              lower(pg_get_expr(c.conbin, c.conrelid)),
+              '[[:space:]]',
+              '',
+              'g'
+            )) = check_required.expected_expression_md5
+          )
+        )
    )
  )
  OR EXISTS (

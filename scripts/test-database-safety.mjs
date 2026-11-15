@@ -112,6 +112,19 @@ test('only the exact reviewed contact identity checks are allowed in version fif
     assert.throws(() => assertSafePlan(invalid, 15));
 });
 
+test('only the exact calendar integrity plan is allowed in version sixteen', async () => {
+  const plan = await readFile(
+    new URL('../lib/db/schema-reviews/0016.sql', import.meta.url),
+    'utf8',
+  );
+  assert.doesNotThrow(() => assertSafePlan(plan, 16));
+  assert.throws(() => assertSafePlan(`${plan}\nSELECT 1;`, 16));
+  assert.throws(() => assertSafePlan(plan, 15));
+  assert.throws(
+    () => assertSafePlan(plan.replace('<= 1', '<= 2'), 16),
+  );
+});
+
 test('schema review sequence and evidence are mandatory; no contract bypass', () => {
   const valid = {
     version: 2,

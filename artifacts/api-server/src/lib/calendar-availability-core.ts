@@ -48,6 +48,9 @@ export const calendarSearchInput = z.object({
     }),
   days: z.number().int().min(1).max(14),
   durationMinutes: z.number().int().min(15).max(240),
+}).refine((value) => value.durationMinutes % 15 === 0, {
+  message: 'Meeting length must use a 15-minute increment.',
+  path: ['durationMinutes'],
 });
 
 export type CalendarAvailabilityInput = z.infer<

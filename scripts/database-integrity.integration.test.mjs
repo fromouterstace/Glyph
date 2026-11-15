@@ -152,6 +152,12 @@ test('availability check contracts accept valid hours and reject invalid weekday
     availability([1], '09:00', '17:00', 30),
     availability([1], '09:00', '17:00', 10),
   );
+  await verifyCase(
+    'glyph_calendar_days_unique_check',
+    availabilityColumns,
+    availability([1, 2, 3], '09:00', '17:00', 30),
+    availability([1, 1, 2], '09:00', '17:00', 30),
+  );
 });
 
 const offerColumns = [
@@ -163,6 +169,11 @@ const offerColumns = [
   'offered_slots',
   'state',
   'expires_at',
+  'booked_start',
+  'booked_end',
+  'guest_email_hash',
+  'google_event_id',
+  'booked_at',
 ];
 const offer = (patch = {}) => ({
   id: fixtureId(),
@@ -175,6 +186,11 @@ const offer = (patch = {}) => ({
   ]),
   state: 'open',
   expires: new Date(Date.now() + 86_400_000),
+  bookedStart: null,
+  bookedEnd: null,
+  guestHash: null,
+  googleEventId: null,
+  bookedAt: null,
   ...patch,
 });
 const offerValues = (row) => [
@@ -186,6 +202,11 @@ const offerValues = (row) => [
   row.slots,
   row.state,
   row.expires,
+  row.bookedStart,
+  row.bookedEnd,
+  row.guestHash,
+  row.googleEventId,
+  row.bookedAt,
 ];
 
 test('booking check contracts accept complete valid offers and reject invalid offers', async () => {
@@ -212,6 +233,60 @@ test('booking check contracts accept complete valid offers and reject invalid of
     offerColumns,
     offerValues(offer()),
     offerValues(offer({ slots: '[]' })),
+  );
+});
+
+test('booking slots enforce exact intervals, chronological order, and selected-result consistency', async () => {
+  const slot = {
+    start: '2026-01-05T17:00:00.000Z',
+    end: '2026-01-05T17:30:00.000Z',
+  };
+  const bookedAt = new Date();
+  const bookedOffer = (patch = {}) =>
+    offer({
+    state: 'booked',
+    bookedStart: new Date(slot.start),
+    bookedEnd: new Date(slot.end),
+    guestHash: 'guest-hash',
+    googleEventId: 'google-event',
+    bookedAt,
+    ...patch,
+  });
+  await verifyCase(
+    'glyph_calendar_booking_slots_semantics_check',
+    offerColumns,
+    offerValues(offer()),
+    offerValues(offer({ slots: JSON.stringify([{ ...slot, extra: true }]) })),
+  );
+  await verifyCase(
+    'glyph_calendar_booking_slots_semantics_check',
+    offerColumns,
+    offerValues(offer()),
+    offerValues(offer({ slots: JSON.stringify([{ ...slot, end: '2026-01-05T17:45:00.000Z' }]) })),
+  );
+  await verifyCase(
+    'glyph_calendar_booking_slots_semantics_check',
+    offerColumns,
+    offerValues(offer()),
+    offerValues(
+      offer({
+        slots: JSON.stringify([
+          slot,
+          { start: '2026-01-05T17:15:00.000Z', end: '2026-01-05T17:45:00.000Z' },
+        ]),
+      }),
+    ),
+  );
+  await verifyCase(
+    'glyph_calendar_booking_slots_semantics_check',
+    offerColumns,
+    offerValues(bookedOffer()),
+    offerValues(
+      bookedOffer({
+        bookedStart: new Date('2026-01-05T18:00:00.000Z'),
+        bookedEnd: new Date('2026-01-05T18:30:00.000Z'),
+      }),
+    ),
   );
 });
 

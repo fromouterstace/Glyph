@@ -85,6 +85,8 @@ const requiredIntegrityMarkers = [
   'glyph_message_attachments_owner_attachment_fk',
   'glyph_contacts_email_canonical_check',
   'glyph_contacts_email_suffix_check',
+  'glyph_calendar_booking_slots_semantics_check',
+  'glyph_calendar_days_unique_check',
 ];
 
 function assertIntegrityQuery(text) {
@@ -105,7 +107,11 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     assert.ok(!names.has(contract.name), contract.name);
     names.add(contract.name);
     assert.ok(contract.enforcementOwner, contract.name);
-    assert.ok(contract.expectedExpressions.length > 0, contract.name);
+    assert.ok(
+      contract.expectedExpressions.length > 0 ||
+        /^[a-f0-9]{32}$/.test(contract.expectedExpressionMd5 ?? ''),
+      contract.name,
+    );
     assert.ok(contract.positiveCase && contract.negativeCase, contract.name);
     assert.match(
       contract.preflightSql,
@@ -121,7 +127,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 22);
+  assert.equal(names.size, 24);
 });
 
 test('composite reference contracts describe staged delivery and active attachment boundaries', async () => {

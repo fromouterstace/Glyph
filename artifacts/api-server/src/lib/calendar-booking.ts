@@ -23,14 +23,35 @@ const bookingSlot = z.object({
   start: z.string().datetime({ offset: true }),
   end: z.string().datetime({ offset: true }),
 });
+
+function bookingSlotsMatchDuration(
+  slots: { start: string; end: string }[],
+  durationMinutes: number,
+) {
+  return slots.every((slot, index) => {
+    const start = Date.parse(slot.start);
+    const end = Date.parse(slot.end);
+    if (end - start !== durationMinutes * 60_000) return false;
+    if (index === 0) return true;
+    const previous = slots[index - 1];
+    return (
+      start > Date.parse(previous.start) &&
+      start >= Date.parse(previous.end)
+    );
+  });
+}
+
 export const calendarBookingOfferInput = calendarSearchInput
   .extend({ slots: z.array(bookingSlot).min(1).max(5) })
-  .refine(
-    ({ slots }) =>
-      new Set(slots.map((slot) => Date.parse(slot.start))).size ===
-      slots.length,
-    { message: 'Choose each booking time only once.' },
-  );
+  .superRefine(({ slots, durationMinutes }, context) => {
+    if (!bookingSlotsMatchDuration(slots, durationMinutes))
+      context.addIssue({
+        code: 'custom',
+        path: ['slots'],
+        message:
+          'Times must match the meeting length, be chronological, and not overlap.',
+      });
+  });
 export const publicCalendarBookingInput = z.object({
   start: z.string().datetime({ offset: true }),
   guestName: z
@@ -153,7 +174,10 @@ export async function createCalendarBookingOffer(
 
 function validStoredSlots(row: typeof glyphCalendarBookingOffers.$inferSelect) {
   const parsed = z.array(bookingSlot).min(1).max(5).safeParse(row.offeredSlots);
-  if (!parsed.success)
+  if (
+    !parsed.success ||
+    !bookingSlotsMatchDuration(parsed.data, row.durationMinutes)
+  )
     throw new GmailAuthorizationError('This booking link is unavailable.', 410);
   return parsed.data.map((slot) => ({
     start: toISO(slot.start),
