@@ -323,10 +323,13 @@ function ClerkProviderWithRoutes() {
               <Route path="/companies/:domain" component={CompanyDetailRoute} />
               <Route path="/library" component={LibraryRoute} />
               <Route path="/activity" component={ActivityRoute} />
+              <Route path="/settings/admin" component={SystemRoute} />
               <Route path="/settings" component={SettingsRoute} />
               <Route path="/availability" component={AvailabilityRoute} />
               <Route path="/gmail" component={GmailRoute} />
-              <Route path="/system" component={SystemRoute} />
+              <Route path="/system">
+                <Redirect to="/settings/admin" replace />
+              </Route>
               <Route path="/sign-in/*?" component={SignInPage} />
               <Route path="/sign-up/*?" component={SignUpPage} />
               <Route component={NotFound} />

@@ -10,6 +10,8 @@ import {
 import { ComposeDialog } from '@/components/compose-dialog';
 import SettingsPage from '@/pages/settings';
 
+vi.mock('@/components/admin-settings', () => ({ AdminSettings: () => null }));
+
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),

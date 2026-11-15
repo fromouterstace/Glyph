@@ -49,3 +49,46 @@ test('missing allowlist denies access without looking up a user', async () => {
   assert.equal(allowed, false);
   assert.equal(lookedUp, false);
 });
+
+test('fixed existing-account cohort grants verified accounts but never later signups', async () => {
+  const cutoff = '2026-11-15T22:14:25.526Z';
+  const before = Date.parse(cutoff) - 1;
+  for (const [createdAt, status, expected] of [
+    [before, 'verified', true],
+    [before + 1, 'verified', false],
+    [before + 2, 'verified', false],
+    [before, 'unverified', false],
+    [undefined, 'verified', false],
+    [NaN, 'verified', false],
+    [0, 'verified', false],
+  ]) {
+    const result = await isSystemAdmin(
+      'existing-user',
+      '',
+      async () => ({
+        createdAt,
+        emailAddresses: [
+          { emailAddress: 'member@example.com', verification: { status } },
+        ],
+      }),
+      cutoff,
+    );
+    assert.equal(result, expected, `createdAt=${createdAt}, status=${status}`);
+  }
+});
+
+test('invalid cohort configuration fails closed and does not replace explicit grants', async () => {
+  const getUser = async () => ({
+    createdAt: 1,
+    emailAddresses: [verified('admin@example.com')],
+  });
+  assert.equal(await isSystemAdmin('u', '', getUser, 'not-a-date'), false);
+  assert.equal(
+    await isSystemAdmin('u', 'admin@example.com', getUser, 'not-a-date'),
+    true,
+  );
+  assert.equal(
+    await isSystemAdmin(null, '', getUser, '2026-11-15T22:14:25.526Z'),
+    false,
+  );
+});

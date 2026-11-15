@@ -7,7 +7,9 @@ import {
 import { messageFixture, fixtureId } from '../lib/database-fixture.mjs';
 
 const previousAdminEmails = process.env.GLYPH_ADMIN_EMAILS;
+const previousCohort = process.env.GLYPH_ADMIN_EXISTING_USERS_BEFORE;
 process.env.GLYPH_ADMIN_EMAILS = 'admin@example.invalid';
+delete process.env.GLYPH_ADMIN_EXISTING_USERS_BEFORE;
 
 let h;
 beforeAll(async () => {
@@ -19,6 +21,38 @@ afterAll(async () => {
   await h?.close();
   if (previousAdminEmails === undefined) delete process.env.GLYPH_ADMIN_EMAILS;
   else process.env.GLYPH_ADMIN_EMAILS = previousAdminEmails;
+  if (previousCohort === undefined)
+    delete process.env.GLYPH_ADMIN_EXISTING_USERS_BEFORE;
+  else process.env.GLYPH_ADMIN_EXISTING_USERS_BEFORE = previousCohort;
+});
+
+test('the existing-account grant is enforced by the API without admitting new accounts', async () => {
+  const cutoff = '2026-11-15T22:14:25.526Z';
+  process.env.GLYPH_ADMIN_EXISTING_USERS_BEFORE = cutoff;
+  try {
+    for (const [createdAt, expected] of [
+      [Date.parse(cutoff) - 1, true],
+      [Date.parse(cutoff), false],
+      [Date.parse(cutoff) + 1, false],
+    ]) {
+      edge.getUser.mockResolvedValueOnce({
+        createdAt,
+        emailAddresses: [
+          {
+            emailAddress: 'existing@example.invalid',
+            verification: { status: 'verified' },
+          },
+        ],
+      });
+      const response = await h.request('/system/access', {
+        user: 'cohort_member',
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ isSystemAdmin: expected });
+    }
+  } finally {
+    delete process.env.GLYPH_ADMIN_EXISTING_USERS_BEFORE;
+  }
 });
 
 async function addEvent(message, type) {

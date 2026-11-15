@@ -19,6 +19,7 @@ import {
 } from '@/components/bits';
 import { errorText, useInvalidateAll, useSession } from '@/lib/glyph';
 import { useToast } from '@/hooks/use-toast';
+import { AdminSettings } from '@/components/admin-settings';
 
 export default function SettingsPage() {
   const { isSignedIn } = useSession();
@@ -71,6 +72,7 @@ export default function SettingsPage() {
         }
       />
       {!isSignedIn && <SignInNudge what="change settings" />}
+      <AdminSettings />
 
       <section className="border border-border bg-card">
         <Head title="Gmail connection" />

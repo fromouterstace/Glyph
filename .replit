@@ -132,6 +132,7 @@ channel = "stable-25_05"
 [userenv.shared]
 GLYPH_ADMIN_EMAILS = "glyph.test.email@gmail.com"
 GLYPH_GMAIL_OAUTH_ORIGIN = "https://glyph.rocks"
+GLYPH_ADMIN_EXISTING_USERS_BEFORE = "2026-11-15T22:14:25.526Z"
 
 [objectStorage]
 defaultBucketID = "replit-objstore-f95b1e64-65bc-4eb1-bf81-b16e9ae9b796"

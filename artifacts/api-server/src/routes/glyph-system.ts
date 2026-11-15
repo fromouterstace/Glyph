@@ -28,8 +28,11 @@ router.use((_req, res, next) => {
 });
 
 async function adminCheck(userId: string | null) {
-  return isSystemAdmin(userId, process.env.GLYPH_ADMIN_EMAILS, async (id) =>
-    clerkClient.users.getUser(id),
+  return isSystemAdmin(
+    userId,
+    process.env.GLYPH_ADMIN_EMAILS,
+    async (id) => clerkClient.users.getUser(id),
+    process.env.GLYPH_ADMIN_EXISTING_USERS_BEFORE,
   );
 }
 

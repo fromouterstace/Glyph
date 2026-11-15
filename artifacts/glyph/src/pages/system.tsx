@@ -169,9 +169,9 @@ function SystemSecurityPanels({ data }: { data?: SystemSummary }) {
         </div>
         <p className="mt-3 text-sm text-muted-foreground">
           Account APIs require sign-in and owner checks. System metrics require
-          a verified email on the server-side admin allowlist. No email bodies,
-          recipient lists, IP addresses, or full user-agent strings are shown
-          here.
+          a verified account authorized by the server-side admin policy. No
+          email bodies, recipient lists, IP addresses, or full user-agent
+          strings are shown here.
         </p>
         <div className="mt-4 border-t border-border pt-3">
           <div className="text-xs text-muted-foreground">

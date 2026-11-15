@@ -195,9 +195,18 @@ regression checks are specified in [web-composer.md](web-composer.md).
 - The health check, sign-in/sign-up, and Clerk frontend API proxy are public
   protocol or availability surfaces; keep their responses limited to their
   purpose. All other account-data reads and writes require a signed-in session.
-- The System navigation item is only a visibility hint. The server must authorize
-  every system-data request against a verified Clerk email in the server-side
-  `GLYPH_ADMIN_EMAILS` allowlist; never trust client-side email checks or accept a
+- Administration lives under Settings at `/settings/admin`; `/system` redirects
+  there for existing bookmarks. The Settings link is only a visibility hint.
+  The server authorizes every system-data request using a verified Clerk email
+  and either the `GLYPH_ADMIN_EMAILS` allowlist or membership in the fixed
+  `GLYPH_ADMIN_EXISTING_USERS_BEFORE` cohort (trusted Clerk account creation time
+  strictly earlier than the configured ISO timestamp). This cohort implements the
+  owner's grant to all existing accounts, not automatic administration for new
+  signups. Never derive the cutoff from startup time, client input or local user
+  metadata. Missing/invalid timestamps do not grant access. Remove the cohort
+  setting to revoke the batch grant; use the email allowlist for later explicit
+  grants. Each Clerk environment resolves its own identities; no production
+  credentials or user records are copied into development. Never trust client-side email checks or accept a
   client-supplied role. Keep system metrics aggregate-only and do not expose
   message bodies, recipient lists, IP addresses, or full user-agent strings.
 - System login metrics count unique Clerk sessions observed by Glyph after a
