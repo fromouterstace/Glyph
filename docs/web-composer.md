@@ -83,7 +83,13 @@ preventing concurrent recipient edits from sending a stale draft.
   [database deletion protection](database-deletion-protection.md) for the policy
   and unfinished production enforcement.
 - Filenames, media types, counts, ownership and size are checked server-side.
-  Download disposition and HTML sanitation are not malware scanning; Gmail's own
+  The shared [file security gate](library.md#file-security-gate) additionally
+  inspects actual bytes, blocks executables/macros, requires Cloudmersive
+  antivirus/CDR and rescans reconstructed output. Missing keys, unknown verdicts
+  and provider failures block access; there is no raw-file fallback. Only
+  reconstructed bytes reach email MIME, and their actual total size is checked
+  before claiming a send. Originals remain private and unchanged. Download
+  headers and body-HTML sanitation are not substitutes for that gate; Gmail's own
   attachment restrictions can still reject a send.
 - Images, scripts, event handlers, forms, frames, unsafe URLs and unsupported CSS
   are removed from formatted content. Pasted remote images are not supported.

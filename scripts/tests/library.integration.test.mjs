@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { serviceHarness, edge } from './helpers/service-harness.mjs';
+import { ComposerError } from '../../artifacts/api-server/src/lib/composer-policy';
 
 const store = vi.hoisted(() => ({ files: new Map(), next: 0 }));
 vi.mock('../../artifacts/api-server/src/lib/objectStorage', () => ({
@@ -65,6 +66,128 @@ async function completed(user, category = 'sales') {
   expect(result.status).toBe(200);
   return pending;
 }
+
+test('unsafe extensions and inconsistent MIME types cannot reserve an upload', async () => {
+  const user = h.identity();
+  for (const name of [
+    'code.exe',
+    'invoice.exe.pdf',
+    'macro.docm',
+    'macro.xlsm',
+    'legacy.doc',
+    'archive.zip',
+  ])
+    expect((await reserve(user, { name })).status).toBe(400);
+  expect(
+    (await reserve(user, { name: 'guide.pdf', contentType: 'text/plain' }))
+      .status,
+  ).toBe(400);
+  const rows = await h.sql(
+    'SELECT id FROM glyph_attachments WHERE owner_id = $1',
+    [user],
+  );
+  expect(rows.rows).toHaveLength(0);
+});
+
+test('missing scanner configuration cannot create reservations or release existing files', async () => {
+  const user = h.identity();
+  const existing = await completed(user);
+  edge.fileScannerConfigured.mockImplementation(() => {
+    throw new ComposerError(503, 'File scanning is not configured.');
+  });
+  try {
+    expect((await reserve(user)).status).toBe(503);
+    expect(
+      (await h.request(`/library/${existing.attachment.id}/content`, { user }))
+        .status,
+    ).toBe(503);
+  } finally {
+    edge.fileScannerConfigured.mockImplementation(() => undefined);
+  }
+});
+
+test('rejected content stays private and retained, without a finalized generation', async () => {
+  const user = h.identity();
+  const reservation = await (await reserve(user)).json();
+  edge.fileScan.mockRejectedValueOnce(
+    new ComposerError(400, 'Malware detected.'),
+  );
+  const response = await h.request(
+    `/library/${reservation.attachment.id}/complete`,
+    { user, method: 'POST' },
+  );
+  expect(response.status).toBe(400);
+  expect(await (await h.request('/library', { user })).json()).toEqual([]);
+  const stored = await h.sql(
+    'SELECT generation, retired_at FROM glyph_attachments WHERE id = $1',
+    [reservation.attachment.id],
+  );
+  expect(stored.rows[0].generation).toBeNull();
+  expect(stored.rows[0].retired_at).not.toBeNull();
+  expect(
+    store.files.has(
+      new URL(reservation.uploadUrl).pathname.replace('/fixture', ''),
+    ),
+  ).toBe(true);
+});
+
+test('a scanner outage leaves the original pending and permits an explicit completion retry', async () => {
+  const user = h.identity();
+  const reservation = await (await reserve(user)).json();
+  edge.fileScan.mockRejectedValueOnce(
+    new ComposerError(503, 'Scanner timeout.'),
+  );
+  const completePath = `/library/${reservation.attachment.id}/complete`;
+  expect((await h.request(completePath, { user, method: 'POST' })).status).toBe(
+    503,
+  );
+  expect(
+    (await h.request(`/library/${reservation.attachment.id}/content`, { user }))
+      .status,
+  ).toBe(409);
+  const pending = await h.sql(
+    'SELECT generation, retired_at FROM glyph_attachments WHERE id = $1',
+    [reservation.attachment.id],
+  );
+  expect(pending.rows[0]).toEqual({ generation: null, retired_at: null });
+  expect((await h.request(completePath, { user, method: 'POST' })).status).toBe(
+    200,
+  );
+});
+
+test('downloads return reconstructed bytes, never the retained original', async () => {
+  const user = h.identity();
+  edge.fileScan.mockResolvedValueOnce(Buffer.from('reconstructed version'));
+  const file = await completed(user);
+  const response = await h.request(`/library/${file.attachment.id}/content`, {
+    user,
+  });
+  expect(response.status).toBe(200);
+  expect(await response.text()).toBe('reconstructed version');
+  expect(
+    store.files
+      .get(new URL(file.uploadUrl).pathname.replace('/fixture', ''))
+      .bytes.toString(),
+  ).toBe('abc');
+});
+
+test('byte-level mismatch blocks a renamed binary before the paid scanner is called', async () => {
+  const user = h.identity();
+  const file = await (await reserve(user, { size: 5 })).json();
+  store.files.get(
+    new URL(file.uploadUrl).pathname.replace('/fixture', ''),
+  ).bytes = Buffer.from([77, 90, 0, 0, 0]);
+  const calls = edge.fileScan.mock.calls.length;
+  expect(
+    (
+      await h.request(`/library/${file.attachment.id}/complete`, {
+        user,
+        method: 'POST',
+      })
+    ).status,
+  ).toBe(400);
+  expect(edge.fileScan.mock.calls.length).toBe(calls);
+});
 
 test('library independently requires a session and same-origin writes but no Gmail connection', async () => {
   expect((await h.request('/library')).status).toBe(401);

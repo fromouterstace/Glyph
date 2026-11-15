@@ -19,11 +19,61 @@ and category filters, and offers private downloads.
 - Ownership and library membership are checked before completion and download.
   Pending, retired, quarantined and other users' files are not listed.
 - Downloads are forced attachments with private/no-store, nosniff and sandbox CSP.
-  No public share links, inline HTML rendering, automatic document execution,
-  malware scanning, text extraction or AI indexing are implemented.
+  There are no public share links, inline HTML rendering, automatic document
+  execution, text extraction or AI indexing.
 - Limits: 10 MiB per file, sharing the existing 100-file/100-MiB retained account
   quota with mail attachments. Incomplete reservations also count. No physical
   deletion or automatic cleanup of valid retained files is introduced.
+
+## File security gate
+
+Library and web-composer files share the same server-side gate. Raw uploads first
+land in private storage, not in the available library. New finalization requires:
+
+1. Safe filenames and a format/MIME allowlist: PDF, TXT, CSV, PNG, JPEG, WebP,
+   DOCX, XLSX and PPTX. Executables, scripts, active web files, macro-enabled
+   extensions, archives, legacy Office formats and disguised names are blocked.
+2. Inspection of actual, generation-pinned bytes. Text must be valid UTF-8.
+   Office packages are inspected without extracting files; encryption, macro
+   binaries, ActiveX, embedded objects, duplicate/unsafe paths, excessive entry
+   counts, expansion and compression ratios are rejected.
+3. Cloudmersive Advanced Virus Scan with all unsafe-content allowances explicitly
+   disabled, followed by Advanced Content Disarm and Reconstruction (CDR).
+4. Explicit clean CDR response metadata, a bounded binary response, local
+   reinspection and another antivirus scan of the reconstructed output.
+
+Missing configuration, unavailable services, unsupported sanitizer formats,
+timeouts, oversized responses, malformed verdicts or any threat verdict block
+release. There is no unchecked-file fallback or automatic external retry. A
+confirmed rejected new upload retains its private original and retired metadata;
+a temporary failure leaves it pending for an explicit retry.
+
+Set **`CLOUDMERSIVE_API_KEY`** through Replit Secrets, with access to both Advanced
+Virus Scan and Advanced CDR. Never put it in a frontend variable. Until configured,
+new reservations and document access fail explicitly; the rest of the app and
+database readiness do not pretend that the optional provider is configured.
+The operator approved Cloudmersive processing full file contents. Upload controls
+disclose that processing; filenames sent to the provider are generic.
+
+Existing files are not bulk rewritten or deleted. Every application download and
+web-email attachment read uses the gate, including pre-existing finalized files.
+Original bytes, storage generation and original-size metadata remain unchanged;
+only reconstructed bytes are returned. Their size or formatting may differ.
+Actual reconstructed attachment sizes are checked again before a Gmail send.
+An unsupported pre-existing file can remain listed but cannot bypass inspection.
+
+Processing has a 30-second provider deadline, two concurrent jobs globally and
+one per owner. Identical in-flight work is deduplicated. Positive reconstructed
+results are cached for five minutes within 50 MiB, scoped to owner, file,
+generation and metadata; every hit still verifies retained source bytes/hash and
+scanner configuration. Failures are never positive-cache entries. Source
+downloads disable transparent decompression and remain size-bounded.
+
+These controls reduce risk; they are not a guarantee that a file is harmless.
+Mocked provider tests do not establish that the configured account has working
+API access. Provider activation requires a real harmless-file smoke test after
+secure configuration. Native Gmail uploads that never enter Glyph's upload API
+are outside this gate.
 
 ## Rollout and verification
 

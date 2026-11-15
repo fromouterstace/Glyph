@@ -398,6 +398,16 @@ DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
 - Finish owner-scoped database work before provider I/O. In particular, commit
   invalid-upload quarantine before object cleanup; a cleanup failure must remain
   explicit and must not make invalid bytes downloadable or attachable again.
+- Library and web-composer uploads must pass the shared file security gate:
+  allowlisted names/types, actual-byte and bounded Office-package inspection,
+  strict Cloudmersive antivirus, document reconstruction and output rescanning.
+  Missing configuration, unknown verdicts or provider errors must block release,
+  not select a raw-file fallback. Keep API keys server-only and disclose the
+  external processor before upload. Preserve originals and source generations;
+  serve/email only reconstructed copies, recheck actual outgoing size before a
+  send claim, and never do provider work inside an owner transaction.
+  Test hostile inputs, false/unknown verdicts, deadlines, replacement races,
+  cross-owner cache isolation and retained originals. See [file security](library.md#file-security-gate).
 - Release safetyrails: run anonymous delivery and denied-write probes through
   `pnpm check:published` against both verified
   HTTPS origins. Every app document must pass GET and HEAD policies; public

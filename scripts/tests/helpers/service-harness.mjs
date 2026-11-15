@@ -7,9 +7,17 @@ const edge = vi.hoisted(() => ({
   connections: vi.fn(),
   getUser: vi.fn(),
   getCount: vi.fn(),
+  fileScan: vi.fn(async (_input, bytes) => Buffer.from(bytes)),
+  fileScannerConfigured: vi.fn(),
   now: Date.UTC(2026, 10, 4, 12),
 }));
 export { edge };
+// Mock the paid external boundary only. Real upload inspection/cache/ownership
+// and storage-generation checks still run; dedicated client tests verify HTTP.
+vi.mock('../../../artifacts/api-server/src/lib/cloudmersive-client', () => ({
+  requireFileScanner: (...args) => edge.fileScannerConfigured(...args),
+  sanitizeWithCloudmersive: (...args) => edge.fileScan(...args),
+}));
 vi.mock('@replit/connectors-sdk', () => ({
   ReplitConnectors: class {
     proxy(...args) {
@@ -60,6 +68,8 @@ export function defaultProvider(_integration, path) {
 }
 
 export async function serviceHarness() {
+  edge.fileScan.mockImplementation(async (_input, bytes) => Buffer.from(bytes));
+  edge.fileScannerConfigured.mockImplementation(() => undefined);
   vi.spyOn(Date, 'now').mockImplementation(() => edge.now);
   edge.proxy.mockImplementation(defaultProvider);
   edge.connections.mockResolvedValue(gmailConnections());
