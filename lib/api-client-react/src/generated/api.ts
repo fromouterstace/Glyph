@@ -54,6 +54,8 @@ import type {
   GmailAuthorization,
   HealthStatus,
   LabelImportStatus,
+  LibraryDocument,
+  LibraryUploadInput,
   ListActivityParams,
   ListCompaniesParams,
   ListContactsParams,
@@ -3687,6 +3689,346 @@ export function useReadinessCheck<TData = Awaited<ReturnType<typeof readinessChe
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getReadinessCheckQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListLibraryDocumentsUrl = () => {
+
+
+
+
+  return `/api/glyph/library`
+}
+
+export const listLibraryDocuments = async ( options?: Parameters<typeof customFetch>[1]): Promise<LibraryDocument[]> => {
+
+  return customFetch<LibraryDocument[]>(getListLibraryDocumentsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLibraryDocumentsQueryKey = () => {
+    return [
+    `/api/glyph/library`
+    ] as const;
+    }
+
+
+export const getListLibraryDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listLibraryDocuments>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLibraryDocuments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLibraryDocumentsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLibraryDocuments>>> = ({ signal }) => listLibraryDocuments({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLibraryDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListLibraryDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listLibraryDocuments>>>
+export type ListLibraryDocumentsQueryError = ErrorType<unknown>
+
+
+export function useListLibraryDocuments<TData = Awaited<ReturnType<typeof listLibraryDocuments>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLibraryDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLibraryDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listLibraryDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListLibraryDocuments<TData = Awaited<ReturnType<typeof listLibraryDocuments>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLibraryDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLibraryDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listLibraryDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListLibraryDocuments<TData = Awaited<ReturnType<typeof listLibraryDocuments>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLibraryDocuments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListLibraryDocuments<TData = Awaited<ReturnType<typeof listLibraryDocuments>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLibraryDocuments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListLibraryDocumentsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRequestLibraryUploadUrl = () => {
+
+
+
+
+  return `/api/glyph/library`
+}
+
+export const requestLibraryUpload = async (libraryUploadInput: LibraryUploadInput, options?: Parameters<typeof customFetch>[1]): Promise<AttachmentUpload> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AttachmentUpload>(getRequestLibraryUploadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(libraryUploadInput)
+  }
+);}
+
+
+
+
+
+export const getRequestLibraryUploadMutationKey = () => ['requestLibraryUpload'] as const;
+
+export const getRequestLibraryUploadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestLibraryUpload>>, TError,RequestLibraryUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestLibraryUpload>>, TError,RequestLibraryUploadMutationVariables, TContext> => {
+
+const mutationKey = getRequestLibraryUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestLibraryUpload>>, RequestLibraryUploadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestLibraryUpload(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestLibraryUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestLibraryUpload>>>
+    export type RequestLibraryUploadMutationBody = BodyType<LibraryUploadInput>
+    export type RequestLibraryUploadMutationError = ErrorType<unknown>
+    export type RequestLibraryUploadMutationVariables = {data: BodyType<LibraryUploadInput>}
+
+    export const useRequestLibraryUpload = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestLibraryUpload>>, TError,RequestLibraryUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestLibraryUpload>>,
+        TError,
+        RequestLibraryUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestLibraryUploadMutationOptions(options), queryClient);
+    }
+
+export const getCompleteLibraryUploadUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/library/${id}/complete`
+}
+
+export const completeLibraryUpload = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Attachment> => {
+
+  return customFetch<Attachment>(getCompleteLibraryUploadUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompleteLibraryUploadMutationKey = () => ['completeLibraryUpload'] as const;
+
+export const getCompleteLibraryUploadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeLibraryUpload>>, TError,CompleteLibraryUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeLibraryUpload>>, TError,CompleteLibraryUploadMutationVariables, TContext> => {
+
+const mutationKey = getCompleteLibraryUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeLibraryUpload>>, CompleteLibraryUploadMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  completeLibraryUpload(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteLibraryUploadMutationResult = NonNullable<Awaited<ReturnType<typeof completeLibraryUpload>>>
+
+    export type CompleteLibraryUploadMutationError = ErrorType<unknown>
+    export type CompleteLibraryUploadMutationVariables = {id: string}
+
+    export const useCompleteLibraryUpload = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeLibraryUpload>>, TError,CompleteLibraryUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof completeLibraryUpload>>,
+        TError,
+        CompleteLibraryUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteLibraryUploadMutationOptions(options), queryClient);
+    }
+
+export const getDownloadLibraryDocumentUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/library/${id}/content`
+}
+
+export const downloadLibraryDocument = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadLibraryDocumentUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadLibraryDocumentQueryKey = (id: string,) => {
+    return [
+    `/api/glyph/library/${id}/content`
+    ] as const;
+    }
+
+
+export const getDownloadLibraryDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadLibraryDocument>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadLibraryDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadLibraryDocumentQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadLibraryDocument>>> = ({ signal }) => downloadLibraryDocument(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadLibraryDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadLibraryDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadLibraryDocument>>>
+export type DownloadLibraryDocumentQueryError = ErrorType<unknown>
+
+
+export function useDownloadLibraryDocument<TData = Awaited<ReturnType<typeof downloadLibraryDocument>>, TError = ErrorType<unknown>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadLibraryDocument>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadLibraryDocument>>,
+          TError,
+          Awaited<ReturnType<typeof downloadLibraryDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadLibraryDocument<TData = Awaited<ReturnType<typeof downloadLibraryDocument>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadLibraryDocument>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadLibraryDocument>>,
+          TError,
+          Awaited<ReturnType<typeof downloadLibraryDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadLibraryDocument<TData = Awaited<ReturnType<typeof downloadLibraryDocument>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadLibraryDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useDownloadLibraryDocument<TData = Awaited<ReturnType<typeof downloadLibraryDocument>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadLibraryDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadLibraryDocumentQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

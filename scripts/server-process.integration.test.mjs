@@ -51,7 +51,7 @@ test('every declared catalog object is required and equivalent generated names a
       WHERE ns.nspname = current_schema() AND tbl.relname LIKE 'glyph_%'
         AND NOT i.indisprimary
     `);
-    assert.equal(rows.length, 82);
+    assert.equal(rows.length, 83);
     for (const row of rows) {
       await client.query('SAVEPOINT catalog_object');
       await client.query(row.drop_sql);

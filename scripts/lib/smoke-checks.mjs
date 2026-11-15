@@ -28,6 +28,7 @@ export const pages = [
   '/companies',
   '/companies/smoke-company.example',
   '/availability',
+  '/library',
   `/book/${'A'.repeat(43)}`,
   '/system',
   '/sign-in',
@@ -52,6 +53,8 @@ const protectedReads = [
   '/messages/00000000-0000-4000-8000-000000000000',
   '/messages/00000000-0000-4000-8000-000000000000/conversation/0',
   '/attachments/00000000-0000-4000-8000-000000000000',
+  '/library',
+  '/library/00000000-0000-4000-8000-000000000000/content',
 ];
 
 function spoofedCredentials() {
@@ -74,6 +77,7 @@ async function checkSpoofedIdentity(read) {
       '/contacts',
       '/companies',
       '/calendar/availability',
+      '/library',
       '/system/summary',
     ]) {
       const result = await read(`/api/glyph${path}`, 401, { headers });
@@ -202,6 +206,21 @@ export async function runSmoke({
   await checkPublicBooking(read);
   for (const credentials of [{}, ...spoofedCredentials()]) {
     for (const probe of [
+      {
+        path: '/api/glyph/library',
+        method: 'POST',
+        body: {
+          name: 'smoke.txt',
+          size: 3,
+          contentType: 'text/plain',
+          category: 'sales',
+        },
+      },
+      {
+        path: '/api/glyph/library/00000000-0000-4000-8000-000000000000/complete',
+        method: 'POST',
+        body: {},
+      },
       {
         path: '/api/glyph/messages/smoke-missing-message/reply',
         method: 'POST',

@@ -68,6 +68,34 @@ after(async () => {
   await database?.close();
 });
 
+test('library category CHECK permits both categories and legacy nulls but rejects unsupported values', async () => {
+  const columns = [
+    'id',
+    'owner_id',
+    'name',
+    'size',
+    'content_type',
+    'object_path',
+    'library_category',
+  ];
+  for (const category of [null, 'foundational', 'sales']) {
+    const base = [
+      fixtureId(),
+      'library-fixture',
+      'guide.pdf',
+      3,
+      'application/pdf',
+      '/fixture/library',
+    ];
+    await verifyCase(
+      'glyph_attachments_library_category_check',
+      columns,
+      [...base, category],
+      [...base, 'unsupported'],
+    );
+  }
+});
+
 function rowCase(table, columns, values) {
   const identifiers = [table, ...columns];
   assert.ok(identifiers.every((name) => /^[a-z_]+$/.test(name)));

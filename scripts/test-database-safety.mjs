@@ -134,6 +134,19 @@ test('only the exact company social-link constraint is allowed in version sevent
   assert.throws(() => assertSafePlan(plan.replace('linkedin', 'attacker'), 17));
 });
 
+test('library schema expansion admits only the exact reviewed additive plan', async () => {
+  const plan = await readFile(
+    new URL('../lib/db/schema-reviews/0018.sql', import.meta.url),
+    'utf8',
+  );
+  assert.doesNotThrow(() => assertSafePlan(plan, 18));
+  assert.throws(() =>
+    assertSafePlan(`${plan}\nDROP TABLE glyph_attachments;`, 18),
+  );
+  assert.throws(() => assertSafePlan(plan.replace('sales', 'anything'), 18));
+  assert.throws(() => assertSafePlan(plan, 17));
+});
+
 test('schema review sequence and evidence are mandatory; no contract bypass', () => {
   const valid = {
     version: 2,

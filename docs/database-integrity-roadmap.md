@@ -53,7 +53,8 @@ read-only preflight; production still requires Publish and catalog verification.
 Company social-profile platform/host validation is now enforced in development;
 production Publish and catalog verification remain pending.
 Readiness now has manifests for all 18 primary keys, 30 secondary indexes, nine
-active foreign keys and 25 CHECKs. Isolated catalog-inventory and wrong-definition
+active foreign keys and 26 CHECKs, including the Library category rule.
+Isolated catalog-inventory and wrong-definition
 tests guard their semantics. Production activation still requires Publish;
 the current production catalog lacks the attachment relation and several recent
 CHECKs. No production schema or data was changed during this verification work.

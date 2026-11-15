@@ -7,7 +7,7 @@ perform schema changes.
 
 ## Source of truth
 
-`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 25
+`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 26
 currently required PostgreSQL `CHECK` constraints, 18 primary keys, 30 secondary
 indexes, nine active foreign keys, and two pending delivery composite references.
 Check/reference entries record enforcement meaning, behavior cases and count-only

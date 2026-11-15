@@ -103,13 +103,15 @@ test('company smoke fails if a profile edit accepts anonymous writes', async () 
 });
 
 for (const [path, method] of [
+  ['/api/glyph/library', 'POST'],
+  ['/api/glyph/library/00000000-0000-4000-8000-000000000000/complete', 'POST'],
   ['/api/glyph/calendar/availability', 'PATCH'],
   ['/api/glyph/calendar/authorization', 'POST'],
   ['/api/glyph/calendar/booking-authorization', 'POST'],
   ['/api/glyph/calendar/booking-offers', 'POST'],
   ['/api/glyph/calendar/slots', 'POST'],
 ]) {
-  test(`Calendar smoke rejects anonymous ${method} ${path}`, async () => {
+  test(`Private-write smoke rejects anonymous ${method} ${path}`, async () => {
     await assert.rejects(
       runSmoke({
         base: 'http://127.0.0.1:1234',

@@ -1233,6 +1233,62 @@ export const ReadinessCheckResponse = zod.object({
 })
 
 
+export const ListLibraryDocumentsResponseItem = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "size": zod.int(),
+  "contentType": zod.string(),
+  "category": zod.enum(['foundational', 'sales']),
+  "createdAt": zod.coerce.date()
+})
+export const ListLibraryDocumentsResponse = zod.array(ListLibraryDocumentsResponseItem)
+
+
+export const requestLibraryUploadBodyNameMax = 180;
+
+export const requestLibraryUploadBodySizeMax = 10485760;
+
+export const requestLibraryUploadBodyContentTypeMax = 150;
+
+
+
+export const RequestLibraryUploadBody = zod.object({
+  "name": zod.string().min(1).max(requestLibraryUploadBodyNameMax),
+  "size": zod.int().min(1).max(requestLibraryUploadBodySizeMax),
+  "contentType": zod.string().min(1).max(requestLibraryUploadBodyContentTypeMax),
+  "category": zod.enum(['foundational', 'sales'])
+})
+
+export const RequestLibraryUploadResponse = zod.object({
+  "attachment": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "size": zod.int(),
+  "contentType": zod.string()
+}),
+  "uploadUrl": zod.string()
+})
+
+
+export const CompleteLibraryUploadParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CompleteLibraryUploadResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "size": zod.int(),
+  "contentType": zod.string()
+})
+
+
+export const DownloadLibraryDocumentParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const DownloadLibraryDocumentResponse = zod.unknown()
+
+
 /**
  * @summary Create an owned private attachment upload
  */

@@ -141,7 +141,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 25);
+  assert.equal(names.size, 26);
 });
 
 test('primary-key and index manifests cover all reviewed application tables', async () => {

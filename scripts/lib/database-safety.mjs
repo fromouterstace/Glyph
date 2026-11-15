@@ -18,6 +18,7 @@ const reviewedContactChecks = new Set([
 ]);
 
 const reviewedHashPinnedPlans = new Map([
+  [18, '04e2aab15ad28f1f7675ae3837c956b62c84624c721a7039903d20043ee11f89'],
   [16, 'ed300ef07d7e1f515c25ce1edbf4409679c7d7ed8adb2d01ce3da1fa5934a397'],
   [17, '192c18a61c68da0bc1941beb1a0f76958d91375e6ea173fb7a384a00f7ed1c96'],
 ]);

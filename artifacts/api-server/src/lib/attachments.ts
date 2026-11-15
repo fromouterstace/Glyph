@@ -166,6 +166,7 @@ export async function backfillMessageAttachmentAssociations(
 export async function requestUpload(
   owner: string,
   input: { name: string; size: number; contentType: string },
+  libraryCategory?: 'foundational' | 'sales',
 ) {
   validateAttachmentInput(input);
   const uploadUrl = await storage.getObjectEntityUploadURL();
@@ -189,6 +190,7 @@ export async function requestUpload(
         contentType: input.contentType.toLowerCase(),
         id: randomUUID(),
         ownerId: owner,
+        libraryCategory: libraryCategory ?? null,
         objectPath: storage.normalizeObjectEntityPath(uploadUrl),
       })
       .returning();

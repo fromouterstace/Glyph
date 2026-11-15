@@ -42,6 +42,18 @@ function check(
 // across dev/prod catalogs. Only those two reviewed forms are accepted.
 export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
   check(
+    'glyph_attachments_library_category_check',
+    'glyph_attachments',
+    'Library categories are foundational or sales; ordinary mail attachments remain uncategorized.',
+    'lib/db/src/schema/glyph-attachments.ts',
+    [
+      "((library_categoryisnull)or(library_category=any(array['foundational'::text,'sales'::text])))",
+    ],
+    "library_category IS NULL OR library_category IN ('foundational','sales')",
+    'Both library categories and an ordinary null attachment category are accepted.',
+    'An unsupported library category is rejected.',
+  ),
+  check(
     'glyph_calendar_days_check',
     'glyph_calendar_availability',
     'Availability contains one to seven supported weekdays.',

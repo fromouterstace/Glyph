@@ -1,0 +1,21 @@
+{
+  "version": 18,
+  "phase": "expand",
+  "reason": "Add a private account-owned document library by categorizing existing attachment records.",
+  "compatibility": "Add nullable library_category and a category CHECK only. Existing email attachments remain uncategorized; no records, columns or files are removed or rewritten. Existing upload reservations, quotas and immutable generation reads are reused.",
+  "recovery": "Expand-only development schema update; no production changes. Preserve database checkpoints. Production activation requires Publish. Isolated ownership, category and upload tests guard compatibility; no backfill or deletion.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "60e42b18f999cb6e5f00d1b06536ca2f315bebc21e76a015cb81cae8646064e4",
+    "lib/db/src/schema/glyph-calendar-confirmations.ts": "e12075c7588bd5d09f8ba97dd456e36224fd9aa084fee985e7a7a648121955f9",
+    "lib/db/src/schema/glyph-calendar.ts": "e7d37441a9895e3aa21ecc9f5d0aae97491c332837266e536d542dc4b247efc2",
+    "lib/db/src/schema/glyph-companies.ts": "35b7d9cc0ae75109a6fa34b0acd1ce2a7482079303df8e1c17569ac4d1058172",
+    "lib/db/src/schema/glyph-contacts.ts": "c04239ad12ddb5befe0e945e0206911f6d918dff445332809e0322ab18718a1b",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-message-attachments.ts": "79b1608fbe0e26c75d2c87c0de5a65230f66dfdaaf664773a691ea26f6ec86c3",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "ed66cc2060dcb357aa334574ac03ed906d2ed0e9267f0f243f23a462927e1514",
+    "lib/db/src/schema/index.ts": "0d460f1fc828ef96ad4fa352cc4376ed5e814f008ee395c524aa591229fe2d69"
+  },
+  "planSha256": "04e2aab15ad28f1f7675ae3837c956b62c84624c721a7039903d20043ee11f89"
+}

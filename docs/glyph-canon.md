@@ -520,6 +520,14 @@ DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
   once per coherent change. Never silently skip, quarantine, or weaken a flaky
   safety test to restore a green check.
 
+## Private foundational documents and sales assets
+
+The [Library contract](library.md) governs `/library`: account-private files,
+direct-to-storage uploads, size-verified generation pinning, explicit categories,
+same-origin authenticated mutations and forced downloads. Library access must not
+depend on Gmail connectivity. Do not auto-promote mail attachments into library
+assets or turn private storage paths into public URLs.
+
 ## Companies and social profiles
 
 Company views follow [the Companies contract](companies.md): derive exact

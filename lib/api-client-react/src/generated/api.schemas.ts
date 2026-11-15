@@ -373,6 +373,50 @@ export interface Message {
   deliverySource?: MessageDeliverySource;
 }
 
+export type LibraryUploadInputCategory = typeof LibraryUploadInputCategory[keyof typeof LibraryUploadInputCategory];
+
+
+export const LibraryUploadInputCategory = {
+  foundational: 'foundational',
+  sales: 'sales',
+} as const;
+
+export interface LibraryUploadInput {
+  /**
+     * @minLength 1
+     * @maxLength 180
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 10485760
+     */
+  size: number;
+  /**
+     * @minLength 1
+     * @maxLength 150
+     */
+  contentType: string;
+  category: LibraryUploadInputCategory;
+}
+
+export type LibraryDocumentCategory = typeof LibraryDocumentCategory[keyof typeof LibraryDocumentCategory];
+
+
+export const LibraryDocumentCategory = {
+  foundational: 'foundational',
+  sales: 'sales',
+} as const;
+
+export interface LibraryDocument {
+  id: string;
+  name: string;
+  size: number;
+  contentType: string;
+  category: LibraryDocumentCategory;
+  createdAt: string;
+}
+
 export interface AttachmentInput {
   /**
      * @minLength 1
