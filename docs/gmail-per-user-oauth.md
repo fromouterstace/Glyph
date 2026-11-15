@@ -48,6 +48,13 @@ verification, limited-use and security-assessment requirements before broad publ
 rollout. Until approval, use Google's configured test-user audience. Testing-mode
 Google refresh tokens may expire and require renewed consent.
 
+A Google-hosted `403` or `access_denied` during consent is an OAuth-project
+audience/configuration response, not an application API response. For a project
+still in testing mode, the Google Cloud OAuth project owner must add the signing-in
+account to the test-user audience. Publishing Glyph cannot grant that Google-side
+access. Confirm Gmail/Calendar API enablement and the registered redirect URI
+separately when the account is already an approved tester.
+
 References:
 
 - https://developers.google.com/identity/protocols/oauth2/web-server

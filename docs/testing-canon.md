@@ -41,6 +41,11 @@ the next check to observe a mailbox change. Failed checks and different owners
 must never share retained authorization. These are deterministic work-count
 checks, not a production latency benchmark.
 
+Gmail and Calendar OAuth denial screens must explain that a Google-hosted 403 can
+require the account to be added to the Google Cloud OAuth test-user audience.
+These UI checks diagnose provider configuration; they do not establish Google-side
+consent, API enablement or live account access.
+
 The production web contract and fresh runtime smoke verify uncached JSON
 liveness rather than accepting a 200 SPA document. Public smoke verifies API
 readiness on both registered origins, plus actual document and asset delivery.

@@ -16,7 +16,7 @@ const buttonClass =
 const outcomes: Record<string, string> = {
   connected: 'Gmail connected to your Glyph account.',
   denied:
-    'Gmail authorization was cancelled. Your previous connection was not changed.',
+    'Google denied or blocked Gmail access. If you saw a 403 page, ask the Google OAuth project owner to add this account to the test-user list in Google Cloud, then retry. Your previous connection was not changed.',
   failed:
     'Gmail authorization did not complete. Use a Gmail address verified on your Glyph account, approve both requested permissions, and try again.',
 };

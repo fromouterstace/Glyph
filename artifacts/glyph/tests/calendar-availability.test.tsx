@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -46,10 +47,28 @@ vi.mock('@workspace/api-client-react', async (original) => ({
   createCalendarBookingOffer: mocks.createOffer,
 }));
 
-import { CalendarPanel } from '@/components/calendar-availability';
+import {
+  CalendarAvailabilityPage,
+  CalendarPanel,
+} from '@/components/calendar-availability';
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  window.history.replaceState({}, '', '/');
+});
+
+it('explains how to resolve a Google Calendar OAuth 403 denial', () => {
+  window.history.replaceState({}, '', '/availability?calendar=denied');
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <CalendarAvailabilityPage />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('status').textContent).toMatch(/403 page/i);
+  expect(screen.getByRole('status').textContent).toMatch(/test-user list/i);
 });
 
 it('finds owner free/busy slots and inserts selected local-time options in the draft', async () => {
