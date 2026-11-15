@@ -144,8 +144,8 @@ function AuthFrame({ children }: { children: ReactNode }) {
             tells you the most.
           </h2>
           <p className="mt-5 max-w-sm text-sm text-sidebar-foreground/70">
-            Sign in to your own workspace, then connect your Gmail. Your saved
-            messages and engagement data stay separate from other accounts.
+            Sign in to Glyph with Google or your email address. Connecting Gmail
+            or Calendar is a separate step after sign-in.
           </p>
         </div>
         <div className="grid grid-cols-12 gap-1.5 opacity-70" aria-hidden>
@@ -289,14 +289,14 @@ function ClerkProviderWithRoutes() {
       localization={{
         signIn: {
           start: {
-            title: 'Back to your signals',
-            subtitle: 'Use the email that owns your connected Gmail',
+            title: 'Sign in to Glyph',
+            subtitle: 'Access your account with Google or your email address',
           },
         },
         signUp: {
           start: {
-            title: 'Start reading the glyphs',
-            subtitle: 'Verify the email that matches your Gmail to send',
+            title: 'Create your Glyph account',
+            subtitle: 'Connect Gmail or Calendar separately after sign-up',
           },
         },
       }}

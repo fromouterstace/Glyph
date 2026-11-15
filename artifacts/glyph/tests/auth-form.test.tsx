@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { AuthForm } from '../src/components/auth-form';
 
 const forms = vi.hoisted(() => ({ signIn: vi.fn(), signUp: vi.fn() }));
@@ -16,6 +16,7 @@ vi.mock('@clerk/react', () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it.each(['', '/glyph'])(
@@ -41,5 +42,28 @@ it.each(['', '/glyph'])(
         forceRedirectUrl: `${basePath}/gmail`,
       }),
     );
+  },
+);
+
+it.each(['sign-in', 'sign-up'] as const)(
+  'opens %s outside embedded previews without forwarding query credentials',
+  (mode) => {
+    vi.stubGlobal('self', {});
+    window.history.replaceState(
+      {},
+      '',
+      '/sign-in?state=do-not-forward#private',
+    );
+    render(<AuthForm mode={mode} basePath="/glyph" />);
+    const link = screen.getByRole('link', { name: /Open sign-/ });
+    expect(link.getAttribute('href')).toBe(
+      `https://glyph.example/glyph/${mode}`,
+    );
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(screen.getByText(/Gmail and Calendar/)).toBeTruthy();
+    expect(forms.signIn).not.toHaveBeenCalled();
+    expect(forms.signUp).not.toHaveBeenCalled();
+    window.history.replaceState({}, '', '/');
   },
 );
