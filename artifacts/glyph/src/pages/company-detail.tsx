@@ -68,7 +68,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
         setSaveError(null);
         toast({ title: 'Company saved' });
         // Refresh every list and detail variant (all searches, pages, offsets).
-        qc.invalidateQueries({
+        void qc.invalidateQueries({
           predicate: (x) => isCompanyQueryKey(x.queryKey),
         });
       },

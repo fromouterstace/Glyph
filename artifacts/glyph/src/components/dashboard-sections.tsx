@@ -22,7 +22,7 @@ type QueryView<T> = {
   isLoading: boolean;
   isError: boolean;
   error: unknown;
-  refetch: () => unknown;
+  refetch: () => void | Promise<unknown>;
 };
 
 export function ConnectionWarning({

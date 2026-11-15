@@ -380,7 +380,9 @@ function ComposeSession({
             <button
               data-testid="button-save-draft"
               disabled={!valid || busy}
-              onClick={saveOnly}
+              onClick={() => {
+                void saveOnly();
+              }}
               className="inline-flex items-center justify-center gap-2 rounded-sm border border-border px-4 py-2 text-sm font-medium hover:border-foreground/40 disabled:opacity-40"
             >
               {create.isPending || update.isPending ? (
@@ -393,7 +395,9 @@ function ComposeSession({
             <button
               data-testid="button-review-send"
               disabled={!valid || busy || !!deliveryIssue}
-              onClick={saveThenConfirm}
+              onClick={() => {
+                void saveThenConfirm();
+              }}
               className="inline-flex items-center justify-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-transform hover:bg-primary/90 active:scale-[0.98] disabled:opacity-40"
             >
               <Send className="size-4" /> Save & review send
@@ -442,7 +446,7 @@ function ComposeSession({
               data-testid="button-confirm-send"
               onClick={(e) => {
                 e.preventDefault();
-                doSend();
+                void doSend();
               }}
               disabled={send.isPending || !!deliveryIssue}
               className="bg-primary text-primary-foreground hover:bg-primary/90"

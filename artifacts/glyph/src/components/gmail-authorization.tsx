@@ -21,7 +21,11 @@ const outcomes: Record<string, string> = {
     'Gmail authorization did not complete. Use a Gmail address verified on your Glyph account, approve both requested permissions, and try again.',
 };
 
-export function GmailAuthorization() {
+export function GmailAuthorization({
+  navigate = (url: string) => window.location.assign(url),
+}: {
+  navigate?: (url: string) => void;
+} = {}) {
   const status = useGetGmailAuthorization();
   const begin = useMutation({
     mutationFn: () =>
@@ -49,7 +53,7 @@ export function GmailAuthorization() {
         throw new Error('The Gmail authorization URL is invalid.');
       setAuthorizationUrl(url.toString());
       setMessage('Opening Google to authorize your Gmail account…');
-      window.location.assign(url.toString());
+      navigate(url.toString());
     } catch (error) {
       setMessage(
         error instanceof DOMException && error.name === 'TimeoutError'

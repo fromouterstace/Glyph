@@ -1,15 +1,9 @@
 import { useState } from 'react';
 import { BellRing, Globe } from 'lucide-react';
-import {
-  useGetSettings,
-  useGetConnection,
-  useUpdateSettings,
-  type SettingsInput,
-} from '@workspace/api-client-react';
+import { useGetConnection } from '@workspace/api-client-react';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { GmailConnection } from '@/components/gmail-connection';
-import { validTrackingOrigin } from '@/lib/tracking-origin';
 import {
   Caveat,
   ReadOnlyTag,
@@ -17,49 +11,24 @@ import {
   SectionHead,
   SignInNudge,
 } from '@/components/bits';
-import { errorText, useInvalidateAll, useSession } from '@/lib/glyph';
+import { errorText } from '@/lib/glyph';
 import { useToast } from '@/hooks/use-toast';
 import { AdminSettings } from '@/components/admin-settings';
+import { useSettingsEditor } from '@/hooks/use-settings-editor';
 
 export default function SettingsPage() {
-  const { isSignedIn } = useSession();
-  const s = useGetSettings({ query: { refetchInterval: 30_000 } });
-  const upd = useUpdateSettings();
-  const invalidate = useInvalidateAll();
-  const { toast } = useToast();
-  const [edits, setForm] = useState<SettingsInput | null>(null);
-  const saved = s.data ? editableSettings(s.data) : null;
-  const form = edits ?? saved;
-
-  const readOnly = s.data?.readOnly ?? !isSignedIn;
-  const locked = !isSignedIn || readOnly;
-  const url = form?.trackingBaseUrl.trim() ?? '';
-  const urlBad = !validTrackingOrigin(url, window.location.origin);
-  const dirty = settingsChanged(form, saved);
-
-  const save = () => {
-    if (!form || urlBad) return;
-    upd.mutate(
-      { data: { ...form, trackingBaseUrl: url.replace(/\/$/, '') } },
-      {
-        onSuccess: (r) => {
-          setForm(editableSettings(r));
-          invalidate();
-          toast({ title: 'Settings saved' });
-        },
-        onError: (e) =>
-          toast({
-            title: 'Could not save',
-            description: errorText(e),
-            variant: 'destructive',
-          }),
-      },
-    );
-  };
-
-  const set = <K extends keyof SettingsInput>(k: K, v: SettingsInput[K]) => {
-    if (form) setForm({ ...form, [k]: v });
-  };
+  const {
+    isSignedIn,
+    s,
+    upd,
+    form,
+    readOnly,
+    locked,
+    urlBad,
+    dirty,
+    save,
+    set,
+  } = useSettingsEditor();
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -230,34 +199,6 @@ function EmailAlertStatus({ status }: { status?: string }) {
   ) : null;
 }
 
-function editableSettings({
-  readOnly: _readOnly,
-  emailAlertStatus: _emailAlertStatus,
-  ...settings
-}: SettingsInput & {
-  readOnly?: boolean;
-  emailAlertStatus?: string;
-}): SettingsInput {
-  return {
-    ...settings,
-    emailAlerts: settings.emailAlerts ?? false,
-    notifyReplies: settings.notifyReplies ?? true,
-  };
-}
-
-function settingsChanged(
-  form: SettingsInput | null,
-  saved: SettingsInput | null,
-) {
-  return (
-    !!form &&
-    !!saved &&
-    (Object.keys(form) as (keyof SettingsInput)[]).some(
-      (key) => form[key] !== saved[key],
-    )
-  );
-}
-
 function BrowserNotifications({ locked }: { locked: boolean }) {
   const { toast } = useToast();
   const [perm, setPerm] = useState<string>(
@@ -309,7 +250,9 @@ function BrowserNotifications({ locked }: { locked: boolean }) {
         <button
           data-testid="button-enable-notifications"
           disabled={locked}
-          onClick={askPerm}
+          onClick={() => {
+            void askPerm();
+          }}
           className="rounded-sm border border-border px-3 py-1.5 text-xs font-medium hover:border-foreground/40 disabled:opacity-40"
         >
           Enable

@@ -267,10 +267,14 @@ function BookingPage({ token }: { token: string }) {
         // A status read cannot undo a confirmed meeting or trigger another send.
       } finally {
         if (!stopped && ++attempts < 12)
-          timer = setTimeout(refreshConfirmation, 5_000);
+          timer = setTimeout(() => {
+            void refreshConfirmation();
+          }, 5_000);
       }
     }
-    timer = setTimeout(refreshConfirmation, 2_500);
+    timer = setTimeout(() => {
+      void refreshConfirmation();
+    }, 2_500);
     return () => {
       stopped = true;
       clearTimeout(timer);
@@ -392,7 +396,9 @@ function BookingPage({ token }: { token: string }) {
             confirmed={confirmed}
             onConfirm={setConfirmed}
             submitting={submitting}
-            onSubmit={submit}
+            onSubmit={(event) => {
+              void submit(event);
+            }}
           />
         </div>
       </section>

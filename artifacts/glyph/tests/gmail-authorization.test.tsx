@@ -21,6 +21,7 @@ const mock = vi.hoisted(() => ({
   disconnect: vi.fn(),
   refetch: vi.fn(),
   error: false,
+  navigate: vi.fn(),
 }));
 vi.mock('@workspace/api-client-react', () => ({
   useGetGmailAuthorization: () => ({
@@ -49,7 +50,7 @@ function show() {
   const invalidate = vi.spyOn(client, 'invalidateQueries');
   render(
     <QueryClientProvider client={client}>
-      <GmailAuthorization />
+      <GmailAuthorization navigate={mock.navigate} />
     </QueryClientProvider>,
   );
   return invalidate;
@@ -77,6 +78,7 @@ it('directs preview users to the configured production Gmail page without starti
   ).toBe('https://published.example/gmail');
   expect(screen.queryByRole('button', { name: 'Connect Gmail' })).toBeNull();
   expect(mock.begin).not.toHaveBeenCalled();
+  expect(mock.navigate).not.toHaveBeenCalled();
 });
 
 it('shows missing setup and explicit connection-check errors', () => {
@@ -104,6 +106,7 @@ it('does not hide an authorization failure or navigate to an untrusted URL', asy
     ),
   );
   expect(screen.queryByRole('link', { name: /Continue to Google/ })).toBeNull();
+  expect(mock.navigate).not.toHaveBeenCalled();
 });
 
 it('shows immediate progress, prevents duplicate clicks, and bounds the request', async () => {
@@ -172,6 +175,9 @@ it('provides a validated Google link if automatic navigation does not leave the 
         .getByRole('link', { name: /Continue to Google/ })
         .getAttribute('href'),
     ).toBe('https://accounts.google.com/o/oauth2/v2/auth'),
+  );
+  expect(mock.navigate).toHaveBeenCalledExactlyOnceWith(
+    'https://accounts.google.com/o/oauth2/v2/auth',
   );
 });
 

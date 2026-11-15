@@ -37,6 +37,30 @@ function testCase(title, lines) {
   return `test(${JSON.stringify(title)}, () => {\n${'  assert.ok(true);\n'.repeat(lines)}});`;
 }
 
+test('frontend type-aware Promise and complexity gates reject unsafe code', () => {
+  const filename = 'artifacts/glyph/src/lib/glyph.ts';
+  const source = [
+    'export function floating() { Promise.resolve(); }',
+    'export function badTimer() { setTimeout(async () => {}, 1); }',
+    'export async function notThenable() { await 42; }',
+    `export function tooComplex(x: number) { ${Array.from({ length: 21 }, (_, n) => `if (x === ${n}) return ${n};`).join(' ')} return -1; }`,
+  ].join('\n');
+  const result = runLint(filename, source);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  const messages = JSON.parse(result.stdout)[0].messages;
+  for (const ruleId of [
+    '@typescript-eslint/no-floating-promises',
+    '@typescript-eslint/no-misused-promises',
+    '@typescript-eslint/await-thenable',
+    'complexity',
+  ]) {
+    assert.ok(
+      messages.some((m) => m.ruleId === ruleId && m.severity === 2),
+      `${ruleId} must fail lint`,
+    );
+  }
+});
+
 test('owner-scoped modules cannot reintroduce named, aliased, namespace or dynamic raw database access', () => {
   const filename = 'artifacts/api-server/src/lib/message-signal-queries.ts';
   const sources = [

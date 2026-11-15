@@ -536,7 +536,8 @@ direct-to-storage uploads, size-verified generation pinning, foundational and
 sales categories plus the Inbound Copy, Outbound Copy, Sequitor Copy and Other
 cohort types, same-origin authenticated mutations, private previews and forced
 downloads. Library access must not depend on Gmail connectivity. Previews must
-use owner-authorized immutable bytes; render text as inert text, sandbox PDFs,
+use owner-authorized immutable bytes; render text as inert text and PDF pages
+locally to canvas with a bundled worker (not a sandboxed native-PDF iframe),
 allowlist raster image formats, and never embed SVG or use a remote viewer for
 private files. Unsupported formats remain downloadable. Do not auto-promote mail
 attachments into library assets or turn private storage paths into public URLs.
@@ -564,6 +565,14 @@ public exports, manifest/CLI entrypoints or active compatibility paths as dead
 merely because a text search finds no direct app import. When a test-only facade
 is obsolete, move its safety assertions to the shipped service/query boundary
 before removing it; do not remove tests to make an audit green.
+
+Type-aware Promise checks apply to both the API and Glyph frontend. Await
+operations whose completion matters; catch asynchronous UI failures and show
+them to the user. Mark background query refetches explicitly only when errors
+remain observable in query state. Retry controls must handle both thrown errors
+and rejected Promises, and prevent duplicate retries while pending. Complexity
+and nesting rules are errors, not advisory warnings; never raise their existing
+limits or add lint/TypeScript suppressions just to obtain a clean audit.
 
 Before merging or publishing a behavior change, verify:
 

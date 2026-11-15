@@ -50,11 +50,11 @@ function useRefreshAfterImport() {
   return (status: LabelImportStatus) => {
     qc.setQueryData(getGetLabelImportQueryKey(), status);
     // Refresh lists and details; editors guard their own init so open edits are kept.
-    qc.invalidateQueries({
+    void qc.invalidateQueries({
       predicate: (q) =>
         String(q.queryKey[0] ?? '').startsWith('/api/glyph/messages'),
     });
-    qc.invalidateQueries({ queryKey: getListContactsQueryKey() });
+    void qc.invalidateQueries({ queryKey: getListContactsQueryKey() });
   };
 }
 
@@ -129,7 +129,10 @@ export function LabelImportController() {
           // Shown inline by LabelImportPanel; the next tick retries, so a Gmail reconnect resumes automatically.
         }
       }
-      if (!cancelled) timer = setTimeout(run, AUTO_IMPORT_MS);
+      if (!cancelled)
+        timer = setTimeout(() => {
+          void run();
+        }, AUTO_IMPORT_MS);
     };
     void run();
     return () => {

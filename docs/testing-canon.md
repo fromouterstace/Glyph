@@ -1,5 +1,14 @@
 # Glyph testing canon and regression gates
 
+## Type-aware async and complexity checks
+
+Frontend and API lint both enforce type-aware Promise handling. Negative controls
+in the quality-gate suite must demonstrate that floating Promises, asynchronous
+callbacks passed to void-only APIs, awaiting non-Promises, and excessive
+complexity fail the gate. Retry UI tests cover synchronous throws, rejected
+Promises, and duplicate-click prevention; cache-refresh tests ensure message
+lists and details are not invalidated twice for one refresh.
+
 ## Booking confirmation delivery
 
 Coverage must verify both organizer and guest recipients, the

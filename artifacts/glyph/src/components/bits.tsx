@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { AlertTriangle, RotateCw, Info } from 'lucide-react';
 import type { MessageStatus, DailyStat } from '@workspace/api-client-react';
 import { cn } from '@/lib/utils';
-import { initials } from '@/lib/glyph';
+import { errorText, initials } from '@/lib/glyph';
 
 export function GlyphMark({
   className,
@@ -190,8 +190,22 @@ export function ErrorState({
   onRetry,
 }: {
   error: string;
-  onRetry: () => void;
+  onRetry: () => void | Promise<unknown>;
 }) {
+  const [retryError, setRetryError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  async function retry() {
+    if (retrying) return;
+    setRetryError(null);
+    setRetrying(true);
+    try {
+      await onRetry();
+    } catch (cause) {
+      setRetryError(errorText(cause));
+    } finally {
+      setRetrying(false);
+    }
+  }
   return (
     <div
       className="flex flex-col items-start gap-3 border border-destructive/30 bg-destructive/5 p-5"
@@ -200,13 +214,16 @@ export function ErrorState({
       <div className="flex items-center gap-2 text-sm font-medium text-destructive">
         <AlertTriangle className="size-4" /> Couldn't load this
       </div>
-      <p className="text-sm text-muted-foreground">{error}</p>
+      <p className="text-sm text-muted-foreground">{retryError ?? error}</p>
       <button
         data-testid="button-retry"
-        onClick={onRetry}
+        disabled={retrying}
+        onClick={() => {
+          void retry();
+        }}
         className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-3 py-1.5 text-xs font-medium hover:border-foreground/40"
       >
-        <RotateCw className="size-3.5" /> Retry
+        <RotateCw className="size-3.5" /> {retrying ? 'Retrying…' : 'Retry'}
       </button>
     </div>
   );

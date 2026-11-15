@@ -130,6 +130,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { isSignedIn } = useSession();
   const { signOut } = useClerk();
   const { user } = useUser();
+  const { toast } = useToast();
   const poll = usePoll();
   const { data: ov } = useGetOverview({
     query: { refetchInterval: poll, queryKey: getGetOverviewQueryKey() },
@@ -205,7 +206,15 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
             <button
               data-testid="button-signout"
-              onClick={() => signOut({ redirectUrl: basePath || '/' })}
+              onClick={() => {
+                void signOut({ redirectUrl: basePath || '/' }).catch(() => {
+                  toast({
+                    title: 'Could not sign out',
+                    description: 'Please try again.',
+                    variant: 'destructive',
+                  });
+                });
+              }}
               className="rounded-sm p-1.5 text-sidebar-foreground/70 hover:bg-sidebar hover:text-sidebar-accent-foreground"
               aria-label="Sign out"
             >

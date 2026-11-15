@@ -7,19 +7,25 @@ import { GmailAuthorization } from '@/components/gmail-authorization';
 import { ExtensionDownload } from '@/components/extension-download';
 import { useSession } from '@/lib/glyph';
 import { extensionConnectionOrigin } from '@/lib/tracking-origin';
+import { useToast } from '@/hooks/use-toast';
 
 export default function GmailPage() {
   const { isSignedIn } = useSession();
   const origin = extensionConnectionOrigin(window.location.origin);
   const preview = origin !== window.location.origin;
   const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(origin);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      /* ignore */
+      toast({
+        title: 'Could not copy address',
+        description: 'Select the published address and copy it manually.',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -69,7 +75,9 @@ export default function GmailPage() {
             </code>
             <button
               type="button"
-              onClick={copy}
+              onClick={() => {
+                void copy();
+              }}
               data-testid="button-copy-origin"
               className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10"
             >

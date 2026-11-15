@@ -22,8 +22,8 @@ export default defineConfig(
     extends: [js.configs.recommended],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
     rules: {
-      complexity: ['warn', { max: 20, variant: 'modified' }],
-      'max-depth': ['warn', 4],
+      complexity: ['error', { max: 20, variant: 'modified' }],
+      'max-depth': ['error', 4],
     },
   },
   {
@@ -162,7 +162,10 @@ export default defineConfig(
     },
   },
   {
-    files: ['artifacts/api-server/src/**/*.ts'],
+    files: [
+      'artifacts/api-server/src/**/*.ts',
+      'artifacts/glyph/src/**/*.{ts,tsx}',
+    ],
     languageOptions: {
       parserOptions: {
         projectService: true,
@@ -170,10 +173,13 @@ export default defineConfig(
       },
     },
     rules: {
-      'no-console': 'error',
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',
     },
+  },
+  {
+    files: ['artifacts/api-server/src/**/*.ts'],
+    rules: { 'no-console': 'error' },
   },
 );

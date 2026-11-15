@@ -84,7 +84,9 @@ export default function LibraryPage() {
 
       <LibraryUploader
         key={user?.id ?? 'anon'}
-        onUploaded={refresh}
+        onUploaded={() => {
+          void refresh();
+        }}
         disabled={!canRequest}
       />
 
@@ -265,7 +267,9 @@ function DocRow({ doc }: { doc: LibraryDocument }) {
       </button>
       <button
         type="button"
-        onClick={download}
+        onClick={() => {
+          void download();
+        }}
         disabled={busy}
         aria-label={`Download ${doc.name}`}
         data-testid={`button-download-${doc.id}`}
@@ -282,7 +286,9 @@ function DocRow({ doc }: { doc: LibraryDocument }) {
         document={doc}
         open={previewOpen}
         onOpenChange={setPreviewOpen}
-        onDownload={download}
+        onDownload={() => {
+          void download();
+        }}
       />
     </li>
   );
