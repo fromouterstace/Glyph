@@ -49,21 +49,9 @@ export async function isolatedDatabase() {
         timeout: 30_000,
       },
     );
-    // Export uses explicit public references for foreign keys and may emit
-    // composite FKs before their standalone unique indexes. Retarget only this
-    // generated DDL, then create constraints after all tables and indexes exist.
-    const statements = ddl
-      .replaceAll('"public".', `"${schema}".`)
-      .split(';')
-      .map((statement) => statement.trim())
-      .filter(Boolean);
-    const constraints = statements.filter((statement) =>
-      /^ALTER TABLE\b/i.test(statement),
-    );
-    const objects = statements.filter(
-      (statement) => !/^ALTER TABLE\b/i.test(statement),
-    );
-    await pool.query([...objects, ...constraints].join(';\n'));
+    // Export uses explicit public references for foreign keys. Retarget only
+    // this generated DDL, never the application's schema or connection string.
+    await pool.query(ddl.replaceAll('"public".', `"${schema}".`));
     return {
       query: pool.query.bind(pool),
       connect: pool.connect.bind(pool),

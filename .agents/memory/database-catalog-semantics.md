@@ -26,3 +26,14 @@ before its referenced uniqueness key, leaving a partially applied expansion.
 semantics after schema application. Never select truncation to resolve an
 additive uniqueness change. Production application remains owned by Publish;
 never introduce startup DDL or custom production migration scripts.
+
+Publish prerequisite composite unique indexes separately before introducing
+dependent foreign keys when those indexes do not already exist in production.
+
+**Why:** The generated Publish diff has previously placed a dependent foreign
+key before its unique target key. A reviewed SQL plan's ordering does not
+control the platform-generated diff.
+
+**How to apply:** Verify prerequisite key semantics in production after the
+first Publish; only then include dependent FKs in development for the next
+Publish. Do not claim key-only preparation enforces relationship consistency.

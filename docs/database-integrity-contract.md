@@ -8,8 +8,8 @@ perform schema changes.
 ## Source of truth
 
 `artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 15
-currently required PostgreSQL `CHECK` constraints and the composite delivery
-references. Each entry records its enforcement owner, table, constraint name,
+currently required PostgreSQL `CHECK` constraints and the **pending** composite
+delivery references. Each entry records its enforcement owner, table, constraint name,
 rule, owning Drizzle schema file, reviewed catalog definition, positive and
 negative cases, and a count-only preflight query.
 
@@ -21,21 +21,28 @@ development and production; those variants are explicit, not inferred.
 
 ## Delivery ownership and event association
 
-The delivery relationship contracts require:
+The pending delivery relationship contracts specify:
 
-- `glyph_deliveries(owner_id,message_id)` to reference
+- `glyph_deliveries_owner_message_fk`: `glyph_deliveries(owner_id,message_id)` to reference
   `glyph_messages(owner_id,id)`, preventing a delivery from claiming another
   owner's message.
-- `glyph_deliveries(message_id,event_id)` to reference
+- `glyph_deliveries_message_event_fk`: `glyph_deliveries(message_id,event_id)` to reference
   `glyph_events(message_id,id)`, preventing a delivery from pointing to a real
   event belonging to a different message.
 
-The message owner key was already present in the database from an earlier
-reviewed expansion and is now declared in the Drizzle schema source. A unique
-event `(message_id,id)` key supports the second relationship. Existing
-single-column cascade references remain in place. Readiness verifies the
-composite foreign-key column order, targets, validation and cascade behavior,
-plus valid unique target keys.
+Neither composite reference is active in the application schema yet. Catalog
+inspection found that the support indexes from an earlier abandoned expansion
+were absent in both databases. The previous Publish failure also demonstrated
+that dependent foreign keys can be generated before their unique keys.
+
+Stage one therefore adds only unique `(owner_id,id)` on messages and
+`(message_id,id)` on events. The ID primary keys already guarantee these pairs
+are unique. Readiness requires valid, ready, nonpartial unique indexes on those
+exact column pairs. Existing single-column cascade references remain unchanged.
+Publish and verify both support indexes before introducing the composite
+foreign keys into the source or development database in stage two. Stage two
+must add semantic readiness checks for the composite FK columns, targets,
+validation state, delete/update actions and deferral behavior.
 
 Read-only aggregate preflights found no owner mismatch, event/message mismatch,
 or orphaned delivery rows in development or production at review time. The
@@ -51,11 +58,16 @@ production schema is still changed only by Publish.
   check, a valid row is accepted and an invalid row is rejected by that exact
   constraint. The preflight query is executed against the isolated fixture.
 - Readiness integration coverage replaces one check with a same-named weaker
-  rule, removes required delivery relationships, and substitutes wrong
-  same-named relationship definitions. Each case must return generic
+  rule, removes required delivery support keys, and substitutes wrong-column or
+  nonunique support indexes. Each case must return generic
   `not_ready`; the test restores the original definition before proceeding.
 - All integration writes are confined to disposable schemas. This work does
-  not alter development or production tables or data.
+  not write development or production application rows. Stage one separately
+  applies the two additive support indexes to development through the reviewed
+  development push; production changes remain Publish-only.
+- Composite relationship rejection tests are explicitly labeled rehearsals:
+  they add stage-two foreign keys only inside a disposable, rolled-back fixture.
+  Passing them is not evidence that either real database enforces the pairing.
 
 To change a check definition, update its schema source, reviewed contract entry,
 positive/negative PostgreSQL cases, schema review, and any production
@@ -69,6 +81,8 @@ The following roadmap items remain outside the check and delivery-reference
 contracts and remain application-enforced or structurally incomplete. Their present preflight
 requirements are recorded in the [roadmap](database-integrity-roadmap.md):
 
+- Delivery ownership and event/message association remain application-enforced
+  until stage two is published and independently verified.
 - Attachment-reference existence, ownership, active state and metadata matching.
 - Message and delivery state allowlists and timestamp consistency.
 - Case-insensitive contact identity and email/suffix consistency.

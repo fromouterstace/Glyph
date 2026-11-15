@@ -61,26 +61,18 @@ test('safe nullable or constant-default column expansion is accepted without cha
     assert.throws(() => assertSafePlan(sql));
 });
 
-test('version 11 permits only the reviewed delivery relationship expansion', () => {
+test('delivery rollout first permits support indexes without admitting unstaged constraints', () => {
   const approved = [
+    'CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages (owner_id, id);',
     'CREATE UNIQUE INDEX glyph_events_message_id_id_unique ON glyph_events (message_id, id);',
+  ].join('\n');
+  assert.doesNotThrow(() => assertSafePlan(approved));
+  for (const invalid of [
     'ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_owner_message_fk FOREIGN KEY (owner_id, message_id) REFERENCES glyph_messages (owner_id, id) ON DELETE CASCADE;',
     'ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_message_event_fk FOREIGN KEY (message_id, event_id) REFERENCES glyph_events (message_id, id) ON DELETE CASCADE;',
-  ].join('\n');
-  assert.doesNotThrow(() => assertSafePlan(approved, 11));
-  assert.throws(() => assertSafePlan(approved, 10));
-  for (const invalid of [
-    approved.replace(
-      'FOREIGN KEY (owner_id, message_id)',
-      'FOREIGN KEY (owner_id, event_id)',
-    ),
-    approved.replace('REFERENCES glyph_messages (owner_id, id)', 'REFERENCES glyph_events (owner_id, id)'),
-    approved.replace('REFERENCES glyph_events (message_id, id)', 'REFERENCES glyph_messages (message_id, id)'),
-    approved.replaceAll('ON DELETE CASCADE', 'ON DELETE SET NULL'),
-    approved.replace('glyph_deliveries_message_event_fk', 'other_constraint'),
     `${approved}\nALTER TABLE glyph_messages DROP COLUMN body;`,
   ])
-    assert.throws(() => assertSafePlan(invalid, 11));
+    assert.throws(() => assertSafePlan(invalid));
 });
 
 test('schema review sequence and evidence are mandatory; no contract bypass', () => {

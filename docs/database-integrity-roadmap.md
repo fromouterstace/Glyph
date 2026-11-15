@@ -4,7 +4,7 @@
 
 Version: 1.2
 Last updated: 2026-11-14  
-Status: In progress — delivery relationship constraints are implemented in the reviewed schema; production Publish remains pending
+Status: In progress — delivery support-key stage prepared; foreign-key enforcement awaits a second rollout
 Audience: Engineering  
 Team assumption: Solo or small team  
 Owner: Engineering driver (to assign)  
@@ -27,20 +27,23 @@ proposed.
 ## Current implementation state
 
 The first layer records semantics, examples, source schema and count-only
-preflights for the 15 currently required PostgreSQL `CHECK` constraints. The
-delivery layer adds owner/message and message/event composite foreign keys,
-their supporting event key, isolated positive/negative tests and readiness
-catalog checks. Development and production preflights found no mismatches; the
-production schema still requires the user-controlled Publish flow and
-post-Publish verification. Attachment associations, state allowlists, contact
-identity, deeper booking rules and social-profile validation remain open.
+preflights for the 15 currently required PostgreSQL `CHECK` constraints.
+The delivery rollout is deliberately split: stage one adds two unique support
+indexes, then a later stage adds the dependent composite foreign keys. Catalog
+inspection found both keys absent in production; the prior Publish failure
+demonstrated unsafe FK-before-key ordering when combined in one diff.
+Development and production aggregate preflights found no mismatches. Isolated
+tests rehearse the future pairing constraints, but neither live database has
+that enforcement yet. Publish and verify stage one's indexes before stage two.
+Attachment associations, state allowlists, contact identity, deeper booking rules
+and social-profile validation remain open.
 
 ## Roadmap
 
 | Horizon                             | Initiative                                               | Why / dependency                                                                                                                                                                           | Done when                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Now**                             | Define a semantic integrity contract and test harness    | The existing schema inventory records columns and types, but does not prove every constraint’s meaning. This is the foundation for safely adding constraints.                              | Implemented locally: each current CHECK and the new delivery relationships have source, enforcement meaning, positive/negative tests, and count-only preflights. Production remains subject to Publish and post-Publish verification.                                                                                    |
-| **Now**                             | Enforce delivery ownership and event/message consistency | Delivery previously had independent foreign keys to a message and event. PostgreSQL did not ensure those records belonged together or that the delivery owner matched the message owner. | Implemented in the reviewed schema: composite references reject mismatched owners/events; readiness checks full FK semantics; isolated PostgreSQL tests cover success, each mismatch and wrong-definition readiness controls. Production remains pending Publish and live verification; retry/deduplication behavior is unchanged. |
+| **Now**                             | Enforce delivery ownership and event/message consistency | Delivery currently has independent foreign keys; existing production rows have no detected mismatch. Support keys must precede dependent foreign keys in separate publishes. | Stage one prepared: support keys and readiness negative controls, plus isolated FK rejection rehearsals. Still open: publish and verify keys, then implement/publish both composite FKs with semantic readiness checks. Retry/deduplication behavior must remain unchanged. |
 | **Now**                             | Enforce message and delivery state invariants            | Status values and timestamp relationships are mostly application rules.                                                                                                                    | Database checks reject unknown states and invalid row combinations, including sent messages without `sent_at`. State transitions remain serialized and tested in application transactions; no trigger/function dependency is introduced.                                                                                   |
 | **Next**                            | Make attachment associations relational                  | Message-to-attachment links are JSON, so the database cannot enforce existence, same-owner association, active state, or generation/size rules.                                            | A relational association is the canonical source for message attachments, with same-owner foreign keys and uniqueness/order rules. Existing JSON is preserved during expansion; backfill parity and old/new reader compatibility pass before the new relation is relied on.                                                |
 | **Next**                            | Canonicalize contact email identity                      | The current unique key is case-sensitive, and format/suffix consistency is not enforced by PostgreSQL.                                                                                     | Writers store a canonical address; an owner-scoped case-insensitive uniqueness boundary prevents duplicate identities. Production preflight finds no conflicting values before the index is proposed. Email parsing remains application validation, with database checks limited to stable invariants.                     |
@@ -133,3 +136,4 @@ not been established.
 | ------- | ---------- | -------------------------------------------------------------- |
 | 1.0     | 2026-11-14 | Initial engineering roadmap from the database integrity audit. |
 | 1.1     | 2026-11-14 | Recorded the semantic-check contract and open boundaries.      |
+| 1.2     | 2026-11-14 | Staged delivery support keys before dependent foreign keys.   |

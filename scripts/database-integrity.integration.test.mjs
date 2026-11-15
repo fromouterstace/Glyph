@@ -282,7 +282,43 @@ test('company and tracking-budget check contracts reject invalid values', async 
   );
 });
 
-test('delivery rows must match both message owner and event message', async () => {
+test('delivery preflights detect rows that the legacy independent references still permit', async () => {
+  await client.query('SAVEPOINT delivery_preflight');
+  try {
+    const other = await messageFixture(client.query.bind(client), {
+      ownerId: 'preflight-other',
+    });
+    const eventId = fixtureId();
+    await client.query(
+      `INSERT INTO glyph_events(id,message_id,type,source,fingerprint)
+       VALUES ($1,$2,'open','integrity-fixture',$1)`,
+      [eventId, other.id],
+    );
+    await client.query(
+      `INSERT INTO glyph_deliveries
+         (id,owner_id,message_id,event_id,type,consent_at,mailbox,rfc_message_id)
+       VALUES ($1,'preflight-other',$2,$3,'open',now(),'fixture@example.invalid',$1)`,
+      [fixtureId(), message.id, eventId],
+    );
+    for (const contract of databaseReferenceContracts) {
+      const { rows } = await client.query(contract.preflightSql);
+      assert.equal(Number(rows[0].violations), 1, contract.name);
+    }
+  } finally {
+    await client.query('ROLLBACK TO SAVEPOINT delivery_preflight');
+    await client.query('RELEASE SAVEPOINT delivery_preflight');
+  }
+});
+
+test('rehearsal: delivery composite foreign keys reject owner and event mismatches after support keys exist', async () => {
+  // Stage two is deliberately rehearsed only inside this rolled-back fixture:
+  // Publish stage one's keys before adding these FKs to the real schema.
+  await client.query(`ALTER TABLE glyph_deliveries ADD CONSTRAINT
+    glyph_deliveries_owner_message_fk FOREIGN KEY (owner_id,message_id)
+    REFERENCES glyph_messages(owner_id,id) ON DELETE CASCADE`);
+  await client.query(`ALTER TABLE glyph_deliveries ADD CONSTRAINT
+    glyph_deliveries_message_event_fk FOREIGN KEY (message_id,event_id)
+    REFERENCES glyph_events(message_id,id) ON DELETE CASCADE`);
   const otherMessage = await messageFixture(client.query.bind(client), {
     ownerId: 'other-integrity-owner',
   });

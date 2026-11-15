@@ -1,7 +1,4 @@
-import {
-  databaseCheckContracts,
-  databaseReferenceContracts,
-} from './database-integrity-contract';
+import { databaseCheckContracts } from './database-integrity-contract';
 
 interface Connection {
   query(options: { text: string; query_timeout: number }): Promise<unknown>;
@@ -71,21 +68,8 @@ const requiredChecks = databaseCheckContracts
   )
   .join(',\n');
 
-const textArray = (values: readonly string[]) =>
-  `ARRAY[${values.map(sqlLiteral).join(',')}]::text[]`;
-const deleteActionCode = { cascade: 'c', 'no action': 'a' } as const;
-const updateActionCode = { 'no action': 'a' } as const;
-const requiredReferences = databaseReferenceContracts
-  .map(
-    (contract) =>
-      `(${sqlLiteral(contract.name)}, ${sqlLiteral(contract.table)}, ${textArray(contract.columns)}, ${sqlLiteral(contract.referencedTable)}, ${textArray(contract.referencedColumns)}, ${sqlLiteral(deleteActionCode[contract.onDelete])}, ${sqlLiteral(updateActionCode[contract.onUpdate])})`,
-  )
-  .join(',\n');
-
 const integritySql = `WITH required_checks(table_name, name, expected_expressions) AS (
   VALUES ${requiredChecks}
-), required_references(name, table_name, local_columns, reference_table, reference_columns, delete_action, update_action) AS (
-  VALUES ${requiredReferences}
 )
 SELECT required.name FROM (VALUES
   ('primary', 'glyph_calendar_confirmations_pkey', 'glyph_calendar_confirmations', '', ''),
@@ -127,6 +111,8 @@ SELECT required.name FROM (VALUES
   ('index', 'glyph_gmail_connections_email_idx', 'glyph_gmail_connections', '', ''),
   ('unique_columns', 'glyph_delivery_signal_idx', 'glyph_deliveries', 'message_id,type', ''),
   ('unique_columns', 'glyph_deliveries_rfc_message_id_key', 'glyph_deliveries', 'rfc_message_id', ''),
+  ('unique_columns', 'glyph_messages_owner_id_unique', 'glyph_messages', 'owner_id,id', ''),
+  ('unique_columns', 'glyph_events_message_id_id_unique', 'glyph_events', 'message_id,id', ''),
   ('foreign', 'glyph_events_message_id_glyph_messages_id_fk', 'glyph_events', 'c', 'glyph_messages'),
   ('foreign', 'glyph_links_message_id_glyph_messages_id_fk', 'glyph_links', 'c', 'glyph_messages'),
   ('foreign', 'glyph_tracking_budgets_message_id_glyph_messages_id_fk', 'glyph_tracking_budgets', 'c', 'glyph_messages'),
@@ -274,52 +260,6 @@ WHERE CASE required.kind
        ) = ANY(check_required.expected_expressions)
    )
  )
-  OR EXISTS (
-    SELECT 1 FROM required_references reference_required
-    WHERE NOT EXISTS (
-      SELECT 1 FROM pg_constraint c
-      JOIN pg_class tbl ON tbl.oid = c.conrelid
-      JOIN pg_class ref ON ref.oid = c.confrelid
-      JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
-      WHERE ns.nspname = current_schema()
-        AND tbl.relname = reference_required.table_name
-        AND ref.relname = reference_required.reference_table
-        AND ref.relnamespace = tbl.relnamespace
-        AND c.conname = reference_required.name
-        AND c.contype = 'f' AND c.convalidated
-        AND c.confdeltype = reference_required.delete_action
-        AND c.confupdtype = reference_required.update_action
-        AND ARRAY(
-          SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum, position)
-          JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = k.attnum
-          ORDER BY k.position
-        ) = reference_required.local_columns
-        AND ARRAY(
-          SELECT a.attname::text FROM unnest(c.confkey) WITH ORDINALITY AS k(attnum, position)
-          JOIN pg_attribute a ON a.attrelid = ref.oid AND a.attnum = k.attnum
-          ORDER BY k.position
-        ) = reference_required.reference_columns
-    )
-  )
-  OR EXISTS (
-    SELECT 1 FROM required_references reference_required
-    WHERE NOT EXISTS (
-      SELECT 1 FROM pg_index i
-      JOIN pg_class target ON target.oid = i.indrelid
-      JOIN pg_namespace ns ON ns.oid = target.relnamespace
-      WHERE ns.nspname = current_schema()
-        AND target.relname = reference_required.reference_table
-        AND i.indisvalid AND i.indisready AND i.indisunique
-        AND i.indpred IS NULL AND i.indexprs IS NULL
-        AND ARRAY(
-          SELECT a.attname::text
-          FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS key(attnum, position)
-          JOIN pg_attribute a ON a.attrelid = target.oid AND a.attnum = key.attnum
-          WHERE key.position <= i.indnkeyatts
-          ORDER BY key.position
-        ) = reference_required.reference_columns
-    )
-  )
 LIMIT 1`;
 
 export function createReadinessProbe(

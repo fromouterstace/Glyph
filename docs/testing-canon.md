@@ -92,6 +92,13 @@ whole-app certainty.
 
 ## Database change safety
 
+Delivery ownership hardening is a two-stage rollout: publish composite support
+indexes before dependent foreign keys. The integrity integration suite rehearses
+the future owner/message and message/event constraints only in a rolled-back
+test schema; do not mistake rehearsal success for real database enforcement.
+Stage-one readiness negative controls remove or weaken the support indexes.
+Retain the existing alert queue retry and deduplication tests unchanged.
+
 `pnpm check:database` runs before quality/build and in post-merge. CI additionally
 supplies the PR/push base to reject edits/deletion of existing review history.
 The mandatory `test-database-safety.mjs` suite uses small independent unit and

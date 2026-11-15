@@ -331,32 +331,30 @@ test('database readiness fails closed when delivery storage or constraints are m
         'ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_message_id_glyph_messages_id_fk FOREIGN KEY (message_id) REFERENCES glyph_messages(id) ON DELETE CASCADE',
     },
     {
-      label: 'delivery owner/message pairing',
-      remove:
-        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_owner_message_fk',
+      label: 'message ownership support key',
+      remove: 'DROP INDEX glyph_messages_owner_id_unique',
       restore:
-        'ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id) ON DELETE CASCADE',
+        'CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages(owner_id,id)',
     },
     {
-      label: 'delivery event/message pairing',
-      remove:
-        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_message_event_fk',
+      label: 'event/message support key',
+      remove: 'DROP INDEX glyph_events_message_id_id_unique',
       restore:
-        'ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_message_event_fk FOREIGN KEY (message_id,event_id) REFERENCES glyph_events(message_id,id) ON DELETE CASCADE',
+        'CREATE UNIQUE INDEX glyph_events_message_id_id_unique ON glyph_events(message_id,id)',
     },
     {
-      label: 'same-named owner key protecting the wrong columns',
+      label: 'same-named ownership support index protecting the wrong columns',
       remove:
-        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_owner_message_fk; ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_owner_message_fk FOREIGN KEY (message_id) REFERENCES glyph_messages(id) ON DELETE CASCADE',
+        'DROP INDEX glyph_messages_owner_id_unique; CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages(id)',
       restore:
-        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_owner_message_fk; ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_owner_message_fk FOREIGN KEY (owner_id,message_id) REFERENCES glyph_messages(owner_id,id) ON DELETE CASCADE',
+        'DROP INDEX glyph_messages_owner_id_unique; CREATE UNIQUE INDEX glyph_messages_owner_id_unique ON glyph_messages(owner_id,id)',
     },
     {
-      label: 'same-named event key targeting the wrong table',
+      label: 'non-unique event support index',
       remove:
-        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_message_event_fk; ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_message_event_fk FOREIGN KEY (event_id) REFERENCES glyph_messages(id) ON DELETE CASCADE',
+        'DROP INDEX glyph_events_message_id_id_unique; CREATE INDEX glyph_events_message_id_id_unique ON glyph_events(message_id,id)',
       restore:
-        'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_message_event_fk; ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_message_event_fk FOREIGN KEY (message_id,event_id) REFERENCES glyph_events(message_id,id) ON DELETE CASCADE',
+        'DROP INDEX glyph_events_message_id_id_unique; CREATE UNIQUE INDEX glyph_events_message_id_id_unique ON glyph_events(message_id,id)',
     },
     {
       label: 'delivery idempotency',

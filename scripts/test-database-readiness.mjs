@@ -73,10 +73,8 @@ function assertIntegrityQuery(text) {
     'glyph_tracking_budgets_counts_check',
     'c.confdeltype = required.expected',
     'ref.relname = required.reference_table',
-    'glyph_deliveries_owner_message_fk',
-    'glyph_deliveries_message_event_fk',
-    'reference_required.reference_columns',
-    'c.confupdtype = reference_required.update_action',
+    'glyph_messages_owner_id_unique',
+    'glyph_events_message_id_id_unique',
   ])
     assert.ok(text.includes(constraint), `missing ${constraint}`);
 }
@@ -106,12 +104,13 @@ test('semantic check contracts identify source, behavior cases and read-only pre
   assert.equal(names.size, 15);
 });
 
-test('composite reference contracts describe both delivery ownership boundaries', async () => {
+test('staged composite reference contracts describe both pending delivery boundaries', async () => {
   const names = new Set();
   for (const contract of databaseReferenceContracts) {
     assert.ok(!names.has(contract.name), contract.name);
     names.add(contract.name);
     assert.equal(contract.enforcementOwner, 'PostgreSQL composite foreign key');
+    assert.equal(contract.rolloutStatus, 'awaiting-support-key-publication');
     assert.ok(contract.columns.length > 1, contract.name);
     assert.equal(contract.columns.length, contract.referencedColumns.length);
     assert.equal(contract.onDelete, 'cascade');

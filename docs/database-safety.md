@@ -132,18 +132,18 @@ existing pooled queries; this audit does not apply that breaking schema change.
 
 Current DB-enforced integrity includes primary keys, unique pixel/link tokens,
 reply fingerprints, owner-scoped native-compose keys, and validated tracking-
-budget checks. Delivery rows reference their message by both owner and message
-ID, and their event by both message and event ID; the legacy single-column
-cascade references remain. The readiness probe
+budget checks. The current delivery rollout adds composite unique support keys
+on messages `(owner_id,id)` and events `(message_id,id)`. The actual composite
+delivery foreign keys are deferred until those keys have been published and
+verified; delivery pairing is still application-enforced. The readiness probe
 checks every table and column in the current reviewed inventory with a zero-row
 query, plus bounded catalog-only checks for primary keys, critical unique
-indexes, required cascading foreign keys, delivery composite-reference
+indexes, required cascading foreign keys, delivery support-key
 semantics and every declared check expression in the
 [semantic integrity contract](database-integrity-contract.md), without
 disclosing catalog data. Legacy delivery deduplication keys and single-column
 foreign references are checked by columns, target and delete action rather than
-generated names. The two explicitly named composite references are checked by
-name and full semantics. The existing `/api/readyz` smoke path exercises these
+generated names. The existing `/api/readyz` smoke path exercises these
 checks in Preview and published smoke; an unhealthy database returns only
 `not_ready`.
 
@@ -151,8 +151,9 @@ The unit gate compares the probe with the latest reviewed schema shape, so a new
 table or column cannot silently be omitted. Isolated PostgreSQL negative controls
 remove delivery storage, keys and references and replace same-named constraints
 with incorrect definitions; readiness must fail closed. Additional positive/
-negative delivery tests verify that the message owner matches the delivery owner
-and that the event belongs to that message. These tests use only a guarded,
+negative rehearsal tests add the future composite FKs inside a fixture, then
+verify owner and event/message mismatches are rejected. They do not establish
+live enforcement. These tests use only a guarded,
 temporary test schema. They never mutate application tables.
 
 Readiness is not a full semantic schema verifier: it covers the declared check

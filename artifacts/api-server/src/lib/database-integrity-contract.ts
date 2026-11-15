@@ -207,6 +207,7 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
 ];
 
 export type DatabaseReferenceContract = {
+  rolloutStatus: 'awaiting-support-key-publication';
   name: string;
   table: string;
   columns: readonly string[];
@@ -235,9 +236,13 @@ function reference(
   const child = table === 'glyph_deliveries' ? 'd' : 'child';
   const parent = referencedTable === 'glyph_messages' ? 'm' : 'e';
   const joins = columns
-    .map((column, index) => `${child}.${column} = ${parent}.${referencedColumns[index]}`)
+    .map(
+      (column, index) =>
+        `${child}.${column} = ${parent}.${referencedColumns[index]}`,
+    )
     .join(' AND ');
   return {
+    rolloutStatus: 'awaiting-support-key-publication',
     name,
     table,
     columns,
@@ -247,13 +252,15 @@ function reference(
     onUpdate: 'no action',
     enforcementOwner: 'PostgreSQL composite foreign key',
     meaning,
-    source: 'lib/db/src/schema/glyph.ts',
+    source: 'docs/database-integrity-contract.md',
     positiveCase,
     negativeCase,
     preflightSql: `SELECT count(*)::bigint AS violations FROM ${table} ${child} LEFT JOIN ${referencedTable} ${parent} ON ${joins} WHERE ${parent}.id IS NULL`,
   };
 }
 
+// Rollout specifications and fixture rehearsals only: the application schema
+// deliberately excludes these FKs until support keys are verified in production.
 export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
   [
     reference(

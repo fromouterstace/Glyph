@@ -1,9 +1,9 @@
 {
   "version": 11,
   "phase": "expand",
-  "reason": "Enforce delivery ownership and event/message consistency with composite foreign keys.",
-  "compatibility": "Additive only: retain the existing single-column cascade references, declare the existing glyph_messages(owner_id,id) unique index in the Drizzle source, add a unique glyph_events(message_id,id) key, and add composite cascade foreign keys from deliveries. Existing alert retry and deduplication behavior is unchanged. Aggregate preflight found zero mismatches; previously accepted mismatched inserts will be rejected.",
-  "recovery": "No rows were written or backfilled. Read-only preflight found zero owner mismatches, event/message mismatches, or orphans in development and production; production currently has 10 delivery rows. Isolated PostgreSQL tests cover valid and mismatched relationships. Review the actual Publish diff and recovery point before production application; backup restoration remains independently unverified. Production DDL remains Publish-only.",
+  "reason": "Stage one: provision composite unique support keys before adding delivery ownership and event/message foreign keys in a later Publish.",
+  "compatibility": "Only two unique indexes are added: messages(owner_id,id) and events(message_id,id). Their id columns are already primary keys, so these indexes do not reject any previously valid rows. Neither composite delivery foreign key is included in this stage. Existing single-column cascade references, alert retry and deduplication behavior are unchanged. Both support indexes must be published and verified before the dependent foreign keys are added to the development source.",
+  "recovery": "No rows were written or backfilled. Aggregate preflight found zero owner mismatches, event/message mismatches, or orphans in development and production; production had 10 delivery rows at review time. Catalog inspection confirmed neither support key exists there yet. Isolated tests rehearse the future foreign keys only after the support indexes exist. Review the actual Publish diff and recovery point before production application; backup restoration remains unverified. Keep the indexes on application rollback; production DDL remains Publish-only.",
   "schema": {
     "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
     "lib/db/src/schema/glyph-attachments.ts": "6edd814bbfe4c12e2be7f3c0b4d95429f6928cdf8a22275af4773304214ae830",
@@ -13,8 +13,8 @@
     "lib/db/src/schema/glyph-contacts.ts": "8b467d8cdadae3a6addc010b4367f2451bf4c8313f736c194e09a8db92358197",
     "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
     "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
-    "lib/db/src/schema/glyph.ts": "b9f36830f6959132fd03f335b3e1d4e09985aa9048f04f62a7bcfbf6738c2613",
+    "lib/db/src/schema/glyph.ts": "7a642ae02a473abfa1a25ab5bbd1fbe8b6f8036f9eb8759aa3c2569234d43760",
     "lib/db/src/schema/index.ts": "c3678a43d8ade9506545edc615924513fe5251de7c87ef9c3b4ec4519427e5f8"
   },
-  "planSha256": "6c8df3126556246ef6e68ab45be8c801367bfd60d6090cd5b37f5e99514387b3"
+  "planSha256": "0888d9c3d4ac7ddbc6c805a5c49351e2b2241fe4470fc07baab2fd08e70598aa"
 }
