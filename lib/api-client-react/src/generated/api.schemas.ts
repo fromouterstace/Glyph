@@ -64,6 +64,10 @@ export interface Contact {
   email: string;
   emailSuffix: string;
   createdAt: string;
+  /** @nullable */
+  lastCommunicationAt?: string | null;
+  /** @nullable */
+  daysSinceLastCommunication?: number | null;
 }
 
 export interface CompanyDetail {
@@ -736,7 +740,17 @@ export type ListCompaniesParams = {
   offset?: number;
   /** @maxLength 200 */
   search?: string;
+  sort?: ListCompaniesSort;
 };
+
+export type ListCompaniesSort = typeof ListCompaniesSort[keyof typeof ListCompaniesSort];
+
+
+export const ListCompaniesSort = {
+  name: 'name',
+  recent: 'recent',
+  days: 'days',
+} as const;
 
 export type GetCompanyParams = {
   /**
@@ -754,7 +768,17 @@ export type ListContactsParams = {
   offset?: number;
   /** @maxLength 200 */
   search?: string;
+  sort?: ListContactsSort;
 };
+
+export type ListContactsSort = typeof ListContactsSort[keyof typeof ListContactsSort];
+
+
+export const ListContactsSort = {
+  name: 'name',
+  recent: 'recent',
+  days: 'days',
+} as const;
 
 export type GetContactDetailParams = {
   /**

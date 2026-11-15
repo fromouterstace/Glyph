@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ListContactsSort } from './listContactsSort';
 
 export type ListContactsParams = {
   /**
@@ -14,4 +15,5 @@ export type ListContactsParams = {
   offset?: number;
   /** @maxLength 200 */
   search?: string;
+  sort?: ListContactsSort;
 };

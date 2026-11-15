@@ -83,15 +83,22 @@ export async function listCompanies(
   ownerId: string,
   offset: number,
   search = '',
+  sort: 'name' | 'recent' | 'days' = 'name',
 ) {
   const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
   const filter = sql`(p.domain ILIKE ${pattern} OR p.name ILIKE ${pattern})`;
+  const orderBy =
+    sort === 'recent'
+      ? sql`last_communication_at DESC NULLS LAST, lower(p.name), p.domain`
+      : sort === 'days'
+        ? sql`last_communication_at ASC NULLS LAST, lower(p.name), p.domain`
+        : sql`lower(p.name), p.domain`;
   const [rows, totals] = await withOwnerTransaction(
     ownerId,
     async (database) => {
       const rows = await database.execute<CompanyRow>(sql`${domains(ownerId)}
       SELECT p.*, ${communication(ownerId)} AS last_communication_at FROM profiles p
-      WHERE ${filter} ORDER BY lower(p.name), p.domain LIMIT ${LIMIT} OFFSET ${offset}`);
+      WHERE ${filter} ORDER BY ${orderBy} LIMIT ${LIMIT} OFFSET ${offset}`);
       const totals = await database.execute<{
         total: number;
       }>(sql`${domains(ownerId)}

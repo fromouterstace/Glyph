@@ -46,6 +46,9 @@ paths:
         - in: query
           name: search
           schema: { type: string, maxLength: 200 }
+        - in: query
+          name: sort
+          schema: { type: string, enum: [name, recent, days], default: name }
       responses:
         '200':
           description: Owner-scoped business domains derived from contacts
@@ -103,6 +106,9 @@ paths:
         - in: query
           name: search
           schema: { type: string, maxLength: 200 }
+        - in: query
+          name: sort
+          schema: { type: string, enum: [name, recent, days], default: name }
       responses:
         '200':
           description: Owner-scoped contacts imported from labeled Gmail messages
@@ -865,6 +871,8 @@ components:
         email: { type: string }
         emailSuffix: { type: string }
         createdAt: { type: string, format: date-time }
+        lastCommunicationAt: { type: [string, 'null'], format: date-time }
+        daysSinceLastCommunication: { type: [integer, 'null'] }
     ContactPage:
       type: object
       required: [contacts, total, offset, limit]

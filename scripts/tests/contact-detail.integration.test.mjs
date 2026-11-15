@@ -12,12 +12,17 @@ afterAll(async () => {
   await h?.close();
 });
 
-async function contact(owner, email = 'person@example.invalid') {
+async function contact(
+  owner,
+  email = 'person@example.invalid',
+  firstName = 'Real',
+  lastName = 'Contact',
+) {
   const id = randomUUID();
   await h.sql(
     `INSERT INTO glyph_contacts (id,owner_id,first_name,last_name,email,email_suffix)
-     VALUES ($1,$2,'Real','Contact',$3,'example.invalid')`,
-    [id, owner, email],
+     VALUES ($1,$2,$3,$4,$5,'example.invalid')`,
+    [id, owner, firstName, lastName, email],
   );
   return id;
 }
@@ -72,6 +77,68 @@ test('contact profiles require sign-in and conceal contacts belonging to another
   expect(
     (await h.request(`/contacts/${id}?eventOffset=1000001`, { user: owner }))
       .status,
+  ).toBe(400);
+});
+
+test('contact directory searches domains and sorts names, recent touch, and longest-idle contacts', async () => {
+  const owner = h.identity();
+  const recentId = await contact(owner, 'zoe@example.invalid', 'Zoe', 'Zulu');
+  const oldestId = await contact(
+    owner,
+    'alice@example.invalid',
+    'Alice',
+    'Able',
+  );
+  const untouchedId = await contact(
+    owner,
+    'nobody@example.invalid',
+    'No',
+    'Touch',
+  );
+
+  const oldMessage = await message(owner, 'alice@example.invalid');
+  const recentMessage = await message(owner, 'zoe@example.invalid');
+  const oldAt = new Date(edge.now - 12 * DAY);
+  await h.sql('UPDATE glyph_messages SET sent_at=$2 WHERE id=$1', [
+    oldMessage.id,
+    oldAt,
+  ]);
+  await h.sql('UPDATE glyph_messages SET sent_at=$2 WHERE id=$1', [
+    recentMessage.id,
+    oldAt,
+  ]);
+  await event(recentMessage.id, 'reply', 1);
+
+  const read = async (query = '') =>
+    (await h.request(`/contacts${query}`, { user: owner })).json();
+  expect((await read('?sort=name')).contacts.map((item) => item.id)).toEqual([
+    oldestId,
+    untouchedId,
+    recentId,
+  ]);
+  expect((await read('?sort=recent')).contacts.map((item) => item.id)).toEqual([
+    recentId,
+    oldestId,
+    untouchedId,
+  ]);
+  expect((await read('?sort=days')).contacts.map((item) => item.id)).toEqual([
+    oldestId,
+    recentId,
+    untouchedId,
+  ]);
+  expect(
+    (await read('?search=example.invalid')).contacts.map((item) => item.id),
+  ).toHaveLength(3);
+  expect(
+    (await read('?search=example.invalid')).contacts.find(
+      (item) => item.id === recentId,
+    ),
+  ).toMatchObject({
+    lastCommunicationAt: new Date(edge.now - DAY).toISOString(),
+    daysSinceLastCommunication: 1,
+  });
+  expect(
+    (await h.request('/contacts?sort=unsupported', { user: owner })).status,
   ).toBe(400);
 });
 

@@ -13,4 +13,8 @@ export interface Contact {
   email: string;
   emailSuffix: string;
   createdAt: Date;
+  /** @nullable */
+  lastCommunicationAt?: Date | null;
+  /** @nullable */
+  daysSinceLastCommunication?: number | null;
 }

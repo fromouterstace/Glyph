@@ -27,6 +27,7 @@ router.get('/glyph/companies', async (req, res): Promise<void> => {
         getAuth(req).userId!,
         parsed.data.offset ?? 0,
         parsed.data.search,
+        parsed.data.sort ?? 'name',
       ),
     ),
   );

@@ -1,4 +1,5 @@
 import { keepPreviousData } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'wouter';
 import { Search } from 'lucide-react';
 import {
@@ -15,15 +16,31 @@ import {
 import { errorText, usePoll, useSession } from '@/lib/glyph';
 import { useDirectorySearch } from '@/hooks/use-directory-search';
 import { DirectoryPagination } from '@/components/directory-pagination';
+import {
+  DirectorySortSelect,
+  type DirectorySort,
+} from '@/components/directory-sort';
 
 const PAGE = 50;
+
+function companyListParams(
+  offset: number,
+  search: string,
+  sort: DirectorySort,
+): ListCompaniesParams {
+  const params: ListCompaniesParams = { offset };
+  if (search) params.search = search;
+  if (sort !== 'name') params.sort = sort;
+  return params;
+}
 
 export default function CompaniesPage() {
   const { isSignedIn } = useSession();
   const poll = usePoll();
   const { input, search, offset, setOffset, onSearch } = useDirectorySearch();
+  const [sort, setSort] = useState<DirectorySort>('name');
 
-  const params: ListCompaniesParams = search ? { offset, search } : { offset };
+  const params = companyListParams(offset, search, sort);
   const q = useListCompanies(params, {
     query: {
       enabled: isSignedIn,
@@ -52,22 +69,32 @@ export default function CompaniesPage() {
       />
       <CompanyCaveat />
       <div className="border border-border bg-card">
-        <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
-          <Search className="size-4 text-muted-foreground" />
-          <input
-            type="search"
-            value={input}
-            maxLength={200}
-            onChange={(e) => onSearch(e.target.value)}
-            placeholder="Search company name or domain"
-            data-testid="input-company-search"
-            className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        <div className="flex flex-col gap-2 border-b border-border px-3 py-2.5 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <Search className="size-4 shrink-0 text-muted-foreground" />
+            <input
+              type="search"
+              value={input}
+              maxLength={200}
+              onChange={(e) => onSearch(e.target.value)}
+              placeholder="Search company name or domain"
+              data-testid="input-company-search"
+              className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+            {q.isFetching && !q.isLoading && (
+              <span className="font-mono text-[10px] uppercase text-muted-foreground">
+                loading
+              </span>
+            )}
+          </div>
+          <DirectorySortSelect
+            scope="companies"
+            value={sort}
+            onChange={(value) => {
+              setSort(value);
+              setOffset(0);
+            }}
           />
-          {q.isFetching && !q.isLoading && (
-            <span className="font-mono text-[10px] uppercase text-muted-foreground">
-              loading
-            </span>
-          )}
         </div>
         {q.isLoading || (!isSignedIn && !data) ? (
           <ul className="divide-y divide-border" data-testid="state-loading">

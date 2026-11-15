@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getAuth } from '@clerk/express';
-import { and, count, eq, ilike, or } from 'drizzle-orm';
+import { and, count, eq, ilike, or, sql } from 'drizzle-orm';
 import { glyphContacts } from '@workspace/db';
 import { withOwnerTransaction } from '../lib/owner-database';
 import {
@@ -46,8 +46,23 @@ router.get('/glyph/contacts', async (req, res) => {
     res.status(400).json({ error: 'Invalid contact filters.' });
     return;
   }
-  const { offset = 0, search } = parsed.data;
+  const { offset = 0, search, sort = 'name' } = parsed.data;
   const pattern = search ? `%${search.replace(/[\\%_]/g, '\\$&')}%` : null;
+  const lastCommunicationTimestamp = sql`(
+    SELECT max(greatest(m.sent_at, (
+      SELECT max(e.occurred_at) FROM glyph_events e
+      WHERE e.message_id = m.id AND e.type IN ('sent', 'reply')
+    )))
+    FROM glyph_messages m
+    WHERE m.owner_id = ${getAuth(req).userId!}
+      AND m.status = 'sent' AND m.archived_at IS NULL
+      AND EXISTS (
+        SELECT 1 FROM unnest(
+          ARRAY[m.recipient_email] || m.to_emails || m.cc_emails || m.bcc_emails
+        ) participant(address)
+        WHERE lower(participant.address) = lower(${glyphContacts.email})
+      )
+  )`;
   const predicate = and(
     eq(glyphContacts.ownerId, getAuth(req).userId!),
     pattern
@@ -55,17 +70,40 @@ router.get('/glyph/contacts', async (req, res) => {
           ilike(glyphContacts.firstName, pattern),
           ilike(glyphContacts.lastName, pattern),
           ilike(glyphContacts.email, pattern),
+          ilike(glyphContacts.emailSuffix, pattern),
         )
       : undefined,
   );
+  const alphabetical = [
+    sql`CASE WHEN btrim(${glyphContacts.firstName} || ' ' || ${glyphContacts.lastName}) = '' THEN 1 ELSE 0 END`,
+    sql`lower(btrim(${glyphContacts.firstName} || ' ' || ${glyphContacts.lastName}))`,
+    sql`lower(${glyphContacts.email})`,
+    glyphContacts.id,
+  ];
+  const ordering =
+    sort === 'recent'
+      ? [sql`${lastCommunicationTimestamp} DESC NULLS LAST`, ...alphabetical]
+      : sort === 'days'
+        ? [sql`${lastCommunicationTimestamp} ASC NULLS LAST`, ...alphabetical]
+        : alphabetical;
   const [rows, [totals]] = await withOwnerTransaction(
     getAuth(req).userId!,
     async (database) => {
       const rows = await database
-        .select()
+        .select({
+          id: glyphContacts.id,
+          firstName: glyphContacts.firstName,
+          lastName: glyphContacts.lastName,
+          email: glyphContacts.email,
+          emailSuffix: glyphContacts.emailSuffix,
+          createdAt: glyphContacts.createdAt,
+          lastCommunicationAt: sql<
+            string | null
+          >`${lastCommunicationTimestamp}::text`,
+        })
         .from(glyphContacts)
         .where(predicate)
-        .orderBy(glyphContacts.lastName, glyphContacts.email)
+        .orderBy(...ordering)
         .limit(50)
         .offset(offset);
       const totals = await database
@@ -77,10 +115,25 @@ router.get('/glyph/contacts', async (req, res) => {
   );
   res.json(
     ListContactsResponse.parse({
-      contacts: rows.map(({ ownerId: _ownerId, ...row }) => ({
-        ...row,
-        createdAt: row.createdAt.toISOString(),
-      })),
+      contacts: rows.map((row) => {
+        const lastCommunicationAt = row.lastCommunicationAt
+          ? new Date(row.lastCommunicationAt).toISOString()
+          : null;
+        return {
+          ...row,
+          createdAt: row.createdAt.toISOString(),
+          lastCommunicationAt,
+          daysSinceLastCommunication: lastCommunicationAt
+            ? Math.max(
+                0,
+                Math.floor(
+                  (Date.now() - new Date(lastCommunicationAt).getTime()) /
+                    86_400_000,
+                ),
+              )
+            : null,
+        };
+      }),
       total: totals.count,
       offset,
       limit: 50,

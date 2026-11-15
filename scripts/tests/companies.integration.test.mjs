@@ -79,6 +79,73 @@ test('business contacts form exact owner-scoped groups and consumer addresses st
   expect(detail.contacts.every((c) => !('ownerId' in c))).toBe(true);
 });
 
+test('company directory searches by domain and sorts alphabetically, recently, and longest idle', async () => {
+  const owner = h.identity();
+  await contact(owner, 'old@zeta.example');
+  await contact(owner, 'recent@alpha.example');
+  await contact(owner, 'none@beta.example');
+  for (const [domain, name] of [
+    ['zeta.example', 'Alpha Company'],
+    ['beta.example', 'Middle Company'],
+    ['alpha.example', 'Zulu Company'],
+  ]) {
+    expect(
+      (
+        await h.request(`/companies/${domain}`, {
+          user: owner,
+          method: 'PATCH',
+          body: { name, website: '', socialLinks: [] },
+        })
+      ).status,
+    ).toBe(200);
+  }
+
+  const oldMessage = await messageFixture(h.sql, {
+    ownerId: owner,
+    recipientEmail: 'old@zeta.example',
+    status: 'sent',
+  });
+  const recentMessage = await messageFixture(h.sql, {
+    ownerId: owner,
+    recipientEmail: 'recent@alpha.example',
+    status: 'sent',
+  });
+  const oldAt = new Date(edge.now - 12 * 86_400_000);
+  await h.sql(
+    'UPDATE glyph_messages SET recipient_email=$2,sent_at=$3 WHERE id=$1',
+    [oldMessage.id, 'old@zeta.example', oldAt],
+  );
+  await h.sql(
+    'UPDATE glyph_messages SET recipient_email=$2,sent_at=$3 WHERE id=$1',
+    [recentMessage.id, 'recent@alpha.example', oldAt],
+  );
+  await h.sql(
+    `INSERT INTO glyph_events(id,message_id,type,source,occurred_at,fingerprint)
+     VALUES($1,$2,'reply','matched references',$3,$1)`,
+    [fixtureId(), recentMessage.id, new Date(edge.now - 86_400_000)],
+  );
+
+  const read = async (query = '') =>
+    (await h.request(`/companies${query}`, { user: owner })).json();
+  expect(
+    (await read('?sort=name')).companies.map((company) => company.domain),
+  ).toEqual(['zeta.example', 'beta.example', 'alpha.example']);
+  expect(
+    (await read('?sort=recent')).companies.map((company) => company.domain),
+  ).toEqual(['alpha.example', 'zeta.example', 'beta.example']);
+  expect(
+    (await read('?sort=days')).companies.map((company) => company.domain),
+  ).toEqual(['zeta.example', 'alpha.example', 'beta.example']);
+  expect(
+    (await read('?search=beta.example')).companies.map(
+      (company) => company.domain,
+    ),
+  ).toEqual(['beta.example']);
+  expect(
+    (await h.request('/companies?sort=unsupported', { user: owner })).status,
+  ).toBe(400);
+});
+
 test('profile edits persist per owner and can reset the suggested site and clear socials', async () => {
   const owner = h.identity(),
     other = h.identity();

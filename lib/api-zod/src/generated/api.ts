@@ -63,11 +63,12 @@ export const listCompaniesQueryOffsetMax = 1000000;
 
 export const listCompaniesQuerySearchMax = 200;
 
-
+export const listCompaniesQuerySortDefault = `name`;
 
 export const ListCompaniesQueryParams = zod.object({
   "offset": zod.coerce.number().int().min(listCompaniesQueryOffsetMin).max(listCompaniesQueryOffsetMax).default(listCompaniesQueryOffsetDefault),
-  "search": zod.coerce.string().max(listCompaniesQuerySearchMax).optional()
+  "search": zod.coerce.string().max(listCompaniesQuerySearchMax).optional(),
+  "sort": zod.enum(['name', 'recent', 'days']).default(listCompaniesQuerySortDefault)
 })
 
 export const listCompaniesResponseCompaniesItemSocialLinksItemUrlMax = 500;
@@ -136,7 +137,9 @@ export const GetCompanyResponse = zod.object({
   "lastName": zod.string(),
   "email": zod.string(),
   "emailSuffix": zod.string(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "lastCommunicationAt": zod.coerce.date().nullish(),
+  "daysSinceLastCommunication": zod.int().nullish()
 })),
   "totalContacts": zod.int(),
   "contactOffset": zod.int(),
@@ -196,11 +199,12 @@ export const listContactsQueryOffsetMax = 1000000;
 
 export const listContactsQuerySearchMax = 200;
 
-
+export const listContactsQuerySortDefault = `name`;
 
 export const ListContactsQueryParams = zod.object({
   "offset": zod.coerce.number().int().min(listContactsQueryOffsetMin).max(listContactsQueryOffsetMax).default(listContactsQueryOffsetDefault),
-  "search": zod.coerce.string().max(listContactsQuerySearchMax).optional()
+  "search": zod.coerce.string().max(listContactsQuerySearchMax).optional(),
+  "sort": zod.enum(['name', 'recent', 'days']).default(listContactsQuerySortDefault)
 })
 
 export const ListContactsResponse = zod.object({
@@ -210,7 +214,9 @@ export const ListContactsResponse = zod.object({
   "lastName": zod.string(),
   "email": zod.string(),
   "emailSuffix": zod.string(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "lastCommunicationAt": zod.coerce.date().nullish(),
+  "daysSinceLastCommunication": zod.int().nullish()
 })),
   "total": zod.int(),
   "offset": zod.int(),
@@ -254,7 +260,9 @@ export const GetContactDetailResponse = zod.object({
   "lastName": zod.string(),
   "email": zod.string(),
   "emailSuffix": zod.string(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "lastCommunicationAt": zod.coerce.date().nullish(),
+  "daysSinceLastCommunication": zod.int().nullish()
 }),
   "lastCommunicationAt": zod.coerce.date().nullable(),
   "daysSinceLastCommunication": zod.int().min(getContactDetailResponseDaysSinceLastCommunicationMin).nullable(),

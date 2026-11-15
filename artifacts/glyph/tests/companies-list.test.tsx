@@ -114,6 +114,21 @@ it('debounces and trims search while resetting the current page', () => {
   expect(h.calls).toHaveBeenLastCalledWith({ offset: 0, search: 'Harbor' });
 });
 
+it('sorts the entire company directory and resets pagination when changed', () => {
+  h.data = page(101);
+  render(<CompaniesPage />);
+  fireEvent.click(screen.getByTestId('button-companies-next'));
+  expect(h.calls).toHaveBeenLastCalledWith({ offset: 50 });
+  fireEvent.change(screen.getByTestId('select-companies-sort'), {
+    target: { value: 'recent' },
+  });
+  expect(h.calls).toHaveBeenLastCalledWith({ offset: 0, sort: 'recent' });
+  fireEvent.change(screen.getByTestId('select-companies-sort'), {
+    target: { value: 'days' },
+  });
+  expect(h.calls).toHaveBeenLastCalledWith({ offset: 0, sort: 'days' });
+});
+
 it('distinguishes no search matches and clears the search', () => {
   vi.useFakeTimers();
   const { rerender } = render(<CompaniesPage />);
