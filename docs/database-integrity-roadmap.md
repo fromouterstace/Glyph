@@ -2,9 +2,9 @@
 
 ---
 
-Version: 1.5
+Version: 1.6
 Last updated: 2026-11-14  
-Status: In progress — attachment associations are applied in development; production Publish and backfill remain separate
+Status: In progress — attachment and contact checks are applied in development; production Publish and backfill remain separate
 Audience: Engineering  
 Team assumption: Solo or small team  
 Owner: Engineering driver (to assign)  
@@ -26,9 +26,9 @@ proposed.
 
 ## Current implementation state
 
-The semantic contract now covers 20 PostgreSQL `CHECK` constraints, including
+The semantic contract now covers 22 PostgreSQL `CHECK` constraints, including
 message/delivery status allowlists and the relationships between sent states and
-their confirmation fields. The two unique delivery support indexes, the
+their confirmation fields, plus canonical contact email and suffix rules. The two unique delivery support indexes, the
 attachment `(owner_id,id)` support index, and new state checks are
 readiness-verified in development. All three prerequisite support keys have now
 been confirmed in production after Publish. No production attachment table,
@@ -43,17 +43,19 @@ rows transactionally. JSON remains authoritative for reads and sends while
 compatibility is observed. A manual one-message-at-a-time backfill helper checks
 owner, active/finalized generation, and exact metadata before idempotent
 reconciliation; it is not wired to startup or a production route. Contact
-identity, deeper booking rules and social-profile validation remain open.
+identity checks are applied in development; production Publish and read-only
+verification remain pending. Deeper booking rules and social-profile validation
+remain open.
 
 ## Roadmap
 
 | Horizon                             | Initiative                                               | Why / dependency                                                                                                                                                                           | Done when                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Now**                             | Define a semantic integrity contract and test harness    | The existing schema inventory records columns and types, but does not prove every constraint’s meaning. This is the foundation for safely adding constraints.                              | Implemented locally: all 20 current CHECKs and active/pending relationships have source, enforcement meaning, positive/negative tests, and count-only preflights. Production remains subject to Publish and post-Publish verification.                                                                                     |
+| **Now**                             | Define a semantic integrity contract and test harness    | The existing schema inventory records columns and types, but does not prove every constraint’s meaning. This is the foundation for safely adding constraints.                              | Implemented locally: all 22 current CHECKs and active/pending relationships have source, enforcement meaning, positive/negative tests, and count-only preflights. Production remains subject to Publish and post-Publish verification.                                                                                     |
 | **Now**                             | Enforce delivery ownership and event/message consistency | Delivery currently has independent foreign keys; existing production rows have no detected mismatch. Support keys must precede dependent foreign keys in separate publishes.               | Support keys are present in development and confirmed in production; isolated FK rejection rehearsals pass. Still open: implement and publish both composite FKs with semantic readiness checks. Retry/deduplication behavior must remain unchanged.                                                                       |
 | **Now**                             | Enforce message and delivery state invariants            | Status values and timestamp relationships are mostly application rules.                                                                                                                    | Development checks reject unknown message/delivery states, sent messages without `sent_at`, and sent alert deliveries without a Gmail confirmation ID. Readiness has missing/weakened-constraint controls. Production remains pending Publish; application transactions still own state transitions.                       |
 | **Now**                             | Make attachment associations relational                  | JSON alone cannot enforce message/file existence, same-owner association, or active attachment ordering.                                                                                   | Development schema is applied; table, same-owner FKs, ordering/check constraints, dual-writes, JSON compatibility, idempotent backfill behavior and readiness gates pass isolated tests. Still open: Publish and independently verify production before any separately authorized bounded production backfill.             |
-| **Next**                            | Canonicalize contact email identity                      | The current unique key is case-sensitive, and format/suffix consistency is not enforced by PostgreSQL.                                                                                     | Writers store a canonical address; an owner-scoped case-insensitive uniqueness boundary prevents duplicate identities. Production preflight finds no conflicting values before the index is proposed. Email parsing remains application validation, with database checks limited to stable invariants.                     |
+| **Now**                             | Canonicalize contact email identity                      | The existing owner/email unique key is case-sensitive unless stored addresses are canonical; format and suffix consistency also need a database boundary.                                | Development checks require trimmed lowercase email and suffix, basic email shape, and suffix/domain equality. Together with the existing owner-scoped unique index, canonical storage prevents case-only duplicates. Six production contacts passed aggregate preflight; Publish and production verification remain pending. |
 | **Next**                            | Strengthen booking and availability invariants           | Booking JSON checks cover array size and broad state shape, but not every slot’s interval, duration, or consistency with the selected time. Weekday arrays can contain duplicates.         | Slots and available weekdays have database-enforceable relational or validated representations. Invalid intervals, duration mismatches, duplicate weekdays, and inconsistent booked results fail integration tests. Timezone identifiers and app-facing formats remain compatible.                                         |
 | **Next**                            | Validate company social-link records                     | The current check limits the JSON array but does not validate each profile’s platform or URL structure.                                                                                    | Each saved profile must use an allowed platform and valid HTTPS URL, enforced by a database constraint or normalized table. Invalid entries fail both API and PostgreSQL tests.                                                                                                                                            |
 | **Next**                            | Expand semantic schema/readiness verification            | Readiness currently verifies the reviewed table/column inventory and selected critical constraints, not every integrity definition.                                                        | A semantic manifest checks required keys, foreign-key columns/targets/actions, check definitions, validation state, and relevant indexes. Wrong-definition controls—not just missing-name controls—fail. Public readiness stays generic and exposes no catalog detail.                                                     |
@@ -116,6 +118,11 @@ not been established.
   does not disclose constraint names, customer rows, or query details.
 - The full quality and release checks must pass before publication. A green
   schema lint or isolated test is not proof of production state.
+- Review the actual development push diff before running it. A non-force push
+  can still propose unrelated drops or changes; stop rather than accept any
+  statement outside the versioned review. The contact checks were applied only
+  from their exact reviewed additive plan after the broad diff failed and the
+  development catalog was checked.
 - After Publish, independently verify production catalog semantics and
   aggregate invariants. Do not claim completion before those checks pass.
 
@@ -132,8 +139,8 @@ not been established.
   prerequisites are met and tested.
 - Do not claim zero regression probability, complete data correctness, backup
   recoverability, or production enforcement based on local tests alone.
-- No customer data, production schema, credentials, or application code was
-  changed to create this roadmap.
+- The contact checks were added only to the development schema. No production
+  data or schema was changed; production remains Publish-only.
 
 ## Success measures
 
@@ -156,3 +163,4 @@ not been established.
 | 1.3     | 2026-11-14 | Added message and alert-delivery state invariants.             |
 | 1.4     | 2026-11-14 | Prepared the attachment owner key before relational links.     |
 | 1.5     | 2026-11-14 | Added relational attachment links and compatibility coverage.  |
+| 1.6     | 2026-11-14 | Added canonical contact identity checks and verification gates. |

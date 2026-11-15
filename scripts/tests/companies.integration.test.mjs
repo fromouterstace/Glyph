@@ -55,10 +55,9 @@ test('company routes require authentication including profile writes', async () 
 test('business contacts form exact owner-scoped groups and consumer addresses stay separate', async () => {
   const owner = h.identity();
   const id = await contact(owner, 'a@example.com');
-  await contact(owner, 'b@example.com', 'EXAMPLE.COM');
+  await contact(owner, 'b@example.com');
   await contact(owner, 'c@gmail.com');
   await contact(owner, 'd@sub.example.com');
-  await contact(owner, 'fake@example.net', 'example.com');
   await contact(h.identity(), 'foreign@example.com');
   const page = await (await h.request('/companies', { user: owner })).json();
   expect(page.companies.map((c) => [c.domain, c.contactCount])).toEqual([

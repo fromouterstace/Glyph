@@ -190,6 +190,7 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
     'Contact email is trimmed, lowercase, length-bounded, and has a basic address shape.',
     'lib/db/src/schema/glyph-contacts.ts',
     [
+      "((email=lower(btrim(email)))and(length(email)<=254)and(email~'^[^[:space:]@<>]+@[^[:space:]@<>]+[.][^[:space:]@<>]+$'::text))",
       "(((email=lower(btrim(email)))and(length(email)<=254))and(email~'^[^[:space:]@<>]+@[^[:space:]@<>]+[.][^[:space:]@<>]+$'::text))",
       "(((email=lower(btrim(email)))and(length(email)<=254))and(email~'^[^[:space:]@<>]+@[^[:space:]@<>]+[.][^[:space:]@<>]+$'))",
     ],
@@ -203,6 +204,7 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
     'Contact email suffix is normalized and matches its email domain.',
     'lib/db/src/schema/glyph-contacts.ts',
     [
+      "((email_suffix=lower(btrim(email_suffix)))and(length(email_suffix)<=253)and(email_suffix=split_part(email,'@'::text,2)))",
       "(((email_suffix=lower(btrim(email_suffix)))and(length(email_suffix)<=253))and(email_suffix=split_part(email,'@'::text,2)))",
       "(((email_suffix=lower(btrim(email_suffix)))and(length(email_suffix)<=253))and(email_suffix=split_part(email,'@',2)))",
     ],

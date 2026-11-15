@@ -105,6 +105,17 @@ async function verifyCase(contractName, columns, valid, invalid) {
   }
 }
 
+async function assertRejectedInSavepoint(name, operation, predicate) {
+  assert.match(name, /^[a-z_]+$/);
+  await client.query(`SAVEPOINT ${name}`);
+  try {
+    await assert.rejects(operation(), predicate);
+  } finally {
+    await client.query(`ROLLBACK TO SAVEPOINT ${name}`);
+    await client.query(`RELEASE SAVEPOINT ${name}`);
+  }
+}
+
 const availability = (days, start, end, slot) => [
   `availability-${fixtureId()}`,
   'UTC',
@@ -448,14 +459,17 @@ test('contact uniqueness is owner-scoped and normalized emails cannot vary by ca
   const email = 'same@example.invalid';
   const suffix = 'example.invalid';
   await insert(fixtureId(), 'contact-owner-a', email, suffix);
-  await assert.rejects(
-    insert(fixtureId(), 'contact-owner-a', email, suffix),
+  await assertRejectedInSavepoint(
+    'contact_duplicate',
+    () => insert(fixtureId(), 'contact-owner-a', email, suffix),
     (error) =>
       error.code === '23505' &&
       error.constraint === 'glyph_contacts_owner_email_idx',
   );
-  await assert.rejects(
-    insert(fixtureId(), 'contact-owner-a', 'Same@example.invalid', suffix),
+  await assertRejectedInSavepoint(
+    'contact_case_variant',
+    () =>
+      insert(fixtureId(), 'contact-owner-a', 'Same@example.invalid', suffix),
     (error) =>
       error.code === '23514' &&
       error.constraint === 'glyph_contacts_email_canonical_check',

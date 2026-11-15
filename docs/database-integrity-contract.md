@@ -7,7 +7,7 @@ perform schema changes.
 
 ## Source of truth
 
-`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 20
+`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 22
 currently required PostgreSQL `CHECK` constraints and both **active attachment**
 and **pending delivery** composite references. Each entry records its enforcement owner, table, constraint
 name, rule, owning Drizzle schema file, reviewed catalog definition, positive and
@@ -18,6 +18,26 @@ forms, as well as checking that the constraint exists on the expected table and
 is validated. A same-named constraint with weaker logic fails readiness. The
 weekday and booking-duration checks allow the two catalog forms observed in
 development and production; those variants are explicit, not inferred.
+
+## Canonical contact identity
+
+The `glyph_contacts_owner_email_idx` unique index remains owner-scoped. Two
+validated checks make its case-sensitive email key canonical:
+
+- `glyph_contacts_email_canonical_check` requires a trimmed lowercase address,
+  caps it at 254 characters, and rejects malformed basic address shapes.
+- `glyph_contacts_email_suffix_check` requires a trimmed lowercase suffix that
+  exactly matches the address domain and caps it at 253 characters.
+
+Because every accepted stored address is lowercase and trimmed, the existing
+`(owner_id,email)` unique key also blocks case-only duplicates without replacing
+the index or rewriting contact rows. Gmail label import already normalizes email
+and suffix before insert. Application validation remains in place.
+
+The checks and their readiness semantics are applied in development. A
+read-only production preflight on 2026-11-14 found six contacts and no
+noncanonical, malformed, suffix-mismatched or duplicate owner-scoped identities.
+Production still requires Publish and a separate read-only catalog verification.
 
 ## Delivery ownership and event association
 
@@ -127,7 +147,8 @@ requirements are recorded in the [roadmap](database-integrity-roadmap.md):
   owner pairing only.
 - Message/delivery state-transition history and delivery timestamps beyond the
   sent-state confirmation rules above.
-- Case-insensitive contact identity and email/suffix consistency.
+- Production enforcement of canonical contact identity remains pending Publish
+  and read-only verification.
 - Slot interval and duration semantics, offered-slot membership, and duplicate
   availability weekdays.
 - The platform and URL structure of each company social profile.

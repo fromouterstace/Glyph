@@ -108,6 +108,13 @@ state transitions and uncertain-send recovery. Keep the existing
 50/100/150/200-line test-function budgets; do not infer a numerical regression
 probability from this coverage.
 
+Contact identity tests must prove the database accepts normalized addresses,
+rejects uppercase/whitespace and malformed addresses, rejects suffix casing or
+domain mismatches, blocks case-only duplicates within one owner, and permits the
+same address for another owner. Readiness must fail when either canonical-email
+check is missing or weakened. Keep each test body within the same
+50/100/150/200-line budgets.
+
 `pnpm check:database` runs before quality/build and in post-merge. CI additionally
 supplies the PR/push base to reject edits/deletion of existing review history.
 The mandatory `test-database-safety.mjs` suite uses small independent unit and

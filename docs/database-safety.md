@@ -73,6 +73,17 @@ the schema inventory first. The target marker is an operator assertion, **not**
 proof that a connection points to development. Confirm the selected environment
 without printing credentials. Never relabel production as development.
 
+The wrapper does not validate Drizzle's generated database diff. A development
+push may therefore propose drops or unrelated changes even without `--force`.
+Review the emitted SQL before accepting it; stop if it contains any DROP or
+unreviewed change. In particular, do not treat a failed push as proof that no
+statement ran—verify the development catalog afterward. For the contact
+identity expansion, the broad push proposed unrelated constraint drops and
+recreation of an existing support index, then failed. Read-only catalog checks
+confirmed the existing constraints remained and neither contact check was
+applied. The exact versioned, additive contact statements were applied
+separately to development; no production SQL was run.
+
 `push-force` was removed. Post-merge installs dependencies and validates the
 schema; it no longer silently pushes schema changes. After a schema-changing
 merge, an authorized operator must review and apply the development change using:

@@ -3,7 +3,7 @@
   "phase": "expand",
   "reason": "Enforce canonical contact email addresses and matching suffixes without changing existing contacts or removing the owner-scoped unique key.",
   "compatibility": "Adds two CHECK constraints. The existing owner/email unique index now provides case-insensitive identity because stored emails must be trimmed and lowercase. Gmail label parsing already normalizes imported email and derives the lowercase suffix. No API shape or contact IDs change.",
-  "recovery": "Read-only preflight found six production contacts and no noncanonical emails, malformed addresses, noncanonical or inconsistent suffixes, or duplicate owner-scoped identities; development currently has no contacts. No production writes or DDL were performed. The constraints are additive and preserve the existing unique index.",
+  "recovery": "Read-only preflight found six production contacts and no noncanonical emails, malformed addresses, noncanonical or inconsistent suffixes, or duplicate owner-scoped identities; development had no contacts. Both additive checks were applied from this reviewed plan in development and catalog-verified. A broad Drizzle push proposed unrelated constraint drops and a duplicate existing index, then failed; follow-up catalog checks confirmed existing constraints remained and no partial contact checks were applied. No production writes or DDL were performed; production still requires Publish and read-only verification.",
   "schema": {
     "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
     "lib/db/src/schema/glyph-attachments.ts": "67cc459d53acd43e4aa64ec89c494f1d9284a0044a2a2420dcf8a00ad4ede08e",
