@@ -79,6 +79,18 @@ can then contain invalid `CHECK (CHECK (...))` despite a valid source constraint
 diff, and retain accepted/rejected-row tests. Replacing an existing constraint
 still requires the project's reviewed development-change permissions.
 
+Publish can also change associative AND grouping when a BETWEEN expression is
+deparsed and reparsed, without changing the constraint's meaning.
+
+**Why:** A validated booking CHECK differed between development and production
+only as `(a AND b) AND c` versus `a AND b AND c`. Its text fingerprint changed,
+causing a false readiness failure despite equivalent enforcement.
+
+**How to apply:** Rehearse readiness against the published round-trip form as
+well as source-generated constraints. Accept only specifically reviewed
+equivalent forms; never strip arbitrary parentheses or waive weaker/missing
+constraint checks to make readiness pass.
+
 Require actual result rows from read-only production preflights, not just a
 successful callback envelope.
 
