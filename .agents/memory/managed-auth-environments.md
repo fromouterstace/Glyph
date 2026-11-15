@@ -24,6 +24,9 @@ embedded auth avoids relying on that hosted popup endpoint.
 **How to apply:** Keep canonical proxy wiring and in-app callback routes intact.
 Verify real production Google callbacks separately from synthetic browser login;
 neither unit props tests nor development smoke prove production consent success.
+In framed Preview, first hand off to a user-opened, same-app top-level tab:
+Google SSO can return 403 inside the frame. Keep redirect OAuth there; do not
+reintroduce hosted popup callbacks to escape the frame.
 
 Treat a workspace-specific TLS issuer as an inspection-path boundary, not proof
 of the public edge certificate.

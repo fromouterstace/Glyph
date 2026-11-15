@@ -111,6 +111,14 @@ regression checks are specified in [web-composer.md](web-composer.md).
   `/settings`, and `/gmail`, with account-data APIs independently enforcing
   authentication and owner scope. After sign-in or sign-up, send users to the
   Gmail instructions at `/gmail`. Keep `/` as a public, static landing page.
+- Do not start Google sign-in inside an iframe or embedded Preview. Framed
+  sign-in/sign-up pages must offer an explicit, base-path-aware link that opens
+  the same app and auth mode in a new tab with `noopener noreferrer`; do not
+  automatically navigate the parent or discard the existing tab/draft.
+  Top-level pages retain managed Clerk's redirect flow and same-app callbacks,
+  not hosted accounts-domain popups. Never weaken auth/CSP or merge Preview
+  and production identities to work around a Google 403. Test the actual
+  frame-to-tab handoff; synthetic Clerk login does not prove Google consent.
 - The earlier Frevana / QBR / NaturalQuoteTracker identifiers belong to a
   different product. Do not add QBR strings, contact IDs, or NQT domain concepts
   to Glyph's message, owner, or event model.
