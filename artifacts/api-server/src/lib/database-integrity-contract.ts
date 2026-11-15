@@ -182,8 +182,8 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
         )
       ELSE false
     END`,
-    'Slots are sorted and generated from the requested meeting length.',
-    'A wrong-length interval or unmatched booked result is rejected.',
+    'Each offered UTC interval matches the stored meeting duration.',
+    'A wrong-length interval or unoffered booked interval is rejected.',
     '438ce59dc9d155cd4d9364c9ee01b8bb',
   ),
   check(

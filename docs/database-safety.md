@@ -55,7 +55,10 @@ Prisma solely to apply this guidance to an existing Drizzle app.
   existing-column ALTER, procedural/dynamic SQL, comments, dollar quoting, and unsupported
   statements. Its allowlist is CREATE TABLE / CREATE INDEX review plans and
   the strictly validated nullable/constant-default ADD COLUMN forms below, and
-  only the four exact version-12 message/delivery state-check statements.
+  the exact version-12 message/delivery and version-15 contact checks, plus the
+  hash-pinned version-16 calendar-check plan. Arbitrary
+  `ALTER TABLE ... ADD CONSTRAINT` remains blocked. The v16 pin covers exactly
+  the duplicate-weekday and booking-slot semantic checks, not arbitrary SQL.
   It is not Atlas or a full SQL parser, and it does not prove an additive
   statement has no locking/performance effects. It may reject harmless literals.
   Extending support (for example nullable ADD COLUMN) requires a reviewed policy
@@ -83,6 +86,13 @@ recreation of an existing support index, then failed. Read-only catalog checks
 confirmed the existing constraints remained and neither contact check was
 applied. The exact versioned, additive contact statements were applied
 separately to development; no production SQL was run.
+
+Version 16 adds a unique-weekday check and a booking-slot semantics check.
+Read-only aggregate preflight found no affected rows (zero development offers,
+six production offers, all valid). The exact reviewed two-statement plan was
+applied transactionally to development and both checks were confirmed validated.
+No production DDL or data changes were made; Publish and read-only verification
+remain required.
 
 `push-force` was removed. Post-merge installs dependencies and validates the
 schema; it no longer silently pushes schema changes. After a schema-changing

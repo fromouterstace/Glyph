@@ -95,6 +95,7 @@ function assertIntegrityQuery(text) {
   assert.match(text, /tbl\.relname = required\.table_name/);
   assert.match(text, /pg_get_expr\(c\.conbin, c\.conrelid\)/);
   assert.match(text, /expected_expressions/);
+  assert.match(text, /expected_expression_md5/);
   for (const constraint of requiredIntegrityMarkers)
     assert.ok(text.includes(constraint), `missing ${constraint}`);
   assert.match(text, /required_references/);

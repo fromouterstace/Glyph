@@ -35,8 +35,7 @@ function bookingSlotsMatchDuration(
     if (index === 0) return true;
     const previous = slots[index - 1];
     return (
-      start > Date.parse(previous.start) &&
-      start >= Date.parse(previous.end)
+      start > Date.parse(previous.start) && start >= Date.parse(previous.end)
     );
   });
 }

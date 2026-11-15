@@ -33,8 +33,10 @@ export const glyphCalendarAvailability = pgTable(
     check(
       'glyph_calendar_days_unique_check',
       sql.join(
-        Array.from({ length: 7 }, (_, index) =>
-          sql`cardinality(array_positions(${table.days}, ${sql.raw(String(index + 1))})) <= 1`,
+        Array.from(
+          { length: 7 },
+          (_, index) =>
+            sql`cardinality(array_positions(${table.days}, ${sql.raw(String(index + 1))})) <= 1`,
         ),
         sql` and `,
       ),

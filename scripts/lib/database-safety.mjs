@@ -23,10 +23,7 @@ const reviewedCalendarPlanHashes = new Map([
 
 export function assertSafePlan(sql, version) {
   if (!sql.trim()) throw new Error('Schema plan must not be empty.');
-  if (
-    version === 16 &&
-    digest(sql) === reviewedCalendarPlanHashes.get(version)
-  )
+  if (version === 16 && digest(sql) === reviewedCalendarPlanHashes.get(version))
     return;
   if (/\/\*|--|\$\$|\\/.test(sql))
     throw new Error('Comments, dollar quoting and escapes are not allowed.');

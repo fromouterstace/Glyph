@@ -35,23 +35,26 @@ export const calendarAvailabilityInput = z
     { message: 'Choose a valid time zone.', path: ['timezone'] },
   );
 
-export const calendarSearchInput = z.object({
-  startDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .refine((value) => {
-      const [year, month, day] = value.split('-').map(Number);
-      return (
-        new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10) ===
-        value
-      );
-    }),
-  days: z.number().int().min(1).max(14),
-  durationMinutes: z.number().int().min(15).max(240),
-}).refine((value) => value.durationMinutes % 15 === 0, {
-  message: 'Meeting length must use a 15-minute increment.',
-  path: ['durationMinutes'],
-});
+export const calendarSearchInput = z
+  .object({
+    startDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine((value) => {
+        const [year, month, day] = value.split('-').map(Number);
+        return (
+          new Date(Date.UTC(year, month - 1, day))
+            .toISOString()
+            .slice(0, 10) === value
+        );
+      }),
+    days: z.number().int().min(1).max(14),
+    durationMinutes: z.number().int().min(15).max(240),
+  })
+  .refine((value) => value.durationMinutes % 15 === 0, {
+    message: 'Meeting length must use a 15-minute increment.',
+    path: ['durationMinutes'],
+  });
 
 export type CalendarAvailabilityInput = z.infer<
   typeof calendarAvailabilityInput

@@ -236,7 +236,7 @@ test('booking check contracts accept complete valid offers and reject invalid of
   );
 });
 
-test('booking slots enforce exact intervals, chronological order, and selected-result consistency', async () => {
+test('booking slots enforce interval duration and selected-result consistency', async () => {
   const slot = {
     start: '2026-01-05T17:00:00.000Z',
     end: '2026-01-05T17:30:00.000Z',
@@ -244,25 +244,19 @@ test('booking slots enforce exact intervals, chronological order, and selected-r
   const bookedAt = new Date();
   const bookedOffer = (patch = {}) =>
     offer({
-    state: 'booked',
-    bookedStart: new Date(slot.start),
-    bookedEnd: new Date(slot.end),
-    guestHash: 'guest-hash',
-    googleEventId: 'google-event',
-    bookedAt,
-    ...patch,
-  });
+      state: 'booked',
+      bookedStart: new Date(slot.start),
+      bookedEnd: new Date(slot.end),
+      guestHash: 'guest-hash',
+      googleEventId: 'google-event',
+      bookedAt,
+      ...patch,
+    });
   await verifyCase(
     'glyph_calendar_booking_slots_semantics_check',
     offerColumns,
     offerValues(offer()),
-    offerValues(offer({ slots: JSON.stringify([{ ...slot, extra: true }]) })),
-  );
-  await verifyCase(
-    'glyph_calendar_booking_slots_semantics_check',
-    offerColumns,
-    offerValues(offer()),
-    offerValues(offer({ slots: JSON.stringify([{ ...slot, end: '2026-01-05T17:45:00.000Z' }]) })),
+    offerValues(offer({ slots: JSON.stringify([{ end: slot.end }]) })),
   );
   await verifyCase(
     'glyph_calendar_booking_slots_semantics_check',
@@ -270,10 +264,38 @@ test('booking slots enforce exact intervals, chronological order, and selected-r
     offerValues(offer()),
     offerValues(
       offer({
+        slots: JSON.stringify([{ ...slot, end: '2026-01-05T17:45:00.000Z' }]),
+      }),
+    ),
+  );
+  await verifyCase(
+    'glyph_calendar_booking_slots_semantics_check',
+    offerColumns,
+    offerValues(offer()),
+    offerValues(
+      offer({ slots: JSON.stringify([{ ...slot, end: slot.start }]) }),
+    ),
+  );
+  await verifyCase(
+    'glyph_calendar_booking_slots_semantics_check',
+    offerColumns,
+    offerValues(
+      bookedOffer({
         slots: JSON.stringify([
           slot,
-          { start: '2026-01-05T17:15:00.000Z', end: '2026-01-05T17:45:00.000Z' },
+          {
+            start: '2026-01-05T18:00:00.000Z',
+            end: '2026-01-05T18:30:00.000Z',
+          },
         ]),
+        bookedStart: new Date('2026-01-05T18:00:00.000Z'),
+        bookedEnd: new Date('2026-01-05T18:30:00.000Z'),
+      }),
+    ),
+    offerValues(
+      bookedOffer({
+        bookedStart: new Date('2026-01-05T18:00:00.000Z'),
+        bookedEnd: new Date('2026-01-05T18:30:00.000Z'),
       }),
     ),
   );
@@ -283,7 +305,14 @@ test('booking slots enforce exact intervals, chronological order, and selected-r
     offerValues(bookedOffer()),
     offerValues(
       bookedOffer({
-        bookedStart: new Date('2026-01-05T18:00:00.000Z'),
+        slots: JSON.stringify([
+          slot,
+          {
+            start: '2026-01-05T18:00:00.000Z',
+            end: '2026-01-05T18:30:00.000Z',
+          },
+        ]),
+        bookedStart: new Date(slot.start),
         bookedEnd: new Date('2026-01-05T18:30:00.000Z'),
       }),
     ),

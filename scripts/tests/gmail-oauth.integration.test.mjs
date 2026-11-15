@@ -874,6 +874,60 @@ test('public GET never creates an event; explicit confirmation creates one owner
   expect(repeated.status).toBe(410);
 });
 
+test('booking offer endpoint rejects invalid durations and slot order before storage', async () => {
+  const owner = await connectCalendarBooking(account());
+  const slot = bookingFixtureSlot();
+  const invalidCases = [
+    {
+      durationMinutes: 17,
+      slots: [slot],
+    },
+    {
+      durationMinutes: 30,
+      slots: [
+        slot,
+        {
+          start: '2026-11-16T17:15:00.000Z',
+          end: '2026-11-16T17:45:00.000Z',
+        },
+      ],
+    },
+    {
+      durationMinutes: 30,
+      slots: [
+        {
+          start: '2026-11-16T18:00:00.000Z',
+          end: '2026-11-16T18:30:00.000Z',
+        },
+        slot,
+      ],
+    },
+  ];
+  for (const invalid of invalidCases) {
+    const response = await h.request('/calendar/booking-offers', {
+      user: owner,
+      method: 'POST',
+      body: {
+        startDate: '2026-11-16',
+        days: 1,
+        ...invalid,
+      },
+    });
+    expect(response.status).toBe(400);
+  }
+  expect(
+    (
+      await h.sql(
+        'SELECT id FROM glyph_calendar_booking_offers WHERE owner_id=$1',
+        [owner],
+      )
+    ).rows,
+  ).toEqual([]);
+  expect(
+    calendarEventRequests.filter((item) => item.method === 'POST'),
+  ).toHaveLength(0);
+});
+
 test('equivalent timestamp offsets cannot create duplicate choices in one offer', async () => {
   const owner = await connectCalendarBooking(account());
   const slot = bookingFixtureSlot();

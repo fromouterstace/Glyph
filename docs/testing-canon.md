@@ -115,6 +115,16 @@ same address for another owner. Readiness must fail when either canonical-email
 check is missing or weakened. Keep each test body within the same
 50/100/150/200-line budgets.
 
+Calendar integrity tests must prove PostgreSQL rejects duplicate weekdays,
+malformed slot objects or timestamps, intervals that do not match the requested
+duration, and booked start/end values that are not one offered slot. The API
+must reject unsupported duration increments, reversed or overlapping options;
+valid offsets must retain the existing UTC ISO storage and Pacific display
+behavior. Readiness tests must fail for missing or weakened calendar checks,
+and the count-only preflight must run against isolated PostgreSQL fixtures.
+Production preflight is read-only; publishing is the only production schema
+application path. Keep the same 50/100/150/200-line budgets.
+
 `pnpm check:database` runs before quality/build and in post-merge. CI additionally
 supplies the PR/push base to reject edits/deletion of existing review history.
 The mandatory `test-database-safety.mjs` suite uses small independent unit and

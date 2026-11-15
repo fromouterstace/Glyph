@@ -120,9 +120,7 @@ test('only the exact calendar integrity plan is allowed in version sixteen', asy
   assert.doesNotThrow(() => assertSafePlan(plan, 16));
   assert.throws(() => assertSafePlan(`${plan}\nSELECT 1;`, 16));
   assert.throws(() => assertSafePlan(plan, 15));
-  assert.throws(
-    () => assertSafePlan(plan.replace('<= 1', '<= 2'), 16),
-  );
+  assert.throws(() => assertSafePlan(plan.replace('<= 1', '<= 2'), 16));
 });
 
 test('schema review sequence and evidence are mandatory; no contract bypass', () => {

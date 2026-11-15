@@ -7,7 +7,7 @@ perform schema changes.
 
 ## Source of truth
 
-`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 22
+`artifacts/api-server/src/lib/database-integrity-contract.ts` declares all 24
 currently required PostgreSQL `CHECK` constraints and both **active attachment**
 and **pending delivery** composite references. Each entry records its enforcement owner, table, constraint
 name, rule, owning Drizzle schema file, reviewed catalog definition, positive and
@@ -16,8 +16,11 @@ negative cases, and a count-only preflight query.
 The readiness probe compares `pg_get_expr` against the reviewed expression
 forms, as well as checking that the constraint exists on the expected table and
 is validated. A same-named constraint with weaker logic fails readiness. The
-weekday and booking-duration checks allow the two catalog forms observed in
-development and production; those variants are explicit, not inferred.
+long fixed-slot booking expression is pinned by the MD5 of its normalized
+catalog expression; any SQL edit changes the pin and fails readiness until
+reviewed. The weekday and booking-duration checks allow the two catalog forms
+observed in development and production; those variants are explicit, not
+inferred.
 
 ## Canonical contact identity
 
@@ -38,6 +41,29 @@ The checks and their readiness semantics are applied in development. A
 read-only production preflight on 2026-11-14 found six contacts and no
 noncanonical, malformed, suffix-mismatched or duplicate owner-scoped identities.
 Production still requires Publish and a separate read-only catalog verification.
+
+## Calendar weekday and booking invariants
+
+Two version-16 constraints are applied in development:
+
+- `glyph_calendar_days_unique_check` limits every supported weekday to one
+  occurrence in the existing integer array. The API continues to validate the
+  same rule before saving.
+- `glyph_calendar_booking_slots_semantics_check` requires each one-to-five offer
+  slot to contain string timestamps in the canonical UTC ISO format, with an
+  interval exactly equal to `duration_minutes`. A booked result must match an
+  offered start and end, with the same duration.
+
+The booking input validator also requires supported 15-minute increments and
+chronological, non-overlapping options. It normalizes accepted offsets to the
+same UTC JSON representation already used by existing offers. These checks do
+not alter time-zone identifiers or the API-facing `{ start, end }` shape.
+
+Read-only aggregate preflight found no duplicate weekdays or invalid booking
+arrays, intervals, durations, or selected results in development or production.
+Development had no offers; production had six. The additive checks were applied
+and validated in development only. Production remains unchanged until Publish
+and a separate read-only catalog/readiness verification.
 
 ## Delivery ownership and event association
 
