@@ -1,0 +1,207 @@
+export type DatabaseCheckContract = {
+  name: string;
+  table: string;
+  enforcementOwner: string;
+  meaning: string;
+  source: string;
+  expectedExpressions: readonly string[];
+  violationPredicate: string;
+  positiveCase: string;
+  negativeCase: string;
+  preflightSql: string;
+};
+
+function check(
+  name: string,
+  table: string,
+  meaning: string,
+  source: string,
+  expectedExpressions: readonly string[],
+  violationPredicate: string,
+  positiveCase: string,
+  negativeCase: string,
+): DatabaseCheckContract {
+  return {
+    name,
+    table,
+    enforcementOwner: 'PostgreSQL CHECK constraint',
+    meaning,
+    source,
+    expectedExpressions,
+    violationPredicate,
+    positiveCase,
+    negativeCase,
+    preflightSql: `SELECT count(*)::bigint AS violations FROM ${table} WHERE NOT (${violationPredicate})`,
+  };
+}
+
+// pg_get_expr may format the same associative weekday predicate differently
+// across dev/prod catalogs. Only those two reviewed forms are accepted.
+export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
+  check(
+    'glyph_calendar_days_check',
+    'glyph_calendar_availability',
+    'Availability contains one to seven supported weekdays.',
+    'lib/db/src/schema/glyph-calendar.ts',
+    [
+      '(((cardinality(days)>=1)and(cardinality(days)<=7))and(days<@array[1,2,3,4,5,6,7]))',
+      '((cardinality(days)>=1)and(cardinality(days)<=7)and(days<@array[1,2,3,4,5,6,7]))',
+    ],
+    'cardinality(days) between 1 and 7 and days <@ ARRAY[1,2,3,4,5,6,7]::integer[]',
+    'A valid weekday array is accepted.',
+    'Weekday 0 is rejected.',
+  ),
+  check(
+    'glyph_calendar_hours_check',
+    'glyph_calendar_availability',
+    'Availability start time precedes end time.',
+    'lib/db/src/schema/glyph-calendar.ts',
+    ['(start_time<end_time)'],
+    'start_time < end_time',
+    '09:00–17:00 is accepted.',
+    '17:00–09:00 is rejected.',
+  ),
+  check(
+    'glyph_calendar_slot_check',
+    'glyph_calendar_availability',
+    'Meeting duration uses a supported slot length.',
+    'lib/db/src/schema/glyph-calendar.ts',
+    ['(slot_minutes=any(array[15,30,45,60,90,120]))'],
+    'slot_minutes in (15,30,45,60,90,120)',
+    'A 30-minute slot is accepted.',
+    'A 10-minute slot is rejected.',
+  ),
+  check(
+    'glyph_calendar_booking_duration_check',
+    'glyph_calendar_booking_offers',
+    'Booking duration is 15–240 minutes in 15-minute increments.',
+    'lib/db/src/schema/glyph-calendar.ts',
+    [
+      '(((duration_minutes>=15)and(duration_minutes<=240))and((duration_minutes%15)=0))',
+      '((duration_minutes>=15)and(duration_minutes<=240)and((duration_minutes%15)=0))',
+    ],
+    'duration_minutes between 15 and 240 and duration_minutes % 15 = 0',
+    'A 30-minute duration is accepted.',
+    'A 17-minute duration is rejected.',
+  ),
+  check(
+    'glyph_calendar_booking_state_check',
+    'glyph_calendar_booking_offers',
+    'Booking state is open, booked, or revoked.',
+    'lib/db/src/schema/glyph-calendar.ts',
+    ["(state=any(array['open'::text,'booked'::text,'revoked'::text]))"],
+    "state in ('open','booked','revoked')",
+    'An open offer is accepted.',
+    'An unknown state is rejected.',
+  ),
+  check(
+    'glyph_calendar_booking_result_check',
+    'glyph_calendar_booking_offers',
+    'Booked offers have complete results; other states have none.',
+    'lib/db/src/schema/glyph-calendar.ts',
+    [
+      "(((state='booked'::text)and(booked_startisnotnull)and(booked_endisnotnull)and(guest_email_hashisnotnull)and(google_event_idisnotnull)and(booked_atisnotnull))or((state<>'booked'::text)and(booked_startisnull)and(booked_endisnull)and(guest_email_hashisnull)and(google_event_idisnull)and(booked_atisnull)))",
+    ],
+    "(state = 'booked' and booked_start is not null and booked_end is not null and guest_email_hash is not null and google_event_id is not null and booked_at is not null) or (state <> 'booked' and booked_start is null and booked_end is null and guest_email_hash is null and google_event_id is null and booked_at is null)",
+    'An open offer has no booking result.',
+    'A booked offer missing result fields is rejected.',
+  ),
+  check(
+    'glyph_calendar_booking_slots_check',
+    'glyph_calendar_booking_offers',
+    'Offers contain one to five slots and expire after creation.',
+    'lib/db/src/schema/glyph-calendar.ts',
+    [
+      "((jsonb_typeof(offered_slots)='array'::text)and((jsonb_array_length(offered_slots)>=1)and(jsonb_array_length(offered_slots)<=5))and(expires_at>created_at))",
+    ],
+    "jsonb_typeof(offered_slots) = 'array' and jsonb_array_length(offered_slots) between 1 and 5 and expires_at > created_at",
+    'One valid offered slot and future expiry are accepted.',
+    'An empty slot list is rejected.',
+  ),
+  check(
+    'glyph_calendar_confirmations_status_check',
+    'glyph_calendar_confirmations',
+    'Confirmation status uses a supported delivery state.',
+    'lib/db/src/schema/glyph-calendar-confirmations.ts',
+    [
+      "(status=any(array['pending'::text,'sending'::text,'sent'::text,'uncertain'::text]))",
+    ],
+    "status in ('pending','sending','sent','uncertain')",
+    'Pending is accepted.',
+    'An unknown status is rejected.',
+  ),
+  check(
+    'glyph_calendar_confirmations_sent_check',
+    'glyph_calendar_confirmations',
+    'A sent confirmation records its Gmail message ID.',
+    'lib/db/src/schema/glyph-calendar-confirmations.ts',
+    ["((status<>'sent'::text)or(gmail_idisnotnull))"],
+    "status <> 'sent' or gmail_id is not null",
+    'A sent row with a Gmail ID is accepted.',
+    'A sent row without a Gmail ID is rejected.',
+  ),
+  check(
+    'glyph_calendar_confirmations_payload_check',
+    'glyph_calendar_confirmations',
+    'Unsent confirmations retain an encrypted payload.',
+    'lib/db/src/schema/glyph-calendar-confirmations.ts',
+    ["((status='sent'::text)or(length(encrypted_payload)>0))"],
+    "status = 'sent' or length(encrypted_payload) > 0",
+    'A pending row with a payload is accepted.',
+    'A pending row with an empty payload is rejected.',
+  ),
+  check(
+    'glyph_companies_name_check',
+    'glyph_companies',
+    'Company names contain one to 200 non-whitespace characters.',
+    'lib/db/src/schema/glyph-companies.ts',
+    ['((length(btrim(name))>=1)and(length(btrim(name))<=200))'],
+    'length(btrim(name)) between 1 and 200',
+    'A nonblank company name is accepted.',
+    'A whitespace-only name is rejected.',
+  ),
+  check(
+    'glyph_companies_domain_check',
+    'glyph_companies',
+    'Company domains are lowercase and 3–253 characters.',
+    'lib/db/src/schema/glyph-companies.ts',
+    [
+      '((domain=lower(domain))and((length(domain)>=3)and(length(domain)<=253)))',
+    ],
+    'domain = lower(domain) and length(domain) between 3 and 253',
+    'A lowercase domain is accepted.',
+    'An uppercase domain is rejected.',
+  ),
+  check(
+    'glyph_companies_social_links_check',
+    'glyph_companies',
+    'Social profile storage is an array of at most five entries.',
+    'lib/db/src/schema/glyph-companies.ts',
+    [
+      "((jsonb_typeof(social_links)='array'::text)and(jsonb_array_length(social_links)<=5))",
+    ],
+    "jsonb_typeof(social_links) = 'array' and jsonb_array_length(social_links) <= 5",
+    'An empty profile array is accepted.',
+    'Six profile entries are rejected.',
+  ),
+  check(
+    'glyph_tracking_budgets_kind_check',
+    'glyph_tracking_budgets',
+    'Tracking budget kind is open, click, or reconcile.',
+    'lib/db/src/schema/glyph.ts',
+    ["(kind=any(array['open'::text,'click'::text,'reconcile'::text]))"],
+    "kind in ('open','click','reconcile')",
+    'An open budget is accepted.',
+    'An unknown budget kind is rejected.',
+  ),
+  check(
+    'glyph_tracking_budgets_counts_check',
+    'glyph_tracking_budgets',
+    'Window and day counters are positive.',
+    'lib/db/src/schema/glyph.ts',
+    ['((window_count>=1)and(day_count>=1))'],
+    'window_count >= 1 and day_count >= 1',
+    'Positive counters are accepted.',
+    'A zero counter is rejected.',
+  ),
+];

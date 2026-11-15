@@ -1,3 +1,5 @@
+import { databaseCheckContracts } from './database-integrity-contract';
+
 interface Connection {
   query(options: { text: string; query_timeout: number }): Promise<unknown>;
   release(destroy?: boolean): void;
@@ -58,7 +60,18 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
 // PostgreSQL catalogs only; never expose constraint names/details publicly.
 // Delivery SQL and Drizzle fixtures use different generated constraint names;
 // check those key columns and reference semantics instead of name aliases.
-const integritySql = `SELECT required.name FROM (VALUES
+const sqlLiteral = (value: string) => `'${value.replaceAll("'", "''")}'`;
+const requiredChecks = databaseCheckContracts
+  .map(
+    (contract) =>
+      `(${sqlLiteral(contract.table)}, ${sqlLiteral(contract.name)}, ARRAY[${contract.expectedExpressions.map(sqlLiteral).join(',')}]::text[])`,
+  )
+  .join(',\n');
+
+const integritySql = `WITH required_checks(table_name, name, expected_expressions) AS (
+  VALUES ${requiredChecks}
+)
+SELECT required.name FROM (VALUES
   ('primary', 'glyph_calendar_confirmations_pkey', 'glyph_calendar_confirmations', '', ''),
   ('index_columns', 'glyph_calendar_confirmations_status_idx', 'glyph_calendar_confirmations', 'status,updated_at', ''),
   ('check', 'glyph_calendar_confirmations_status_check', 'glyph_calendar_confirmations', '', ''),
@@ -225,7 +238,26 @@ WHERE CASE required.kind
       AND c.contype = 'c'
       AND c.convalidated
   )
-END
+ END
+ OR EXISTS (
+   SELECT 1 FROM required_checks check_required
+   WHERE NOT EXISTS (
+     SELECT 1 FROM pg_constraint c
+     JOIN pg_class tbl ON tbl.oid = c.conrelid
+     JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+     WHERE ns.nspname = current_schema()
+       AND tbl.relname = check_required.table_name
+       AND c.conname = check_required.name
+       AND c.contype = 'c'
+       AND c.convalidated
+       AND regexp_replace(
+         lower(pg_get_expr(c.conbin, c.conrelid)),
+         '[[:space:]]',
+         '',
+         'g'
+       ) = ANY(check_required.expected_expressions)
+   )
+ )
 LIMIT 1`;
 
 export function createReadinessProbe(

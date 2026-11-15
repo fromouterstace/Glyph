@@ -364,6 +364,13 @@ test('database readiness fails closed when delivery storage or constraints are m
       restore:
         'ALTER TABLE glyph_deliveries DROP CONSTRAINT glyph_deliveries_event_id_glyph_events_id_fk; ALTER TABLE glyph_deliveries ADD CONSTRAINT glyph_deliveries_event_id_glyph_events_id_fk FOREIGN KEY (event_id) REFERENCES glyph_events(id) ON DELETE CASCADE',
     },
+    {
+      label: 'same-named check constraint enforcing a weaker rule',
+      remove:
+        'ALTER TABLE glyph_tracking_budgets DROP CONSTRAINT glyph_tracking_budgets_counts_check; ALTER TABLE glyph_tracking_budgets ADD CONSTRAINT glyph_tracking_budgets_counts_check CHECK (window_count >= 0 AND day_count >= 1)',
+      restore:
+        'ALTER TABLE glyph_tracking_budgets DROP CONSTRAINT glyph_tracking_budgets_counts_check; ALTER TABLE glyph_tracking_budgets ADD CONSTRAINT glyph_tracking_budgets_counts_check CHECK (window_count >= 1 AND day_count >= 1)',
+    },
   ];
 
   for (const boundary of missingBoundaries) {

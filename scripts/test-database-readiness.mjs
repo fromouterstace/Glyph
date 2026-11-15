@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import FakeTimers from '@sinonjs/fake-timers';
 import { createReadinessProbe } from '../artifacts/api-server/src/lib/database-readiness.ts';
+import { databaseCheckContracts } from '../artifacts/api-server/src/lib/database-integrity-contract.ts';
 
 function assertProbeQuery(text) {
   if (text.includes('LIMIT 0')) {
@@ -38,6 +39,8 @@ function assertIntegrityQuery(text) {
   assert.match(text, /pg_index/);
   assert.match(text, /i\.indpred IS NULL AND i\.indexprs IS NULL/);
   assert.match(text, /tbl\.relname = required\.table_name/);
+  assert.match(text, /pg_get_expr\(c\.conbin, c\.conrelid\)/);
+  assert.match(text, /expected_expressions/);
   for (const constraint of [
     'glyph_messages_pkey',
     'glyph_events_pkey',
@@ -70,6 +73,31 @@ function assertIntegrityQuery(text) {
   ])
     assert.ok(text.includes(constraint), `missing ${constraint}`);
 }
+
+test('semantic check contracts identify source, behavior cases and read-only preflights', async () => {
+  const names = new Set();
+  for (const contract of databaseCheckContracts) {
+    assert.ok(!names.has(contract.name), contract.name);
+    names.add(contract.name);
+    assert.ok(contract.enforcementOwner, contract.name);
+    assert.ok(contract.expectedExpressions.length > 0, contract.name);
+    assert.ok(contract.positiveCase && contract.negativeCase, contract.name);
+    assert.match(
+      contract.preflightSql,
+      /^SELECT count\(\*\)::bigint AS violations/,
+    );
+    assert.doesNotMatch(
+      contract.preflightSql,
+      /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/i,
+    );
+    const source = await readFile(
+      new URL(`../${contract.source}`, import.meta.url),
+      'utf8',
+    );
+    assert.ok(source.includes(contract.name), contract.name);
+  }
+  assert.equal(names.size, 15);
+});
 
 test('readiness references every table and column in the reviewed schema inventory', async () => {
   const reviewDir = new URL('../lib/db/schema-reviews/', import.meta.url);

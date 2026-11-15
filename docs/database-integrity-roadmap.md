@@ -2,9 +2,9 @@
 
 ---
 
-Version: 1.0  
+Version: 1.1
 Last updated: 2026-11-14  
-Status: Draft — engineering sequence, not implementation approval  
+Status: In progress — current CHECK-constraint contract is implemented locally
 Audience: Engineering  
 Team assumption: Solo or small team  
 Owner: Engineering driver (to assign)  
@@ -23,6 +23,16 @@ The latest audit found no sampled violations in development or production.
 That is a point-in-time result, not proof that future writes will remain valid.
 Production data must be rechecked before each constraint or backfill is
 proposed.
+
+## Current implementation state
+
+The first layer now records the semantics, examples, source schema and
+count-only preflight for the 15 currently required PostgreSQL `CHECK`
+constraints. Isolated PostgreSQL tests prove valid/invalid cases and reject a
+same-named weaker constraint at readiness. Delivery ownership, attachment
+associations, state allowlists, contact identity, deeper booking rules and
+social-profile validation remain open roadmap items; this foundation does not
+enforce them or change any database schema.
 
 ## Roadmap
 
@@ -119,3 +129,4 @@ not been established.
 | Version | Date       | Change                                                         |
 | ------- | ---------- | -------------------------------------------------------------- |
 | 1.0     | 2026-11-14 | Initial engineering roadmap from the database integrity audit. |
+| 1.1     | 2026-11-14 | Recorded the semantic-check contract and open boundaries.      |

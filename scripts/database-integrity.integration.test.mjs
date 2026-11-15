@@ -1,0 +1,287 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { databaseCheckContracts } from '../artifacts/api-server/src/lib/database-integrity-contract.ts';
+import {
+  fixtureId,
+  isolatedDatabase,
+  messageFixture,
+} from './lib/database-fixture.mjs';
+
+let database;
+let client;
+let message;
+let bookingOfferId;
+let probeNumber = 0;
+let transactionOpen = false;
+
+before(async () => {
+  database = await isolatedDatabase();
+  client = await database.connect();
+  await client.query('BEGIN');
+  transactionOpen = true;
+  message = await messageFixture(client.query.bind(client));
+  bookingOfferId = fixtureId();
+  await client.query(
+    `INSERT INTO glyph_calendar_booking_offers
+       (id,owner_id,token_hash,timezone,duration_minutes,offered_slots,expires_at)
+     VALUES ($1,'integrity-owner',$2,'UTC',30,$3::jsonb,$4)`,
+    [
+      bookingOfferId,
+      fixtureId(),
+      JSON.stringify([
+        { start: '2026-01-05T17:00:00.000Z', end: '2026-01-05T17:30:00.000Z' },
+      ]),
+      new Date(Date.now() + 86_400_000),
+    ],
+  );
+});
+
+after(async () => {
+  if (transactionOpen) await client.query('ROLLBACK');
+  client?.release();
+  await database?.close();
+});
+
+function rowCase(table, columns, values) {
+  const identifiers = [table, ...columns];
+  assert.ok(identifiers.every((name) => /^[a-z_]+$/.test(name)));
+  const placeholders = values.map((_, index) => `$${index + 1}`).join(',');
+  return {
+    text: `INSERT INTO ${table} (${columns.join(',')}) VALUES (${placeholders})`,
+    values,
+  };
+}
+
+async function verifyCase(contractName, columns, valid, invalid) {
+  const contract = databaseCheckContracts.find(
+    (item) => item.name === contractName,
+  );
+  assert.ok(contract, `missing contract ${contractName}`);
+  for (const [shouldPass, values] of [
+    [true, valid],
+    [false, invalid],
+  ]) {
+    const savepoint = `integrity_probe_${++probeNumber}`;
+    await client.query(`SAVEPOINT ${savepoint}`);
+    const statement = rowCase(contract.table, columns, values);
+    try {
+      if (shouldPass) {
+        await client.query(statement.text, statement.values);
+      } else {
+        await assert.rejects(
+          client.query(statement.text, statement.values),
+          (error) =>
+            error.code === '23514' && error.constraint === contractName,
+        );
+      }
+    } finally {
+      await client.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+      await client.query(`RELEASE SAVEPOINT ${savepoint}`);
+    }
+  }
+}
+
+const availability = (days, start, end, slot) => [
+  `availability-${fixtureId()}`,
+  'UTC',
+  days,
+  start,
+  end,
+  slot,
+];
+const availabilityColumns = [
+  'owner_id',
+  'timezone',
+  'days',
+  'start_time',
+  'end_time',
+  'slot_minutes',
+];
+
+test('availability check contracts accept valid hours and reject invalid weekdays, hours and slots', async () => {
+  await verifyCase(
+    'glyph_calendar_days_check',
+    availabilityColumns,
+    availability([1, 2, 3], '09:00', '17:00', 30),
+    availability([0], '09:00', '17:00', 30),
+  );
+  await verifyCase(
+    'glyph_calendar_hours_check',
+    availabilityColumns,
+    availability([1], '09:00', '17:00', 30),
+    availability([1], '17:00', '09:00', 30),
+  );
+  await verifyCase(
+    'glyph_calendar_slot_check',
+    availabilityColumns,
+    availability([1], '09:00', '17:00', 30),
+    availability([1], '09:00', '17:00', 10),
+  );
+});
+
+const offerColumns = [
+  'id',
+  'owner_id',
+  'token_hash',
+  'timezone',
+  'duration_minutes',
+  'offered_slots',
+  'state',
+  'expires_at',
+];
+const offer = (patch = {}) => ({
+  id: fixtureId(),
+  owner: 'integrity-owner',
+  token: fixtureId(),
+  timezone: 'UTC',
+  duration: 30,
+  slots: JSON.stringify([
+    { start: '2026-01-05T17:00:00.000Z', end: '2026-01-05T17:30:00.000Z' },
+  ]),
+  state: 'open',
+  expires: new Date(Date.now() + 86_400_000),
+  ...patch,
+});
+const offerValues = (row) => [
+  row.id,
+  row.owner,
+  row.token,
+  row.timezone,
+  row.duration,
+  row.slots,
+  row.state,
+  row.expires,
+];
+
+test('booking check contracts accept complete valid offers and reject invalid offers', async () => {
+  await verifyCase(
+    'glyph_calendar_booking_duration_check',
+    offerColumns,
+    offerValues(offer()),
+    offerValues(offer({ duration: 17 })),
+  );
+  await verifyCase(
+    'glyph_calendar_booking_state_check',
+    offerColumns,
+    offerValues(offer()),
+    offerValues(offer({ state: 'unknown' })),
+  );
+  await verifyCase(
+    'glyph_calendar_booking_result_check',
+    offerColumns,
+    offerValues(offer()),
+    offerValues(offer({ state: 'booked' })),
+  );
+  await verifyCase(
+    'glyph_calendar_booking_slots_check',
+    offerColumns,
+    offerValues(offer()),
+    offerValues(offer({ slots: '[]' })),
+  );
+});
+
+const confirmation = (status, payload, gmailId = null) => [
+  bookingOfferId,
+  status,
+  payload,
+  gmailId,
+];
+const confirmationColumns = [
+  'offer_id',
+  'status',
+  'encrypted_payload',
+  'gmail_id',
+];
+
+test('confirmation check contracts accept valid delivery state and reject incomplete state', async () => {
+  await verifyCase(
+    'glyph_calendar_confirmations_status_check',
+    confirmationColumns,
+    confirmation('pending', 'encrypted'),
+    confirmation('unknown', 'encrypted'),
+  );
+  await verifyCase(
+    'glyph_calendar_confirmations_sent_check',
+    confirmationColumns,
+    confirmation('sent', '', 'gmail-confirmation'),
+    confirmation('sent', ''),
+  );
+  await verifyCase(
+    'glyph_calendar_confirmations_payload_check',
+    confirmationColumns,
+    confirmation('pending', 'encrypted'),
+    confirmation('pending', ''),
+  );
+});
+
+const company = (domain, name, profiles) => [
+  'integrity-owner',
+  domain,
+  name,
+  '',
+  JSON.stringify(profiles),
+];
+const companyColumns = [
+  'owner_id',
+  'domain',
+  'name',
+  'website',
+  'social_links',
+];
+const budget = (kind, windowCount, dayCount) => [
+  message.id,
+  kind,
+  1,
+  windowCount,
+  1,
+  dayCount,
+];
+const budgetColumns = [
+  'message_id',
+  'kind',
+  'window_bucket',
+  'window_count',
+  'day_bucket',
+  'day_count',
+];
+
+test('company and tracking-budget check contracts reject invalid values', async () => {
+  await verifyCase(
+    'glyph_companies_name_check',
+    companyColumns,
+    company('integrity.example', 'Integrity', []),
+    company('invalid-name.example', '   ', []),
+  );
+  await verifyCase(
+    'glyph_companies_domain_check',
+    companyColumns,
+    company('integrity.example', 'Integrity', []),
+    company('UPPER.example', 'Integrity', []),
+  );
+  await verifyCase(
+    'glyph_companies_social_links_check',
+    companyColumns,
+    company('integrity.example', 'Integrity', []),
+    company('too-many.example', 'Integrity', [1, 2, 3, 4, 5, 6]),
+  );
+
+  await verifyCase(
+    'glyph_tracking_budgets_kind_check',
+    budgetColumns,
+    budget('open', 1, 1),
+    budget('unknown', 1, 1),
+  );
+  await verifyCase(
+    'glyph_tracking_budgets_counts_check',
+    budgetColumns,
+    budget('open', 1, 1),
+    budget('open', 0, 1),
+  );
+});
+
+test('each contract preflight is a read-only aggregate and reports zero fixture violations', async () => {
+  for (const contract of databaseCheckContracts) {
+    const { rows } = await client.query(contract.preflightSql);
+    assert.equal(Number(rows[0].violations), 0, contract.name);
+  }
+});
