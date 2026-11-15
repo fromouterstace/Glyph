@@ -23,10 +23,17 @@ offers private previews and downloads.
   Pending, retired, quarantined and other users' files are not listed.
 - Download responses remain forced attachments with private/no-store, nosniff
   and sandbox CSP. The in-app preview fetches the same owner-checked,
-  immutable-generation bytes and renders only PDFs in a sandboxed frame,
+  immutable-generation bytes and renders PDF pages locally to a bounded canvas,
   allowlisted raster images, and text as inert React text. SVG and office/archive
   formats are not embedded; unsupported types remain downloadable. No third-party
   viewer or public share link is used.
+- PDFs use a lazy-loaded, bundled PDF.js renderer and matching same-origin worker,
+  not a native PDF iframe (Chromium disables its built-in viewer in sandboxed
+  frames). Document scripts, links, forms and attachments are not activated;
+  only page graphics are rendered. Page navigation bounds bitmap memory, parse
+  and render failures show explicit errors, and Download original remains
+  available. Closing cancels render work and destroys the worker. Do not fix
+  preview errors by removing download CSP, nosniff or ownership checks.
 - Limits: 10 MiB per file, sharing the existing 100-file/100-MiB retained account
   quota with mail attachments. Incomplete reservations also count. No physical
   deletion or automatic cleanup of valid retained files is introduced.
@@ -50,6 +57,7 @@ legacy nulls and invalid values. Service contracts cover independent
 authentication/origin checks, cross-owner isolation, category validation,
 pending-file visibility, generation pinning, safe download headers, size
 rejection and retry-safe finalization. Frontend tests cover upload sequencing,
-cohort preservation, safe text rendering, sandboxed PDF preview, image preview
+cohort preservation, safe text rendering, local PDF rendering and pagination,
+error and cancellation handling, image preview
 and unsupported-format fallback. End-to-end smoke uses a small uniquely named
 test document and never deletes existing files.

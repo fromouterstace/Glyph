@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { readFile, readdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { createProductionApp } from '../artifacts/glyph/server/app.mjs';
 import { assertDocumentSecurity } from './lib/document-security.mjs';
 import { checkSmokeAssets, entryAssets } from './lib/smoke-assets.mjs';
@@ -42,6 +44,33 @@ try {
     if (path === '/') shell = result.body.toString();
   }
   await checkSmokeAssets(entryAssets(shell, origin), read);
+  // PDF workers are URL assets, not static JS imports in the entry graph.
+  // Exercise the actual built asset through the hardened production server.
+  const root = resolve(process.argv[2]);
+  const manifest = JSON.parse(
+    await readFile(resolve(root, '.vite/manifest.json'), 'utf8'),
+  );
+  const pdfViewer = manifest['src/components/library-pdf-preview.tsx'];
+  assert.ok(
+    pdfViewer?.isDynamicEntry,
+    'Private PDF rendering must remain lazy-loaded.',
+  );
+  const workers = (await readdir(resolve(root, 'assets'))).filter((name) =>
+    /^pdf\.worker\.min-[\w-]+\.js$/.test(name),
+  );
+  assert.equal(
+    workers.length,
+    1,
+    'Exactly one bundled matching PDF worker is required.',
+  );
+  const worker = await read(`${basePath}assets/${workers[0]}`, 200);
+  assert.match(worker.response.headers.get('content-type'), /javascript/);
+  assert.equal(
+    worker.response.headers.get('x-content-type-options'),
+    'nosniff',
+  );
+  assert.match(worker.response.headers.get('cache-control'), /immutable/);
+  assert.ok(worker.body.length > 0, 'PDF worker cannot be empty.');
   const zip = await read(`${basePath}glyph-extension.zip`, 200);
   assertExtensionArchive(zip.body);
   await read(`${basePath}assets/missing-page.js`, 404);

@@ -8,6 +8,9 @@ const { download } = vi.hoisted(() => ({ download: vi.fn() }));
 vi.mock('@workspace/api-client-react', () => ({
   downloadLibraryDocument: (...args: unknown[]) => download(...args),
 }));
+vi.mock('@/components/library-pdf-preview', () => ({
+  default: () => <div data-testid="local-pdf-renderer">PDF pages</div>,
+}));
 
 afterEach(() => {
   cleanup();
@@ -56,7 +59,7 @@ it('renders text as inert text rather than interpreting uploaded markup', async 
   expect(download).toHaveBeenCalledWith('doc-1');
 });
 
-it('renders PDFs in a sandboxed frame and images without a remote viewer', async () => {
+it('uses a local PDF renderer rather than a broken native iframe and retains image previews', async () => {
   vi.stubGlobal('URL', {
     createObjectURL: vi.fn(() => 'blob:https://glyph.example/preview'),
     revokeObjectURL: vi.fn(),
@@ -70,9 +73,10 @@ it('renders PDFs in a sandboxed frame and images without a remote viewer', async
       onDownload={() => {}}
     />,
   );
-  const frame = await screen.findByTestId('frame-library-pdf');
-  expect(frame.getAttribute('sandbox')).toBe('');
-  expect(frame.getAttribute('src')).toBe('blob:https://glyph.example/preview');
+  expect(await screen.findByTestId('local-pdf-renderer')).toBeTruthy();
+  expect(document.querySelector('iframe,object,embed')).toBeNull();
+  expect(URL.createObjectURL).not.toHaveBeenCalled();
+  expect(screen.getByTestId('button-preview-download')).toBeTruthy();
 
   download.mockResolvedValueOnce(new Blob(['image']));
   rerender(

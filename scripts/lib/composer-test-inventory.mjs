@@ -5,6 +5,9 @@ import { resolve } from 'node:path';
 // silently pass after one of them is deleted or excluded from discovery.
 export const composerSuites = {
   ui: [
+    'artifacts/glyph/tests/library-preview.test.tsx',
+    'artifacts/glyph/tests/library-pdf-preview.test.tsx',
+    'artifacts/glyph/tests/library-pdf-render.test.tsx',
     'artifacts/glyph/tests/session-recovery.test.tsx',
     'artifacts/glyph/tests/directory-search.test.tsx',
     'artifacts/glyph/tests/directory-pagination.test.tsx',

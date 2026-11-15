@@ -14,6 +14,7 @@
 - [Canonical Glyph origin](canonical-origin.md) — user chose glyph.rocks for determinism; aliases retain compatibility, not primary setup status.
 - [Readiness probe budgets](readiness-probe-budgets.md) — a timed-out pool acquisition can remain queued; do not accumulate replacement probes during an outage.
 - [Rich composer storage](rich-composer-storage.md) — web formatting must survive drafts/MIME; private attachments pin finalized generations to prevent byte substitution.
+- [Private PDF previews](private-pdf-previews.md) — native PDF viewers fail inside sandboxed frames; use local inert page rendering and verify worker serving.
 - [Google consent access](google-consent-access.md) — a Google Testing-mode audience restriction was confirmed; check consent access before changing app auth.
 - [Managed auth environments](managed-auth-environments.md) — verify missing mail in the right database; managed accounts-domain TLS and proxy auth are distinct.
 - [Database catalog semantics](database-catalog-semantics.md) — reviewed SQL and Drizzle fixtures can use different constraint names; verify key/reference semantics.

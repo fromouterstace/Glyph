@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   downloadLibraryDocument,
   type LibraryDocument,
@@ -13,9 +13,12 @@ import {
 import { errorText } from '@/lib/glyph';
 import { libraryPreviewKind } from '@/lib/library-preview';
 
+const LibraryPdfPreview = lazy(() => import('./library-pdf-preview'));
+
 type PreviewResult =
   | { documentId: string; status: 'error'; error: string }
   | { documentId: string; status: 'text'; text: string }
+  | { documentId: string; status: 'pdf'; content: Blob }
   | { documentId: string; status: 'binary'; objectUrl: string };
 
 export function LibraryFilePreview({
@@ -40,6 +43,11 @@ export function LibraryFilePreview({
 
     void downloadLibraryDocument(document.id)
       .then(async (content) => {
+        if (kind === 'pdf') {
+          if (!cancelled)
+            setResult({ documentId: document.id, status: 'pdf', content });
+          return;
+        }
         if (kind === 'text') {
           const value = await content.text();
           if (!cancelled)
@@ -93,6 +101,14 @@ export function LibraryFilePreview({
           <DialogDescription>
             Private preview · {document.contentType}
           </DialogDescription>
+          <button
+            type="button"
+            onClick={onDownload}
+            data-testid="button-preview-download"
+            className="w-fit rounded-sm border border-border px-3 py-1.5 text-xs font-medium"
+          >
+            Download original
+          </button>
         </DialogHeader>
 
         {kind === 'unsupported' ? (
@@ -108,7 +124,7 @@ export function LibraryFilePreview({
               <button
                 type="button"
                 onClick={onDownload}
-                data-testid="button-preview-download"
+                data-testid="button-unsupported-download"
                 className="rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Download file
@@ -138,15 +154,14 @@ export function LibraryFilePreview({
               data-testid="image-library-preview"
             />
           </div>
-        ) : kind === 'pdf' && preview.status === 'binary' ? (
-          <iframe
-            title={`Preview of ${document.name}`}
-            src={preview.objectUrl}
-            sandbox=""
-            referrerPolicy="no-referrer"
-            className="h-[70dvh] min-h-80 w-full rounded-sm border border-border bg-background"
-            data-testid="frame-library-pdf"
-          />
+        ) : kind === 'pdf' && preview.status === 'pdf' ? (
+          <Suspense fallback={<p role="status">Loading PDF viewer…</p>}>
+            <LibraryPdfPreview
+              key={document.id}
+              content={preview.content}
+              name={document.name}
+            />
+          </Suspense>
         ) : kind === 'text' && preview.status === 'text' ? (
           <pre
             className="max-h-[70dvh] min-h-56 overflow-auto whitespace-pre-wrap break-words rounded-sm border border-border bg-background p-4 font-mono text-xs leading-relaxed"
