@@ -31,7 +31,7 @@ const STAGE_LABEL: Record<QueueItem['stage'], string> = {
   queued: 'Waiting',
   requesting: 'Reserving space',
   uploading: 'Uploading',
-  finalizing: 'Scanning & sanitizing',
+  finalizing: 'Finalizing',
   done: 'Saved to Library',
   failed: 'Failed',
 };
@@ -194,7 +194,6 @@ export function LibraryUploader({
             <input
               ref={inputRef}
               type="file"
-              accept=".pdf,.txt,.csv,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.pptx"
               multiple
               hidden
               data-testid="input-library-files"
@@ -206,12 +205,6 @@ export function LibraryUploader({
             <p className="font-mono text-[10px] text-muted-foreground">
               Up to 10 MiB per file. Shared account limit: 100 files / 100 MiB,
               including email attachments.
-            </p>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Files must pass Cloudmersive scanning and reconstruction before
-              release. Executables, macros, archives and unverified files are
-              blocked. Original files stay private and unchanged; downloads use
-              the processed version and may differ in size or formatting.
             </p>
           </div>
           {queue.length > 0 && (

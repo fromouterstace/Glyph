@@ -5,7 +5,6 @@ import { richLinkUrls } from './email-html';
 import { trackedEmailHtml } from './email-content';
 import { readAttachment } from './attachments';
 import { webReplyContext } from './web-replies';
-import { validateAttachmentTotal } from './composer-policy';
 
 /** Resolve all local/provider dependencies before claiming or submitting a send. */
 export async function prepareWebSend(
@@ -30,13 +29,6 @@ export async function prepareWebSend(
   const attachments = [];
   for (const file of message.attachments)
     attachments.push(await readAttachment(message.ownerId, file.id));
-  // Reconstruction may change size. Enforce the limit on actual outgoing bytes.
-  validateAttachmentTotal(
-    attachments.map((file, index) => ({
-      id: String(index),
-      size: file.content.length,
-    })),
-  );
   const reply = await webReplyContext(message.ownerId, message.id);
   const raw = mimeMessage({
     from,

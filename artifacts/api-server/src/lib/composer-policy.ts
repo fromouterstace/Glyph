@@ -1,5 +1,3 @@
-import { uploadFilePolicyError } from './upload-file-policy';
-
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const MAX_TOTAL_ATTACHMENT_BYTES = 15 * 1024 * 1024;
 export const MAX_ATTACHMENTS = 10;
@@ -33,8 +31,6 @@ export function validateAttachmentInput(input: {
       400,
       'Choose a valid file up to 10 MiB with a safe filename.',
     );
-  const filePolicyError = uploadFilePolicyError(input);
-  if (filePolicyError) throw new ComposerError(400, filePolicyError);
 }
 export function validateAttachmentTotal(files: { id: string; size: number }[]) {
   if (

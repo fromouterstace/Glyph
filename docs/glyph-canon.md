@@ -111,14 +111,6 @@ regression checks are specified in [web-composer.md](web-composer.md).
   `/settings`, and `/gmail`, with account-data APIs independently enforcing
   authentication and owner scope. After sign-in or sign-up, send users to the
   Gmail instructions at `/gmail`. Keep `/` as a public, static landing page.
-- Do not start Google sign-in inside an iframe or embedded Preview. Framed
-  sign-in/sign-up pages must offer an explicit, base-path-aware link that opens
-  the same app and auth mode in a new tab with `noopener noreferrer`; do not
-  automatically navigate the parent or discard the existing tab/draft.
-  Top-level pages retain managed Clerk's redirect flow and same-app callbacks,
-  not hosted accounts-domain popups. Never weaken auth/CSP or merge Preview
-  and production identities to work around a Google 403. Test the actual
-  frame-to-tab handoff; synthetic Clerk login does not prove Google consent.
 - The earlier Frevana / QBR / NaturalQuoteTracker identifiers belong to a
   different product. Do not add QBR strings, contact IDs, or NQT domain concepts
   to Glyph's message, owner, or event model.
@@ -398,16 +390,6 @@ DENY`, MIME sniffing protection, strict-origin referrer policy, disabled
 - Finish owner-scoped database work before provider I/O. In particular, commit
   invalid-upload quarantine before object cleanup; a cleanup failure must remain
   explicit and must not make invalid bytes downloadable or attachable again.
-- Library and web-composer uploads must pass the shared file security gate:
-  allowlisted names/types, actual-byte and bounded Office-package inspection,
-  strict Cloudmersive antivirus, document reconstruction and output rescanning.
-  Missing configuration, unknown verdicts or provider errors must block release,
-  not select a raw-file fallback. Keep API keys server-only and disclose the
-  external processor before upload. Preserve originals and source generations;
-  serve/email only reconstructed copies, recheck actual outgoing size before a
-  send claim, and never do provider work inside an owner transaction.
-  Test hostile inputs, false/unknown verdicts, deadlines, replacement races,
-  cross-owner cache isolation and retained originals. See [file security](library.md#file-security-gate).
 - Release safetyrails: run anonymous delivery and denied-write probes through
   `pnpm check:published` against both verified
   HTTPS origins. Every app document must pass GET and HEAD policies; public

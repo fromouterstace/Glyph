@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import type { File as StorageFile } from '@google-cloud/storage';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   glyphAttachments,
@@ -8,8 +7,6 @@ import {
 } from '@workspace/db';
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { ObjectStorageService } from './objectStorage';
-import { secureFileContent } from './file-security';
-import { requireFileScanner } from './cloudmersive-client';
 import {
   ComposerError,
   validateAttachmentInput,
@@ -172,7 +169,6 @@ export async function requestUpload(
   libraryCategory?: 'foundational' | 'sales',
 ) {
   validateAttachmentInput(input);
-  requireFileScanner();
   const uploadUrl = await storage.getObjectEntityUploadURL();
   return withComposerLock(owner, async (tx) => {
     const [usage] = await tx
@@ -201,64 +197,14 @@ export async function requestUpload(
     return { attachment: attachmentView(row), uploadUrl };
   });
 }
-async function loadPinnedContent(
-  file: StorageFile,
-  generation: string,
-  size: number,
-) {
-  try {
-    const pinned = file.bucket.file(file.name, { generation });
-    const [content] = await pinned.download({
-      start: 0,
-      end: size,
-      decompress: false,
-    });
-    if (content.length !== size)
-      throw new ComposerError(
-        409,
-        'The stored file size changed. Upload it again.',
-      );
-    return content;
-  } catch (error) {
-    if (error instanceof ComposerError) throw error;
-    throw new ComposerError(
-      503,
-      'The attachment could not be loaded. Retry or upload it again.',
-    );
-  }
-}
-
 export async function completeUpload(owner: string, id: string) {
   const pending = await ownedAttachment(owner, id);
   if (pending.generation) return attachmentView(pending);
   const file = await storage.getObjectEntityFile(pending.objectPath);
   const [metadata] = await file.getMetadata();
-  let inspectionError: string | null = null;
-  if (Number(metadata.size) === pending.size && metadata.generation) {
-    try {
-      await secureFileContent({
-        ...pending,
-        owner,
-        generation: String(metadata.generation),
-        load: () =>
-          loadPinnedContent(file, String(metadata.generation), pending.size),
-      });
-    } catch (error) {
-      if (!(error instanceof ComposerError) || error.status !== 400)
-        throw error;
-      inspectionError = error.message;
-    }
-  }
   const result = await withComposerLock(owner, async (tx) => {
     const row = await ownedAttachment(owner, id, tx);
     if (row.generation) return attachmentView(row);
-    if (inspectionError) {
-      await tx
-        .update(glyphAttachments)
-        .set({ retiredAt: new Date() })
-        .where(eq(glyphAttachments.id, id));
-      return { rejection: inspectionError };
-    }
     if (Number(metadata.size) !== row.size || !metadata.generation) {
       await tx
         .update(glyphAttachments)
@@ -273,9 +219,6 @@ export async function completeUpload(owner: string, id: string) {
       .returning();
     return attachmentView(saved);
   });
-  // Retain rejected content privately; never publish it or delete existing files.
-  if (result && 'rejection' in result)
-    throw new ComposerError(400, result.rejection);
   // Commit quarantine before cleanup; never hold an owner transaction across
   // object-storage I/O. Cleanup failure remains explicit and cannot make an
   // invalid upload downloadable or attachable again.
@@ -287,17 +230,16 @@ export async function readAttachment(owner: string, id: string) {
   if (!row.generation)
     throw new ComposerError(409, 'Attachment upload is incomplete.');
   try {
-    const content = await secureFileContent({
-      ...row,
-      owner,
+    const current = await storage.getObjectEntityFile(row.objectPath);
+    const file = current.bucket.file(current.name, {
       generation: row.generation,
-      load: async () =>
-        loadPinnedContent(
-          await storage.getObjectEntityFile(row.objectPath),
-          row.generation!,
-          row.size,
-        ),
     });
+    const [content] = await file.download({ start: 0, end: row.size });
+    if (content.length !== row.size)
+      throw new ComposerError(
+        409,
+        'Attachment contents changed. Upload the file again.',
+      );
     return { name: row.name, contentType: row.contentType, content };
   } catch (error) {
     if (error instanceof ComposerError) throw error;

@@ -186,16 +186,10 @@ export function EmailAttachments({
           10 MiB per file · 15 MiB total · up to 10 files
         </span>
       </div>
-      <p className="mt-2 text-[10px] text-muted-foreground">
-        Files are processed by Cloudmersive for malware scanning and
-        reconstruction. Only verified, processed copies can be downloaded or
-        emailed; originals stay private. Executables and macros are blocked.
-      </p>
       <input
         ref={picker}
         data-testid="input-attachments"
         type="file"
-        accept=".pdf,.txt,.csv,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.pptx"
         multiple
         className="sr-only"
         disabled={disabled || uploading}
