@@ -46,6 +46,7 @@ export const requiredUnitSuites = [
   'test-runtime-probes.mjs',
   'test-branch-protection.mjs',
   'test-document-security.mjs',
+  'test-preview-files.mjs',
   'test-published-smoke.mjs',
   'test-built-assets.mjs',
   'test-composer-delivery.mjs',

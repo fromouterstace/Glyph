@@ -37,6 +37,26 @@ like the published app.
 
 ## Server authorization remains mandatory
 
+### External requests and Bearer tokens
+
+The installed Clerk middleware accepts Glyph Clerk session JWTs in an
+`Authorization: Bearer ...` header; cookie transport is not mandatory for
+private reads. The token must validate against the correct Glyph Clerk
+environment. Tokens issued by another application, Google access tokens and
+publishable keys are not interchangeable with a Glyph session credential.
+Ownership and admin checks still apply. This is verified from application and
+installed SDK source, not a completed live external request with a real token.
+
+Bearer acceptance is not a complete third-party authorization integration.
+Glyph does not define an external-client consent, scoped delegation or session
+credential renewal contract here. Do not copy browser cookies or distribute
+server keys to supply one. Writes retain trusted-origin and applicable mailbox
+checks; non-browser clients can forge Origin, so that header is a browser-CSRF
+defense, not independent service identity or permission. Do not spoof it to
+present writes as a supported integration.
+
+### Router and data boundaries
+
 Mailbox-owned attachments, native Gmail, Contacts and Companies must stay nested
 inside the main mailbox router after its account/origin/mailbox guard. A prior
 sibling's middleware can happen to run first, but mount order is not an inherited
@@ -69,6 +89,12 @@ callbacks, narrow health/readiness responses, opaque tracking tokens and
 recipient booking offers. Public does not mean unrestricted: booking reads must
 have no booking side effects; explicit confirmation revalidates the offer and
 availability. See [Calendar](calendar-availability.md).
+
+Preview's developer-file server is outside Clerk's page/API guards. Its
+filesystem allowlist must stay limited to browser code and dependencies:
+workspace documents, backend/database source, configuration and uploads are not
+public frontend assets. `fs.strict` with the automatic workspace root is not a
+sufficient boundary. Private upload files must not be imported into public code.
 
 Automatic OPTIONS at mailbox endpoints may advertise allowed methods without
 account data. This narrow protocol behavior is not authenticated identity or

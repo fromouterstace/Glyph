@@ -56,6 +56,10 @@ for (const [kind, synthetic] of [
   ['Clerk server key', 'sk_' + 'test_' + 'x'.repeat(24)],
   ['Google client secret', 'GOCSPX-' + 'x'.repeat(24)],
   ['Google access token', 'ya29.' + 'x'.repeat(32)],
+  ['Google API key', 'AIza' + 'x'.repeat(35)],
+  ['AWS access key', 'AKIA' + 'A'.repeat(16)],
+  ['Slack token', 'xoxb-' + 'x'.repeat(24)],
+  ['JWT', 'eyJ' + 'x'.repeat(20) + '.' + 'x'.repeat(20) + '.' + 'x'.repeat(20)],
   ['GitHub token', 'ghp_' + 'x'.repeat(32)],
   [
     'database credentials',

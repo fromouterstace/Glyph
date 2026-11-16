@@ -54,3 +54,5 @@ Thumbs.db
 .cache/
 .local/
 /artifacts/glyph/public/glyph-extension.zip
+# User-provided documents/screenshots are not application source.
+/attached_assets/

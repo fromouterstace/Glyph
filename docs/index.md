@@ -38,6 +38,10 @@ Start with the [README](../README.md) for product/setup and
 
 ## Evidence and outstanding work
 
+The [November 15 secrets/privacy audit](security-privacy-audit-2026-11-15.md)
+records the Preview filesystem repair, redacted source findings and the limits
+of the public and production-catalog checks.
+
 The [November 15 route/security audit](route-security-audit-2026-11-15.md)
 records API/path redundancy review, the OAuth HEAD fix, explicit mailbox-router
 ownership and duplicate-route negative controls.
