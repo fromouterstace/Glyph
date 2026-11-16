@@ -12,6 +12,7 @@ const publicRoutes = new Set([
 
 export function privateRouteCases(sources) {
   const routes = new Map();
+  const declarationsSeen = new Set();
   for (const source of sources) {
     assert.doesNotMatch(
       source,
@@ -34,8 +35,19 @@ export function privateRouteCases(sources) {
       'Computed route paths require explicit authentication coverage',
     );
     for (const [, verb, path] of declarations) {
-      if (!path.startsWith('/glyph/')) continue;
+      if (!path.toLowerCase().startsWith('/glyph/')) continue;
       const method = verb.toUpperCase();
+      const declaration = `${method} ${path}`;
+      // Express Router defaults ignore case, parameter names and a trailing slash.
+      const routingKey = `${method} ${path
+        .toLowerCase()
+        .replace(/:\w+/g, ':parameter')
+        .replace(/\/$/, '')}`;
+      assert.ok(
+        !declarationsSeen.has(routingKey),
+        `Duplicate route declaration: ${declaration}`,
+      );
+      declarationsSeen.add(routingKey);
       if (publicRoutes.has(`${method} ${path}`)) continue;
       const probe = path.replace(/:(\w+)/g, (_, name) => {
         if (name === 'offset') return '0';

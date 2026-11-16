@@ -15,7 +15,7 @@ import { labelImportStatus, syncLabelImport } from '../lib/gmail-label-import';
 import { logSafeError } from '../lib/logger';
 import { contactDetail } from '../lib/contact-detail';
 
-// Mounted after glyphRouter's shared authenticated/same-origin/mailbox boundary.
+// Nested inside glyphRouter's authenticated/same-origin/mailbox boundary.
 const router = Router();
 router.get('/glyph/contacts/:id', async (req, res) => {
   const path = GetContactDetailParams.safeParse(req.params);

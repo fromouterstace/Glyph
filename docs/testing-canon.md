@@ -339,6 +339,17 @@ Calendar, database semantic integrity/roadmap, security activation and the
 guardrail register, not only the original product contracts. Negative controls
 must reject a missing maintained contract or an omitted index entry. This
 structural gate does not fact-check prose or authorize an operational action.
+
+Private-route discovery must reject duplicate method/path declarations, including
+equivalent parameter names, case variants and trailing slashes under the current
+default Express routing rules. An explicit HEAD override and GET on the same
+path are distinct declarations. Case variants of the Glyph namespace must not
+escape auth probes. If router matching options change, review these assumptions.
+
+The mailbox router must serve its Contacts/Companies children when mounted
+without sibling routers, while denying anonymous reads and cross-origin writes
+before provider access. OAuth callback tests must prove HEAD neither claims
+state nor exchanges a code, and the following GET can complete the same state.
 `pnpm check:runtime` is also mandatory in `check:all`:
 it requires development/disposable CI PostgreSQL and valid Clerk test keys,
 refuses a production parent and verifies fresh web output with actual API auth.

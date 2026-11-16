@@ -37,6 +37,17 @@ like the published app.
 
 ## Server authorization remains mandatory
 
+Mailbox-owned attachments, native Gmail, Contacts and Companies must stay nested
+inside the main mailbox router after its account/origin/mailbox guard. A prior
+sibling's middleware can happen to run first, but mount order is not an inherited
+security contract. Independent Library, Calendar, Gmail-consent and system
+routers keep their own applicable guards.
+
+The Gmail OAuth callback accepts `GET` for the state-bound Google return, but
+authenticated `HEAD` must return 405 with `Allow: GET` before state lookup/claim
+or code exchange. Express's implicit GET-to-HEAD dispatch is not safe for this
+one-time callback. A rejected HEAD must leave the same state usable by GET.
+
 Protect every account-data API independently of page visibility and sibling
 routers. Derive ownership from a validated session, never caller-supplied owner,
 role or test headers. Require trusted same-origin requests for browser mutations.
@@ -58,6 +69,11 @@ callbacks, narrow health/readiness responses, opaque tracking tokens and
 recipient booking offers. Public does not mean unrestricted: booking reads must
 have no booking side effects; explicit confirmation revalidates the offer and
 availability. See [Calendar](calendar-availability.md).
+
+Automatic OPTIONS at mailbox endpoints may advertise allowed methods without
+account data. This narrow protocol behavior is not authenticated identity or
+permission to read/write a resource, and must not grow into permissive CORS or
+an account-data response. Independently guarded routers may reject OPTIONS.
 
 ## Diagnose the boundary before changing it
 

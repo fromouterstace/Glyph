@@ -97,6 +97,10 @@ router.delete('/glyph/gmail/authorization', async (req, res): Promise<void> => {
   );
 });
 
+// Express otherwise dispatches HEAD to GET, consuming one-time OAuth state.
+router.head('/glyph/gmail/oauth/callback', (_req, res) => {
+  res.status(405).set('Allow', 'GET').end();
+});
 router.get('/glyph/gmail/oauth/callback', async (req, res): Promise<void> => {
   const config = gmailOAuthConfig();
   const { userId, sessionId } = getAuth(req);

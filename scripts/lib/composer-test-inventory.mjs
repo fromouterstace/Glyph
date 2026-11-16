@@ -53,6 +53,7 @@ export const composerSuites = {
     'scripts/tests/rich-composer.integration.test.mjs',
     'scripts/tests/web-recipients.integration.test.mjs',
     'scripts/tests/composer-origin.integration.test.mjs',
+    'scripts/tests/router-boundaries.integration.test.mjs',
     'scripts/tests/message-lifecycle.integration.test.mjs',
     'scripts/tests/retained-state.integration.test.mjs',
     'scripts/tests/owner-isolation.integration.test.mjs',

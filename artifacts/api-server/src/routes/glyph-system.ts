@@ -22,7 +22,7 @@ const router = Router();
 const sessionFingerprint = (sessionId: string) =>
   createHash('sha256').update(sessionId).digest('hex');
 
-router.use((_req, res, next) => {
+router.use('/glyph/system', (_req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
 });

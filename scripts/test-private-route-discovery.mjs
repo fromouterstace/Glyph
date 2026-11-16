@@ -47,3 +47,43 @@ test('unsupported route declaration styles fail instead of shrinking the invento
   ])
     assert.throws(() => privateRouteCases([source]), /coverage/);
 });
+
+test('duplicate route declarations cannot silently overwrite their coverage case', () => {
+  for (const path of ['/glyph/companies', '/glyph/t/:token']) {
+    const source = `router.get('${path}', handler);`;
+    assert.throws(
+      () => privateRouteCases([source, source]),
+      /Duplicate route declaration/,
+    );
+  }
+});
+
+test('an explicit HEAD handler can safely override Express GET fallback', () => {
+  const routes = privateRouteCases([
+    "router.head('/glyph/gmail/oauth/callback', denyHead);",
+    "router.get('/glyph/gmail/oauth/callback', handleCallback);",
+  ]);
+  assert.deepEqual(routes.map(({ method }) => method).sort(), ['GET', 'HEAD']);
+});
+
+test('parameter renaming, case and trailing slash do not disguise a duplicate', () => {
+  const canonical = "router.get('/glyph/messages/:id', handler);";
+  for (const path of [
+    '/glyph/messages/:messageId',
+    '/GLYPH/MESSAGES/:id',
+    '/glyph/messages/:id/',
+  ]) {
+    assert.throws(
+      () =>
+        privateRouteCases([canonical, `router.get('${path}', otherHandler);`]),
+      /Duplicate route declaration/,
+    );
+  }
+});
+
+test('case variants of private Glyph paths cannot evade auth discovery', () => {
+  assert.deepEqual(
+    privateRouteCases(["router.post('/GLYPH/PRIVATE', handler);"]),
+    [{ method: 'POST', path: '/GLYPH/PRIVATE' }],
+  );
+});

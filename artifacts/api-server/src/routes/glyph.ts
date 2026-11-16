@@ -64,6 +64,9 @@ import {
   syncMessageAttachmentLinks,
 } from '../lib/attachments';
 import glyphAttachmentsRouter from './glyph-attachments';
+import glyphNativeRouter from './glyph-native';
+import glyphContactsRouter from './glyph-contacts';
+import glyphCompaniesRouter from './glyph-companies';
 import { resolveTrackingOrigin } from '../lib/tracking-origin';
 import { logSafeError } from '../lib/logger';
 import {
@@ -651,4 +654,10 @@ router.get('/glyph/connection', async (req, res): Promise<void> => {
     );
   }
 });
+// These children require the authenticated/same-origin/mailbox boundary above.
+// Nest them here rather than relying on the order of sibling router mounts.
+router.use(glyphNativeRouter);
+router.use(glyphContactsRouter);
+router.use(glyphCompaniesRouter);
+
 export default router;

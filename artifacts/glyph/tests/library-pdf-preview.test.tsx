@@ -51,7 +51,11 @@ it('renders authenticated bytes locally, paginates, and releases PDF work on clo
   expect(h.getDocument.mock.calls[0][0]).not.toHaveProperty('url');
   expect(screen.getByRole('img', { name: 'Private.pdf, page 1' })).toBeTruthy();
   expect(screen.getByText('Page 1 of 2')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  const next = screen.getByRole('button', {
+    name: 'Next page',
+  }) as HTMLButtonElement;
+  await waitFor(() => expect(next.disabled).toBe(false));
+  fireEvent.click(next);
   await waitFor(() => expect(h.getPage).toHaveBeenLastCalledWith(2));
   await waitFor(() =>
     expect(

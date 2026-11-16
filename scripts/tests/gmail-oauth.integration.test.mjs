@@ -169,6 +169,28 @@ async function connect(owner) {
   return owner;
 }
 
+test('HEAD cannot consume OAuth state or exchange a code; GET still completes it', async () => {
+  const owner = account();
+  const url = await start(owner);
+  const state = url.searchParams.get('state');
+  const providerCalls = calls.length;
+  const response = await callback(owner, state, {
+    options: { method: 'HEAD' },
+  });
+  expect(response.status).toBe(405);
+  expect(response.headers.get('allow')).toBe('GET');
+  expect(await response.text()).toBe('');
+  expect(calls).toHaveLength(providerCalls);
+  const pending = await h.sql(
+    'SELECT claimed_at FROM glyph_gmail_oauth_states WHERE owner_id=$1',
+    [owner],
+  );
+  expect(pending.rows[0].claimed_at).toBeNull();
+  const completed = await callback(owner, state);
+  expect(completed.status).toBe(303);
+  expect(completed.headers.get('location')).toContain('gmail=connected');
+});
+
 async function connectCalendar(owner) {
   scopes = [...gmailScopes, calendarFreeBusyScope];
   const url = await startCalendar(owner);
