@@ -31,6 +31,7 @@ Start with the [README](../README.md) for product/setup and
 - [Conversation grouping and historical recovery](email-conversations.md)
 - [Gmail label imports and contacts](gmail-label-import.md)
 - [Per-user Gmail OAuth](gmail-per-user-oauth.md)
+- [External read-only service connections](external-read-access.md)
 - [Calendar availability sharing](calendar-availability.md)
 - [Private document library and safe previews](library.md)
 - [Secondary web composer and attachments](web-composer.md)

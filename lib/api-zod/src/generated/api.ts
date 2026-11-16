@@ -8,6 +8,103 @@
 import * as zod from 'zod';
 
 
+export const ListReadAccessResponseItem = zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "scope": zod.enum(['sales:read']),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "revokedAt": zod.coerce.date().nullable()
+})
+export const ListReadAccessResponse = zod.array(ListReadAccessResponseItem)
+
+
+export const createReadAccessBodyLabelMax = 80;
+
+
+
+export const CreateReadAccessBody = zod.object({
+  "label": zod.string().min(1).max(createReadAccessBodyLabelMax)
+})
+
+export const CreateReadAccessResponse = zod.object({
+  "grant": zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "scope": zod.enum(['sales:read']),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "revokedAt": zod.coerce.date().nullable()
+}),
+  "token": zod.string()
+})
+
+
+export const revokeReadAccessPathIdMax = 100;
+
+
+
+export const RevokeReadAccessParams = zod.object({
+  "id": zod.coerce.string().max(revokeReadAccessPathIdMax)
+})
+
+export const RevokeReadAccessResponse = zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "scope": zod.enum(['sales:read']),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "revokedAt": zod.coerce.date().nullable()
+})
+
+
+export const GetExternalConnectionResponse = zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "scope": zod.enum(['sales:read']),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "revokedAt": zod.coerce.date().nullable()
+})
+
+
+export const getExternalSnapshotQueryOffsetDefault = 0;
+export const getExternalSnapshotQueryOffsetMin = 0;
+export const getExternalSnapshotQueryOffsetMax = 100000;
+
+
+
+export const GetExternalSnapshotQueryParams = zod.object({
+  "offset": zod.coerce.number().int().min(getExternalSnapshotQueryOffsetMin).max(getExternalSnapshotQueryOffsetMax).default(getExternalSnapshotQueryOffsetDefault)
+})
+
+export const GetExternalSnapshotResponse = zod.object({
+  "offset": zod.int(),
+  "limit": zod.int(),
+  "messages": zod.array(zod.object({
+  "id": zod.string(),
+  "subject": zod.string(),
+  "recipientEmail": zod.string(),
+  "status": zod.string(),
+  "sentAt": zod.coerce.date().nullable()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "email": zod.string(),
+  "emailSuffix": zod.string()
+})),
+  "activities": zod.array(zod.object({
+  "id": zod.string(),
+  "messageId": zod.string(),
+  "type": zod.string(),
+  "occurredAt": zod.coerce.date(),
+  "automated": zod.boolean()
+}))
+})
+
+
 export const createReplyDraftPathIdMax = 200;
 
 

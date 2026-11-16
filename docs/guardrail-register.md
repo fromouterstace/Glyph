@@ -5,6 +5,12 @@ security certification, a new authorization, or a claim about current production
 Use [safeguard status](safety-status.md) for evidence boundaries and
 [testing canon](testing-canon.md) for executable commands.
 
+External service credentials follow the [read-only access contract](external-read-access.md).
+Preserve the owner-consent, expiry, revocation and projection tests in
+`scripts/tests/read-access.integration.test.mjs`, the one-time credential UI
+tests, and the external-gateway HTTP smoke checks. Receiver-side secure storage
+and an authenticated allowed read through McpRib remain separate acceptance steps.
+
 | Boundary                               | Canon / maintained contract                                                                 | Implementation and evidence to preserve                                                                                                                                                                                                | Remaining acceptance boundary                                                                                                |
 | -------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Identity, embedded login and callbacks | [Authentication](authentication.md)                                                         | [Auth forms](../artifacts/glyph/src/components/auth-form.tsx), [form regression tests](../artifacts/glyph/tests/auth-form.test.tsx), [sign-in walls](../artifacts/glyph/tests/auth-gate.test.tsx)                                      | Actual Google account and published-domain callback completion                                                               |

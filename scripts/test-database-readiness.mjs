@@ -185,7 +185,7 @@ test('primary-key and index manifests cover all reviewed application tables', as
   );
   assert.deepEqual([...primaryTables].sort(), Object.keys(shape).sort());
   assert.equal(new Set(primaryTables).size, primaryTables.length);
-  assert.equal(databaseIndexContracts.length, 30);
+  assert.equal(databaseIndexContracts.length, 32);
   assert.equal(
     new Set(databaseIndexContracts.map((contract) => contract.name)).size,
     databaseIndexContracts.length,

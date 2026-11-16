@@ -168,6 +168,13 @@ regression checks are specified in [web-composer.md](web-composer.md).
 
 ## 3. Data ownership, privacy, and persistence
 
+- External sales access uses the [scoped read-only contract](external-read-access.md):
+  explicit owner consent, hashed random credentials, thirty-day expiry and
+  retained revocation. Only the fixed external GET gateway accepts them.
+  Never promote these credentials into Clerk sessions, broaden their projection
+  to bodies/Bcc/files or add mutation forwarding. Third-party credential storage
+  and rotation must be per user; no automatic cross-account service credential.
+
 - PostgreSQL is the system of record for message/draft data, recipient and body
   stored for tracked messages, pixel and link tokens/destinations, send/open/click/
   reply events, event read state, and account preferences. The UI derives activity,

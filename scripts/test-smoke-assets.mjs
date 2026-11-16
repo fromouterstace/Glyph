@@ -59,6 +59,7 @@ for (const [kind, synthetic] of [
   ['Google API key', 'AIza' + 'x'.repeat(35)],
   ['AWS access key', 'AKIA' + 'A'.repeat(16)],
   ['Slack token', 'xoxb-' + 'x'.repeat(24)],
+  ['Glyph read credential', 'glyph_' + 'ro_' + 'a'.repeat(64)],
   ['JWT', 'eyJ' + 'x'.repeat(20) + '.' + 'x'.repeat(20) + '.' + 'x'.repeat(20)],
   ['GitHub token', 'ghp_' + 'x'.repeat(32)],
   [

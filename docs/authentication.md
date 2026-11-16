@@ -55,6 +55,11 @@ checks; non-browser clients can forge Origin, so that header is a browser-CSRF
 defense, not independent service identity or permission. Do not spoof it to
 present writes as a supported integration.
 
+For external services that need only sales metadata, use the separate
+[scoped read-only credential contract](external-read-access.md), not session
+forwarding. Those credentials are accepted only by its explicit external
+gateway, cannot authenticate as Clerk sessions, and do not support writes.
+
 ### Router and data boundaries
 
 Mailbox-owned attachments, native Gmail, Contacts and Companies must stay nested

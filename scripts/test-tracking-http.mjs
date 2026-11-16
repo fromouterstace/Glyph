@@ -18,6 +18,22 @@ const request = (url, options = {}) =>
 // Retry startup health only, never a failed security or persistence assertion.
 before(() => waitForHealth({ base }));
 
+test('external read-only gateway rejects anonymous reads and every mutation method', async () => {
+  for (const path of ['connection', 'snapshot']) {
+    const response = await request(`${base}/api/glyph/external/${path}`);
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  }
+  for (const method of ['HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
+    const response = await request(`${base}/api/glyph/external/snapshot`, {
+      method,
+    });
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.get('allow'), 'GET');
+  }
+});
+
 test('malformed JSON is a client error, not a server failure', async () => {
   const response = await request(`${base}/api/glyph/messages`, {
     method: 'POST',

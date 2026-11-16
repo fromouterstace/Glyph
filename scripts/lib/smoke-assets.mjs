@@ -11,6 +11,7 @@ const credentialPatterns = [
   ['Google API key', /\bAIza[A-Za-z0-9_-]{35}\b/],
   ['AWS access key', /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/],
   ['Slack token', /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/],
+  ['Glyph read credential', /\bglyph_ro_[a-f0-9]{64}\b/],
   ['JWT', /\beyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\b/],
   [
     'GitHub token',

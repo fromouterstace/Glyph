@@ -58,7 +58,7 @@ export default defineConfig(
   },
   {
     files: [
-      'artifacts/api-server/src/lib/{companies,contact-detail,conversation-queries,conversation-storage,glyph-queries,message-signal-queries,message-lifecycle,attachments,web-replies,gmail-label-storage}.ts',
+      'artifacts/api-server/src/lib/{companies,contact-detail,conversation-queries,conversation-storage,glyph-queries,message-signal-queries,message-lifecycle,attachments,web-replies,gmail-label-storage,external-sales}.ts',
       'artifacts/api-server/src/routes/{glyph,glyph-contacts,glyph-companies}.ts',
     ],
     rules: {
