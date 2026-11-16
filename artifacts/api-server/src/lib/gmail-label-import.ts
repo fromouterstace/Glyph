@@ -14,9 +14,10 @@ const flights = new Map<string, Promise<unknown>>();
 // Identity-scoped and short-lived so reconnects and legacy HTML repair still work.
 const completed = new Map<string, number>();
 const completedTtlMs = 5 * 60_000;
-// Keep synchronous provider/storage work small; the durable cursor drains
-// subsequent pages without parallelizing reads or weakening owner checks.
-const pageSize = 5;
+// Provider reads and per-message transactions both contribute to request latency.
+// Keep each synchronous pass to two messages; the durable cursor drains subsequent
+// pages without parallelizing reads or weakening owner checks.
+const pageSize = 2;
 async function importedIds(ownerId: string, ids: string[]) {
   if (!ids.length) return new Set<string | null>();
   const rows = await db

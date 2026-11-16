@@ -60,7 +60,7 @@ overlapping client runs and no recurring error toasts. The Contacts page exposes
 status, last successful batch time, retry, search and pagination.
 
 A server worker processes up to ten connected personal mailboxes per minute in
-rotating owner order. Each import processes at most five messages and persists its
+rotating owner order. Each import processes at most two messages and persists its
 next-page token; subsequent batches continue the scan. Completed scans restart
 from the latest labeled mail. The shared Gmail read budgets and authorization
 checks still apply. Invalid pagination tokens are cleared for the next retry.
@@ -87,7 +87,7 @@ Readiness and smoke cover the new tables, contact uniqueness, route delivery and
 anonymous rejection. Required suite discovery includes the parser, real
 PostgreSQL service tests and import UI contracts; critical-source coverage
 includes the parser. The test-layer 50/100/150/200-line limits still apply.
-The existing import service suite also gates the five-message request budget,
+The existing import service suite also gates the two-message request budget,
 multi-page completion, partial-page retry, and oversized-page rejection.
 
 At least one personal Gmail import contract must exercise the real owner-bound

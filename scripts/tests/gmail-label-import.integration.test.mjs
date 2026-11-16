@@ -202,7 +202,7 @@ test('contacts enrich names without duplicating already tracked messages', async
 });
 
 test('completed imports avoid repeated full reads, refresh after TTL and remain owner-scoped', async () => {
-  provider({ ids: Array.from({ length: 5 }, (_, i) => `cached-${i}`) });
+  provider({ ids: Array.from({ length: 2 }, (_, i) => `cached-${i}`) });
   const a = h.identity();
   const b = h.identity();
   const fullReads = () =>
@@ -214,13 +214,13 @@ test('completed imports avoid repeated full reads, refresh after TTL and remain 
   await h.request('/label-import', { user: a, method: 'POST' });
   expect(fullReads()).toBe(initial);
   await h.request('/label-import', { user: b, method: 'POST' });
-  expect(fullReads()).toBe(initial + 5);
+  expect(fullReads()).toBe(initial + 2);
   edge.now += 5 * 60_000;
   await h.request('/label-import', { user: a, method: 'POST' });
-  expect(fullReads()).toBe(initial + 10);
+  expect(fullReads()).toBe(initial + 4);
   expect(
     (await h.sql('SELECT id FROM glyph_messages WHERE owner_id=$1', [a])).rows,
-  ).toHaveLength(5);
+  ).toHaveLength(2);
 });
 
 test('failed imports are not marked complete and can recover without losing records', async () => {
@@ -236,7 +236,7 @@ test('failed imports are not marked complete and can recover without losing reco
   expect((await (await h.request('/contacts', { user })).json()).total).toBe(1);
 });
 
-test('five-message requests drain a larger label through durable page tokens without skipping records', async () => {
+test('two-message requests drain a larger label through durable page tokens without skipping records', async () => {
   provider();
   const details = edge.proxy.getMockImplementation();
   const user = h.identity();
@@ -246,23 +246,23 @@ test('five-message requests drain a larger label through durable page tokens wit
   edge.proxy.mockImplementation((integration, path) => {
     if (!path.includes('/messages?')) return details(integration, path);
     const params = new URL(path, 'https://gmail.invalid').searchParams;
-    expect(params.get('maxResults')).toBe('5');
+    expect(params.get('maxResults')).toBe('2');
     const offset = Number(params.get('pageToken') ?? '0');
     return json({
-      messages: Array.from({ length: 5 }, (_, i) => ({
+      messages: Array.from({ length: Math.min(2, 25 - offset) }, (_, i) => ({
         id: `paged-${offset + i}`,
       })),
-      ...(offset < 20 ? { nextPageToken: String(offset + 5) } : {}),
+      ...(offset < 24 ? { nextPageToken: String(offset + 2) } : {}),
     });
   });
-  for (let page = 0; page < 5; page++) {
+  for (let page = 0; page < 13; page++) {
     const before = fullReads();
     const response = await h.request('/label-import', { user, method: 'POST' });
     expect(response.status).toBe(200);
     expect((await response.json()).status).toBe(
-      page < 4 ? 'syncing' : 'synced',
+      page < 12 ? 'syncing' : 'synced',
     );
-    expect(fullReads() - before).toBe(5);
+    expect(fullReads() - before).toBe(page < 12 ? 2 : 1);
     expect(
       (
         await h.sql(
@@ -270,7 +270,7 @@ test('five-message requests drain a larger label through durable page tokens wit
           [user],
         )
       ).rows[0].page_token,
-    ).toBe(page < 4 ? String((page + 1) * 5) : null);
+    ).toBe(page < 12 ? String((page + 1) * 2) : null);
     edge.now += 60_000;
   }
   expect(
@@ -334,7 +334,7 @@ test('oversized provider pages fail without truncating data or advancing the cur
   const user = h.identity();
   const callsBefore = edge.proxy.mock.calls.length;
   provider({
-    ids: Array.from({ length: 6 }, (_, i) => `oversized-${i}`),
+    ids: Array.from({ length: 3 }, (_, i) => `oversized-${i}`),
     nextPageToken: 'must-not-advance',
   });
   expect(
