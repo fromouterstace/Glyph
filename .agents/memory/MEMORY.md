@@ -27,3 +27,4 @@
 - [Calendar booking recovery](calendar-booking-recovery.md) — Google side effects survive failed local transactions; recovery tests must reflect the resulting busy time.
 - [Calendar first-use consistency](calendar-first-use.md) — cover accounts without saved hours; suggestions and booking links must use the same effective schedule.
 - [Calendar booking conventions](calendar-booking-conventions.md) — user requested Frevana meeting titles, Pacific times and confirmation emails for both participants.
+- [Automatic email sequences](email-sequences.md) — user chose automatically scheduled follow-ups from selected Contacts, stopping when sequence emails receive a reply.
