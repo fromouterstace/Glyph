@@ -94,6 +94,14 @@ it must be safely deferred or separately staged with prerequisites under the
 database change-approval rules before publishing. Never approve a diff that
 removes the contact uniqueness index or the preserved read-access table.
 
+The user selected **staged support keys first** and **keep current hosting**.
+The [staged review package](approvals/sequence-support-keys/README.md) proposes a
+separate owner/contact-ID UNIQUE, followed in a later Publish by the contact-ID
+FK. It preserves email uniqueness and the originally authorized email snapshot.
+It is a draft only: the current schema still has the email-based FK, and no
+protected change is authorized. Hosting remains unchanged, with the unattended
+timing limitation above.
+
 ## Verification
 
 `scripts/tests/sequences.integration.test.mjs` runs against isolated schemas and

@@ -15,6 +15,8 @@ Start with the [README](../README.md) for product/setup and
 
 ## Maintained contracts and operating guidance
 
+- [Sequences staged support-key review package](approvals/sequence-support-keys/README.md)
+
 - [Product and engineering canon](glyph-canon.md)
 - [Testing canon and command requirements](testing-canon.md)
 - [Safeguard status and evidence boundaries](safety-status.md)

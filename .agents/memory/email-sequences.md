@@ -24,3 +24,12 @@ authorized for selected recipients.
 **How to apply:** Template edits affect future enrollments. If adding support for
 changing existing enrollments, require a separate explicit action rather than
 silently inheriting edits during polling or dispatch.
+
+For this Sequences rollout, the user chose “Stage support keys first” and
+“Keep current hosting.”
+
+**Why:** These were the user's explicit release-preparation choices.
+
+**How to apply:** Prepare the staged key/FK repair under the existing protected
+change approvals. Do not switch hosting; keep the unattended timing limitation
+visible while Autoscale can sleep.

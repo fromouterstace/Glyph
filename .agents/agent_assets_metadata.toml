@@ -70,3 +70,17 @@ mtime_ms = 1794765633248
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/e44d2a38-1b8e-4a22-9463-ed83693e300d/664430ad-13f8-4dd1-8191-7104076079a9"
 storage_version_token = "1794765931568026"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "h8E1enMvtCPGZ7IAGBs96"
+uri = "file://docs/approvals/sequence-support-keys/README.md"
+type = "text"
+title = "Sequences staged repair review"
+description = "Review-only two-stage support-key repair, source-change requirements and approval boundaries. No schema or hosting change is authorized."
+logical_id = "3fd36535-e120-4579-bc75-44849c833125"
+content_hash = "sha256:0e6a128860822c43562a378fcfb8ed03b23fbe909d6a4b02f76559ea4ac68c65"
+size = 7275
+mtime_ms = 1794949030281
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/3fd36535-e120-4579-bc75-44849c833125/bbc0e020-61ed-4009-af3c-290f04793dc7"
+storage_version_token = "1794949156279326"
+content_type = "text/markdown"

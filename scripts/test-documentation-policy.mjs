@@ -44,6 +44,8 @@ const criticalContracts = [
   'docs/database-integrity-contract.md',
   'docs/database-integrity-roadmap.md',
   'docs/security-activation.md',
+  'docs/sequences.md',
+  'docs/approvals/sequence-support-keys/README.md',
 ];
 
 test('recent identity, file and schema safety contracts remain mandatory', () => {

@@ -1,0 +1,23 @@
+{
+  "status": "draft_pending_two_person_approval",
+  "environment": "development",
+  "applicationAuthorized": false,
+  "verifiedApprovals": [],
+  "requiredDistinctApprovals": 2,
+  "approvalPolicy": "docs/database-deletion-protection.md#approved-policy",
+  "productionWritesAuthorized": false,
+  "hostingChangeAuthorized": false,
+  "matchingSourceChangesPrepared": false,
+  "sourceChangeRequirements": "README.md#stage-one--prerequisite-key-and-compatible-application",
+  "stageTwoRequiresReadOnlyProductionKeyVerification": true,
+  "payloadSha256": {
+    "stage-1-development.sql": "c221fd9a48ceec9b79069f3454e175a57d00617f2dde29ffc2a50b23df442703",
+    "stage-2-development.sql": "e9f7a886a3700e3bf9f59cf818ad7ce26e3eac9906cc186749087ff3fd576430"
+  },
+  "baseSourceSha256": {
+    "lib/db/src/schema/glyph-contacts.ts": "c04239ad12ddb5befe0e945e0206911f6d918dff445332809e0322ab18718a1b",
+    "lib/db/src/schema/glyph-sequences.ts": "8a669154a530136e84c184142a47ece278ad35878d210b72336dae17738d51c0",
+    "artifacts/api-server/src/lib/sequence-enrollment.ts": "f5394eeee3fcbe84e0f5499a171f82b5de7211689602c945d2c204d4ddb00062",
+    "artifacts/api-server/src/lib/sequence-integrity-contract.ts": "6192496d1792a25ab8eae33877ccfdfca187f3934fdc1e53db82188c3e3dd3aa"
+  }
+}

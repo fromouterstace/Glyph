@@ -78,6 +78,7 @@ export const requiredRunners = {
   ],
   'test:integration': [
     'database.integration.test.mjs',
+    'sequence-support-keys.integration.test.mjs',
     'test:services',
     'test:process',
     'test:alert-queue',

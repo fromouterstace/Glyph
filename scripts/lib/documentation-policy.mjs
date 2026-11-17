@@ -18,6 +18,8 @@ export const maintainedDocuments = [
   'docs/database-safety.md',
   'docs/database-deletion-protection.md',
   'docs/approvals/publish-constraint-repair/README.md',
+  'docs/approvals/sequence-support-keys/README.md',
+  'docs/sequences.md',
   'docs/operations-runbook.md',
   'docs/companies.md',
   'docs/email-conversations.md',
