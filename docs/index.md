@@ -33,6 +33,7 @@ Start with the [README](../README.md) for product/setup and
 - [Per-user Gmail OAuth](gmail-per-user-oauth.md)
 - [Calendar availability sharing](calendar-availability.md)
 - [Private document library and safe previews](library.md)
+- [Automatic email sequences and scheduling safeguards](sequences.md)
 - [Secondary web composer and attachments](web-composer.md)
 - [Production HTML security delivery](html-security-header-delivery.md)
 

@@ -1,0 +1,232 @@
+import { randomUUID } from 'node:crypto';
+import { and, eq, inArray } from 'drizzle-orm';
+import {
+  glyphMessages,
+  glyphSequenceAttempts,
+  glyphSequenceEnrollments,
+  glyphSettings,
+  glyphEvents,
+  type GlyphMessage,
+  type SequenceEnrollment,
+} from '@workspace/db';
+import { withOwnerTransaction } from './owner-database';
+import { userMailboxEmail, newToken } from './gmail';
+import { sequenceReplies } from './sequence-replies';
+import { prepareWebSend } from './prepare-web-send';
+import { claimDraftForSend } from './message-lifecycle';
+import { submitClaimedWebSend } from './web-send-submission';
+import { resolveTrackingOrigin } from './tracking-origin';
+import { ownSequence } from './sequences';
+
+async function enrollmentMessages(enrollment: SequenceEnrollment) {
+  return withOwnerTransaction(enrollment.ownerId, (tx) =>
+    tx
+      .select({ message: glyphMessages })
+      .from(glyphSequenceAttempts)
+      .innerJoin(
+        glyphMessages,
+        eq(glyphMessages.id, glyphSequenceAttempts.messageId),
+      )
+      .where(
+        and(
+          eq(glyphSequenceAttempts.ownerId, enrollment.ownerId),
+          eq(glyphSequenceAttempts.enrollmentId, enrollment.id),
+        ),
+      ),
+  );
+}
+export async function finishEnrollment(
+  enrollment: SequenceEnrollment,
+  status: string,
+  lastError: string | null = null,
+  nextStep = enrollment.nextStep,
+  delayMs = 0,
+) {
+  return withOwnerTransaction(enrollment.ownerId, async (tx) => {
+    const parent = await ownSequence(
+      tx,
+      enrollment.ownerId,
+      enrollment.sequenceId,
+    );
+    const cancelled =
+      parent.status === 'archived' && ['active', 'paused'].includes(status);
+    return tx
+      .update(glyphSequenceEnrollments)
+      .set({
+        status: cancelled ? 'cancelled' : status,
+        lastError,
+        nextStep,
+        claimedAt: null,
+        nextAt: new Date(Date.now() + delayMs),
+      })
+      .where(
+        and(
+          eq(glyphSequenceEnrollments.id, enrollment.id),
+          eq(glyphSequenceEnrollments.ownerId, enrollment.ownerId),
+          eq(glyphSequenceEnrollments.status, 'processing'),
+          eq(glyphSequenceEnrollments.claimedAt, enrollment.claimedAt!),
+        ),
+      );
+  });
+}
+async function createStepMessage(enrollment: SequenceEnrollment) {
+  const { ownerId, sequenceId, nextStep } = enrollment;
+  return withOwnerTransaction(ownerId, async (tx) => {
+    const sequence = await ownSequence(tx, ownerId, sequenceId);
+    if (sequence.status !== 'active') return undefined;
+    const [current] = await tx
+      .select()
+      .from(glyphSequenceEnrollments)
+      .where(
+        and(
+          eq(glyphSequenceEnrollments.id, enrollment.id),
+          eq(glyphSequenceEnrollments.ownerId, ownerId),
+          eq(glyphSequenceEnrollments.status, 'processing'),
+          eq(glyphSequenceEnrollments.claimedAt, enrollment.claimedAt!),
+        ),
+      )
+      .for('update');
+    if (!current) return undefined;
+    const step = current.steps[nextStep];
+    if (!step) throw new Error('Missing sequence step');
+    const id = randomUUID();
+    const [message] = await tx
+      .insert(glyphMessages)
+      .values({
+        id,
+        ownerId,
+        recipientEmail: current.contactEmail,
+        recipientName: current.contactName,
+        toEmails: [current.contactEmail],
+        ccEmails: [],
+        bccEmails: [],
+        subject: step.subject,
+        body: step.body,
+        pixelToken: newToken(),
+        rfcMessageId: `${id}@glyph.mail`,
+        trackOpens: false,
+        trackClicks: false,
+        deliverySource: 'web',
+      })
+      .returning();
+    await tx.insert(glyphSequenceAttempts).values({
+      id: randomUUID(),
+      ownerId,
+      enrollmentId: enrollment.id,
+      step: nextStep,
+      messageId: id,
+    });
+    return message;
+  });
+}
+async function ownedTrackingOrigin(enrollment: SequenceEnrollment) {
+  const [settings] = await withOwnerTransaction(enrollment.ownerId, (tx) =>
+    tx
+      .select()
+      .from(glyphSettings)
+      .where(eq(glyphSettings.ownerId, enrollment.ownerId)),
+  );
+  return resolveTrackingOrigin(
+    enrollment.origin,
+    settings?.trackingBaseUrl ?? '',
+    'web',
+  );
+}
+
+/** Claimed jobs never automatically retry an existing step attempt. */
+export async function dispatchSequenceEnrollment(
+  enrollment: SequenceEnrollment,
+) {
+  const from = await userMailboxEmail(enrollment.ownerId);
+  if (from.toLowerCase() !== enrollment.mailboxEmail.toLowerCase()) {
+    await finishEnrollment(
+      enrollment,
+      'paused',
+      'The connected sender changed. Reconnect the original mailbox before resuming.',
+    );
+    return;
+  }
+  const previous = await enrollmentMessages(enrollment);
+  if (previous.some(({ message }) => message.status !== 'sent')) {
+    await finishEnrollment(
+      enrollment,
+      'needs_attention',
+      'A prior send is not confirmed. Review Gmail Sent; automatic retries are disabled.',
+    );
+    return;
+  }
+  const originals = previous.map(({ message }) => message);
+  if (await hasRecordedReply(enrollment, originals)) {
+    await finishEnrollment(enrollment, 'replied');
+    return;
+  }
+  const replies = await sequenceReplies(enrollment, originals);
+  if (replies.replied) {
+    await finishEnrollment(enrollment, 'replied');
+    return;
+  }
+  if (!replies.complete) {
+    await finishEnrollment(
+      enrollment,
+      'active',
+      'Reply check incomplete; no email sent. Retrying the read in five minutes.',
+      enrollment.nextStep,
+      300_000,
+    );
+    return;
+  }
+  const base = await ownedTrackingOrigin(enrollment);
+  const message = await createStepMessage(enrollment);
+  if (!message) {
+    await finishEnrollment(
+      enrollment,
+      'paused',
+      'Sequence paused before submission.',
+    );
+    return;
+  }
+  const prepared = await prepareWebSend(message, from, base);
+  // A reply recorded while MIME was prepared also blocks this new send.
+  if (await hasRecordedReply(enrollment, originals)) {
+    await finishEnrollment(enrollment, 'replied');
+    return;
+  }
+  if (!(await claimDraftForSend(message, prepared.links)))
+    throw new Error('Sequence draft changed before submission');
+  const submitted = await submitClaimedWebSend(message, prepared.payload);
+  if (!submitted.ok) {
+    await finishEnrollment(enrollment, 'needs_attention', submitted.error);
+    return;
+  }
+  const next = enrollment.nextStep + 1;
+  await finishEnrollment(
+    enrollment,
+    next >= enrollment.steps.length ? 'completed' : 'active',
+    null,
+    next,
+    Math.max(60_000, (enrollment.steps[next]?.delayHours ?? 0) * 3_600_000),
+  );
+}
+async function hasRecordedReply(
+  enrollment: SequenceEnrollment,
+  messages: GlyphMessage[],
+) {
+  if (!messages.length) return false;
+  return withOwnerTransaction(enrollment.ownerId, async (tx) => {
+    const found = await tx
+      .select({ id: glyphEvents.id })
+      .from(glyphEvents)
+      .where(
+        and(
+          eq(glyphEvents.type, 'reply'),
+          eq(glyphEvents.automated, false),
+          inArray(
+            glyphEvents.messageId,
+            messages.map((m) => m.id),
+          ),
+        ),
+      )
+      .limit(1);
+    return found.length > 0;
+  });
+}

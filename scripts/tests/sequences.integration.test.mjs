@@ -1,0 +1,478 @@
+import { beforeAll, afterAll, afterEach, expect, test } from 'vitest';
+import {
+  serviceHarness,
+  edge,
+  json,
+  mailbox,
+  defaultProvider,
+  gmailConnections,
+} from './helpers/service-harness.mjs';
+import { fixtureId } from '../lib/database-fixture.mjs';
+
+let h;
+let owner;
+let runBatch;
+let claim;
+let sendCount = 0;
+let sendMode = 'ok';
+let reply = null;
+const copy = [
+  {
+    subject: 'Sequence introduction',
+    body: 'First prepared email',
+    delayHours: 0,
+  },
+  {
+    subject: 'Sequence follow-up',
+    body: 'Second prepared email',
+    delayHours: 24,
+  },
+];
+beforeAll(async () => {
+  h = await serviceHarness();
+  owner = h.identity();
+  edge.now = new Date().getTime();
+  ({ runSequenceBatch: runBatch, claimSequenceEnrollment: claim } =
+    await import('../../artifacts/api-server/src/lib/sequence-worker.ts'));
+  edge.proxy.mockImplementation((_id, path, options) => {
+    if (path.endsWith('/messages/send')) {
+      sendCount++;
+      if (sendMode === 'throw')
+        throw new Error('Interrupted provider response');
+      if (sendMode === 'reject') return json({}, 400);
+      return json({ id: `sequence-sent-${sendCount}` });
+    }
+    if (path.includes('/messages?'))
+      return json({
+        messages: reply ? [{ id: reply.id }] : [],
+        ...(sendMode === 'partial' ? { nextPageToken: 'more' } : {}),
+      });
+    if (reply && path.includes(`/messages/${reply.id}?`)) return json(reply);
+    return defaultProvider(_id, path, options);
+  });
+});
+afterEach(async () => {
+  await h.sql("UPDATE glyph_sequences SET status='paused' WHERE owner_id=$1", [
+    owner,
+  ]);
+  await h.sql(
+    "UPDATE glyph_sequence_enrollments SET status='cancelled' WHERE owner_id=$1",
+    [owner],
+  );
+  sendMode = 'ok';
+  reply = null;
+  edge.connections.mockReset().mockResolvedValue(gmailConnections());
+});
+afterAll(async () => {
+  await h?.close();
+});
+
+const request = (path, options = {}) =>
+  h.request(path, { user: owner, ...options });
+async function setup(steps = copy) {
+  const contactId = fixtureId();
+  await h.sql(
+    `INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix)
+    VALUES($1,$2,'Sequence','Recipient',$3,'example.invalid')`,
+    [contactId, owner, `${contactId}@example.invalid`],
+  );
+  const response = await request('/sequences', {
+    method: 'POST',
+    body: { name: 'Regression sequence', steps },
+  });
+  expect(response.status).toBe(201);
+  const sequence = await response.json();
+  expect(sequence.status).toBe('paused');
+  await request(`/sequences/${sequence.id}`, {
+    method: 'PATCH',
+    body: { status: 'active' },
+  });
+  const enrolled = await request(`/sequences/${sequence.id}/enroll`, {
+    method: 'POST',
+    body: { contactIds: [contactId] },
+  });
+  expect(enrolled.status).toBe(200);
+  expect(await enrolled.json()).toEqual({ enrolled: 1, skipped: 0 });
+  const [enrollment] = (
+    await h.sql(
+      'SELECT * FROM glyph_sequence_enrollments WHERE sequence_id=$1',
+      [sequence.id],
+    )
+  ).rows;
+  return { sequence, enrollment, contactId };
+}
+async function due(id) {
+  await h.sql('UPDATE glyph_sequence_enrollments SET next_at=$1 WHERE id=$2', [
+    new Date(edge.now - 1000),
+    id,
+  ]);
+}
+const stored = async (id) =>
+  (await h.sql('SELECT * FROM glyph_sequence_enrollments WHERE id=$1', [id]))
+    .rows[0];
+
+test('shutdown stops new claims and archiving cancels already-claimed pending work', async () => {
+  const before = sendCount;
+  const { sequence, enrollment } = await setup();
+  await due(enrollment.id);
+  await runBatch(edge.now, () => true);
+  expect((await stored(enrollment.id)).status).toBe('active');
+  const claimed = await claim(owner, enrollment.id, edge.now);
+  await request(`/sequences/${sequence.id}`, {
+    method: 'PATCH',
+    body: { status: 'archived' },
+  });
+  const dispatch =
+    await import('../../artifacts/api-server/src/lib/sequence-dispatch.ts');
+  await dispatch.dispatchSequenceEnrollment(claimed);
+  expect((await stored(enrollment.id)).status).toBe('cancelled');
+  expect(sendCount).toBe(before);
+  expect(
+    (
+      await request(`/sequences/${sequence.id}`, {
+        method: 'PATCH',
+        body: { status: 'active' },
+      })
+    ).status,
+  ).toBe(409);
+});
+
+test('sequence routes enforce authentication, origin and account ownership', async () => {
+  expect((await h.request('/sequences')).status).toBe(401);
+  const { sequence } = await setup();
+  expect(
+    (await h.request(`/sequences/${sequence.id}`, { user: h.identity() }))
+      .status,
+  ).toBe(404);
+  expect(
+    (
+      await request(`/sequences/${sequence.id}`, {
+        method: 'PATCH',
+        headers: { origin: 'https://attacker.example' },
+        body: { status: 'archived' },
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await request('/sequences', {
+        method: 'POST',
+        body: { name: 'Blank', steps: [] },
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await request('/sequences', {
+        method: 'POST',
+        body: {
+          name: 'Whitespace',
+          steps: [{ subject: ' ', body: 'Body', delayHours: 0 }],
+        },
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await request('/sequences', {
+        method: 'POST',
+        body: {
+          name: 'Header injection',
+          steps: [
+            {
+              subject: 'Hello\r\nBcc: stranger@example.invalid',
+              body: 'Body',
+              delayHours: 0,
+            },
+          ],
+        },
+      })
+    ).status,
+  ).toBe(400);
+});
+
+test('enrollment rejects cross-account contacts and previews, deduplicates and snapshots copy', async () => {
+  const { sequence, enrollment, contactId } = await setup();
+  const same = await request(`/sequences/${sequence.id}/enroll`, {
+    method: 'POST',
+    body: { contactIds: [contactId] },
+  });
+  expect(await same.json()).toEqual({ enrolled: 0, skipped: 1 });
+  expect(
+    (
+      await request(`/sequences/${sequence.id}/enroll`, {
+        method: 'POST',
+        body: { contactIds: [fixtureId()] },
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await request(`/sequences/${sequence.id}/enroll`, {
+        method: 'POST',
+        headers: {
+          origin: 'https://fixture.replit.dev',
+          'x-forwarded-host': 'fixture.replit.dev',
+        },
+        body: { contactIds: [contactId] },
+      })
+    ).status,
+  ).toBe(409);
+  await request(`/sequences/${sequence.id}`, {
+    method: 'PATCH',
+    body: { steps: [{ ...copy[0], body: 'Changed later' }] },
+  });
+  expect((await stored(enrollment.id)).steps).toEqual(copy);
+  const result = await request(`/sequences/${sequence.id}`);
+  const detail = await result.json();
+  expect(detail.sequence.steps[0].body).toBe('Changed later');
+  expect(detail.enrollments[0].contactEmail).toBe(enrollment.contact_email);
+});
+
+test('concurrent workers claim once, send once and wait for the next configured delay', async () => {
+  const { enrollment, sequence } = await setup();
+  const before = sendCount;
+  await runBatch();
+  expect(sendCount).toBe(before);
+  await due(enrollment.id);
+  await Promise.all([runBatch(), runBatch()]);
+  expect(sendCount).toBe(before + 1);
+  let row = await stored(enrollment.id);
+  expect(row.status).toBe('active');
+  expect(row.next_step).toBe(1);
+  expect(new Date(row.next_at).getTime()).toBe(edge.now + 24 * 3_600_000);
+  await runBatch();
+  expect(sendCount).toBe(before + 1);
+  edge.now += 24 * 3_600_000 + 1;
+  await runBatch();
+  expect(sendCount).toBe(before + 2);
+  row = await stored(enrollment.id);
+  expect(row.status).toBe('completed');
+  const detail = await (await request(`/sequences/${sequence.id}`)).json();
+  expect(detail.enrollments[0].attempts.map((a) => a.status)).toEqual([
+    'sent',
+    'sent',
+  ]);
+  expect(
+    await h
+      .sql('SELECT id FROM glyph_sequence_attempts WHERE enrollment_id=$1', [
+        enrollment.id,
+      ])
+      .then((r) => r.rowCount),
+  ).toBe(2);
+});
+
+test('paused sequences do not starve active work; paused and cancelled enrollments do not send', async () => {
+  const a = await setup();
+  await due(a.enrollment.id);
+  await request(`/sequences/${a.sequence.id}`, {
+    method: 'PATCH',
+    body: { status: 'paused' },
+  });
+  const b = await setup();
+  await due(b.enrollment.id);
+  await request(`/sequence-enrollments/${b.enrollment.id}`, {
+    method: 'PATCH',
+    body: { status: 'paused' },
+  });
+  const before = sendCount;
+  await runBatch();
+  expect(sendCount).toBe(before);
+  await request(`/sequence-enrollments/${b.enrollment.id}`, {
+    method: 'PATCH',
+    body: { status: 'active' },
+  });
+  edge.now += 61_000;
+  await runBatch();
+  expect(sendCount).toBe(before + 1);
+  await request(`/sequence-enrollments/${b.enrollment.id}`, {
+    method: 'PATCH',
+    body: { status: 'cancelled' },
+  });
+  await due(b.enrollment.id);
+  await runBatch();
+  expect(sendCount).toBe(before + 1);
+});
+
+test.each(['throw', 'reject'])(
+  'a %s provider response is held, never automatically resent',
+  async (mode) => {
+    const { enrollment } = await setup();
+    edge.now += 61_000;
+    await due(enrollment.id);
+    sendMode = mode;
+    const before = sendCount;
+    await runBatch();
+    expect(sendCount).toBe(before + 1);
+    expect((await stored(enrollment.id)).status).toBe('needs_attention');
+    edge.now += 3_600_000;
+    await runBatch();
+    expect(sendCount).toBe(before + 1);
+    expect(
+      (
+        await request(`/sequence-enrollments/${enrollment.id}`, {
+          method: 'PATCH',
+          body: { status: 'active' },
+        })
+      ).status,
+    ).toBe(409);
+  },
+);
+
+test('an interrupted claim survives a restart as needs-attention instead of a duplicate send', async () => {
+  const { enrollment } = await setup();
+  edge.now += 61_000;
+  await due(enrollment.id);
+  const results = await Promise.all([
+    claim(owner, enrollment.id),
+    claim(owner, enrollment.id),
+  ]);
+  expect(results.filter(Boolean)).toHaveLength(1);
+  const before = sendCount;
+  edge.now += 901_000;
+  await runBatch();
+  expect((await stored(enrollment.id)).status).toBe('needs_attention');
+  expect(sendCount).toBe(before);
+});
+
+test('a stored reply to any earlier sequence email stops subsequent steps', async () => {
+  const { enrollment } = await setup();
+  edge.now += 61_000;
+  await due(enrollment.id);
+  await runBatch();
+  const attempt = (
+    await h.sql(
+      'SELECT message_id FROM glyph_sequence_attempts WHERE enrollment_id=$1',
+      [enrollment.id],
+    )
+  ).rows[0];
+  await h.sql(
+    "INSERT INTO glyph_events(id,message_id,type,source,fingerprint) VALUES($1,$2,'reply','fixture',$1)",
+    [fixtureId(), attempt.message_id],
+  );
+  edge.now += 24 * 3_600_000 + 1;
+  const before = sendCount;
+  await runBatch();
+  expect((await stored(enrollment.id)).status).toBe('replied');
+  expect(sendCount).toBe(before);
+});
+
+test('incomplete recipient-specific reply scans postpone follow-ups rather than assume no reply', async () => {
+  const { enrollment } = await setup();
+  edge.now += 61_000;
+  await due(enrollment.id);
+  await runBatch();
+  edge.now += 24 * 3_600_000 + 1;
+  sendMode = 'partial';
+  const before = sendCount;
+  await runBatch();
+  const row = await stored(enrollment.id);
+  expect(row.status).toBe('active');
+  expect(row.last_error).toContain('Reply check incomplete');
+  expect(new Date(row.next_at).getTime()).toBe(edge.now + 300_000);
+  expect(sendCount).toBe(before);
+});
+
+test('a fresh Gmail reply to an older step stops the remaining sequence and records activity', async () => {
+  const { enrollment } = await setup([
+    ...copy,
+    { ...copy[1], subject: 'Final follow-up' },
+  ]);
+  edge.now += 61_000;
+  await due(enrollment.id);
+  await runBatch();
+  edge.now += 24 * 3_600_000 + 1;
+  await runBatch();
+  const original = (
+    await h.sql(
+      `SELECT m.* FROM glyph_sequence_attempts a
+    JOIN glyph_messages m ON m.id=a.message_id WHERE a.enrollment_id=$1 AND a.step=0`,
+      [enrollment.id],
+    )
+  ).rows[0];
+  edge.now += 45 * 86_400_000;
+  reply = {
+    id: `recipient-reply-${fixtureId()}`,
+    threadId: `thread-${fixtureId()}`,
+    internalDate: String(edge.now),
+    labelIds: ['INBOX'],
+    payload: {
+      mimeType: 'text/plain',
+      body: { data: Buffer.from('Yes, thank you').toString('base64url') },
+      headers: [
+        { name: 'Message-ID', value: `<reply-${fixtureId()}@example.invalid>` },
+        { name: 'In-Reply-To', value: `<${original.rfc_message_id}>` },
+        { name: 'From', value: enrollment.contact_email },
+        { name: 'To', value: mailbox },
+        { name: 'Subject', value: 'Re: Sequence introduction' },
+        { name: 'Date', value: new Date(edge.now).toUTCString() },
+      ],
+    },
+  };
+  const before = sendCount;
+  await runBatch();
+  expect((await stored(enrollment.id)).status).toBe('replied');
+  expect(sendCount).toBe(before);
+  const events = await h.sql(
+    "SELECT id FROM glyph_events WHERE message_id=$1 AND type='reply'",
+    [original.id],
+  );
+  expect(events.rowCount).toBe(1);
+  const search = edge.proxy.mock.calls.findLast(([, path]) =>
+    path.includes('/messages?'),
+  );
+  expect(decodeURIComponent(search[1])).not.toContain('newer_than:30d');
+});
+
+test('pause and cancel remain usable without Gmail access, while account session remains required', async () => {
+  const { enrollment, sequence } = await setup();
+  edge.connections.mockResolvedValue([]);
+  expect(
+    (
+      await request(`/sequence-enrollments/${enrollment.id}`, {
+        method: 'PATCH',
+        body: { status: 'paused' },
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await request(`/sequence-enrollments/${enrollment.id}`, {
+        method: 'PATCH',
+        body: { status: 'cancelled' },
+      })
+    ).status,
+  ).toBe(200);
+  expect((await request('/sequences', { session: null })).status).toBe(401);
+  expect(
+    (await request(`/sequences/${sequence.id}`, { method: 'PATCH', body: {} }))
+      .status,
+  ).toBe(400);
+});
+
+test('database foreign keys reject cross-owner enrollment and invalid attempts', async () => {
+  const { enrollment } = await setup();
+  await expect(
+    h.sql('UPDATE glyph_sequence_enrollments SET owner_id=$1 WHERE id=$2', [
+      'other-owner',
+      enrollment.id,
+    ]),
+  ).rejects.toMatchObject({ code: '23503' });
+  await expect(
+    h.sql(
+      "UPDATE glyph_sequence_enrollments SET status='unexpected' WHERE id=$1",
+      [enrollment.id],
+    ),
+  ).rejects.toMatchObject({ code: '23514' });
+  await expect(
+    h.sql(
+      "UPDATE glyph_sequence_enrollments SET status='processing',claimed_at=NULL WHERE id=$1",
+      [enrollment.id],
+    ),
+  ).rejects.toMatchObject({ code: '23514' });
+  await expect(
+    h.sql('UPDATE glyph_sequence_enrollments SET next_step=99 WHERE id=$1', [
+      enrollment.id,
+    ]),
+  ).rejects.toMatchObject({ code: '23514' });
+});

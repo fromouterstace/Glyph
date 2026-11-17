@@ -5,3 +5,7 @@ export * from './generated/types';
 // Prefer the validator here; the query type remains available via ApiTypes.
 export { GetContactDetailParams } from './generated/api';
 export { GetCompanyParams } from './generated/api';
+export {
+  EnrollSequenceContactsBody,
+  UpdateSequenceEnrollmentBody,
+} from './generated/api';

@@ -5,6 +5,110 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface SequenceStep {
+  /**
+     * @minLength 1
+     * @maxLength 998
+     */
+  subject: string;
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  /**
+     * @minimum 0
+     * @maximum 8760
+     */
+  delayHours: number;
+}
+
+export interface SequenceInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  steps: SequenceStep[];
+}
+
+export type SequenceUpdateStatus = typeof SequenceUpdateStatus[keyof typeof SequenceUpdateStatus];
+
+
+export const SequenceUpdateStatus = {
+  active: 'active',
+  paused: 'paused',
+  archived: 'archived',
+} as const;
+
+export interface SequenceUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name?: string;
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  steps?: SequenceStep[];
+  status?: SequenceUpdateStatus;
+}
+
+export type SequenceStatus = typeof SequenceStatus[keyof typeof SequenceStatus];
+
+
+export const SequenceStatus = {
+  active: 'active',
+  paused: 'paused',
+  archived: 'archived',
+} as const;
+
+export interface Sequence {
+  id: string;
+  name: string;
+  steps: SequenceStep[];
+  status: SequenceStatus;
+  createdAt: string;
+}
+
+export type SequenceEnrollmentStatus = typeof SequenceEnrollmentStatus[keyof typeof SequenceEnrollmentStatus];
+
+
+export const SequenceEnrollmentStatus = {
+  active: 'active',
+  processing: 'processing',
+  paused: 'paused',
+  replied: 'replied',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  needs_attention: 'needs_attention',
+} as const;
+
+export type SequenceEnrollmentAttemptsItem = {
+  step: number;
+  messageId: string;
+  status: string;
+};
+
+export interface SequenceEnrollment {
+  id: string;
+  sequenceId: string;
+  contactEmail: string;
+  contactName: string;
+  status: SequenceEnrollmentStatus;
+  nextStep: number;
+  stepCount: number;
+  nextAt: string;
+  /** @nullable */
+  lastError: string | null;
+  attempts: SequenceEnrollmentAttemptsItem[];
+}
+
 export type CompanySocialLinkPlatform = typeof CompanySocialLinkPlatform[keyof typeof CompanySocialLinkPlatform];
 
 
@@ -730,6 +834,43 @@ export type UnauthorizedResponse = {
 
 export type ForbiddenResponse = {
   error: string;
+};
+
+export type ListSequences200 = {
+  sequences: Sequence[];
+};
+
+export type GetSequence200 = {
+  sequence: Sequence;
+  enrollments: SequenceEnrollment[];
+};
+
+export type EnrollSequenceContactsBody = {
+  /**
+     * @minItems 1
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  contactIds: string[];
+};
+
+export type EnrollSequenceContacts200 = {
+  enrolled: number;
+  skipped: number;
+};
+
+export type UpdateSequenceEnrollmentBodyStatus = typeof UpdateSequenceEnrollmentBodyStatus[keyof typeof UpdateSequenceEnrollmentBodyStatus];
+
+
+export const UpdateSequenceEnrollmentBodyStatus = {
+  active: 'active',
+  paused: 'paused',
+  cancelled: 'cancelled',
+} as const;
+
+export type UpdateSequenceEnrollmentBody = {
+  status: UpdateSequenceEnrollmentBodyStatus;
 };
 
 export type ListCompaniesParams = {

@@ -1,0 +1,190 @@
+import { randomUUID } from 'node:crypto';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import {
+  glyphSequences,
+  glyphSequenceEnrollments,
+  glyphSequenceAttempts,
+  glyphMessages,
+  type SequenceStep,
+} from '@workspace/db';
+import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
+
+export class SequenceError extends Error {
+  constructor(
+    public status: 400 | 404 | 409,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+export function validateSequenceCopy(name: string, steps: SequenceStep[]) {
+  if (
+    !name.trim() ||
+    steps.some(
+      (s, i) =>
+        !s.subject.trim() ||
+        !s.body.trim() ||
+        /[\r\n]/.test(s.subject) ||
+        (i > 0 && s.delayHours < 1),
+    )
+  )
+    throw new SequenceError(
+      400,
+      'Add a name, subject and body for every step. Follow-ups must be at least one hour apart.',
+    );
+}
+export const publicSequence = (row: typeof glyphSequences.$inferSelect) => ({
+  id: row.id,
+  name: row.name,
+  steps: row.steps,
+  status: row.status,
+  createdAt: row.createdAt.toISOString(),
+});
+export async function ownSequence(
+  tx: OwnerTransaction,
+  ownerId: string,
+  id: string,
+) {
+  const [row] = await tx
+    .select()
+    .from(glyphSequences)
+    .where(and(eq(glyphSequences.id, id), eq(glyphSequences.ownerId, ownerId)))
+    .for('update');
+  if (!row) throw new SequenceError(404, 'Sequence not found.');
+  return row;
+}
+export async function listSequences(ownerId: string) {
+  return withOwnerTransaction(ownerId, async (tx) => ({
+    sequences: (
+      await tx
+        .select()
+        .from(glyphSequences)
+        .where(eq(glyphSequences.ownerId, ownerId))
+        .orderBy(desc(glyphSequences.createdAt))
+        .limit(100)
+    ).map(publicSequence),
+  }));
+}
+export async function createSequence(
+  ownerId: string,
+  input: { name: string; steps: SequenceStep[] },
+) {
+  validateSequenceCopy(input.name, input.steps);
+  return withOwnerTransaction(ownerId, async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${ownerId + ':sequences'}, 0))`,
+    );
+    const [total] = await tx
+      .select({ n: count() })
+      .from(glyphSequences)
+      .where(eq(glyphSequences.ownerId, ownerId));
+    if (total.n >= 100)
+      throw new SequenceError(409, 'The account limit is 100 sequences.');
+    const [row] = await tx
+      .insert(glyphSequences)
+      .values({
+        id: randomUUID(),
+        ownerId,
+        name: input.name.trim(),
+        steps: input.steps,
+        status: 'paused',
+      })
+      .returning();
+    return publicSequence(row);
+  });
+}
+export async function updateSequence(
+  ownerId: string,
+  id: string,
+  input: { name?: string; steps?: SequenceStep[]; status?: string },
+) {
+  return withOwnerTransaction(ownerId, async (tx) => {
+    const current = await ownSequence(tx, ownerId, id);
+    if (current.status === 'archived')
+      throw new SequenceError(409, 'Archived sequences are read-only.');
+    validateSequenceCopy(
+      input.name ?? current.name,
+      input.steps ?? current.steps,
+    );
+    const [row] = await tx
+      .update(glyphSequences)
+      .set(input)
+      .where(
+        and(eq(glyphSequences.id, id), eq(glyphSequences.ownerId, ownerId)),
+      )
+      .returning();
+    if (input.status === 'archived')
+      await tx
+        .update(glyphSequenceEnrollments)
+        .set({ status: 'cancelled' })
+        .where(
+          and(
+            eq(glyphSequenceEnrollments.ownerId, ownerId),
+            eq(glyphSequenceEnrollments.sequenceId, id),
+            inArray(glyphSequenceEnrollments.status, [
+              'active',
+              'paused',
+              'needs_attention',
+            ]),
+          ),
+        );
+    return publicSequence(row);
+  });
+}
+export async function sequenceDetail(ownerId: string, id: string) {
+  return withOwnerTransaction(ownerId, async (tx) => {
+    const sequence = await ownSequence(tx, ownerId, id);
+    const enrollments = await tx
+      .select()
+      .from(glyphSequenceEnrollments)
+      .where(
+        and(
+          eq(glyphSequenceEnrollments.ownerId, ownerId),
+          eq(glyphSequenceEnrollments.sequenceId, id),
+        ),
+      )
+      .orderBy(desc(glyphSequenceEnrollments.createdAt))
+      .limit(200);
+    const attempts = enrollments.length
+      ? await tx
+          .select({
+            enrollmentId: glyphSequenceAttempts.enrollmentId,
+            step: glyphSequenceAttempts.step,
+            messageId: glyphSequenceAttempts.messageId,
+            status: glyphMessages.status,
+          })
+          .from(glyphSequenceAttempts)
+          .innerJoin(
+            glyphMessages,
+            eq(glyphMessages.id, glyphSequenceAttempts.messageId),
+          )
+          .where(
+            and(
+              eq(glyphSequenceAttempts.ownerId, ownerId),
+              inArray(
+                glyphSequenceAttempts.enrollmentId,
+                enrollments.map((e) => e.id),
+              ),
+            ),
+          )
+      : [];
+    return {
+      sequence: publicSequence(sequence),
+      enrollments: enrollments.map((e) => ({
+        id: e.id,
+        sequenceId: e.sequenceId,
+        contactEmail: e.contactEmail,
+        contactName: e.contactName,
+        status: e.status,
+        nextStep: e.nextStep,
+        stepCount: e.steps.length,
+        nextAt: e.nextAt.toISOString(),
+        lastError: e.lastError,
+        attempts: attempts
+          .filter((a) => a.enrollmentId === e.id)
+          .sort((a, b) => a.step - b.step)
+          .map(({ step, messageId, status }) => ({ step, messageId, status })),
+      })),
+    };
+  });
+}

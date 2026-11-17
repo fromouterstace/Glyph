@@ -59,9 +59,13 @@ async function applyDraft(stage) {
   );
 }
 
-// The current source is stage one. Reconstruct the pre-repair catalog only
+// Reconstruct the historical pre-repair catalog only
 // inside this guarded disposable schema, never in the application's public.
 async function legacyFixture() {
+  // This later-added relationship did not exist in the historical catalog.
+  await client.query(
+    'ALTER TABLE glyph_sequence_attempts DROP CONSTRAINT glyph_sequence_attempts_message_fk',
+  );
   for (const table of ['glyph_messages', 'glyph_attachments'])
     await client.query(`ALTER TABLE "${table}" DROP CONSTRAINT "${table}_owner_id_unique";
       CREATE UNIQUE INDEX "${table}_owner_id_unique" ON "${table}" (owner_id,id)`);

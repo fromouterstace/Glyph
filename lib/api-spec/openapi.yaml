@@ -11,6 +11,156 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /glyph/sequences:
+    get:
+      operationId: listSequences
+      responses:
+        '200':
+          description: Owner sequences, up to 100 most recent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sequences]
+                properties:
+                  sequences:
+                    {
+                      type: array,
+                      items: { $ref: '#/components/schemas/Sequence' },
+                    }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createSequence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SequenceInput' }
+      responses:
+        '201':
+          description: Saved paused sequence; saving does not send
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sequence' }
+        '400': { description: Invalid copy or delay }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Sequence limit reached }
+  /glyph/sequences/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 200 }
+    get:
+      operationId: getSequence
+      responses:
+        '200':
+          description: Sequence and up to 200 most recent enrollments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sequence, enrollments]
+                properties:
+                  sequence: { $ref: '#/components/schemas/Sequence' }
+                  enrollments:
+                    {
+                      type: array,
+                      items:
+                        { $ref: '#/components/schemas/SequenceEnrollment' },
+                    }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Sequence not found }
+    patch:
+      operationId: updateSequence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SequenceUpdate' }
+      responses:
+        '200':
+          description: Updated; existing enrollments retain their saved copy snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sequence' }
+        '400': { description: Invalid changes }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Sequence not found }
+        '409': { description: Archived sequence cannot be changed }
+  /glyph/sequences/{id}/enroll:
+    post:
+      operationId: enrollSequenceContacts
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [contactIds]
+              properties:
+                contactIds:
+                  {
+                    type: array,
+                    minItems: 1,
+                    maxItems: 50,
+                    uniqueItems: true,
+                    items: { type: string, minLength: 1, maxLength: 200 },
+                  }
+      responses:
+        '200':
+          description: Enrolled; first email due after configured delay, at least one minute from now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enrolled, skipped]
+                properties:
+                  enrolled: { type: integer }
+                  skipped: { type: integer }
+        '400': { description: Invalid contacts }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Sequence or contacts not found }
+        '409': { description: Activate sequence first or sender is unavailable }
+  /glyph/sequence-enrollments/{id}:
+    patch:
+      operationId: updateSequenceEnrollment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { type: string, enum: [active, paused, cancelled] }
+      responses:
+        '200':
+          description: Updated; uncertain sends cannot be automatically resumed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SequenceEnrollment' }
+        '400': { description: Invalid status }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Enrollment not found }
+        '409':
+          { description: Processing or terminal enrollment cannot be resumed }
   /glyph/messages/{id}/reply:
     post:
       operationId: createReplyDraft
@@ -799,6 +949,97 @@ components:
             properties:
               error: { type: string }
   schemas:
+    SequenceStep:
+      type: object
+      additionalProperties: false
+      required: [subject, body, delayHours]
+      properties:
+        subject: { type: string, minLength: 1, maxLength: 998 }
+        body: { type: string, minLength: 1, maxLength: 20000 }
+        delayHours: { type: integer, minimum: 0, maximum: 8760 }
+    SequenceInput:
+      type: object
+      additionalProperties: false
+      required: [name, steps]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        steps:
+          {
+            type: array,
+            minItems: 1,
+            maxItems: 12,
+            items: { $ref: '#/components/schemas/SequenceStep' },
+          }
+    SequenceUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        steps:
+          {
+            type: array,
+            minItems: 1,
+            maxItems: 12,
+            items: { $ref: '#/components/schemas/SequenceStep' },
+          }
+        status: { type: string, enum: [active, paused, archived] }
+    Sequence:
+      type: object
+      required: [id, name, steps, status, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        steps:
+          { type: array, items: { $ref: '#/components/schemas/SequenceStep' } }
+        status: { type: string, enum: [active, paused, archived] }
+        createdAt: { type: string, format: date-time }
+    SequenceEnrollment:
+      type: object
+      required:
+        [
+          id,
+          sequenceId,
+          contactEmail,
+          contactName,
+          status,
+          nextStep,
+          stepCount,
+          nextAt,
+          lastError,
+          attempts,
+        ]
+      properties:
+        id: { type: string }
+        sequenceId: { type: string }
+        contactEmail: { type: string }
+        contactName: { type: string }
+        status:
+          {
+            type: string,
+            enum:
+              [
+                active,
+                processing,
+                paused,
+                replied,
+                completed,
+                cancelled,
+                needs_attention,
+              ],
+          }
+        nextStep: { type: integer }
+        stepCount: { type: integer }
+        nextAt: { type: string, format: date-time }
+        lastError: { type: [string, 'null'] }
+        attempts:
+          type: array
+          items:
+            type: object
+            required: [step, messageId, status]
+            properties:
+              step: { type: integer }
+              messageId: { type: string }
+              status: { type: string }
     CompanySocialLink:
       type: object
       required: [platform, url]

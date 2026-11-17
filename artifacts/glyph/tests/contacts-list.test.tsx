@@ -26,6 +26,9 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
     };
   },
 }));
+vi.mock('@/components/contact-enroll-bar', () => ({
+  ContactEnrollBar: () => null,
+}));
 vi.mock('@/components/label-import', () => ({
   LabelImportPanel: () => null,
 }));

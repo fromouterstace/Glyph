@@ -1,0 +1,23 @@
+{
+  "version": 21,
+  "phase": "expand",
+  "reason": "Add durable automatic email sequences and preserve the existing production-only read-access table in development schema inventory.",
+  "compatibility": "Add three Sequences tables and mirror the read-access table schema already present in production, without copying token values or changing its permissions. Existing message/contact support keys are present; new-table composite support keys are created before dependent tables. Old application code ignores new tables. Existing rows, constraints and file generations are untouched.",
+  "recovery": "Rehearse the generated schema and foreign keys in isolated test schemas; all new tables start empty, with no backfill or deletion. Validate the actual Publish diff on the disposable production fork. On an interrupted provider submission retain the attempt for review; never roll back external email by resending it. Production schema uses Publish only.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "9f181fbe4566314e4d197eaaa2a1bb07e965526a210664bf18fd1461c0579611",
+    "lib/db/src/schema/glyph-calendar-confirmations.ts": "e12075c7588bd5d09f8ba97dd456e36224fd9aa084fee985e7a7a648121955f9",
+    "lib/db/src/schema/glyph-calendar.ts": "b9c83770f758348ab5a128f7f0c6bcec5e2e4f86e52a0bd559bfe522f0472556",
+    "lib/db/src/schema/glyph-companies.ts": "35b7d9cc0ae75109a6fa34b0acd1ce2a7482079303df8e1c17569ac4d1058172",
+    "lib/db/src/schema/glyph-contacts.ts": "c04239ad12ddb5befe0e945e0206911f6d918dff445332809e0322ab18718a1b",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-message-attachments.ts": "c67c0d786979f25f698e4c4ac061c19f47bc623a7568f97fd7b7df0b9cee2f7f",
+    "lib/db/src/schema/glyph-read-access.ts": "f60fd40d15200667a216c2b63872572a6b8a0ee44abf03efffcdb369cc725d55",
+    "lib/db/src/schema/glyph-sequences.ts": "8a669154a530136e84c184142a47ece278ad35878d210b72336dae17738d51c0",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "dafdb0df9defc38af6a1296aa06682171fb448fa5abbb4c9335eff839e243427",
+    "lib/db/src/schema/index.ts": "bf65b46fbadfad451a5e221cd759bde32f60e5cf384da25febe1c762dff8a9db"
+  },
+  "planSha256": "a287b3969753b34507acb52f14e00d80192e1a593be25b6dd8665dea485cd78e"
+}

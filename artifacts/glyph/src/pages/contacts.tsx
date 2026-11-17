@@ -17,6 +17,8 @@ import { sinceLabel } from '@/components/company-profile';
 import { errorText } from '@/lib/glyph';
 import { useDirectorySearch } from '@/hooks/use-directory-search';
 import { DirectoryPagination } from '@/components/directory-pagination';
+import { ContactEnrollBar } from '@/components/contact-enroll-bar';
+import { MAX_ENROLL } from '@/lib/sequences';
 
 const PAGE = 50;
 
@@ -34,6 +36,16 @@ function contactListParams(
 export default function ContactsPage() {
   const { input, search, offset, setOffset, onSearch } = useDirectorySearch();
   const [sort, setSort] = useState<DirectorySort>('name');
+  // Selection lives above the page query so it survives paging and search.
+  const [selected, setSelected] = useState<string[]>([]);
+  const toggle = (id: string) =>
+    setSelected((cur) =>
+      cur.includes(id)
+        ? cur.filter((x) => x !== id)
+        : cur.length >= MAX_ENROLL
+          ? cur
+          : [...cur, id],
+    );
 
   const params = contactListParams(offset, search, sort);
   const q = useListContacts(params, {
@@ -91,6 +103,7 @@ export default function ContactsPage() {
           />
         </div>
 
+        <ContactEnrollBar selected={selected} onClear={() => setSelected([])} />
         {q.isLoading ? (
           <ul className="divide-y divide-border" data-testid="state-loading">
             {Array.from({ length: 8 }).map((_, i) => (
@@ -130,17 +143,36 @@ export default function ContactsPage() {
           />
         ) : (
           <>
-            <div className="hidden grid-cols-[1.4fr_1.6fr_1fr_0.8fr] gap-4 border-b border-border px-4 py-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground md:grid">
-              <span>Name</span>
-              <span>Email</span>
-              <span>Domain</span>
-              <span className="text-right">Last touch</span>
+            <div className="hidden grid-cols-[2rem_1fr] border-b border-border md:grid">
+              <span />
+              <div className="grid grid-cols-[1.4fr_1.6fr_1fr_0.8fr] gap-4 px-4 py-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                <span>Name</span>
+                <span>Email</span>
+                <span>Domain</span>
+                <span className="text-right">Last touch</span>
+              </div>
             </div>
             <ul className="divide-y divide-border">
               {data.contacts.map((c) => {
                 const name = `${c.firstName} ${c.lastName}`.trim();
                 return (
-                  <li key={c.id} data-testid={`row-contact-${c.id}`}>
+                  <li
+                    key={c.id}
+                    data-testid={`row-contact-${c.id}`}
+                    className="grid grid-cols-[2rem_1fr] items-center"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(c.id)}
+                      disabled={
+                        !selected.includes(c.id) &&
+                        selected.length >= MAX_ENROLL
+                      }
+                      onChange={() => toggle(c.id)}
+                      aria-label={`Select ${name || c.email}`}
+                      data-testid={`checkbox-contact-${c.id}`}
+                      className="ml-3 size-4 accent-[hsl(var(--primary))]"
+                    />
                     <Link
                       href={`/contacts/${c.id}`}
                       data-testid={`link-contact-${c.id}`}

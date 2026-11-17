@@ -5,6 +5,14 @@ Use the [documentation map](index.md) to locate maintained contracts and
 Use the [guardrail register](guardrail-register.md) to identify affected contracts,
 tests, authority boundaries and release stop conditions before a change.
 
+## Automatic sequences are explicitly authorized, not send retries
+
+The user approved automatic follow-ups from selected Contacts. The
+[Sequences contract](sequences.md) governs this separate app-managed workflow;
+Gmail-native compose remains the primary manual workflow. Saving copy does not
+send. Enrollment is explicit authorization, matched replies stop later steps,
+and uncertain sends must never be automatically repeated.
+
 ## Authentication is not mailbox authorization
 
 The [authentication contract](authentication.md) governs managed Clerk sign-in,

@@ -1,0 +1,146 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'wouter';
+import { Send, X } from 'lucide-react';
+import {
+  getGetSequenceQueryKey,
+  getListSequencesQueryKey,
+  useEnrollSequenceContacts,
+  useListSequences,
+} from '@workspace/api-client-react';
+import { errorText } from '@/lib/glyph';
+import { MAX_ENROLL } from '@/lib/sequences';
+
+export function ContactEnrollBar({
+  selected,
+  onClear,
+}: {
+  selected: string[];
+  onClear: () => void;
+}) {
+  const qc = useQueryClient();
+  const seqs = useListSequences({
+    query: { queryKey: getListSequencesQueryKey() },
+  });
+  const enroll = useEnrollSequenceContacts();
+  const [sequenceId, setSequenceId] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const active = (seqs.data?.sequences ?? []).filter(
+    (s) => s.status === 'active',
+  );
+  const chosen = active.some((s) => s.id === sequenceId) ? sequenceId : '';
+
+  function submit() {
+    if (!chosen || !selected.length) return;
+    setMsg(null);
+    enroll.mutate(
+      { id: chosen, data: { contactIds: selected } },
+      {
+        onSuccess: (r) => {
+          setMsg({
+            ok: true,
+            text: `Enrolled ${r.enrolled}. Skipped ${r.skipped} already enrolled or ineligible.`,
+          });
+          onClear();
+          void qc.invalidateQueries({
+            queryKey: getGetSequenceQueryKey(chosen),
+          });
+        },
+        onError: (e) =>
+          setMsg({
+            ok: false,
+            text:
+              (e as { status?: number } | null)?.status === 409
+                ? `${errorText(e)} Automated mail runs only in the published app.`
+                : errorText(e),
+          }),
+      },
+    );
+  }
+
+  return (
+    <div
+      className="border-b border-border bg-secondary/50 px-3 py-2.5 text-xs"
+      data-testid="panel-enroll"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className="font-mono"
+          data-testid="text-selected-count"
+          aria-live="polite"
+        >
+          {selected.length}/{MAX_ENROLL} selected
+        </span>
+        {selected.length > 0 && (
+          <button
+            data-testid="button-clear-selection"
+            onClick={onClear}
+            className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-3" /> Clear
+          </button>
+        )}
+        <label className="ml-auto flex items-center gap-2">
+          <span className="sr-only">Sequence</span>
+          <select
+            data-testid="select-enroll-sequence"
+            value={chosen}
+            disabled={seqs.isLoading || !active.length}
+            onChange={(e) => setSequenceId(e.target.value)}
+            className="max-w-56 rounded-sm border border-input bg-card px-2 py-1.5 text-xs"
+          >
+            <option value="">
+              {seqs.isLoading
+                ? 'Loading sequences'
+                : seqs.isError
+                  ? 'Sequences unavailable'
+                  : active.length
+                    ? 'Choose active sequence'
+                    : 'No active sequences'}
+            </option>
+            {active.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          data-testid="button-enroll-contacts"
+          disabled={!chosen || !selected.length || enroll.isPending}
+          onClick={submit}
+          className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-3 py-1.5 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+        >
+          <Send className="size-3.5" />{' '}
+          {enroll.isPending ? 'Enrolling' : 'Enroll contacts'}
+        </button>
+      </div>
+      {!seqs.isLoading && !active.length && (
+        <p className="mt-1.5 text-muted-foreground">
+          Activate a sequence on the{' '}
+          <Link href="/sequences" className="text-primary underline">
+            Sequences
+          </Link>{' '}
+          page to enroll contacts.
+        </p>
+      )}
+      <p className="mt-1.5 text-muted-foreground">
+        Only enroll people you may contact. Emails send automatically from your
+        connected Gmail.
+      </p>
+      {msg && (
+        <p
+          role={msg.ok ? 'status' : 'alert'}
+          data-testid="text-enroll-result"
+          className={
+            msg.ok
+              ? 'mt-1.5 text-[hsl(176_45%_28%)]'
+              : 'mt-1.5 text-destructive'
+          }
+        >
+          {msg.text}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,147 @@
+import { randomUUID } from 'node:crypto';
+import { and, count, eq, inArray } from 'drizzle-orm';
+import { glyphContacts, glyphSequenceEnrollments } from '@workspace/db';
+import { userMailboxEmail } from './gmail';
+import { withOwnerTransaction } from './owner-database';
+import { ownSequence, SequenceError, sequenceDetail } from './sequences';
+import { resolveTrackingOrigin } from './tracking-origin';
+
+export async function enrollSequenceContacts(
+  ownerId: string,
+  sequenceId: string,
+  ids: string[],
+  origin: string,
+) {
+  // Bind scheduled mail to the environment which owns these records.
+  let publicOrigin: string;
+  try {
+    publicOrigin = resolveTrackingOrigin(origin, '', 'web');
+  } catch {
+    throw new SequenceError(
+      409,
+      'Automatic enrollment sends real email and is unavailable in Preview. Use published Glyph; contacts and sequences do not transfer between environments.',
+    );
+  }
+  let mailboxEmail: string;
+  try {
+    mailboxEmail = await userMailboxEmail(ownerId);
+  } catch {
+    throw new SequenceError(
+      409,
+      'Connect or reconnect your own Gmail account before starting automatic email sequences.',
+    );
+  }
+  return withOwnerTransaction(ownerId, async (tx) => {
+    const sequence = await ownSequence(tx, ownerId, sequenceId);
+    if (sequence.status !== 'active')
+      throw new SequenceError(
+        409,
+        'Activate this sequence before enrolling contacts.',
+      );
+    const contactIds = [...new Set(ids)];
+    const contacts = await tx
+      .select()
+      .from(glyphContacts)
+      .where(
+        and(
+          eq(glyphContacts.ownerId, ownerId),
+          inArray(glyphContacts.id, contactIds),
+        ),
+      );
+    if (contacts.length !== contactIds.length)
+      throw new SequenceError(
+        404,
+        'One or more contacts were not found in your account.',
+      );
+    if (
+      contacts.some((c) => c.email.toLowerCase() === mailboxEmail.toLowerCase())
+    )
+      throw new SequenceError(
+        400,
+        'You cannot enroll your sending mailbox in its own sequence.',
+      );
+    if (contacts.some((c) => /["\\]/.test(c.email)))
+      throw new SequenceError(
+        400,
+        'A contact email cannot contain quotes or backslashes for sequence reply searches.',
+      );
+    const [total] = await tx
+      .select({ n: count() })
+      .from(glyphSequenceEnrollments)
+      .where(
+        and(
+          eq(glyphSequenceEnrollments.ownerId, ownerId),
+          eq(glyphSequenceEnrollments.sequenceId, sequenceId),
+        ),
+      );
+    if (total.n + contacts.length > 200)
+      throw new SequenceError(
+        409,
+        'Each sequence supports at most 200 enrollments, including history.',
+      );
+    const inserted = await tx
+      .insert(glyphSequenceEnrollments)
+      .values(
+        contacts.map((c) => ({
+          id: randomUUID(),
+          ownerId,
+          sequenceId,
+          contactEmail: c.email,
+          contactName: [c.firstName, c.lastName].filter(Boolean).join(' '),
+          mailboxEmail,
+          origin: publicOrigin,
+          steps: sequence.steps,
+          status: 'active',
+          nextAt: new Date(
+            Date.now() +
+              Math.max(60_000, sequence.steps[0].delayHours * 3_600_000),
+          ),
+        })),
+      )
+      .onConflictDoNothing()
+      .returning({ id: glyphSequenceEnrollments.id });
+    return {
+      enrolled: inserted.length,
+      skipped: contacts.length - inserted.length,
+    };
+  });
+}
+export async function updateSequenceEnrollment(
+  ownerId: string,
+  id: string,
+  status: 'active' | 'paused' | 'cancelled',
+) {
+  const sequenceId = await withOwnerTransaction(ownerId, async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(glyphSequenceEnrollments)
+      .where(
+        and(
+          eq(glyphSequenceEnrollments.id, id),
+          eq(glyphSequenceEnrollments.ownerId, ownerId),
+        ),
+      )
+      .for('update');
+    if (!row) throw new SequenceError(404, 'Enrollment not found.');
+    if (
+      !['active', 'paused'].includes(row.status) &&
+      !(row.status === 'needs_attention' && status === 'cancelled')
+    )
+      throw new SequenceError(
+        409,
+        'This enrollment is processing, finished, or requires send-status review. It cannot be resumed automatically.',
+      );
+    await tx
+      .update(glyphSequenceEnrollments)
+      .set({ status })
+      .where(
+        and(
+          eq(glyphSequenceEnrollments.id, id),
+          eq(glyphSequenceEnrollments.ownerId, ownerId),
+        ),
+      );
+    return row.sequenceId;
+  });
+  const detail = await sequenceDetail(ownerId, sequenceId);
+  return detail.enrollments.find((e) => e.id === id)!;
+}

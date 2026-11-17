@@ -48,9 +48,12 @@ import type {
   ContactDetail,
   ContactPage,
   DisconnectGmail200,
+  EnrollSequenceContacts200,
+  EnrollSequenceContactsBody,
   ForbiddenResponse,
   GetCompanyParams,
   GetContactDetailParams,
+  GetSequence200,
   GmailAuthorization,
   HealthStatus,
   LabelImportStatus,
@@ -60,6 +63,7 @@ import type {
   ListCompaniesParams,
   ListContactsParams,
   ListMessagesParams,
+  ListSequences200,
   Message,
   MessageDetail,
   MessageInput,
@@ -73,11 +77,16 @@ import type {
   PublicCalendarBookingResult,
   ReadinessStatus,
   ReplyDraftInput,
+  Sequence,
+  SequenceEnrollment,
+  SequenceInput,
+  SequenceUpdate,
   Settings,
   SettingsInput,
   SystemAccess,
   SystemSummary,
-  UnauthorizedResponse
+  UnauthorizedResponse,
+  UpdateSequenceEnrollmentBody
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -106,6 +115,527 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListSequencesUrl = () => {
+
+
+
+
+  return `/api/glyph/sequences`
+}
+
+export const listSequences = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListSequences200> => {
+
+  return customFetch<ListSequences200>(getListSequencesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSequencesQueryKey = () => {
+    return [
+    `/api/glyph/sequences`
+    ] as const;
+    }
+
+
+export const getListSequencesQueryOptions = <TData = Awaited<ReturnType<typeof listSequences>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSequencesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSequences>>> = ({ signal }) => listSequences({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSequences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSequencesQueryResult = NonNullable<Awaited<ReturnType<typeof listSequences>>>
+export type ListSequencesQueryError = ErrorType<UnauthorizedResponse>
+
+
+export function useListSequences<TData = Awaited<ReturnType<typeof listSequences>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSequences>>,
+          TError,
+          Awaited<ReturnType<typeof listSequences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSequences<TData = Awaited<ReturnType<typeof listSequences>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSequences>>,
+          TError,
+          Awaited<ReturnType<typeof listSequences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSequences<TData = Awaited<ReturnType<typeof listSequences>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListSequences<TData = Awaited<ReturnType<typeof listSequences>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSequencesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateSequenceUrl = () => {
+
+
+
+
+  return `/api/glyph/sequences`
+}
+
+export const createSequence = async (sequenceInput: SequenceInput, options?: Parameters<typeof customFetch>[1]): Promise<Sequence> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Sequence>(getCreateSequenceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sequenceInput)
+  }
+);}
+
+
+
+
+
+export const getCreateSequenceMutationKey = () => ['createSequence'] as const;
+
+export const getCreateSequenceMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSequence>>, TError,CreateSequenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSequence>>, TError,CreateSequenceMutationVariables, TContext> => {
+
+const mutationKey = getCreateSequenceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSequence>>, CreateSequenceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSequence(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof createSequence>>>
+    export type CreateSequenceMutationBody = BodyType<SequenceInput>
+    export type CreateSequenceMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type CreateSequenceMutationVariables = {data: BodyType<SequenceInput>}
+
+    export const useCreateSequence = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSequence>>, TError,CreateSequenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSequence>>,
+        TError,
+        CreateSequenceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSequenceMutationOptions(options), queryClient);
+    }
+
+export const getGetSequenceUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sequences/${id}`
+}
+
+export const getSequence = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<GetSequence200> => {
+
+  return customFetch<GetSequence200>(getGetSequenceUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSequenceQueryKey = (id: string,) => {
+    return [
+    `/api/glyph/sequences/${id}`
+    ] as const;
+    }
+
+
+export const getGetSequenceQueryOptions = <TData = Awaited<ReturnType<typeof getSequence>>, TError = ErrorType<UnauthorizedResponse | void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequence>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSequenceQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSequence>>> = ({ signal }) => getSequence(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSequence>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSequenceQueryResult = NonNullable<Awaited<ReturnType<typeof getSequence>>>
+export type GetSequenceQueryError = ErrorType<UnauthorizedResponse | void>
+
+
+export function useGetSequence<TData = Awaited<ReturnType<typeof getSequence>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequence>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSequence>>,
+          TError,
+          Awaited<ReturnType<typeof getSequence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSequence<TData = Awaited<ReturnType<typeof getSequence>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequence>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSequence>>,
+          TError,
+          Awaited<ReturnType<typeof getSequence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSequence<TData = Awaited<ReturnType<typeof getSequence>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequence>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetSequence<TData = Awaited<ReturnType<typeof getSequence>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequence>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSequenceQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateSequenceUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sequences/${id}`
+}
+
+export const updateSequence = async (id: string,
+    sequenceUpdate: SequenceUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Sequence> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Sequence>(getUpdateSequenceUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sequenceUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateSequenceMutationKey = () => ['updateSequence'] as const;
+
+export const getUpdateSequenceMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSequence>>, TError,UpdateSequenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSequence>>, TError,UpdateSequenceMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSequenceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSequence>>, UpdateSequenceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateSequence(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof updateSequence>>>
+    export type UpdateSequenceMutationBody = BodyType<SequenceUpdate>
+    export type UpdateSequenceMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type UpdateSequenceMutationVariables = {id: string;data: BodyType<SequenceUpdate>}
+
+    export const useUpdateSequence = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSequence>>, TError,UpdateSequenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSequence>>,
+        TError,
+        UpdateSequenceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSequenceMutationOptions(options), queryClient);
+    }
+
+export const getEnrollSequenceContactsUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sequences/${id}/enroll`
+}
+
+export const enrollSequenceContacts = async (id: string,
+    enrollSequenceContactsBody: EnrollSequenceContactsBody, options?: Parameters<typeof customFetch>[1]): Promise<EnrollSequenceContacts200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<EnrollSequenceContacts200>(getEnrollSequenceContactsUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(enrollSequenceContactsBody)
+  }
+);}
+
+
+
+
+
+export const getEnrollSequenceContactsMutationKey = () => ['enrollSequenceContacts'] as const;
+
+export const getEnrollSequenceContactsMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollSequenceContacts>>, TError,EnrollSequenceContactsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof enrollSequenceContacts>>, TError,EnrollSequenceContactsMutationVariables, TContext> => {
+
+const mutationKey = getEnrollSequenceContactsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof enrollSequenceContacts>>, EnrollSequenceContactsMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  enrollSequenceContacts(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnrollSequenceContactsMutationResult = NonNullable<Awaited<ReturnType<typeof enrollSequenceContacts>>>
+    export type EnrollSequenceContactsMutationBody = BodyType<EnrollSequenceContactsBody>
+    export type EnrollSequenceContactsMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type EnrollSequenceContactsMutationVariables = {id: string;data: BodyType<EnrollSequenceContactsBody>}
+
+    export const useEnrollSequenceContacts = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollSequenceContacts>>, TError,EnrollSequenceContactsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof enrollSequenceContacts>>,
+        TError,
+        EnrollSequenceContactsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEnrollSequenceContactsMutationOptions(options), queryClient);
+    }
+
+export const getUpdateSequenceEnrollmentUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sequence-enrollments/${id}`
+}
+
+export const updateSequenceEnrollment = async (id: string,
+    updateSequenceEnrollmentBody: UpdateSequenceEnrollmentBody, options?: Parameters<typeof customFetch>[1]): Promise<SequenceEnrollment> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SequenceEnrollment>(getUpdateSequenceEnrollmentUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateSequenceEnrollmentBody)
+  }
+);}
+
+
+
+
+
+export const getUpdateSequenceEnrollmentMutationKey = () => ['updateSequenceEnrollment'] as const;
+
+export const getUpdateSequenceEnrollmentMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSequenceEnrollment>>, TError,UpdateSequenceEnrollmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSequenceEnrollment>>, TError,UpdateSequenceEnrollmentMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSequenceEnrollmentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSequenceEnrollment>>, UpdateSequenceEnrollmentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateSequenceEnrollment(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSequenceEnrollmentMutationResult = NonNullable<Awaited<ReturnType<typeof updateSequenceEnrollment>>>
+    export type UpdateSequenceEnrollmentMutationBody = BodyType<UpdateSequenceEnrollmentBody>
+    export type UpdateSequenceEnrollmentMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type UpdateSequenceEnrollmentMutationVariables = {id: string;data: BodyType<UpdateSequenceEnrollmentBody>}
+
+    export const useUpdateSequenceEnrollment = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSequenceEnrollment>>, TError,UpdateSequenceEnrollmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSequenceEnrollment>>,
+        TError,
+        UpdateSequenceEnrollmentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSequenceEnrollmentMutationOptions(options), queryClient);
+    }
 
 export const getCreateReplyDraftUrl = (id: string,) => {
 

@@ -11,6 +11,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { ESLint } from 'eslint';
 
 function runLint(filename, input) {
   return spawnSync(
@@ -57,6 +59,34 @@ test('frontend type-aware Promise and complexity gates reject unsafe code', () =
     assert.ok(
       messages.some((m) => m.ruleId === ruleId && m.severity === 2),
       `${ruleId} must fail lint`,
+    );
+  }
+});
+
+test('sequence owner-bound modules inherit the raw database ban', async () => {
+  const engine = new ESLint({
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+  });
+  const files = [
+    'lib/sequences',
+    'lib/sequence-enrollment',
+    'lib/sequence-dispatch',
+    'lib/sequence-replies',
+    'lib/web-send-submission',
+    'routes/glyph-sequences',
+  ];
+  for (const file of files) {
+    const [result] = await engine.lintText(
+      "import {db} from '@workspace/db'; void db;",
+      {
+        filePath: `artifacts/api-server/src/${file}.ts`,
+      },
+    );
+    assert.ok(
+      result.messages.some(
+        (message) => message.ruleId === 'no-restricted-imports',
+      ),
+      file,
     );
   }
 });

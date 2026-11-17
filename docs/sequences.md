@@ -1,0 +1,109 @@
+# Automatic email sequences
+
+## User workflow
+
+Open **Sequences**, create named steps with a subject, plain-text copy and delay
+in whole hours, and save. New sequences are paused and saving sends nothing.
+Activate a sequence, then select contacts on **Contacts**, choose the active
+sequence and explicitly enroll them. Enrollment authorizes automatic delivery.
+
+The first step accepts zero hours and is queued at least one minute after
+enrollment. Later delays must be at least one hour and run from the preceding
+**confirmed** send, not from enrollment or a missed schedule. A delayed server
+does not send several overdue steps at once. Each step has its own subject and
+message identity; subjects never establish reply relationships.
+
+Copy and delays are snapshotted per enrollment. Editing a sequence changes new
+enrollments only. Pause a sequence to hold its queue; pause, resume or cancel an
+individual enrollment on its detail page. Archive is permanent and cancels
+pending enrollments without deleting their histories. An already-processing
+email may still be submitted; submitted messages cannot be recalled.
+
+History links to the actual stored emails and reports message states, not
+assumed delivery. Gmail accepting a send is not proof of recipient delivery.
+
+## Scheduling and safety contract
+
+- Only enroll people you have permission to contact. This feature does not prove
+  marketing-law compliance or discover consent on your behalf.
+- The sender is the account's verified, owner-bound Gmail connection captured
+  at enrollment. Reconnecting a different sender pauses work rather than
+  silently changing the sending mailbox.
+- Authoring and emergency pause/cancel require an authenticated session and
+  same-origin mutation, but remain available without a working Gmail connection.
+  Enrollment additionally verifies the owner's sending mailbox.
+- Preview may author sequences, but cannot enroll real recipients. The automatic
+  worker starts only in production mode; it never automatically sends from the
+  development workspace. Tracking/message origins stay with the owning database.
+- A fresh recipient-specific Gmail header search checks standard message
+  references against **all** prior steps. It has no dashboard 30-day cutoff.
+  A genuine matched reply, including a reply to an earlier step, stops later
+  steps. Automated responses and unrelated subjects do not count as replies.
+- Partial reads, pagination beyond the bounded search, throttling and provider
+  errors never establish absence of a reply. Incomplete searches postpone work;
+  failures before creating an attempt pause for review.
+- Claims are durable and atomic across instances. There is at most one processing
+  enrollment per owner. Each enrollment/step has a unique attempt, persisted
+  before Gmail submission. Composer and worker share the same one-shot submission
+  service and existing draft claim/Sent confirmation transactions.
+- No automatic send retries. A provider rejection, interrupted response or
+  abandoned processing claim is held for review. After 15 minutes an abandoned
+  claim becomes `needs_attention`, not sendable. Such enrollments can be cancelled
+  but cannot be blindly resumed. Inspect Gmail Sent before manually taking action.
+- Requests to Gmail and MIME preparation do not hold a database transaction open.
+- Automatic pacing is at most one email per minute and 100 attempts per rolling
+  day per owner. There are at most 100 sequences per account, 50 contacts per
+  enrollment request and 200 lifetime enrollments per sequence. Duplicate
+  contacts in the same sequence are skipped, not restarted.
+- Copy supports 1–12 steps; there are no automatic placeholder substitutions.
+  Sequence messages default to no pixel or click tracking. Replies remain visible.
+- There is an unavoidable gap between checking Gmail and submitting a send:
+  a reply arriving during that gap can race with submission.
+
+## Hosting requirement
+
+The worker polls once per minute while the API is running and checks persisted
+due work on startup. Process restarts do not lose the schedule. In-process
+timers do **not** wake a stopped server.
+
+The existing hosting was verified as Autoscale during implementation.
+[Replit's deployment guidance](https://docs.replit.com/cloud-services/deployments/autoscale-deployments)
+distinguishes Autoscale scaling to zero from an always-on Reserved VM or separate
+scheduled job. Reliable unattended timing requires one of those supported
+arrangements. Do not silently change hosting costs, add a personal Agent routine,
+or present an active browser tab as a reliable scheduler. Until an always-on or
+independent wakeup arrangement is approved and configured, exact unattended
+timing remains an operational blocker.
+
+## Schema and release
+
+Schema review `0021` is additive. Sequence/attempt owner relationships have
+composite foreign keys and unique step claims. Contact IDs are accepted only
+after owner-scoped contact lookup. The read-access schema declaration preserves
+an existing production table; it adds no token issuance or public file endpoint.
+No production records or token values are copied into development.
+
+The ordinary development push encountered an unrelated existing attachment-key
+prompt. It was not forced and truncation was not selected. Only explicitly
+reviewed additive statements were used in development.
+
+The actual Publish diff must be inspected, not just its summary flags: a current
+diff reported no structural loss while containing DROP statements. The new
+contact-email foreign key exposes an existing unique-index introspection issue;
+it must be safely deferred or separately staged with prerequisites under the
+database change-approval rules before publishing. Never approve a diff that
+removes the contact uniqueness index or the preserved read-access table.
+
+## Verification
+
+`scripts/tests/sequences.integration.test.mjs` runs against isolated schemas and
+mocked Gmail writes. It exercises API auth/origin and owner isolation, snapshots,
+duplicate enrollment, pending timing, simultaneous claims, pause/cancel,
+provider uncertainty/rejection, restart recovery, partial scans, real reference
+matching through mocked Gmail transport, older-step replies and database checks.
+
+`artifacts/glyph/tests/sequences.test.tsx` covers the live API hook contracts,
+contact IDs, active sequence choices, create validation, controls and history.
+Both suites are required by discovery gates and the existing test-size budgets.
+Live acceptance uses the user-designated mailbox pair from local handoff notes;
+never hardcode it into application behavior or substitute a sender.

@@ -4,6 +4,7 @@ import glyphSystemRouter from './glyph-system';
 import glyphGmailRouter from './glyph-gmail';
 import glyphCalendarRouter from './glyph-calendar';
 import glyphLibraryRouter from './glyph-library';
+import glyphSequencesRouter from './glyph-sequences';
 
 const router: IRouter = Router();
 
@@ -11,6 +12,7 @@ router.use(glyphSystemRouter);
 router.use(glyphGmailRouter);
 router.use(glyphCalendarRouter);
 router.use(glyphLibraryRouter);
+router.use(glyphSequencesRouter);
 router.use(glyphRouter);
 
 export default router;

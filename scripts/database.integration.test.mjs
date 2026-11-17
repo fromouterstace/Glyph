@@ -440,7 +440,22 @@ const readinessMissingBoundaries = (() => {
       restore:
         'ALTER TABLE glyph_tracking_budgets DROP CONSTRAINT glyph_tracking_budgets_counts_check; ALTER TABLE glyph_tracking_budgets ADD CONSTRAINT glyph_tracking_budgets_counts_check CHECK (window_count >= 1 AND day_count >= 1)',
     },
-  ];
+  ].map((boundary) =>
+    boundary.remove.includes(
+      'glyph_messages DROP CONSTRAINT glyph_messages_owner_id_unique',
+    )
+      ? {
+          ...boundary,
+          // The disposable negative control must detach/reinstate dependent FKs.
+          before: [
+            'ALTER TABLE glyph_sequence_attempts DROP CONSTRAINT glyph_sequence_attempts_message_fk',
+          ],
+          after: [
+            'ALTER TABLE glyph_sequence_attempts ADD CONSTRAINT glyph_sequence_attempts_message_fk FOREIGN KEY(owner_id,message_id) REFERENCES glyph_messages(owner_id,id)',
+          ],
+        }
+      : boundary,
+  );
 })();
 
 test('database readiness fails closed when delivery storage or constraints are missing', async () => {

@@ -150,7 +150,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 27);
+  assert.equal(names.size, 33);
 });
 
 test('fingerprint alternatives are limited to the reviewed booking round-trip pair', () => {
@@ -185,7 +185,7 @@ test('primary-key and index manifests cover all reviewed application tables', as
   );
   assert.deepEqual([...primaryTables].sort(), Object.keys(shape).sort());
   assert.equal(new Set(primaryTables).size, primaryTables.length);
-  assert.equal(databaseIndexContracts.length, 30);
+  assert.equal(databaseIndexContracts.length, 39);
   assert.equal(
     new Set(databaseIndexContracts.map((contract) => contract.name)).size,
     databaseIndexContracts.length,
@@ -201,6 +201,24 @@ test('primary-key and index manifests cover all reviewed application tables', as
     );
   }
 });
+
+const reviewedReferenceNames = [
+  'glyph_calendar_confirmations_offer_fk',
+  'glyph_sequence_attempts_enrollment_fk',
+  'glyph_sequence_attempts_message_fk',
+  'glyph_sequence_enrollments_contact_fk',
+  'glyph_sequence_enrollments_sequence_fk',
+  'glyph_deliveries_event_fk',
+  'glyph_deliveries_message_fk',
+  'glyph_message_attachments_owner_attachment_fk',
+  'glyph_message_attachments_owner_message_fk',
+  'glyph_deliveries_message_event_fk',
+  'glyph_deliveries_owner_message_fk',
+  'glyph_events_message_fk',
+  'glyph_links_message_fk',
+  'glyph_message_threads_message_fk',
+  'glyph_tracking_budgets_message_fk',
+].sort();
 
 test('reference manifest covers all foreign keys and records their actions', async () => {
   const names = new Set();
@@ -234,22 +252,7 @@ test('reference manifest covers all foreign keys and records their actions', asy
       /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/i,
     );
   }
-  assert.deepEqual(
-    [...names].sort(),
-    [
-      'glyph_calendar_confirmations_offer_fk',
-      'glyph_deliveries_event_fk',
-      'glyph_deliveries_message_fk',
-      'glyph_message_attachments_owner_attachment_fk',
-      'glyph_message_attachments_owner_message_fk',
-      'glyph_deliveries_message_event_fk',
-      'glyph_deliveries_owner_message_fk',
-      'glyph_events_message_fk',
-      'glyph_links_message_fk',
-      'glyph_message_threads_message_fk',
-      'glyph_tracking_budgets_message_fk',
-    ].sort(),
-  );
+  assert.deepEqual([...names].sort(), reviewedReferenceNames);
 });
 
 test('all foreign-key contracts link to existing enforcement or rollout documentation', async () => {

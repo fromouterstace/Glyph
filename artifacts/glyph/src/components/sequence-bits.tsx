@@ -1,0 +1,46 @@
+import { cn } from '@/lib/utils';
+import type { SequenceStatus } from '@workspace/api-client-react';
+import { sequenceTone } from '@/lib/sequences';
+
+export function SequenceStatusTag({ status }: { status: SequenceStatus }) {
+  return (
+    <span
+      data-testid="status-sequence"
+      className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground"
+    >
+      <span className={cn('size-2 rounded-[1px]', sequenceTone[status])} />
+      {status}
+    </span>
+  );
+}
+
+export function AutomationNotice() {
+  return (
+    <ul
+      data-testid="text-sequence-rules"
+      className="grid gap-x-6 gap-y-1.5 border-l-2 border-primary bg-primary/5 px-4 py-3 text-xs leading-relaxed text-foreground/80 md:grid-cols-2"
+    >
+      <li>Only enroll people you have permission to contact.</li>
+      <li>Sends require a connected Gmail account with send permission.</li>
+      <li>A reply to any step stops every later step for that person.</li>
+      <li>
+        An already-processing email may still send; submitted emails cannot be
+        recalled. Times are targets, not guarantees, and need the server
+        running.
+      </li>
+      <li data-testid="text-sequence-pacing">
+        Safety pacing: at most 1 email per minute and 100 per rolling day per
+        sender, so sends may queue later than scheduled.
+      </li>
+      <li>
+        Limits: 100 sequences per account and 200 lifetime enrollments per
+        sequence, history included.
+      </li>
+      <li className="md:col-span-2" data-testid="text-preview-limit">
+        In Preview you can write sequences, but enrolling returns an error
+        because automated mail only runs in the published app. Drafts and
+        contacts are not copied there.
+      </li>
+    </ul>
+  );
+}

@@ -202,7 +202,7 @@ async function scanReplies(
   return result;
 }
 
-async function recordReplies(
+export async function recordReplies(
   candidates: ReplyCandidate[],
   originals: ReplyOriginal[],
   mailbox: MailboxContext,

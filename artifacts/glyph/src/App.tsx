@@ -37,6 +37,8 @@ const ContactsPage = lazy(() => import('@/pages/contacts'));
 const ContactDetailPage = lazy(() => import('@/pages/contact-detail'));
 const CompaniesPage = lazy(() => import('@/pages/companies'));
 const CompanyDetailPage = lazy(() => import('@/pages/company-detail'));
+const SequencesPage = lazy(() => import('@/pages/sequences'));
+const SequenceDetailPage = lazy(() => import('@/pages/sequence-detail'));
 const LibraryPage = lazy(() => import('@/pages/library'));
 const PublicCalendarBookingPage = lazy(
   () => import('@/pages/public-calendar-booking'),
@@ -270,6 +272,8 @@ const ContactDetailRoute = wrap(ContactDetailPage);
 const CompaniesRoute = wrap(CompaniesPage);
 const CompanyDetailRoute = wrap(CompanyDetailPage);
 const LibraryRoute = wrap(LibraryPage);
+const SequencesRoute = wrap(SequencesPage);
+const SequenceDetailRoute = wrap(SequenceDetailPage);
 
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const [location] = useLocation();
@@ -321,6 +325,8 @@ function ClerkProviderWithRoutes() {
               <Route path="/contacts/:id" component={ContactDetailRoute} />
               <Route path="/companies" component={CompaniesRoute} />
               <Route path="/companies/:domain" component={CompanyDetailRoute} />
+              <Route path="/sequences" component={SequencesRoute} />
+              <Route path="/sequences/:id" component={SequenceDetailRoute} />
               <Route path="/library" component={LibraryRoute} />
               <Route path="/activity" component={ActivityRoute} />
               <Route path="/settings/admin" component={SystemRoute} />

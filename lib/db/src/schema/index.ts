@@ -26,3 +26,5 @@ export * from './glyph-gmail';
 export * from './glyph-calendar';
 export * from './glyph-contacts';
 export * from './glyph-companies';
+export * from './glyph-sequences';
+export * from './glyph-read-access';

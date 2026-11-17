@@ -1,3 +1,10 @@
+import {
+  sequenceCheckContracts,
+  sequenceIndexContracts,
+  sequencePrimaryKeyContracts,
+  sequenceReferenceContracts,
+} from './sequence-integrity-contract';
+
 export type DatabaseCheckContract = {
   name: string;
   table: string;
@@ -41,6 +48,7 @@ function check(
 // pg_get_expr may format the same associative weekday predicate differently
 // across dev/prod catalogs. Only those two reviewed forms are accepted.
 export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
+  ...sequenceCheckContracts,
   check(
     'glyph_attachments_library_category_check',
     'glyph_attachments',
@@ -409,6 +417,7 @@ function primaryKey(
 
 export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] =
   [
+    ...sequencePrimaryKeyContracts,
     primaryKey('glyph_attachments_pkey', 'glyph_attachments', ['id']),
     primaryKey(
       'glyph_calendar_availability_pkey',
@@ -493,6 +502,7 @@ function index(
 // Names are diagnostic labels only. Readiness matches the index's table,
 // ordered key columns, access method, uniqueness and predicate semantics.
 export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
+  ...sequenceIndexContracts,
   index(
     'glyph_attachments_owner_id_unique',
     'glyph_attachments',
@@ -729,6 +739,7 @@ function reference(
 // references remain staged specifications, exercised only in fixture rehearsals.
 export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
   [
+    ...sequenceReferenceContracts,
     reference(
       'glyph_calendar_confirmations_offer_fk',
       'glyph_calendar_confirmations',

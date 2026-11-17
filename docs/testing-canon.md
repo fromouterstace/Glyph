@@ -1,5 +1,19 @@
 # Glyph testing canon and regression gates
 
+## Automatic email sequences
+
+The [Sequences contract](sequences.md) defines automatic sending, owner-scoped
+contact enrollment, reply stops, durable claims, uncertainty holds and the
+always-running-host requirement. The required Sequences integration and UI suites
+must remain in discovery. Production acceptance is separate from isolated tests:
+use the explicitly designated sender/recipient, never silently substitute an
+account, and never run real sends from Preview.
+
+Readiness must include every new table, column, CHECK, support key and foreign
+key. Inspect actual Publish statements as well as summary flags: an apparently
+non-destructive summary is not permission to remove an index or an unrelated
+table. Keep schema/hosting blockers visible until independently resolved.
+
 ## Authentication regression and evidence boundaries
 
 Follow [the authentication contract](authentication.md). Required auth-form

@@ -1,4 +1,5 @@
 import { Router, type Request } from 'express';
+import { submitClaimedWebSend } from '../lib/web-send-submission';
 import { getAuth } from '@clerk/express';
 import { and, count, eq, inArray, isNull } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -46,7 +47,6 @@ import {
 } from '../lib/glyph-queries';
 import {
   findSentMessage,
-  userGmailRequest,
   userMailboxEmail,
   newToken,
   ownsMailbox,
@@ -479,61 +479,12 @@ router.post('/glyph/messages/:id/send', async (req, res): Promise<void> => {
     });
     return;
   }
-  try {
-    const result = await userGmailRequest(ownerId, '/messages/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(prepared.payload),
-    });
-    if (!result.ok) {
-      // Only explicit client rejections are safe to treat as unsent. Server errors remain uncertain.
-      const status =
-        result.status >= 400 && result.status < 500 ? 'failed' : 'uncertain';
-      await withOwnerTransaction(ownerId, (db) =>
-        db
-          .update(glyphMessages)
-          .set({ status })
-          .where(
-            and(eq(glyphMessages.id, id), eq(glyphMessages.ownerId, ownerId)),
-          ),
-      );
-      req.log.warn({ status: result.status }, 'Gmail rejected send request');
-      res.status(502).json({
-        error:
-          status === 'failed'
-            ? `Gmail rejected this email (${result.status}). Check the connection and recipient, then edit/save the draft.`
-            : 'Gmail send status is uncertain. Check Sent before sending a new message.',
-      });
-      return;
-    }
-    const sent = (await result.json()) as { id?: string };
-    if (!sent.id) throw new Error('Gmail returned no message ID');
-    await confirmSentMessage(message, {
-      gmailId: sent.id,
-      sentAt: new Date(),
-      source: 'Gmail',
-      expectedStatuses: ['sending'],
-    });
-    res.json(SendMessageResponse.parse(await responseMessage(id, ownerId)));
-  } catch (err) {
-    logSafeError(req.log, err, 'Send response uncertain');
-    await withOwnerTransaction(ownerId, (db) =>
-      db
-        .update(glyphMessages)
-        .set({ status: 'uncertain' })
-        .where(
-          and(
-            eq(glyphMessages.id, id),
-            eq(glyphMessages.ownerId, ownerId),
-            eq(glyphMessages.status, 'sending'),
-          ),
-        ),
-    );
-    res.status(502).json({
-      error:
-        'The Gmail response was interrupted. Check Gmail Sent. Glyph will not automatically resend this email.',
-    });
+  const result = await submitClaimedWebSend(message, prepared.payload);
+  if (!result.ok) {
+    res.status(502).json({ error: result.error });
+    return;
   }
+  res.json(SendMessageResponse.parse(await responseMessage(id, ownerId)));
 });
 
 router.get('/glyph/activity', async (req, res): Promise<void> => {

@@ -19,10 +19,11 @@ afterEach(() => edge.proxy.mockImplementation(defaultProvider));
 
 async function original(owner) {
   const m = await messageFixture(h.sql, { ownerId: owner, source: 'import' });
-  await h.sql(
-    'UPDATE glyph_messages SET gmail_id=$2, sent_at=now() WHERE id=$1',
-    [m.id, `gmail-${m.id}`],
-  );
+  await h.sql('UPDATE glyph_messages SET gmail_id=$2, sent_at=$3 WHERE id=$1', [
+    m.id,
+    `gmail-${m.id}`,
+    new Date(edge.now - 60_000),
+  ]);
   return m;
 }
 async function seedSignal(parent) {
