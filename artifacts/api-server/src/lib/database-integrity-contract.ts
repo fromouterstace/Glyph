@@ -409,7 +409,6 @@ function primaryKey(
 
 export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] =
   [
-    primaryKey('glyph_read_access_pkey', 'glyph_read_access', ['id']),
     primaryKey('glyph_attachments_pkey', 'glyph_attachments', ['id']),
     primaryKey(
       'glyph_calendar_availability_pkey',
@@ -494,13 +493,6 @@ function index(
 // Names are diagnostic labels only. Readiness matches the index's table,
 // ordered key columns, access method, uniqueness and predicate semantics.
 export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
-  index('glyph_read_access_token_idx', 'glyph_read_access', ['token_hash'], {
-    unique: true,
-  }),
-  index('glyph_read_access_owner_idx', 'glyph_read_access', [
-    'owner_id',
-    'created_at',
-  ]),
   index(
     'glyph_attachments_owner_id_unique',
     'glyph_attachments',

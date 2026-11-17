@@ -11,7 +11,6 @@ import { GmailRateLimitError } from './lib/gmail-rate-limit';
 import { ComposerError } from './lib/composer-policy';
 import { serializeRequestLog, serializeResponseLog } from './lib/request-log';
 import { clerkMiddleware } from '@clerk/express';
-import glyphExternalRouter from './routes/glyph-external';
 import { publishableKeyFromHost } from '@clerk/shared/keys';
 import {
   CLERK_PROXY_PATH,
@@ -54,10 +53,8 @@ app.use((_req, res, next) => {
 });
 // Tracking images and redirects are deliberately public. In particular, Clerk's
 // development-browser handshake must never replace a pixel with a sign-in redirect.
-// The external gateway independently validates scoped, revocable read-only
-// credentials. Normal application routes remain below Clerk and owner checks.
+// Keep all application routes below Clerk and their existing ownership checks.
 app.use('/api', healthRouter);
-app.use('/api', glyphExternalRouter);
 app.use('/api', glyphTrackingRouter);
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 // Rich HTML and its plain-text alternative can each contain 50,000 Unicode characters.

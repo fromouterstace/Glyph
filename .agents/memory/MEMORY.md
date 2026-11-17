@@ -24,8 +24,6 @@
 - [Company social profiles](company-social-scope.md) — the user chose external profile tabs rather than embedded social feeds.
 - [Proxy timeout ownership](proxy-timeout-ownership.md) — incoming sockets are reused; transport timeout callbacks can accumulate across requests.
 - [Router security boundaries](router-security-boundaries.md) — sibling Express routers do not inherit router-local authentication or same-origin checks.
-- [Preview filesystem](preview-filesystem.md) — strict Vite mode can still expose workspace documents; keep developer-file delivery separate from app authentication.
 - [Calendar booking recovery](calendar-booking-recovery.md) — Google side effects survive failed local transactions; recovery tests must reflect the resulting busy time.
 - [Calendar first-use consistency](calendar-first-use.md) — cover accounts without saved hours; suggestions and booking links must use the same effective schedule.
 - [Calendar booking conventions](calendar-booking-conventions.md) — user requested Frevana meeting titles, Pacific times and confirmation emails for both participants.
-- [Credential UI observations](credential-ui-observations.md) — password masking does not redact browser-tool observations; revoke synthetic test grants.

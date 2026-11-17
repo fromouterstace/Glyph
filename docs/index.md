@@ -31,17 +31,12 @@ Start with the [README](../README.md) for product/setup and
 - [Conversation grouping and historical recovery](email-conversations.md)
 - [Gmail label imports and contacts](gmail-label-import.md)
 - [Per-user Gmail OAuth](gmail-per-user-oauth.md)
-- [External read-only service connections](external-read-access.md)
 - [Calendar availability sharing](calendar-availability.md)
 - [Private document library and safe previews](library.md)
 - [Secondary web composer and attachments](web-composer.md)
 - [Production HTML security delivery](html-security-header-delivery.md)
 
 ## Evidence and outstanding work
-
-The [November 15 secrets/privacy audit](security-privacy-audit-2026-11-15.md)
-records the Preview filesystem repair, redacted source findings and the limits
-of the public and production-catalog checks.
 
 The [November 15 route/security audit](route-security-audit-2026-11-15.md)
 records API/path redundancy review, the OAuth HEAD fix, explicit mailbox-router

@@ -3,6 +3,3 @@
 
 # No need to store the pnpm store twice.
 .local
-
-# Never package private user uploads or screenshots in the application image.
-/attached_assets/

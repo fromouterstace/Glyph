@@ -5,64 +5,6 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-export interface ReadAccessInput {
-  /**
-     * @minLength 1
-     * @maxLength 80
-     */
-  label: string;
-}
-
-export type ReadAccessGrantScope = typeof ReadAccessGrantScope[keyof typeof ReadAccessGrantScope];
-
-
-export const ReadAccessGrantScope = {
-  'sales:read': 'sales:read',
-} as const;
-
-export interface ReadAccessGrant {
-  id: string;
-  label: string;
-  scope: ReadAccessGrantScope;
-  createdAt: string;
-  expiresAt: string;
-  /** @nullable */
-  revokedAt: string | null;
-}
-
-export type ExternalSalesSnapshotMessagesItem = {
-  id: string;
-  subject: string;
-  recipientEmail: string;
-  status: string;
-  /** @nullable */
-  sentAt: string | null;
-};
-
-export type ExternalSalesSnapshotContactsItem = {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  emailSuffix: string;
-};
-
-export type ExternalSalesSnapshotActivitiesItem = {
-  id: string;
-  messageId: string;
-  type: string;
-  occurredAt: string;
-  automated: boolean;
-};
-
-export interface ExternalSalesSnapshot {
-  offset: number;
-  limit: number;
-  messages: ExternalSalesSnapshotMessagesItem[];
-  contacts: ExternalSalesSnapshotContactsItem[];
-  activities: ExternalSalesSnapshotActivitiesItem[];
-}
-
 export type CompanySocialLinkPlatform = typeof CompanySocialLinkPlatform[keyof typeof CompanySocialLinkPlatform];
 
 
@@ -788,19 +730,6 @@ export type UnauthorizedResponse = {
 
 export type ForbiddenResponse = {
   error: string;
-};
-
-export type CreateReadAccess201 = {
-  grant: ReadAccessGrant;
-  token: string;
-};
-
-export type GetExternalSnapshotParams = {
-  /**
-   * @minimum 0
-   * @maximum 100000
-   */
-  offset?: number;
 };
 
 export type ListCompaniesParams = {

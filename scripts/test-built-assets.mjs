@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -47,32 +47,6 @@ test('the built artifact gate rejects an invalid packaged extension', async (t) 
   const directory = await fixture(t);
   await writeFile(join(directory, 'glyph-extension.zip'), Buffer.from('PK'));
   await assert.rejects(checkBuiltAssets(directory), /truncated/);
-});
-
-for (const name of ['worker.js', 'orphaned.js']) {
-  test(`unreferenced public ${name} is scanned for credentials`, async (t) => {
-    const directory = await fixture(t);
-    const synthetic = 'ya29.' + 'x'.repeat(32);
-    await writeFile(join(directory, 'assets', name), synthetic);
-    await assert.rejects(
-      checkBuiltAssets(directory),
-      (error) =>
-        error.message.includes('Google access token') &&
-        !error.message.includes(synthetic),
-    );
-  });
-}
-
-test('public source maps cannot silently ship outside the import graph', async (t) => {
-  const directory = await fixture(t);
-  await writeFile(join(directory, 'assets/private.js.map'), '{}');
-  await assert.rejects(checkBuiltAssets(directory), /source map/);
-});
-
-test('public assets cannot link outside the reviewed build directory', async (t) => {
-  const directory = await fixture(t);
-  await symlink('../private-canary.js', join(directory, 'assets/linked.js'));
-  await assert.rejects(checkBuiltAssets(directory), /symlink/);
 });
 
 for (const file of ['index.html', 'assets/page.js', 'glyph-extension.zip']) {

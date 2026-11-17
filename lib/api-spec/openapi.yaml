@@ -11,84 +11,6 @@ tags:
   - name: health
     description: Health operations
 paths:
-  /glyph/read-access:
-    get:
-      operationId: listReadAccess
-      responses:
-        '200':
-          description: Credentials belonging to the signed-in owner; never includes tokens or hashes
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/ReadAccessGrant' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-    post:
-      operationId: createReadAccess
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ReadAccessInput' }
-      responses:
-        '201':
-          description: New thirty-day sales-read credential; token is returned only once
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [grant, token]
-                properties:
-                  grant: { $ref: '#/components/schemas/ReadAccessGrant' }
-                  token: { type: string }
-        '400': { description: Invalid label }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { description: Five active credentials already exist }
-  /glyph/read-access/{id}/revoke:
-    post:
-      operationId: revokeReadAccess
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string, maxLength: 100 }
-      responses:
-        '200':
-          description: Revoked credential metadata
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ReadAccessGrant' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { description: Credential not found for this owner }
-  /glyph/external/connection:
-    get:
-      operationId: getExternalConnection
-      security: [{ GlyphReadCredential: [] }]
-      responses:
-        '200':
-          description: Validates the presented scoped credential without returning account identity
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ReadAccessGrant' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-  /glyph/external/snapshot:
-    get:
-      operationId: getExternalSnapshot
-      security: [{ GlyphReadCredential: [] }]
-      parameters:
-        - in: query
-          name: offset
-          schema: { type: integer, minimum: 0, maximum: 100000, default: 0 }
-      responses:
-        '200':
-          description: Owner-only sales metadata, with independent bounded pages of each collection
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ExternalSalesSnapshot' }
-        '400': { description: Unsupported query parameters }
-        '401': { $ref: '#/components/responses/Unauthorized' }
   /glyph/messages/{id}/reply:
     post:
       operationId: createReplyDraft
@@ -857,11 +779,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '204': { description: Deleted an unreferenced owned attachment }
 components:
-  securitySchemes:
-    GlyphReadCredential:
-      type: http
-      scheme: bearer
-      description: A revocable thirty-day Glyph sales-read credential, not a Clerk session
   responses:
     Unauthorized:
       description: Sign-in is required to access account data
@@ -882,60 +799,6 @@ components:
             properties:
               error: { type: string }
   schemas:
-    ReadAccessInput:
-      type: object
-      required: [label]
-      properties:
-        label: { type: string, minLength: 1, maxLength: 80 }
-    ReadAccessGrant:
-      type: object
-      required: [id, label, createdAt, expiresAt, revokedAt, scope]
-      properties:
-        id: { type: string }
-        label: { type: string }
-        scope: { type: string, enum: ['sales:read'] }
-        createdAt: { type: string, format: date-time }
-        expiresAt: { type: string, format: date-time }
-        revokedAt: { type: [string, 'null'], format: date-time }
-    ExternalSalesSnapshot:
-      type: object
-      required: [offset, limit, messages, contacts, activities]
-      properties:
-        offset: { type: integer }
-        limit: { type: integer }
-        messages:
-          type: array
-          items:
-            type: object
-            required: [id, subject, recipientEmail, status, sentAt]
-            properties:
-              id: { type: string }
-              subject: { type: string }
-              recipientEmail: { type: string }
-              status: { type: string }
-              sentAt: { type: [string, 'null'], format: date-time }
-        contacts:
-          type: array
-          items:
-            type: object
-            required: [id, firstName, lastName, email, emailSuffix]
-            properties:
-              id: { type: string }
-              firstName: { type: string }
-              lastName: { type: string }
-              email: { type: string }
-              emailSuffix: { type: string }
-        activities:
-          type: array
-          items:
-            type: object
-            required: [id, messageId, type, occurredAt, automated]
-            properties:
-              id: { type: string }
-              messageId: { type: string }
-              type: { type: string }
-              occurredAt: { type: string, format: date-time }
-              automated: { type: boolean }
     CompanySocialLink:
       type: object
       required: [platform, url]

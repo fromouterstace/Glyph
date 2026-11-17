@@ -14,7 +14,6 @@ import {
 import { errorText } from '@/lib/glyph';
 import { useToast } from '@/hooks/use-toast';
 import { AdminSettings } from '@/components/admin-settings';
-import { ReadAccessSettings } from '@/components/read-access-settings';
 import { useSettingsEditor } from '@/hooks/use-settings-editor';
 
 export default function SettingsPage() {
@@ -43,7 +42,6 @@ export default function SettingsPage() {
       />
       {!isSignedIn && <SignInNudge what="change settings" />}
       <AdminSettings />
-      <ReadAccessSettings />
 
       <section className="border border-border bg-card">
         <Head title="Gmail connection" />

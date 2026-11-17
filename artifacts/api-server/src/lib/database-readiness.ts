@@ -15,8 +15,7 @@ interface ProbeResult {
 }
 
 // Parse critical relations without scanning rows or exposing account data.
-const probeSql = `SELECT ra.id, ra.owner_id, ra.label, ra.token_hash, ra.created_at, ra.expires_at, ra.revoked_at,
-  m.id, m.owner_id, m.recipient_email, m.recipient_name,
+const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   m.to_emails, m.cc_emails, m.bcc_emails, m.subject, m.body, m.body_html,
   m.attachments, m.track_opens, m.track_clicks, m.status, m.pixel_token,
   m.gmail_id, m.rfc_message_id, m.delivery_source, m.native_compose_key,
@@ -61,8 +60,7 @@ const probeSql = `SELECT ra.id, ra.owner_id, ra.label, ra.token_hash, ra.created
   LEFT JOIN glyph_message_attachments ma ON false
   LEFT JOIN glyph_calendar_availability cal ON false
   LEFT JOIN glyph_calendar_booking_offers bo ON false
-  LEFT JOIN glyph_calendar_confirmations bc ON false
-  LEFT JOIN glyph_read_access ra ON false LIMIT 0`;
+  LEFT JOIN glyph_calendar_confirmations bc ON false LIMIT 0`;
 
 // Constraint/index names are diagnostic labels. Runtime readiness compares
 // catalog semantics so equivalent PostgreSQL-generated names remain valid.
