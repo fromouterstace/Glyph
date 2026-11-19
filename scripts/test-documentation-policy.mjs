@@ -45,6 +45,7 @@ const criticalContracts = [
   'docs/database-integrity-roadmap.md',
   'docs/security-activation.md',
   'docs/sequences.md',
+  'docs/slack-alerts.md',
   'docs/approvals/sequence-support-keys/README.md',
 ];
 

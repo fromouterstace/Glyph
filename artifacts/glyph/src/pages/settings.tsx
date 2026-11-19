@@ -14,6 +14,7 @@ import {
 import { errorText } from '@/lib/glyph';
 import { useToast } from '@/hooks/use-toast';
 import { AdminSettings } from '@/components/admin-settings';
+import { SlackSettings } from '@/components/slack-settings';
 import { useSettingsEditor } from '@/hooks/use-settings-editor';
 
 export default function SettingsPage() {
@@ -42,6 +43,7 @@ export default function SettingsPage() {
       />
       {!isSignedIn && <SignInNudge what="change settings" />}
       <AdminSettings />
+      <SlackSettings />
 
       <section className="border border-border bg-card">
         <Head title="Gmail connection" />

@@ -11,6 +11,67 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /glyph/slack/settings:
+    get:
+      operationId: getSlackSettings
+      responses:
+        '200':
+          description: Signed-in account's own Slack subscription and delivery counts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SlackSettingsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      operationId: updateSlackSettings
+      description: Administrators may enable sharing; any signed-in account may disable its own subscription.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Updated account-scoped subscription
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SlackSettingsState' }
+        '400': { description: Invalid setting }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503':
+          {
+            description: Could not verify or save Slack settings; refresh before retrying,
+          }
+        '409':
+          { description: Preview sending disabled or Slack channel unavailable }
+  /glyph/slack/test:
+    post:
+      operationId: testSlackConnection
+      responses:
+        '503':
+          {
+            description: Test outcome unknown; check the channel before sending another test,
+          }
+        '429':
+          { description: Wait one minute between synthetic connection tests }
+        '200':
+          description: Labelled synthetic test accepted without enabling activity forwarding
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sent]
+                properties:
+                  sent: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Slack channel unavailable }
   /glyph/sequences:
     get:
       operationId: listSequences
@@ -949,6 +1010,17 @@ components:
             properties:
               error: { type: string }
   schemas:
+    SlackSettingsState:
+      type: object
+      required: [enabled, configured, channel, workerEnabled, counts]
+      properties:
+        enabled: { type: boolean }
+        configured: { type: boolean }
+        channel: { type: string }
+        workerEnabled: { type: boolean }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
     SequenceStep:
       type: object
       additionalProperties: false

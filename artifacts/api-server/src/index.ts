@@ -7,6 +7,7 @@ import { startLabelImportWorker } from './lib/gmail-label-worker';
 import { observeRuntimeWarnings } from './lib/runtime-warnings';
 import { startCalendarConfirmationWorker } from './lib/calendar-confirmations';
 import { startSequenceWorker } from './lib/sequence-worker';
+import { startSlackAlertWorker } from './lib/slack-alert-worker';
 
 const rawPort = process.env['PORT'];
 
@@ -26,6 +27,7 @@ let stopAlerts = () => {};
 let stopImports = () => {};
 let stopConfirmations = () => {};
 let stopSequences = () => {};
+let stopSlack = () => {};
 const stopWarnings = observeRuntimeWarnings(logger);
 const { server } = startManagedServer({
   app,
@@ -36,6 +38,7 @@ const { server } = startManagedServer({
     stopImports();
     stopConfirmations();
     stopSequences();
+    stopSlack();
     stopWarnings();
     await pool.end();
   },
@@ -45,4 +48,5 @@ server.once('listening', () => {
   stopImports = startLabelImportWorker();
   stopConfirmations = startCalendarConfirmationWorker();
   stopSequences = startSequenceWorker();
+  stopSlack = startSlackAlertWorker();
 });

@@ -5,6 +5,15 @@ Use the [documentation map](index.md) to locate maintained contracts and
 Use the [guardrail register](guardrail-register.md) to identify affected contracts,
 tests, authority boundaries and release stop conditions before a change.
 
+## Slack forwarding requires owner-scoped consent
+
+The [Slack contract](slack-alerts.md) governs explicit administrator opt-in for
+one's own activity, pinned destinations, privacy limits, approximate signals and
+durable uncertainty holds. Installing a connector is not consent for all users.
+Opt-out must survive role removal. Background sending rechecks authorization.
+Preview never automatically forwards; current hosting does not guarantee delivery
+while asleep. Never replay ambiguous posts or weaken tracking/auth boundaries.
+
 ## Automatic sequences are explicitly authorized, not send retries
 
 The user approved automatic follow-ups from selected Contacts. The

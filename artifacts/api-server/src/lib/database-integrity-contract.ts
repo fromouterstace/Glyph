@@ -4,6 +4,12 @@ import {
   sequencePrimaryKeyContracts,
   sequenceReferenceContracts,
 } from './sequence-integrity-contract';
+import {
+  slackCheckContracts,
+  slackIndexContracts,
+  slackPrimaryKeyContracts,
+  slackReferenceContracts,
+} from './slack-integrity-contract';
 
 export type DatabaseCheckContract = {
   name: string;
@@ -49,6 +55,7 @@ function check(
 // across dev/prod catalogs. Only those two reviewed forms are accepted.
 export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
   ...sequenceCheckContracts,
+  ...slackCheckContracts,
   check(
     'glyph_attachments_library_category_check',
     'glyph_attachments',
@@ -418,6 +425,7 @@ function primaryKey(
 export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] =
   [
     ...sequencePrimaryKeyContracts,
+    ...slackPrimaryKeyContracts,
     primaryKey('glyph_attachments_pkey', 'glyph_attachments', ['id']),
     primaryKey(
       'glyph_calendar_availability_pkey',
@@ -503,6 +511,7 @@ function index(
 // ordered key columns, access method, uniqueness and predicate semantics.
 export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
   ...sequenceIndexContracts,
+  ...slackIndexContracts,
   index(
     'glyph_attachments_owner_id_unique',
     'glyph_attachments',
@@ -740,6 +749,7 @@ function reference(
 export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
   [
     ...sequenceReferenceContracts,
+    ...slackReferenceContracts,
     reference(
       'glyph_calendar_confirmations_offer_fk',
       'glyph_calendar_confirmations',

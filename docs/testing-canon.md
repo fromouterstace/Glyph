@@ -1,5 +1,13 @@
 # Glyph testing canon and regression gates
 
+## Slack activity forwarding
+
+The [Slack contract](slack-alerts.md) identifies the mandatory service/UI suites.
+Verify account isolation, role revocation and emergency opt-out, explicit consent,
+all supported signals, fresh eligibility, concurrent claims, rate limits and held
+uncertainty. A synthetic Slack post is not evidence of real event delivery.
+Use isolated PostgreSQL and mocked provider writes for regression tests.
+
 ## Automatic email sequences
 
 The [Sequences contract](sequences.md) defines automatic sending, owner-scoped

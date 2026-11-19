@@ -5,6 +5,16 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type SlackSettingsStateCounts = {[key: string]: number};
+
+export interface SlackSettingsState {
+  enabled: boolean;
+  configured: boolean;
+  channel: string;
+  workerEnabled: boolean;
+  counts: SlackSettingsStateCounts;
+}
+
 export interface SequenceStep {
   /**
      * @minLength 1
@@ -834,6 +844,14 @@ export type UnauthorizedResponse = {
 
 export type ForbiddenResponse = {
   error: string;
+};
+
+export type UpdateSlackSettingsBody = {
+  enabled: boolean;
+};
+
+export type TestSlackConnection200 = {
+  sent: boolean;
 };
 
 export type ListSequences200 = {

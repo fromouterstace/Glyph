@@ -11,6 +11,7 @@ import { ComposeDialog } from '@/components/compose-dialog';
 import SettingsPage from '@/pages/settings';
 
 vi.mock('@/components/admin-settings', () => ({ AdminSettings: () => null }));
+vi.mock('@/components/slack-settings', () => ({ SlackSettings: () => null }));
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),

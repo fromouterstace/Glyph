@@ -20,6 +20,7 @@ export const maintainedDocuments = [
   'docs/approvals/publish-constraint-repair/README.md',
   'docs/approvals/sequence-support-keys/README.md',
   'docs/sequences.md',
+  'docs/slack-alerts.md',
   'docs/operations-runbook.md',
   'docs/companies.md',
   'docs/email-conversations.md',

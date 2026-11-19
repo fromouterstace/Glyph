@@ -8,6 +8,36 @@
 import * as zod from 'zod';
 
 
+export const GetSlackSettingsResponse = zod.object({
+  "enabled": zod.boolean(),
+  "configured": zod.boolean(),
+  "channel": zod.string(),
+  "workerEnabled": zod.boolean(),
+  "counts": zod.record(zod.string(), zod.int())
+})
+
+
+/**
+ * Administrators may enable sharing; any signed-in account may disable its own subscription.
+ */
+export const UpdateSlackSettingsBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const UpdateSlackSettingsResponse = zod.object({
+  "enabled": zod.boolean(),
+  "configured": zod.boolean(),
+  "channel": zod.string(),
+  "workerEnabled": zod.boolean(),
+  "counts": zod.record(zod.string(), zod.int())
+})
+
+
+export const TestSlackConnectionResponse = zod.object({
+  "sent": zod.boolean()
+})
+
+
 export const listSequencesResponseSequencesItemStepsItemSubjectMax = 998;
 
 export const listSequencesResponseSequencesItemStepsItemBodyMax = 20000;

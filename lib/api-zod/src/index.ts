@@ -8,4 +8,5 @@ export { GetCompanyParams } from './generated/api';
 export {
   EnrollSequenceContactsBody,
   UpdateSequenceEnrollmentBody,
+  UpdateSlackSettingsBody,
 } from './generated/api';
