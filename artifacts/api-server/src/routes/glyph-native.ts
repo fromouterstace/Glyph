@@ -11,6 +11,7 @@ import {
 import { userMailboxEmail, newToken } from '../lib/gmail';
 import { syncNative } from '../lib/gmail-native';
 import { syncReplies } from '../lib/gmail-replies';
+import { operationTiming } from '../lib/operation-timing';
 import { resolveTrackingOrigin } from '../lib/tracking-origin';
 import { normalizeNativeRecipients } from '../lib/native-verification';
 import {
@@ -200,8 +201,17 @@ router.post('/glyph/native/sync', async (req, res): Promise<void> => {
     res.status(401).json({ error: 'Sign in to Glyph.' });
     return;
   }
-  const sent = await syncNative(ownerId);
-  const replies = await syncReplies(ownerId);
-  res.json(SyncNativeMessagesResponse.parse({ ...sent, ...replies }));
+  const timing = operationTiming('native_sync_request', (fields) =>
+    req.log.info(fields, 'Mailbox sync request timing'),
+  );
+  let ok = false;
+  try {
+    const sent = await timing.measure('native', () => syncNative(ownerId));
+    const replies = await timing.measure('reply', () => syncReplies(ownerId));
+    res.json(SyncNativeMessagesResponse.parse({ ...sent, ...replies }));
+    ok = true;
+  } finally {
+    timing.finish(ok);
+  }
 });
 export default router;

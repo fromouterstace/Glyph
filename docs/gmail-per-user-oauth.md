@@ -2,6 +2,17 @@
 
 ## Incremental reply-check latency
 
+The native Sent scan also stops starting candidate work after 1,500 ms and
+reads at most five uncached full messages per pass. Cached candidates do not
+consume that read count, allowing later checks to reach remaining candidates
+without discarding IDs from the provider's page. Unconfirmed drafts remain
+pending; no failed read is treated as a confirmed send. The cache is process-local
+and can expire or be evicted; progress is not a durable cursor guarantee.
+Slow or failed HTTP sync requests record request-correlated native and reply
+phase durations, covering both sequential phases rather than only their inner
+provider calls. The request timing starts after the route's authentication and
+same-origin checks.
+
 Reply checks share a 1,500 ms elapsed-work budget across conversation-header
 recovery and reply scanning. Once it expires, no new header read or search page
 starts; the response reports a partial check. Completed writes are retained.

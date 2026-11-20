@@ -49,6 +49,32 @@ test('reply sync distinguishes conversation recovery from mailbox and provider w
   assert.equal(events[0].providerMs, 0);
 });
 
+test('request timing captures sequential native and reply phases including a failed reply', async () => {
+  let now = 0;
+  const events = [];
+  const timer = operationTiming(
+    'native_sync_request',
+    (event) => events.push(event),
+    () => now,
+  );
+  await timer.measure('native', async () => {
+    now += 750;
+  });
+  await assert.rejects(
+    timer.measure('reply', async () => {
+      now += 1_500;
+      throw new Error('PRIVATE_REPLY_DETAILS');
+    }),
+  );
+  timer.finish(false);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].nativeMs, 750);
+  assert.equal(events[0].replyMs, 1_500);
+  assert.equal(events[0].durationMs, 2_250);
+  assert.equal(events[0].outcome, 'failed');
+  assert.equal(JSON.stringify(events).includes('PRIVATE_REPLY_DETAILS'), false);
+});
+
 test('fast successful operations stay quiet and failed work is timed without logging its error', async () => {
   let now = 0;
   const events = [];

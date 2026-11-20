@@ -15,6 +15,7 @@ import { confirmSentMessage } from './message-lifecycle';
 import { storeConversationHeaders } from './conversation-storage';
 import { gmailDisplayHtml } from './gmail-display-html';
 import { operationTiming } from './operation-timing';
+import { createHeaderReader, createScanBudget } from './reply-header-scan';
 const scans = new Map<
   string,
   { at: number; result: { confirmed: number; pending: number } }
@@ -97,6 +98,7 @@ async function scanNative(
   mailbox: MailboxContext,
   timing: ReturnType<typeof operationTiming>,
 ) {
+  const canContinue = createScanBudget();
   const pending = await db
     .select()
     .from(glyphMessages)
@@ -117,15 +119,24 @@ async function scanNative(
     (message) => message.status === 'draft',
   ).length;
   if (!pending.length) return { confirmed: 0, pending: 0 };
+  if (!canContinue()) return { confirmed: 0, pending: draftCount };
   const ids = await timing.measure('provider', () =>
     candidateIds(ownerId, mailbox, pending),
+  );
+  // Revisit cached candidates without spending another provider read so later
+  // syncs advance through the full provider page, never truncate its IDs.
+  const readCandidate = createHeaderReader(
+    (id) =>
+      timing.measure('provider', () => sentCandidate(ownerId, mailbox, id)),
+    (id) => !!cachedCandidate(mailbox, id),
+    5,
+    canContinue,
   );
   let confirmed = 0;
   const matched = new Set<string>();
   for (const id of ids) {
-    const candidate = await timing.measure('provider', () =>
-      sentCandidate(ownerId, mailbox, id),
-    );
+    const candidate = await readCandidate(id);
+    if (candidate === undefined) break;
     if (!candidate) continue;
     for (const message of pending) {
       if (
@@ -165,14 +176,21 @@ async function scanNative(
   return { confirmed, pending: draftCount - confirmed };
 }
 
+function cachedCandidate(mailbox: MailboxContext, id: string) {
+  const cached = candidateCache.get(`${mailbox.identity}:${id}`);
+  return cached && Date.now() - cached.at < 300_000
+    ? cached.candidate
+    : undefined;
+}
+
 async function sentCandidate(
   ownerId: string,
   mailbox: MailboxContext,
   id: string,
 ): Promise<SentCandidate | null> {
   const key = `${mailbox.identity}:${id}`;
-  const cached = candidateCache.get(key);
-  if (cached && Date.now() - cached.at < 300_000) return cached.candidate;
+  const cached = cachedCandidate(mailbox, id);
+  if (cached) return cached;
   const result = await userGmailRequest(
     ownerId,
     `/messages/${encodeURIComponent(id)}?format=full`,

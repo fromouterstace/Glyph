@@ -1,8 +1,10 @@
 import { performance } from 'node:perf_hooks';
 import { logger } from './logger';
 
-type Stage = 'mailbox' | 'provider' | 'storage' | 'conversation';
-type Operation = 'label_import' | 'native_sync' | 'reply_sync';
+type Stage =
+  'mailbox' | 'provider' | 'storage' | 'conversation' | 'native' | 'reply';
+type Operation =
+  'label_import' | 'native_sync' | 'reply_sync' | 'native_sync_request';
 
 /** Fixed field names only: never record owners, URLs, bodies, errors or tokens. */
 export function operationTiming(
@@ -11,7 +13,14 @@ export function operationTiming(
   now = () => performance.now(),
 ) {
   const started = now();
-  const stages = { mailbox: 0, provider: 0, storage: 0, conversation: 0 };
+  const stages = {
+    mailbox: 0,
+    provider: 0,
+    storage: 0,
+    conversation: 0,
+    native: 0,
+    reply: 0,
+  };
   return {
     async measure<T>(stage: Stage, work: () => Promise<T>): Promise<T> {
       const before = now();
@@ -32,6 +41,12 @@ export function operationTiming(
         providerMs: Math.round(stages.provider),
         storageMs: Math.round(stages.storage),
         conversationMs: Math.round(stages.conversation),
+        ...(operation === 'native_sync_request'
+          ? {
+              nativeMs: Math.round(stages.native),
+              replyMs: Math.round(stages.reply),
+            }
+          : {}),
       });
     },
   };

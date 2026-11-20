@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { performance } from 'node:perf_hooks';
 import {
   defaultProvider,
   edge,
@@ -166,6 +167,85 @@ test('Sent candidate cache is isolated by mailbox even when connection ID stays 
   );
   expect(statuses.rows.map(({ status }) => status)).toEqual(['sent', 'sent']);
 });
+
+test.each(['read count', 'elapsed time'])(
+  'native scan resumes after its %s budget without confirming an unread candidate',
+  async (budget) => {
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const owner = h.identity();
+    const m = await messageFixture(h.sql, {
+      ownerId: owner,
+      source: 'gmail',
+      status: 'draft',
+    });
+    const createdAt = (
+      await h.sql('SELECT created_at FROM glyph_messages WHERE id=$1', [m.id])
+    ).rows[0].created_at;
+    const ids = Array.from(
+      { length: 6 },
+      (_, index) => `budget-${owner}-${index}`,
+    );
+    const reads = [];
+    edge.proxy.mockImplementation((integration, path) => {
+      if (path.endsWith('/profile'))
+        return json({ emailAddress: 'account-a@example.invalid' });
+      if (path.includes('/messages?'))
+        return json({ messages: ids.map((id) => ({ id })) });
+      const id = ids.find((candidate) =>
+        path.includes(`/messages/${candidate}?format=full`),
+      );
+      if (!id) return defaultProvider(integration, path);
+      reads.push(id);
+      if (budget === 'elapsed time' && id === ids[0]) now += 1_600;
+      return json({
+        id,
+        internalDate: String(createdAt.getTime() + 1000),
+        payload: {
+          mimeType: 'text/html',
+          body: {
+            data: Buffer.from(
+              id === ids[5]
+                ? `<img src="https://glyph.example/gmail?glyph=${m.token}">`
+                : '<p>Unrelated message</p>',
+            ).toString('base64url'),
+          },
+          headers: [
+            { name: 'From', value: 'account-a@example.invalid' },
+            { name: 'To', value: 'recipient@example.invalid' },
+          ],
+        },
+      });
+    });
+    try {
+      const { syncNative } =
+        await import('../../artifacts/api-server/src/lib/gmail-native.ts');
+      expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 1 });
+      expect(reads).toHaveLength(budget === 'read count' ? 5 : 1);
+      expect(
+        (await h.sql('SELECT status FROM glyph_messages WHERE id=$1', [m.id]))
+          .rows[0].status,
+      ).toBe('draft');
+      now = 0;
+      edge.now += 26_000;
+      expect(await syncNative(owner)).toEqual({ confirmed: 1, pending: 0 });
+      expect(reads).toEqual(ids);
+      edge.now += 26_000;
+      expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 0 });
+      expect(
+        (
+          await h.sql(
+            "SELECT count(*)::int AS count FROM glyph_events WHERE message_id=$1 AND type='sent'",
+            [m.id],
+          )
+        ).rows[0].count,
+      ).toBe(1);
+    } finally {
+      clock.mockRestore();
+      edge.proxy.mockImplementation(defaultProvider);
+    }
+  },
+);
 
 test('reply metadata cache and reply events do not cross mailbox identities', async () => {
   const ownerA = 'reply-owner-a';
