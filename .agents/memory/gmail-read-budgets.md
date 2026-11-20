@@ -28,3 +28,14 @@ mailbox switch or retain a transient authorization failure.
 
 **How to apply:** Always remove settled checks, isolate owners and keep a
 sequential mailbox-switch regression alongside concurrency work-count checks.
+
+Use elapsed-work budgets as well as read-count limits for synchronous mailbox
+scans, and disclose partial results rather than claiming a complete reply check.
+
+**Why:** A latency alert was dominated by one successful serial sync despite low
+resource use; count limits alone did not constrain time spent on variable-cost
+provider reads and storage. Telemetry did not identify an upstream fault.
+
+**How to apply:** Stop starting work when the budget expires, retain completed
+writes and resumable evidence, and let in-flight operations settle. Do not present
+this as a hard HTTP deadline or use abandoned promises to simulate cancellation.

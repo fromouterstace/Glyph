@@ -1,10 +1,23 @@
+import { performance } from 'node:perf_hooks';
+
+/** Stop starting new work after the budget; never abandon an in-flight write. */
+export function createScanBudget(
+  durationMs = 1_500,
+  now = () => performance.now(),
+) {
+  const deadline = now() + durationMs;
+  return () => now() < deadline;
+}
+
 export function createHeaderReader<T>(
   load: (id: string) => Promise<T>,
   isCached: (id: string) => boolean,
   limit = 20,
+  canContinue = () => true,
 ) {
   let remaining = limit;
   return async (id: string): Promise<T | undefined> => {
+    if (!canContinue()) return undefined;
     if (!isCached(id)) {
       if (remaining === 0) return undefined;
       remaining--;

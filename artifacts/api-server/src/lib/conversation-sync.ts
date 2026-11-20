@@ -5,7 +5,10 @@ import { storeConversationHeaders } from './conversation-storage';
 import type { ReplyCandidate } from './reply-matching';
 
 /** Incrementally recover evidence for pre-existing records, within Gmail read budgets. */
-export async function syncConversationHeaders(ownerId: string) {
+export async function syncConversationHeaders(
+  ownerId: string,
+  canContinue = () => true,
+) {
   const mailbox = await requireMailboxOwner(ownerId);
   const rows = await db
     .select({ id: glyphMessages.id, gmailId: glyphMessages.gmailId })
@@ -28,7 +31,9 @@ export async function syncConversationHeaders(ownerId: string) {
     )
     .orderBy(desc(glyphMessages.sentAt), desc(glyphMessages.id))
     .limit(10);
+  let checked = 0;
   for (const row of rows) {
+    if (!canContinue()) break;
     const query = new URLSearchParams({ format: 'metadata' });
     for (const name of ['Message-ID', 'In-Reply-To', 'References', 'From'])
       query.append('metadataHeaders', name);
@@ -52,6 +57,7 @@ export async function syncConversationHeaders(ownerId: string) {
       row.id,
       candidate.payload?.headers ?? [],
     );
+    checked++;
   }
-  return { checked: rows.length, mayHaveMore: rows.length === 10 };
+  return { checked, mayHaveMore: checked < rows.length || rows.length === 10 };
 }

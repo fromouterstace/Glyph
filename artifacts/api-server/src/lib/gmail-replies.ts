@@ -6,7 +6,12 @@ import {
   requireMailboxOwner,
   type MailboxContext,
 } from './gmail';
-import { createHeaderReader, scanHeaderPage } from './reply-header-scan';
+import {
+  createHeaderReader,
+  createScanBudget,
+  scanHeaderPage,
+} from './reply-header-scan';
+import { operationTiming } from './operation-timing';
 import { storeLabelMessage } from './gmail-label-storage';
 import type { LabelMessage } from './gmail-label-parser';
 import { storeConversationHeaders } from './conversation-storage';
@@ -67,14 +72,31 @@ async function metadata(
   return value;
 }
 export async function syncReplies(ownerId: string): Promise<ReplySyncResult> {
-  const mailbox = await requireMailboxOwner(ownerId);
+  const timing = operationTiming('reply_sync');
+  let ok = false;
+  try {
+    const result = await ownedReplies(ownerId, timing);
+    ok = !result.replyCheckError;
+    return result;
+  } finally {
+    timing.finish(ok);
+  }
+}
+
+async function ownedReplies(
+  ownerId: string,
+  timing: ReturnType<typeof operationTiming>,
+): Promise<ReplySyncResult> {
+  const mailbox = await timing.measure('mailbox', () =>
+    requireMailboxOwner(ownerId),
+  );
   const identityKey = `${mailbox.identity}:${ownerId}`;
   const cached = results.get(identityKey);
   if (cached && Date.now() - cached.at < 25_000)
     return { ...cached.value, repliesDetected: 0 };
   const existing = flights.get(identityKey);
   if (existing) return existing;
-  const job = scanReplies(ownerId, mailbox);
+  const job = scanReplies(ownerId, mailbox, timing);
   flights.set(identityKey, job);
   try {
     const value = await job;
@@ -88,21 +110,28 @@ export async function syncReplies(ownerId: string): Promise<ReplySyncResult> {
 async function scanReplies(
   ownerId: string,
   mailbox: MailboxContext,
+  timing: ReturnType<typeof operationTiming>,
 ): Promise<ReplySyncResult> {
+  const canContinue = createScanBudget();
   const result: ReplySyncResult = {
     repliesDetected: 0,
     replyCheckPartial: false,
     replyCheckError: null,
   };
   const readHeader = createHeaderReader(
-    (id) => metadata(ownerId, id, mailbox.identity),
+    (id) =>
+      timing.measure('provider', () => metadata(ownerId, id, mailbox.identity)),
     (id) => {
       const cached = metadataCache.get(`${mailbox.identity}:${id}`);
       return !!cached && Date.now() - cached.at < 300_000;
     },
+    20,
+    canContinue,
   );
   try {
-    const conversationSync = await syncConversationHeaders(ownerId);
+    const conversationSync = await timing.measure('conversation', () =>
+      syncConversationHeaders(ownerId, canContinue),
+    );
     result.replyCheckPartial = conversationSync.mayHaveMore;
     const originals = await db
       .select()
@@ -152,16 +181,17 @@ async function scanReplies(
     // Partial scans are reported, never presented as "no replies exist".
     let pageToken: string | undefined;
     for (let page = 0; page < 2; page++) {
+      if (!canContinue()) {
+        result.replyCheckPartial = true;
+        return result;
+      }
       const query = new URLSearchParams({
         q: 'newer_than:30d -in:sent -in:drafts',
         maxResults: '50',
       });
       if (pageToken) query.set('pageToken', pageToken);
-      const response = await userGmailRequest(
-        ownerId,
-        `/messages?${query}`,
-        {},
-        mailbox.identity,
+      const response = await timing.measure('provider', () =>
+        userGmailRequest(ownerId, `/messages?${query}`, {}, mailbox.identity),
       );
       if (!response.ok)
         throw new Error(
@@ -176,11 +206,8 @@ async function scanReplies(
         ids.map(({ id }) => id),
         readHeader,
         async (candidate) => {
-          result.repliesDetected += await recordReplies(
-            [candidate],
-            originals,
-            mailbox,
-            ownerId,
+          result.repliesDetected += await timing.measure('storage', () =>
+            recordReplies([candidate], originals, mailbox, ownerId),
           );
         },
       );

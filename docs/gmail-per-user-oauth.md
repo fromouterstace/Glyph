@@ -1,5 +1,17 @@
 # Personal Gmail connections
 
+## Incremental reply-check latency
+
+Reply checks share a 1,500 ms elapsed-work budget across conversation-header
+recovery and reply scanning. Once it expires, no new header read or search page
+starts; the response reports a partial check. Completed writes are retained.
+Later syncs recover unchecked conversation rows and reuse the existing header
+cache to advance reply scanning. This is not a hard HTTP deadline: an already
+started provider request or storage operation finishes normally, and mailbox
+verification and native-send verification have separate costs. No send is retried
+by this budget. Slow or failed reply checks emit fixed-field stage timings
+without identities, email content, URLs or provider error text.
+
 ## Scope
 
 Each signed-in Glyph user can explicitly authorize one Gmail account. Its Google

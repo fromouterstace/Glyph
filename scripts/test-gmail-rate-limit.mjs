@@ -6,6 +6,7 @@ import {
 } from '../artifacts/api-server/src/lib/gmail-rate-limit.ts';
 import {
   createHeaderReader,
+  createScanBudget,
   scanHeaderPage,
 } from '../artifacts/api-server/src/lib/reply-header-scan.ts';
 
@@ -199,4 +200,55 @@ test('cached headers do not consume the next pass budget, allowing forward progr
     true,
   );
   assert.deepEqual(saved, ['cached', 'fresh']);
+});
+
+test('elapsed budget preserves completed work and resumes through cached headers next pass', async () => {
+  let now = 0;
+  const cache = new Set();
+  const saved = [];
+  let loads = 0;
+  const load = async (id) => {
+    if (!cache.has(id)) {
+      loads++;
+      now += 800;
+      cache.add(id);
+    }
+    return id;
+  };
+  const pass = () =>
+    scanHeaderPage(
+      ['one', 'two', 'three'],
+      createHeaderReader(
+        load,
+        (id) => cache.has(id),
+        20,
+        createScanBudget(1_500, () => now),
+      ),
+      async (id) => {
+        saved.push(id);
+      },
+    );
+  assert.equal(await pass(), false);
+  assert.deepEqual(saved, ['one', 'two']);
+  assert.equal(loads, 2);
+  assert.equal(await pass(), true);
+  assert.equal(loads, 3);
+  assert.equal(saved.at(-1), 'three');
+});
+
+test('an exhausted shared budget prevents even cached header work from starting', async () => {
+  let now = 0;
+  const allowed = createScanBudget(1_500, () => now);
+  let calls = 0;
+  const read = createHeaderReader(
+    async () => {
+      calls++;
+    },
+    () => true,
+    20,
+    allowed,
+  );
+  now = 1_500;
+  assert.equal(await read('cached'), undefined);
+  assert.equal(calls, 0);
 });

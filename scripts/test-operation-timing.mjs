@@ -27,8 +27,26 @@ test('slow operations record fixed phase durations without private request data'
       mailboxMs: 0,
       providerMs: 1_200,
       storageMs: 20,
+      conversationMs: 0,
     },
   ]);
+});
+
+test('reply sync distinguishes conversation recovery from mailbox and provider work', async () => {
+  let now = 0;
+  const events = [];
+  const timer = operationTiming(
+    'reply_sync',
+    (event) => events.push(event),
+    () => now,
+  );
+  await timer.measure('conversation', async () => {
+    now += 1_600;
+  });
+  timer.finish(true);
+  assert.equal(events[0].operation, 'reply_sync');
+  assert.equal(events[0].conversationMs, 1_600);
+  assert.equal(events[0].providerMs, 0);
 });
 
 test('fast successful operations stay quiet and failed work is timed without logging its error', async () => {

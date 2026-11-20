@@ -270,6 +270,50 @@ test('legacy headers are recovered in bounded batches through the owner transpor
   edge.proxy.mockImplementation(defaultProvider);
 });
 
+test('conversation recovery yields before another read and resumes without losing stored headers', async () => {
+  const owner = h.identity();
+  const m = await messageFixture(h.sql, { ownerId: owner });
+  await h.sql('UPDATE glyph_messages SET gmail_id=$2 WHERE id=$1', [
+    m.id,
+    'budget-gmail',
+  ]);
+  const { syncConversationHeaders } =
+    await import('../../artifacts/api-server/src/lib/conversation-sync');
+  const callsBefore = edge.proxy.mock.calls.length;
+  expect(await syncConversationHeaders(owner, () => false)).toEqual({
+    checked: 0,
+    mayHaveMore: true,
+  });
+  // Mailbox verification may read the profile; no message metadata is requested.
+  expect(
+    edge.proxy.mock.calls
+      .slice(callsBefore)
+      .some(([, path]) => path.includes('/messages/')),
+  ).toBe(false);
+  edge.proxy.mockImplementation((integration, path) =>
+    path.includes('/messages/budget-gmail?')
+      ? json({
+          id: 'budget-gmail',
+          payload: {
+            headers: [{ name: 'Message-ID', value: '<budget@mail.invalid>' }],
+          },
+        })
+      : defaultProvider(integration, path),
+  );
+  try {
+    expect(await syncConversationHeaders(owner)).toEqual({
+      checked: 1,
+      mayHaveMore: false,
+    });
+    expect(await syncConversationHeaders(owner)).toEqual({
+      checked: 0,
+      mayHaveMore: false,
+    });
+  } finally {
+    edge.proxy.mockImplementation(defaultProvider);
+  }
+});
+
 test('received replies store correspondence once and keep reply signals on the original', async () => {
   const owner = h.identity();
   const original = await record(owner, 'detected-root@mail.invalid');
