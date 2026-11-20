@@ -71,11 +71,14 @@ async function metadata(
   metadataCache.set(cacheKey, { at: Date.now(), value });
   return value;
 }
-export async function syncReplies(ownerId: string): Promise<ReplySyncResult> {
+export async function syncReplies(
+  ownerId: string,
+  canContinue = () => true,
+): Promise<ReplySyncResult> {
   const timing = operationTiming('reply_sync');
   let ok = false;
   try {
-    const result = await ownedReplies(ownerId, timing);
+    const result = await ownedReplies(ownerId, timing, canContinue);
     ok = !result.replyCheckError;
     return result;
   } finally {
@@ -86,6 +89,7 @@ export async function syncReplies(ownerId: string): Promise<ReplySyncResult> {
 async function ownedReplies(
   ownerId: string,
   timing: ReturnType<typeof operationTiming>,
+  canContinue: () => boolean,
 ): Promise<ReplySyncResult> {
   const mailbox = await timing.measure('mailbox', () =>
     requireMailboxOwner(ownerId),
@@ -96,7 +100,15 @@ async function ownedReplies(
     return { ...cached.value, repliesDetected: 0 };
   const existing = flights.get(identityKey);
   if (existing) return existing;
-  const job = scanReplies(ownerId, mailbox, timing);
+  // A native scan may already have spent the request budget. Do not start
+  // another scan or cache this skipped check as a completed scan.
+  if (!canContinue())
+    return {
+      repliesDetected: 0,
+      replyCheckPartial: true,
+      replyCheckError: null,
+    };
+  const job = scanReplies(ownerId, mailbox, timing, canContinue);
   flights.set(identityKey, job);
   try {
     const value = await job;
@@ -111,8 +123,10 @@ async function scanReplies(
   ownerId: string,
   mailbox: MailboxContext,
   timing: ReturnType<typeof operationTiming>,
+  requestCanContinue: () => boolean,
 ): Promise<ReplySyncResult> {
-  const canContinue = createScanBudget();
+  const withinScanBudget = createScanBudget();
+  const canContinue = () => requestCanContinue() && withinScanBudget();
   const result: ReplySyncResult = {
     repliesDetected: 0,
     replyCheckPartial: false,

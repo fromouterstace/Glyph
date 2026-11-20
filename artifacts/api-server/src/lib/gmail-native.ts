@@ -29,11 +29,15 @@ const candidateCache = new Map<
   { at: number; candidate: SentCandidate }
 >();
 
-export async function syncNative(ownerId: string, freshSignal = false) {
+export async function syncNative(
+  ownerId: string,
+  freshSignal = false,
+  canContinue = () => true,
+) {
   const timing = operationTiming('native_sync');
   let ok = false;
   try {
-    const result = await ownedSync(ownerId, freshSignal, timing);
+    const result = await ownedSync(ownerId, freshSignal, timing, canContinue);
     ok = true;
     return result;
   } finally {
@@ -45,6 +49,7 @@ async function ownedSync(
   ownerId: string,
   freshSignal: boolean,
   timing: ReturnType<typeof operationTiming>,
+  canContinue: () => boolean,
 ) {
   const mailbox = await timing.measure('mailbox', () =>
     requireMailboxOwner(ownerId),
@@ -55,7 +60,7 @@ async function ownedSync(
     return previous.result;
   const running = inFlight.get(identityKey);
   if (running) return running;
-  const task = scanNative(ownerId, mailbox, timing);
+  const task = scanNative(ownerId, mailbox, timing, canContinue);
   inFlight.set(identityKey, task);
   try {
     const result = await task;
@@ -97,8 +102,10 @@ async function scanNative(
   ownerId: string,
   mailbox: MailboxContext,
   timing: ReturnType<typeof operationTiming>,
+  requestCanContinue: () => boolean,
 ) {
-  const canContinue = createScanBudget();
+  const withinScanBudget = createScanBudget();
+  const canContinue = () => requestCanContinue() && withinScanBudget();
   const pending = await db
     .select()
     .from(glyphMessages)

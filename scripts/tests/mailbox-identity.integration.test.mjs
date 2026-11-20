@@ -247,6 +247,100 @@ test.each(['read count', 'elapsed time'])(
   },
 );
 
+test.each(['ownership', 'sent list'])(
+  'HTTP sync shares its budget when native %s consumes it and retries skipped replies',
+  async (phase) => {
+    let now = 0;
+    let spent = false;
+    let profiles = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const owner = h.identity();
+    const draft = await messageFixture(h.sql, {
+      ownerId: owner,
+      source: 'gmail',
+      status: 'draft',
+    });
+    const paths = [];
+    edge.proxy.mockImplementation((integration, path) => {
+      paths.push(path);
+      if (path.endsWith('/profile')) {
+        profiles++;
+        // The parent router checks mailbox ownership before this handler.
+        // The second check belongs to the timed native phase.
+        if (!spent && phase === 'ownership' && profiles === 2) {
+          spent = true;
+          now += 1_600;
+        }
+        return json({ emailAddress: 'account-a@example.invalid' });
+      }
+      if (path.includes('/messages?')) {
+        if (!spent) {
+          spent = true;
+          now += 1_600;
+        }
+        return json({ messages: [{ id: `unread-${owner}` }] });
+      }
+      return defaultProvider(integration, path);
+    });
+    try {
+      const response = await h.request('/native/sync', {
+        user: owner,
+        method: 'POST',
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        confirmed: 0,
+        pending: 1,
+        repliesDetected: 0,
+        replyCheckPartial: true,
+        replyCheckError: null,
+      });
+      expect(paths.filter((path) => path.endsWith('/profile'))).toHaveLength(3);
+      expect(paths.filter((path) => path.includes('/messages?'))).toHaveLength(
+        phase === 'ownership' ? 0 : 1,
+      );
+      expect(paths.some((path) => path.includes('/messages/unread-'))).toBe(
+        false,
+      );
+      expect(
+        (
+          await h.sql('SELECT status FROM glyph_messages WHERE id=$1', [
+            draft.id,
+          ])
+        ).rows[0].status,
+      ).toBe('draft');
+      // Immediately retry: native's cached pending result is cheap, but the
+      // skipped reply scan must not be cached for the usual 25-second window.
+      now = 0;
+      const retry = await h.request('/native/sync', {
+        user: owner,
+        method: 'POST',
+      });
+      expect(retry.status).toBe(200);
+      expect(await retry.json()).toMatchObject({
+        pending: 1,
+        replyCheckPartial: false,
+        replyCheckError: null,
+      });
+    } finally {
+      clock.mockRestore();
+      edge.proxy.mockImplementation(defaultProvider);
+    }
+  },
+);
+
+test('expired reply budgets still reject an unauthorized mailbox', async () => {
+  const { syncReplies } =
+    await import('../../artifacts/api-server/src/lib/gmail-replies.ts');
+  const owner = h.identity();
+  edge.proxy.mockImplementation((_integration, path) =>
+    path.endsWith('/profile')
+      ? json({ emailAddress: 'unverified@example.invalid' })
+      : defaultProvider(_integration, path),
+  );
+  await expect(syncReplies(owner, () => false)).rejects.toThrow('unavailable');
+});
+
 test('reply metadata cache and reply events do not cross mailbox identities', async () => {
   const ownerA = 'reply-owner-a';
   const ownerB = 'reply-owner-b';

@@ -36,6 +36,9 @@ scans, and disclose partial results rather than claiming a complete reply check.
 resource use; count limits alone did not constrain time spent on variable-cost
 provider reads and storage. Telemetry did not identify an upstream fault.
 
-**How to apply:** Stop starting work when the budget expires, retain completed
+**How to apply:** Share the request's budget across sequential scan phases rather
+than resetting the allowance for each phase. Keep fresh ownership checks even
+when scans are skipped, and do not cache a skipped reply check as completed.
+Stop starting work when the budget expires, retain completed
 writes and resumable evidence, and let in-flight operations settle. Do not present
 this as a hard HTTP deadline or use abandoned promises to simulate cancellation.

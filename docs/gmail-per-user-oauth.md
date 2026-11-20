@@ -2,6 +2,14 @@
 
 ## Incremental reply-check latency
 
+The HTTP native-sync route shares one 1,500 ms elapsed-work budget across
+native-send and reply scans, starting before their own mailbox verification
+(after the parent router's ownership check). A slow native
+phase cannot start a fresh reply-scan budget. Ownership is still freshly checked
+before returning cached results or a skipped reply check. Skipped reply scans
+report partial results and are not cached, allowing the next request to retry.
+Each scan also retains its own budget for callers outside this route.
+
 The native Sent scan also stops starting candidate work after 1,500 ms and
 reads at most five uncached full messages per pass. Cached candidates do not
 consume that read count, allowing later checks to reach remaining candidates
@@ -18,8 +26,8 @@ recovery and reply scanning. Once it expires, no new header read or search page
 starts; the response reports a partial check. Completed writes are retained.
 Later syncs recover unchecked conversation rows and reuse the existing header
 cache to advance reply scanning. This is not a hard HTTP deadline: an already
-started provider request or storage operation finishes normally, and mailbox
-verification and native-send verification have separate costs. No send is retried
+started provider request or storage operation finishes normally, and required
+mailbox verification can still exceed the elapsed-work budget. No send is retried
 by this budget. Slow or failed reply checks emit fixed-field stage timings
 without identities, email content, URLs or provider error text.
 
