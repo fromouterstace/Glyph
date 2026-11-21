@@ -106,7 +106,9 @@ export async function googleOAuthFetch(url: string, init: RequestInit) {
     return await fetch(url, {
       ...init,
       redirect: 'error',
-      signal: AbortSignal.timeout(10_000),
+      signal: init.signal
+        ? AbortSignal.any([init.signal, AbortSignal.timeout(10_000)])
+        : AbortSignal.timeout(10_000),
     });
   } catch {
     throw new GmailAuthorizationError(

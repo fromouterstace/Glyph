@@ -61,6 +61,7 @@ async function metadata(
     `/messages/${encodeURIComponent(id)}?${query}`,
     {},
     mailboxIdentity,
+    2_000,
   );
   if (!response.ok)
     throw new Error(
@@ -205,7 +206,13 @@ async function scanReplies(
       });
       if (pageToken) query.set('pageToken', pageToken);
       const response = await timing.measure('provider', () =>
-        userGmailRequest(ownerId, `/messages?${query}`, {}, mailbox.identity),
+        userGmailRequest(
+          ownerId,
+          `/messages?${query}`,
+          {},
+          mailbox.identity,
+          2_000,
+        ),
       );
       if (!response.ok)
         throw new Error(

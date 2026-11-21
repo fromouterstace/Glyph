@@ -10,6 +10,17 @@ before returning cached results or a skipped reply check. Skipped reply scans
 report partial results and are not cached, allowing the next request to retry.
 Each scan also retains its own budget for callers outside this route.
 
+Personal Google connection sync reads (Sent search/full messages, reply search/
+headers, and conversation-header recovery) have a 2,000 ms cancellation signal.
+The signal starts after the scan's mailbox lookup and applies through the
+personal transport's read queue, token acquisition, fetch and response-body read.
+Token acquisition and queue waits are not themselves interruptible; an expired
+signal prevents the subsequent fetch from completing. It is combined with, not
+substituted for, the existing 10-second Google transport timeout. Send/write
+requests do not receive this shorter timeout and are never automatically retried.
+The legacy connector SDK does not forward cancellation signals, so its reads
+retain the soft-budget limitation. This is not a hard whole-request deadline.
+
 The native Sent scan also stops starting candidate work after 1,500 ms and
 reads at most five uncached full messages per pass. Cached candidates do not
 consume that read count, allowing later checks to reach remaining candidates

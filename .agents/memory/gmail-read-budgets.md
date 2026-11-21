@@ -40,5 +40,17 @@ provider reads and storage. Telemetry did not identify an upstream fault.
 than resetting the allowance for each phase. Keep fresh ownership checks even
 when scans are skipped, and do not cache a skipped reply check as completed.
 Stop starting work when the budget expires, retain completed
-writes and resumable evidence, and let in-flight operations settle. Do not present
+writes and resumable evidence, and let in-flight writes settle. Do not present
 this as a hard HTTP deadline or use abandoned promises to simulate cancellation.
+
+Active read cancellation must reach the actual HTTP transport and response body.
+Do not shorten write timeouts or add retries to improve read latency.
+
+**Why:** A soft scan budget cannot interrupt a slow active read. The legacy
+connector SDK does not forward cancellation signals; the personal Google
+transport can. A transport-level default timeout must not replace a caller's
+shorter signal.
+
+**How to apply:** Combine caller and default signals for cancellable personal
+reads, preserve credentials and pending evidence after timeouts, and disclose
+uncancellable queue, identity, database and legacy-connector costs separately.

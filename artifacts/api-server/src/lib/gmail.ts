@@ -162,6 +162,7 @@ export async function userGmailRequest(
     body?: string;
   } = {},
   expectedIdentity?: string,
+  readTimeoutMs?: number,
 ) {
   // A scan already performed a fresh ownership/profile check. Revalidate its
   // connector/grant identity without spending a second profile read per item.
@@ -175,7 +176,12 @@ export async function userGmailRequest(
       'Gmail connection changed. Retry after reconnecting.',
     );
   return mailbox.generation
-    ? personalGmailRequest(ownerId, mailbox.generation, path, init)
+    ? personalGmailRequest(ownerId, mailbox.generation, path, {
+        ...init,
+        ...((init.method ?? 'GET').toUpperCase() === 'GET' && readTimeoutMs
+          ? { signal: AbortSignal.timeout(readTimeoutMs) }
+          : {}),
+      })
     : gmailRequest(path, init);
 }
 

@@ -1659,6 +1659,146 @@ test('read throttling is mailbox-scoped and writes are not retried after rejecti
   expect(calls.length - beforeLoss).toBe(1);
 });
 
+test.each(['headers', 'body'])(
+  'native scan cancellation reaches personal Google response %s without confirming or revoking',
+  async (phase) => {
+    const owner = await connect(account());
+    const draft = await messageFixture(h.sql, {
+      ownerId: owner,
+      source: 'gmail',
+      status: 'draft',
+    });
+    const started = Promise.withResolvers();
+    const controller = new AbortController();
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const timeoutSpy = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation((ms) =>
+        ms === 2_000 ? controller.signal : timeout(ms),
+      );
+    let reads = 0;
+    mailboxResponse = (_owner, _target, init) => {
+      reads++;
+      started.resolve(init.signal);
+      if (phase === 'headers')
+        return new Promise((_resolve, reject) => {
+          init.signal.addEventListener(
+            'abort',
+            () => reject(init.signal.reason),
+            { once: true },
+          );
+        });
+      return new Response(
+        new ReadableStream({
+          start(stream) {
+            init.signal.addEventListener(
+              'abort',
+              () => stream.error(init.signal.reason),
+              { once: true },
+            );
+          },
+        }),
+        { headers: { 'content-type': 'application/json' } },
+      );
+    };
+    try {
+      const { syncNative } =
+        await import('../../artifacts/api-server/src/lib/gmail-native.ts');
+      const failed = expect(syncNative(owner)).rejects.toThrow();
+      const signal = await started.promise;
+      expect(signal.aborted).toBe(false);
+      controller.abort(new DOMException('Read timed out', 'TimeoutError'));
+      await failed;
+      expect(signal.aborted).toBe(true);
+      expect(reads).toBe(1);
+      expect(
+        (
+          await h.sql('SELECT status FROM glyph_messages WHERE id=$1', [
+            draft.id,
+          ])
+        ).rows[0].status,
+      ).toBe('draft');
+      expect(
+        (
+          await h.sql(
+            'SELECT encrypted_tokens IS NOT NULL AS connected FROM glyph_gmail_connections WHERE owner_id=$1',
+            [owner],
+          )
+        ).rows[0].connected,
+      ).toBe(true);
+      timeoutSpy.mockRestore();
+      mailboxResponse = () => json({ messages: [] });
+      // Failed native scans are not cached; retry can run immediately.
+      expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 1 });
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+  },
+);
+
+test('cancelled personal reply searches return partial checks and allow later recovery', async () => {
+  const owner = await connect(account());
+  await messageFixture(h.sql, { ownerId: owner, source: 'web' });
+  const { syncReplies } =
+    await import('../../artifacts/api-server/src/lib/gmail-replies.ts');
+  const controller = new AbortController();
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const timeoutSpy = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockImplementation((ms) =>
+      ms === 2_000 ? controller.signal : timeout(ms),
+    );
+  mailboxResponse = (_owner, _target, init) => {
+    controller.abort(new DOMException('Read timed out', 'TimeoutError'));
+    init.signal.throwIfAborted();
+  };
+  try {
+    expect(await syncReplies(owner)).toMatchObject({
+      repliesDetected: 0,
+      replyCheckPartial: true,
+      replyCheckError: expect.stringContaining('temporarily unavailable'),
+    });
+    timeoutSpy.mockRestore();
+    edge.now += 26_000;
+    mailboxResponse = () => json({ messages: [] });
+    expect(await syncReplies(owner)).toEqual({
+      repliesDetected: 0,
+      replyCheckPartial: false,
+      replyCheckError: null,
+    });
+  } finally {
+    timeoutSpy.mockRestore();
+  }
+});
+
+test('personal Gmail shorter read timeouts never apply to sends and sends are not retried', async () => {
+  const owner = await connect(account());
+  const { userGmailRequest } =
+    await import('../../artifacts/api-server/src/lib/gmail.ts');
+  const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+  let sends = 0;
+  mailboxResponse = (_owner, _target, init) => {
+    sends++;
+    expect(init.method).toBe('POST');
+    throw new Error('Synthetic send transport failure');
+  };
+  try {
+    await expect(
+      userGmailRequest(
+        owner,
+        '/messages/send',
+        { method: 'POST', body: '{}' },
+        undefined,
+        2_000,
+      ),
+    ).rejects.toThrow('temporarily unavailable');
+    expect(sends).toBe(1);
+    expect(timeoutSpy.mock.calls.map(([ms]) => ms)).toEqual([10_000]);
+  } finally {
+    timeoutSpy.mockRestore();
+  }
+});
+
 test('Sent and reply scans use the owner mailbox even when Google message IDs overlap', async () => {
   const owners = [await connect(account()), await connect(account())];
   const originals = new Map();

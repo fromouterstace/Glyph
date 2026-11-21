@@ -42,6 +42,7 @@ export async function syncConversationHeaders(
       `/messages/${encodeURIComponent(row.gmailId!)}?${query}`,
       {},
       mailbox.identity,
+      2_000,
     );
     if (!response.ok)
       throw new Error(

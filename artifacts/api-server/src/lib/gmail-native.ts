@@ -90,6 +90,7 @@ async function candidateIds(
       '/messages?q=in%3Asent%20newer_than%3A7d&maxResults=25',
       {},
       mailbox.identity,
+      2_000,
     );
     if (!list.ok) throw new Error(`Gmail Sent check failed (${list.status})`);
     const rows = (await list.json()) as { messages?: { id: string }[] };
@@ -203,6 +204,7 @@ async function sentCandidate(
     `/messages/${encodeURIComponent(id)}?format=full`,
     {},
     mailbox.identity,
+    2_000,
   );
   if (!result.ok) return null;
   const candidate = (await result.json()) as SentCandidate;
