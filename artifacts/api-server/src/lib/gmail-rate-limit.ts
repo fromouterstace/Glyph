@@ -33,12 +33,30 @@ export function createGmailReadGate({
   };
   return {
     isIdle: () => pending === 0 && blockedUntil <= now(),
-    run<T extends ReadResponse>(request: () => Promise<T>): Promise<T> {
+    async run<T extends ReadResponse>(
+      request: () => Promise<T>,
+      signal?: AbortSignal | null,
+    ): Promise<T> {
+      signal?.throwIfAborted();
       pending++;
+      let resolve!: (value: T) => void;
+      let reject!: (reason: unknown) => void;
+      const promise = new Promise<T>((yes, no) => {
+        resolve = yes;
+        reject = no;
+      });
+      const result = { promise, resolve, reject };
+      const abortQueued = () => result.reject(signal?.reason);
+      signal?.addEventListener('abort', abortQueued, { once: true });
       const job = tail.then(async () => {
+        // Only cancel waiting callers here. Once started, the transport owns
+        // cancellation; never abandon active work or release queue ordering.
+        signal?.removeEventListener('abort', abortQueued);
+        signal?.throwIfAborted();
         check();
         const wait = lastStarted + spacingMs - now();
         if (wait > 0) await sleep(wait);
+        signal?.throwIfAborted();
         check();
         lastStarted = now();
         const response = await request();
@@ -67,9 +85,17 @@ export function createGmailReadGate({
         () => undefined,
         () => undefined,
       );
-      return job.finally(() => {
-        pending--;
-      });
+      void job.then(
+        (value) => {
+          pending--;
+          result.resolve(value);
+        },
+        (error: unknown) => {
+          pending--;
+          result.reject(error);
+        },
+      );
+      return result.promise;
     },
   };
 }

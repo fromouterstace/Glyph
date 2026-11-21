@@ -14,8 +14,12 @@ Personal Google connection sync reads (Sent search/full messages, reply search/
 headers, and conversation-header recovery) have a 2,000 ms cancellation signal.
 The signal starts after the scan's mailbox lookup and applies through the
 personal transport's read queue, token acquisition, fetch and response-body read.
-Token acquisition and queue waits are not themselves interruptible; an expired
-signal prevents the subsequent fetch from completing. It is combined with, not
+Waiting callers can cancel before their read takes its turn; the queued entry
+then skips provider and token work without releasing an earlier active read or
+breaking serialization. Cancellation during rate-limit spacing also prevents
+the provider read. Token acquisition and an already-started spacing wait are
+not themselves interruptible; an expired signal prevents the subsequent fetch
+from completing. It is combined with, not
 substituted for, the existing 10-second Google transport timeout. Send/write
 requests do not receive this shorter timeout and are never automatically retried.
 The legacy connector SDK does not forward cancellation signals, so its reads

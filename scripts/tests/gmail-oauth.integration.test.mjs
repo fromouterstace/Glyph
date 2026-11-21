@@ -1771,6 +1771,61 @@ test('cancelled personal reply searches return partial checks and allow later re
   }
 });
 
+test('personal sync read deadlines cancel queued calls without waiting for an active read', async () => {
+  const owner = await connect(account());
+  const { userGmailRequest } =
+    await import('../../artifacts/api-server/src/lib/gmail.ts');
+  const active = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const queued = Promise.withResolvers();
+  const controller = new AbortController();
+  let reads = 0;
+  mailboxResponse = () => {
+    reads++;
+    started.resolve();
+    return active.promise;
+  };
+  const first = userGmailRequest(owner, '/messages');
+  await started.promise;
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const timeoutSpy = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockImplementation((ms) => {
+      if (ms !== 2_000) return timeout(ms);
+      queued.resolve();
+      return controller.signal;
+    });
+  try {
+    const cancelled = expect(
+      userGmailRequest(owner, '/messages', {}, undefined, 2_000),
+    ).rejects.toThrow('Read timed out');
+    await queued.promise;
+    // Allow the caller to enter the read gate, but leave the active read open.
+    await new Promise((resolve) => setImmediate(resolve));
+    controller.abort(new DOMException('Read timed out', 'TimeoutError'));
+    await cancelled;
+    expect(reads).toBe(1);
+    expect(
+      (
+        await h.sql(
+          'SELECT encrypted_tokens IS NOT NULL AS connected FROM glyph_gmail_connections WHERE owner_id=$1',
+          [owner],
+        )
+      ).rows[0].connected,
+    ).toBe(true);
+  } finally {
+    timeoutSpy.mockRestore();
+    active.resolve(json({ messages: [] }));
+    await first;
+  }
+  mailboxResponse = () => {
+    reads++;
+    return json({ messages: [] });
+  };
+  expect((await userGmailRequest(owner, '/messages')).ok).toBe(true);
+  expect(reads).toBe(2);
+});
+
 test('personal Gmail shorter read timeouts never apply to sends and sends are not retried', async () => {
   const owner = await connect(account());
   const { userGmailRequest } =

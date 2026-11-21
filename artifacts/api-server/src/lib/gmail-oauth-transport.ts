@@ -273,6 +273,7 @@ export async function personalGmailRequest(
   }
   budget.lastUsed = Date.now();
   const request = async () => {
+    init.signal?.throwIfAborted();
     const token = await accessToken(
       ownerId,
       generation,
@@ -299,7 +300,7 @@ export async function personalGmailRequest(
     return response;
   };
   return (init.method ?? 'GET').toUpperCase() === 'GET'
-    ? budget.gate.run(request)
+    ? budget.gate.run(request, init.signal)
     : request();
 }
 

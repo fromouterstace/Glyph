@@ -145,6 +145,83 @@ test('a network exception is not retried and does not poison subsequent reads', 
   assert.equal(calls, 1);
 });
 
+test('a cancelled queued read returns before the active read and never starts', async () => {
+  const { gate } = fixture();
+  const active = Promise.withResolvers();
+  const first = gate.run(() => active.promise);
+  await Promise.resolve();
+  const controller = new AbortController();
+  let cancelledCalls = 0;
+  const cancelled = gate.run(async () => {
+    cancelledCalls++;
+    return response(200);
+  }, controller.signal);
+  const reason = new Error('read deadline');
+  controller.abort(reason);
+  await assert.rejects(cancelled, (error) => error === reason);
+  assert.equal(gate.isIdle(), false);
+  let nextCalls = 0;
+  const next = gate.run(async () => {
+    nextCalls++;
+    return response(200);
+  });
+  assert.equal(nextCalls, 0);
+  active.resolve(response(200));
+  await first;
+  await next;
+  assert.equal(cancelledCalls, 0);
+  assert.equal(nextCalls, 1);
+  assert.equal(gate.isIdle(), true);
+});
+
+test('pre-cancelled reads neither enter the queue nor call the provider', async () => {
+  const { gate } = fixture();
+  await assert.rejects(
+    gate.run(() => assert.fail('must not start'), AbortSignal.abort()),
+    { name: 'AbortError' },
+  );
+  assert.equal(gate.isIdle(), true);
+});
+
+test('cancellation during spacing prevents a provider read without poisoning the queue', async () => {
+  const controller = new AbortController();
+  const gate = createGmailReadGate({
+    now: () => 0,
+    sleep: async () => controller.abort(),
+  });
+  await gate.run(async () => response(200));
+  await assert.rejects(
+    gate.run(() => assert.fail('must not start'), controller.signal),
+    { name: 'AbortError' },
+  );
+  assert.equal((await gate.run(async () => response(200))).status, 200);
+});
+
+test('cancelling a started read does not abandon it or release queue ordering', async () => {
+  const { gate } = fixture();
+  const controller = new AbortController();
+  const active = Promise.withResolvers();
+  let started = false;
+  const first = gate.run(() => {
+    started = true;
+    return active.promise;
+  }, controller.signal);
+  await Promise.resolve();
+  assert.equal(started, true);
+  controller.abort();
+  let nextCalls = 0;
+  const next = gate.run(async () => {
+    nextCalls++;
+    return response(200);
+  });
+  await Promise.resolve();
+  assert.equal(nextCalls, 0);
+  active.resolve(response(200));
+  assert.equal((await first).status, 200);
+  await next;
+  assert.equal(nextCalls, 1);
+});
+
 test('ordinary provider permission errors are not mislabeled as rate limits', async () => {
   const f = fixture();
   assert.equal((await f.gate.run(async () => response(403))).status, 403);

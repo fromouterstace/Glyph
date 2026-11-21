@@ -53,4 +53,15 @@ shorter signal.
 
 **How to apply:** Combine caller and default signals for cancellable personal
 reads, preserve credentials and pending evidence after timeouts, and disclose
-uncancellable queue, identity, database and legacy-connector costs separately.
+uncancellable identity, database and legacy-connector costs separately.
+
+Cancel waiting callers without releasing an active mailbox read's queue slot.
+
+**Why:** A fetch deadline does not by itself stop a caller waiting behind a
+different read. Abandoning the queue tail on cancellation would instead permit
+overlapping reads and defeat mailbox quota protection.
+
+**How to apply:** Reject only the cancelled waiting caller, retain its inert
+entry in queue order until the earlier read settles, and skip its provider work.
+Once work starts, transport cancellation owns termination; do not race active
+work against an independently rejected promise or apply this to sends.
