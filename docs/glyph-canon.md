@@ -322,6 +322,14 @@ regression checks are specified in [web-composer.md](web-composer.md).
   mechanism. When the extension context is lost, remove only Glyph-generated
   markup when safe and give a clear, draft-preserving manual recovery path. Do not
   silently replace user-edited links, body text, formatting, or recipients.
+- Add Glyph once per Gmail draft: ordinary body edits and availability insertion
+  must retain existing tracking and automatically refresh copy and links after
+  a short pause. Keep one compose identity and one footer; never wrap tracking
+  redirects recursively or apply an asynchronous response to a changed draft.
+  Sender, recipient, subject and tracking-option changes require explicit
+  re-confirmation. Failures must disclose unsynchronized edited links, preserve
+  existing copy and never trigger Send. Installed extensions need an update
+  separately from the web app.
 - Escape message content when constructing HTML. Validate tracked destinations
   as safe HTTP(S) URLs; reject credentials and unsafe/malformed destinations. Keep
   the original destination tied to its stored token. Valid active links still

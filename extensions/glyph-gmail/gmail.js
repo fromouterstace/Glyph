@@ -236,22 +236,79 @@
       .forEach((el) => el.remove());
     return clone;
   }
-  function snapshot(state) {
-    return JSON.stringify({
+  function identity(state) {
+    return {
       to: recipients(state.root, state.body),
       subject: subject(state.root),
       from: sender(state.root),
       opens: state.opens.checked,
       clicks: state.clicks.checked,
-      text: cleanClone(state.body).textContent,
-      links: [...cleanClone(state.body).querySelectorAll('a[href]')].map((a) =>
+    };
+  }
+  function snapshot(state) {
+    const clone = cleanClone(state.body);
+    return JSON.stringify({
+      ...identity(state),
+      text: clone.textContent,
+      links: [...clone.querySelectorAll('a[href]')].map((a) =>
         a.getAttribute('href'),
       ),
       footer:
         state.body.querySelector('.glyph-native-footer')?.innerHTML || null,
     });
   }
+  function originalCopy(state) {
+    const clone = cleanClone(state.body);
+    const originals = new Map(
+      state.changes.map((change) => [
+        change.trackingUrl,
+        change.href || change.anchor.textContent,
+      ]),
+    );
+    for (const anchor of clone.querySelectorAll('a[href]')) {
+      const original = originals.get(anchor.href);
+      if (original) anchor.href = original;
+    }
+    return clone;
+  }
+  function scheduleRefresh(state) {
+    clearTimeout(state.refreshTimer);
+    state.refreshTimer = setTimeout(() => {
+      if (
+        disposed ||
+        state.disconnected ||
+        !state.body.isConnected ||
+        !state.attached
+      )
+        return;
+      if (state.busy) return scheduleRefresh(state);
+      void apply(state, true);
+    }, 600);
+  }
+  function checkDraft(state) {
+    if (!state.attached) return;
+    if (state.identity !== JSON.stringify(identity(state))) {
+      clearTimeout(state.refreshTimer);
+      restore(state);
+      setStatus(
+        state,
+        'Recipients, subject or tracking changed — add glyph again.',
+      );
+    } else if (!state.busy) {
+      if (!state.body.querySelector('.glyph-native-footer') && state.footer) {
+        state.body.append(state.footer.cloneNode(true));
+        state.body.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      const changed = snapshot(state);
+      if (state.snapshot === changed || state.pendingSnapshot === changed)
+        return;
+      state.pendingSnapshot = changed;
+      setStatus(state, 'Glyph stays on · updating edited copy…');
+      scheduleRefresh(state);
+    }
+  }
   function restore(state) {
+    clearTimeout(state.refreshTimer);
     state.body
       .querySelectorAll('.glyph-native-footer')
       .forEach((el) => el.remove());
@@ -263,6 +320,7 @@
       else change.anchor.setAttribute('href', change.href);
     }
     state.changes = [];
+    state.pendingSnapshot = null;
     state.attached = false;
     state.button.textContent = 'Add glyph';
   }
@@ -328,6 +386,7 @@
         state.changes.push({
           anchor,
           generated: true,
+          href: url,
           trackingUrl: byUrl.get(url),
         });
         end = match.index + url.length;
@@ -336,9 +395,52 @@
       text.replaceWith(fragment);
     }
   }
-  async function apply(state) {
+  function preparationData(state, ctx) {
+    const groups = recipients(state.root, state.body);
+    const from = sender(state.root);
+    if (!from)
+      throw new Error(
+        'Cannot verify the active Gmail account. Open Gmail with the connected account.',
+      );
+    if (from !== ctx.email.toLowerCase())
+      throw new Error(`Switch Gmail to ${ctx.email} before adding a glyph.`);
+    const primary = validateRecipients(groups);
+    const title = subject(state.root);
+    const copy = originalCopy(state);
+    const text = copy.textContent.trim();
+    if (!title || !text)
+      throw new Error('Add a subject and message before adding a glyph.');
+    if (!state.opens.checked && !state.clicks.checked)
+      throw new Error('Enable open or link tracking.');
+    return {
+      composeKey: state.composeKey,
+      recipientEmail: primary,
+      ...groups,
+      recipientName: '',
+      senderEmail: from,
+      subject: title,
+      body: text,
+      trackOpens: state.opens.checked,
+      trackClicks: state.clicks.checked,
+      urls: linkCandidates(copy),
+    };
+  }
+  function acceptPreparation(state, before, refreshing) {
+    if (state.disconnected || !globalThis.glyphMessaging.available())
+      throw globalThis.glyphMessaging.unavailable();
+    if (disposed || !state.body.isConnected) return false;
+    if (before === snapshot(state)) return true;
+    if (!refreshing)
+      throw new Error(
+        'The draft changed while preparing. Click Add glyph again.',
+      );
+    checkDraft(state);
+    if (state.attached) scheduleRefresh(state);
+    return false;
+  }
+  async function apply(state, refreshing = false) {
     if (disposed || state.busy || state.disconnected) return;
-    if (state.attached) {
+    if (state.attached && !refreshing) {
       restore(state);
       setStatus(state, 'Glyph removed. Gmail Send is unchanged.');
       state.body.dispatchEvent(new Event('input', { bubbles: true }));
@@ -352,43 +454,18 @@
       try {
         ctx = await request('context');
       } catch (error) {
+        if (refreshing) throw error;
         connectionFailed(state, error);
         return;
       }
-      const groups = recipients(state.root, state.body);
-      const from = sender(state.root);
-      if (!from)
-        throw new Error(
-          'Cannot verify the active Gmail account. Open Gmail with the connected account.',
-        );
-      if (from !== ctx.email.toLowerCase())
-        throw new Error(`Switch Gmail to ${ctx.email} before adding a glyph.`);
-      const primary = validateRecipients(groups);
-      const title = subject(state.root);
-      const text = cleanClone(state.body).textContent.trim();
-      if (!title || !text)
-        throw new Error('Add a subject and message before adding a glyph.');
-      if (!state.opens.checked && !state.clicks.checked)
-        throw new Error('Enable open or link tracking.');
+      if (refreshing) {
+        checkDraft(state);
+        if (!state.attached) return;
+      }
       const before = snapshot(state);
-      const response = await request('prepare', {
-        composeKey: state.composeKey,
-        recipientEmail: primary,
-        ...groups,
-        recipientName: '',
-        senderEmail: from,
-        subject: title,
-        body: text,
-        trackOpens: state.opens.checked,
-        trackClicks: state.clicks.checked,
-        urls: linkCandidates(state.body),
-      });
-      if (state.disconnected || !globalThis.glyphMessaging.available())
-        throw globalThis.glyphMessaging.unavailable();
-      if (disposed || !state.body.isConnected || before !== snapshot(state))
-        throw new Error(
-          'The draft changed while preparing. Click Add glyph again.',
-        );
+      const response = await request('prepare', preparationData(state, ctx));
+      if (!acceptPreparation(state, before, refreshing)) return;
+      if (refreshing) restore(state);
       rewriteLinks(state, response.links);
       const footer = document.createElement('div');
       footer.className = 'glyph-native-footer';
@@ -412,15 +489,24 @@
         footer.append(img);
       }
       state.body.append(footer);
+      state.footer = footer.cloneNode(true);
       // Inform Gmail that the draft changed; do not replace its editor contents,
       // dispatch a Send click, or intercept any keyboard shortcuts.
       state.body.dispatchEvent(new Event('input', { bubbles: true }));
       state.attached = true;
       state.snapshot = snapshot(state);
+      state.identity = JSON.stringify(identity(state));
       state.button.textContent = 'Remove glyph';
       setStatus(state, 'Glyph ready · shared message signals · use Gmail Send');
     } catch (error) {
-      preparationFailed(state, error);
+      if (refreshing && !state.attached) return;
+      if (refreshing && error.name !== 'GlyphExtensionUnavailable')
+        setStatus(
+          state,
+          'Glyph is still attached, but edited links could not be updated. Check your connection and edit again to retry.',
+          true,
+        );
+      else preparationFailed(state, error);
     } finally {
       state.busy = false;
       state.button.disabled = !!state.disconnected;
@@ -597,13 +683,6 @@
           throw new Error(
             'Wait for Glyph to finish preparing this draft, then insert availability.',
           );
-        if (state.attached) {
-          restore(state);
-          setStatus(
-            state,
-            'Availability changed the draft — add glyph again to enable tracking.',
-          );
-        }
       },
       onUnavailable: (error) => showRecovery(state, error),
     });
@@ -630,10 +709,7 @@
       });
     on(body, 'input', () => {
       if (disposed) return;
-      if (!state.busy && state.attached) {
-        restore(state);
-        setStatus(state, 'Edited — add glyph again.');
-      }
+      checkDraft(state);
     });
     request('context')
       .then(({ settings }) => {
@@ -671,10 +747,7 @@
         showRecovery(state);
         continue;
       }
-      if (state.attached && !state.busy && state.snapshot !== snapshot(state)) {
-        restore(state);
-        setStatus(state, 'Draft changed — add glyph again.');
-      }
+      checkDraft(state);
     }
     for (const body of document.querySelectorAll(editorSelector)) {
       if (
@@ -700,14 +773,10 @@
       return;
     }
     for (const state of live) {
-      if (state.attached && !state.busy && state.snapshot !== snapshot(state)) {
-        restore(state);
-        setStatus(
-          state,
-          'Draft changed — tracking removed. Add glyph again to track.',
-        );
+      const wasAttached = state.attached;
+      checkDraft(state);
+      if (wasAttached && !state.attached)
         state.body.dispatchEvent(new Event('input', { bubbles: true }));
-      }
     }
   }
   for (const event of ['click', 'keydown', 'input', 'change']) {

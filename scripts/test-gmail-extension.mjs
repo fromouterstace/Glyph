@@ -184,7 +184,7 @@ test('manifest and popup enforce the exact trusted Glyph origin', async () => {
       'utf8',
     ),
   );
-  assert.equal(manifest.version, '0.7.2');
+  assert.equal(manifest.version, '0.7.3');
   assert.deepEqual(manifest.optional_host_permissions, [
     `${PUBLISHED_GLYPH_ORIGIN}/*`,
   ]);
@@ -696,7 +696,7 @@ test('booking scope is a separate opt-in and no invitation exists before confirm
   assert.equal(f.body.innerHTML, f.original);
 });
 
-test('availability insertion retires old tracking without replacing either compose window', async (t) => {
+test('availability insertion retains tracking and refreshes without replacing either compose window', async (t) => {
   const f = calendarFixture(t, { two: true });
   const second = f.document.getElementById('body1');
   const secondHtml = second.innerHTML;
@@ -707,10 +707,11 @@ test('availability insertion retires old tracking without replacing either compo
   await wait();
   panel.querySelector('.glyph-calendar-insert').click();
   await wait();
-  assert.equal(f.body.querySelector('.glyph-native-footer'), null);
-  assert.equal(f.body.querySelector('a').href, 'https://example.com/pitch');
+  assert.ok(f.body.querySelector('.glyph-native-footer'));
   assert.equal(f.body.querySelectorAll('.glyph-availability-text a').length, 2);
-  assert.equal(f.button().textContent, 'Add glyph');
+  await wait(1000);
+  assert.equal(f.calls.filter((c) => c.action === 'prepare').length, 2);
+  assert.equal(f.button().textContent, 'Remove glyph');
   assert.equal(second.innerHTML, secondHtml);
   assert.equal(f.body.querySelectorAll('.glyph-availability-text').length, 1);
 });
@@ -975,15 +976,198 @@ test('Remove glyph restores every original link and generated plain URL', async 
   assert.equal(f.body.innerHTML, f.original);
   assert.equal(f.button().textContent, 'Add glyph');
 });
-test('editing removes old tracking without deleting the new text', async (t) => {
+test('editing retains the pixel and automatically refreshes copy without another click', async (t) => {
   const f = fixture(t);
   await wait();
   await f.add();
   f.body.append(f.document.createTextNode(' New information.'));
   f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  const pixel = f.body.querySelector('img').src;
+  assert.ok(f.body.querySelector('.glyph-native-footer'));
+  assert.match(f.body.textContent, /New information\./);
+  await wait(1000);
+  const preparations = f.calls.filter((c) => c.action === 'prepare');
+  assert.equal(preparations.length, 2);
+  assert.match(preparations[1].data.body, /New information\./);
+  assert.equal(
+    preparations[1].data.composeKey,
+    preparations[0].data.composeKey,
+  );
+  assert.equal(f.body.querySelector('img').src, pixel);
+  assert.equal(f.body.querySelectorAll('.glyph-native-footer').length, 1);
+  assert.equal(f.button().textContent, 'Remove glyph');
+});
+test('rapid edits debounce and send original URLs rather than tracking redirects', async (t) => {
+  const f = fixture(t);
+  await wait();
+  await f.add();
+  for (let i = 0; i < 4; i++) {
+    f.body.append(` Edit ${i}.`);
+    f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    await wait(100);
+  }
+  await wait(1000);
+  const preparations = f.calls.filter((c) => c.action === 'prepare');
+  assert.equal(preparations.length, 2);
+  assert.ok(preparations[1].data.urls.includes('https://example.com/pitch'));
+  assert.equal(
+    preparations[1].data.urls.some((url) => url.includes('/api/glyph/')),
+    false,
+  );
+  assert.match(preparations[1].data.body, /Edit 3/);
+});
+test('new links are automatically tracked and Remove glyph preserves revised copy', async (t) => {
+  const f = fixture(t);
+  await wait();
+  await f.add();
+  const anchor = f.document.createElement('a');
+  anchor.href = 'https://example.org/new';
+  anchor.textContent = 'New offer';
+  f.body.append(anchor);
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  await wait(1000);
+  assert.ok(
+    f.calls
+      .filter((c) => c.action === 'prepare')[1]
+      .data.urls.includes('https://example.org/new'),
+  );
+  assert.match(anchor.href, /\/api\/glyph\/l\//);
+  await f.add();
   assert.equal(f.body.querySelector('.glyph-native-footer'), null);
-  assert.match(f.body.textContent, /New information\.$/);
-  assert.equal(f.body.querySelector('a').href, 'https://example.com/pitch');
+  assert.match(f.body.textContent, /New offer/);
+  await wait(1000);
+  assert.equal(f.button().textContent, 'Add glyph');
+});
+test('sending immediately after editing keeps the pixel without intercepting Gmail Send', async (t) => {
+  const f = fixture(t);
+  await wait();
+  await f.add();
+  f.body.append(' Final edit.');
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  let sent = 0;
+  f.document.getElementById('send0').addEventListener('click', () => {
+    sent++;
+    assert.ok(f.body.querySelector('img'));
+  });
+  f.document.getElementById('send0').click();
+  assert.equal(sent, 1);
+  assert.equal(
+    f.calls.some((c) => c.action === 'send'),
+    false,
+  );
+});
+test('removing tracking cancels queued refreshes', async (t) => {
+  const f = fixture(t);
+  await wait();
+  await f.add();
+  f.body.append(' Edit.');
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  await f.add();
+  await wait(1000);
+  assert.equal(f.calls.filter((c) => c.action === 'prepare').length, 1);
+  assert.equal(f.body.querySelector('.glyph-native-footer'), null);
+});
+test('a failed automatic refresh retains tracking and reports unsynchronized links', async (t) => {
+  let preparations = 0;
+  const f = fixture(t, {
+    request: async (message) => {
+      if (message.action === 'prepare' && ++preparations > 1)
+        return { ok: false, error: 'Offline' };
+    },
+  });
+  await wait();
+  await f.add();
+  f.body.append(' Edit.');
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  await wait(1000);
+  assert.ok(f.body.querySelector('img'));
+  assert.match(
+    f.document.querySelector('.glyph-native-status').textContent,
+    /could not be updated/,
+  );
+  assert.equal(preparations, 2);
+});
+test('typing during automatic preparation discards stale results and refreshes the latest copy', async (t) => {
+  let preparations = 0;
+  const f = fixture(t, {
+    beforeResponse: async (window) => {
+      if (++preparations === 2)
+        window.document.getElementById('body0').append(' Newer edit.');
+    },
+  });
+  await wait();
+  await f.add();
+  f.body.append(' First edit.');
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  await wait(2000);
+  const requests = f.calls.filter((c) => c.action === 'prepare');
+  assert.equal(requests.length, 3);
+  assert.match(requests[2].data.body, /Newer edit/);
+  assert.equal(f.body.querySelectorAll('.glyph-native-footer').length, 1);
+  assert.equal(f.button().textContent, 'Remove glyph');
+});
+test('recipient changes during automatic preparation cannot reattach stale tracking', async (t) => {
+  let preparations = 0;
+  const f = fixture(t, {
+    beforeResponse: async (window) => {
+      if (++preparations === 2)
+        window.document
+          .getElementById('recipient0')
+          .setAttribute('email', 'new@example.com');
+    },
+  });
+  await wait();
+  await f.add();
+  f.body.append(' Edited.');
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  await wait(2000);
+  assert.equal(f.body.querySelector('.glyph-native-footer'), null);
+  assert.equal(f.button().textContent, 'Add glyph');
+  assert.equal(preparations, 2);
+});
+test('recipient changes while reconnecting cannot silently authorize tracking for a new person', async (t) => {
+  let contexts = 0;
+  const f = fixture(t, {
+    request: async (message, window) => {
+      if (message.action === 'context' && ++contexts === 3)
+        window.document
+          .getElementById('recipient0')
+          .setAttribute('email', 'new@example.com');
+    },
+  });
+  await wait();
+  await f.add();
+  f.body.append(' Edited.');
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  await wait(2000);
+  assert.equal(f.body.querySelector('.glyph-native-footer'), null);
+  assert.equal(f.button().textContent, 'Add glyph');
+  assert.equal(f.calls.filter((c) => c.action === 'prepare').length, 1);
+});
+test('replacing the whole body restores the pixel and tracks the new copy automatically', async (t) => {
+  const f = fixture(t);
+  await wait();
+  await f.add();
+  const pixel = f.body.querySelector('img').src;
+  f.body.textContent = 'Replacement copy.';
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  assert.equal(f.body.querySelector('img').src, pixel);
+  await wait(1000);
+  assert.equal(
+    f.calls.filter((c) => c.action === 'prepare')[1].data.body,
+    'Replacement copy.',
+  );
+  assert.equal(f.body.querySelectorAll('.glyph-native-footer').length, 1);
+});
+test('closing a compose cancels queued automatic preparation', async (t) => {
+  const f = fixture(t);
+  await wait();
+  await f.add();
+  f.body.append(' Edit.');
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  f.document.getElementById('compose0').remove();
+  await wait(1000);
+  assert.equal(f.calls.filter((c) => c.action === 'prepare').length, 1);
 });
 test('recipient mutation invalidates the attached recipient-specific glyph', async (t) => {
   const f = fixture(t);

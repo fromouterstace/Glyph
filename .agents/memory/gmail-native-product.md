@@ -9,6 +9,12 @@ The user clarified: "It should be native to gmail in the browser."
 
 **How to apply:** Prioritize adding controls inside Gmail's compose and keeping Gmail's own sending behavior. Treat the web dashboard as the setup/reporting companion, not the required place to compose emails.
 
+Adding Glyph once per Gmail draft must be enough when the email copy changes.
+
+**Why:** The user explicitly rejected having to re-add the pixel after every copy edit: “once is enough.”
+
+**How to apply:** Preserve tracking through normal copy edits and refresh tracked links automatically. Keep sender/recipient identity safeguards and Gmail's native Send behavior; do not treat body edits as consent to send.
+
 Calendar availability sharing must have an insertion option inside Gmail's
 compose window, not just the Glyph web composer.
 

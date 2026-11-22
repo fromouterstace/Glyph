@@ -11,8 +11,8 @@ for its historical assessment.
 3. Pin Glyph. The popup is fixed to `https://glyph.rocks`; click Connect and approve only that origin. Preview addresses, other hosts and lookalike domains are not supported.
 4. Sign in on the Glyph connection tab at `https://glyph.rocks` with the verified email matching your own Gmail mailbox, then connect that Gmail account on the page. Keep that tab open (background is fine). The extension uses that tab's existing session; it never stores your Gmail password or OAuth tokens.
 5. Reload Gmail. In a rich-text compose with up to 100 To, Cc and Bcc recipients, click **Add glyph**, then send using Gmail's normal Send or Ctrl/Cmd+Enter. Glyph does not intercept Send or split your message into separate sends. Finish entering recipient chips first and remove duplicate addresses across roles.
-6. Editing the body, recipient or subject removes the glyph; add it again after your edits. Remove glyph restores original links. Attachments and existing formatting are not replaced.
-7. For Calendar sharing, click **Insert availability** in the Glyph row, approve Calendar access if needed, find open times, select up to five and click **Insert selected times**. To let recipients book, separately enable booking links and approve the additional Google permission. A recipient must choose a time, enter their name and email, and confirm before Glyph creates an event and sends the invitation. **Custom hours** opens your weekly schedule settings. Inserting availability never sends the Gmail message; re-add tracking if it was already prepared.
+6. Add Glyph once per draft. Body edits keep the existing pixel attached and automatically refresh the saved copy and tracked links after a short pause. Wait for **Glyph ready** to include newly added links; Gmail Send is never blocked. A failed refresh leaves existing tracking attached and reports that edited links are not updated. Recipient, sender, subject or tracking-option changes still remove tracking for explicit re-confirmation. Remove glyph restores original links without discarding edits. Attachments and existing formatting are not replaced.
+7. For Calendar sharing, click **Insert availability** in the Glyph row, approve Calendar access if needed, find open times, select up to five and click **Insert selected times**. To let recipients book, separately enable booking links and approve the additional Google permission. A recipient must choose a time, enter their name and email, and confirm before Glyph creates an event and sends the invitation. **Custom hours** opens your weekly schedule settings. Inserting availability never sends the Gmail message; existing tracking refreshes automatically.
 
 Gmail DOM integration is experimental and supports desktop Chrome/Edge. Gmail can change its editor without warning. Some inline replies and alternate compose layouts may not expose the control; use a full compose window. Plain-text mode cannot carry a tracking pixel.
 
@@ -50,14 +50,15 @@ Use https://glyph.rocks for the extension connection and sign in there. Then cli
 
 ## Updating from an earlier extension
 
-Version v0.7.2 serializes connection changes with browser startup/update recovery.
+Version v0.7.3 keeps tracking enabled across body edits and automatically refreshes
+copy and links without another Add glyph click. It also retains v0.7.2's serialized connection changes with browser startup/update recovery.
 Temporary bridge-registration failures no longer erase a trusted app connection.
 Old status checks cannot overwrite the result of a newer Connect action. The
 popup distinguishes **Not connected yet** from a saved connection needing
 attention, and keeps permission denial retryable. No part of this recovery
 bypasses browser host permission, app sign-in or Gmail authorization.
 
-Replace the files in the original unpacked extension folder with the v0.7.2 package, click Reload in `chrome://extensions` or `edge://extensions`, then reconnect to https://glyph.rocks and approve host access. On update, the extension unregisters the previous dynamic bridge and removes saved untrusted host permissions and connection state, including the previous glyph-mail.replit.app connection. Existing tracking tokens and emails are not changed. Publishing the web app alone does not update an installed extension.
+Replace the files in the original unpacked extension folder with the v0.7.3 package, click Reload in `chrome://extensions` or `edge://extensions`, then reconnect to https://glyph.rocks and approve host access. On update, the extension unregisters the previous dynamic bridge and removes saved untrusted host permissions and connection state, including the previous glyph-mail.replit.app connection. Existing tracking tokens and emails are not changed. Publishing the web app alone does not update an installed extension.
 
 Tracking controls use a separate compact row above Gmail's Send controls in composes
 and inline replies, outside the editable message and narrow Send button wrappers.
