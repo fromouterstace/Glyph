@@ -1,4 +1,5 @@
 export const criticalModules = [
+  'crm-policy',
   'company-policy',
   'conversation-evidence',
   'native-verification',
@@ -27,6 +28,7 @@ export const criticalModules = [
 // Discovery is a separate invariant from coverage percentages: absent tests
 // must not silently reduce the suite that produces a green report.
 export const requiredUnitSuites = [
+  'test-crm-policy.mjs',
   'test-documentation-policy.mjs',
   'test-source-structure.mjs',
   'test-alerts.mjs',

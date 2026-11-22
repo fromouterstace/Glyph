@@ -310,6 +310,69 @@ export const CreateReplyDraftResponse = zod.object({
 })
 
 
+export const listCrmRecordsQuerySearchMax = 200;
+
+export const listCrmRecordsQueryOffsetDefault = 0;
+export const listCrmRecordsQueryOffsetMin = 0;
+export const listCrmRecordsQueryOffsetMax = 1000000;
+
+
+
+export const ListCrmRecordsQueryParams = zod.object({
+  "section": zod.enum(['leads', 'opportunities']),
+  "search": zod.coerce.string().max(listCrmRecordsQuerySearchMax).optional(),
+  "stage": zod.enum(['GTM Lead', 'GTM Qualified Lead', 'Sales Lead', 'Sales Qualified Lead', 'Sales Opportunity', 'Sales Qualified Opportunity', 'Closed Opportunity', 'Sales Opportunity Nurture', 'Sales Opportunity Ghost', 'GTM Nurture', 'Marketing Qualified Lead', 'Marketing Qualified Opportunity', 'Marketing Lead', 'Marketing Opportunity']).optional(),
+  "offset": zod.coerce.number().int().min(listCrmRecordsQueryOffsetMin).max(listCrmRecordsQueryOffsetMax).default(listCrmRecordsQueryOffsetDefault)
+})
+
+export const ListCrmRecordsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "contactId": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "company": zod.string(),
+  "stage": zod.union([zod.enum(['GTM Lead', 'GTM Qualified Lead', 'Sales Lead', 'Sales Qualified Lead', 'Sales Opportunity', 'Sales Qualified Opportunity', 'Closed Opportunity', 'Sales Opportunity Nurture', 'Sales Opportunity Ghost', 'GTM Nurture', 'Marketing Qualified Lead', 'Marketing Qualified Opportunity', 'Marketing Lead', 'Marketing Opportunity']),zod.null()]),
+  "automaticStage": zod.union([zod.enum(['GTM Lead', 'GTM Qualified Lead', 'Sales Lead', 'Sales Qualified Lead', 'Sales Opportunity', 'Sales Qualified Opportunity', 'Closed Opportunity', 'Sales Opportunity Nurture', 'Sales Opportunity Ghost', 'GTM Nurture', 'Marketing Qualified Lead', 'Marketing Qualified Opportunity', 'Marketing Lead', 'Marketing Opportunity']),zod.null()]),
+  "manual": zod.boolean(),
+  "closedOutcome": zod.union([zod.literal('Lost'),zod.literal('Won'),zod.literal(null)]).nullable(),
+  "notes": zod.string(),
+  "sent": zod.int(),
+  "opens": zod.int(),
+  "clicks": zod.int(),
+  "replies": zod.int(),
+  "booked": zod.int(),
+  "lastContactAt": zod.string().nullable(),
+  "updatedAt": zod.string().nullable()
+})),
+  "total": zod.int(),
+  "offset": zod.int(),
+  "limit": zod.int()
+})
+
+
+export const updateCrmRecordPathContactIdMax = 255;
+
+
+
+export const UpdateCrmRecordParams = zod.object({
+  "contactId": zod.coerce.string().min(1).max(updateCrmRecordPathContactIdMax)
+})
+
+export const updateCrmRecordBodyNotesMax = 10000;
+
+
+
+export const UpdateCrmRecordBody = zod.object({
+  "stage": zod.union([zod.enum(['GTM Lead', 'GTM Qualified Lead', 'Sales Lead', 'Sales Qualified Lead', 'Sales Opportunity', 'Sales Qualified Opportunity', 'Closed Opportunity', 'Sales Opportunity Nurture', 'Sales Opportunity Ghost', 'GTM Nurture', 'Marketing Qualified Lead', 'Marketing Qualified Opportunity', 'Marketing Lead', 'Marketing Opportunity']),zod.null()]),
+  "closedOutcome": zod.union([zod.literal('Lost'),zod.literal('Won'),zod.literal(null)]).nullable(),
+  "notes": zod.string().max(updateCrmRecordBodyNotesMax)
+})
+
+export const UpdateCrmRecordResponse = zod.object({
+  "contactId": zod.string()
+})
+
+
 export const listCompaniesQueryOffsetDefault = 0;
 export const listCompaniesQueryOffsetMin = 0;
 export const listCompaniesQueryOffsetMax = 1000000;

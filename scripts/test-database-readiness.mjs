@@ -150,7 +150,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 37);
+  assert.equal(names.size, 40);
 });
 
 test('fingerprint alternatives are limited to the reviewed booking round-trip pair', () => {
@@ -203,6 +203,7 @@ test('primary-key and index manifests cover all reviewed application tables', as
 });
 
 const reviewedReferenceNames = [
+  'glyph_crm_records_owner_id_contact_email_glyph_contacts_owner_id_email_fk',
   'glyph_calendar_confirmations_offer_fk',
   'glyph_sequence_attempts_enrollment_fk',
   'glyph_sequence_attempts_message_fk',

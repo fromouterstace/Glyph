@@ -29,3 +29,4 @@
 - [Calendar booking conventions](calendar-booking-conventions.md) — user requested Frevana meeting titles, Pacific times and confirmation emails for both participants.
 - [Automatic email sequences](email-sequences.md) — user chose automatically scheduled follow-ups from selected Contacts, stopping when sequence emails receive a reply.
 - [Slack activity destination](slack-activity-destination.md) — user chose ops-sales for activity notifications, including opens, clicks and replies.
+- [CRM terminology](crm-terminology.md) — keep the user's exact funnel names and distinct marketing aliases; support automatic and manual management.

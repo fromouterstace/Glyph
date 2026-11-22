@@ -29,3 +29,4 @@ export * from './glyph-companies';
 export * from './glyph-sequences';
 export * from './glyph-read-access';
 export * from './glyph-slack';
+export * from './glyph-crm';

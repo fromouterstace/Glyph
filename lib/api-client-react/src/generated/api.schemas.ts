@@ -119,6 +119,89 @@ export interface SequenceEnrollment {
   attempts: SequenceEnrollmentAttemptsItem[];
 }
 
+export type CrmStage = typeof CrmStage[keyof typeof CrmStage];
+
+
+export const CrmStage = {
+  GTM_Lead: 'GTM Lead',
+  GTM_Qualified_Lead: 'GTM Qualified Lead',
+  Sales_Lead: 'Sales Lead',
+  Sales_Qualified_Lead: 'Sales Qualified Lead',
+  Sales_Opportunity: 'Sales Opportunity',
+  Sales_Qualified_Opportunity: 'Sales Qualified Opportunity',
+  Closed_Opportunity: 'Closed Opportunity',
+  Sales_Opportunity_Nurture: 'Sales Opportunity Nurture',
+  Sales_Opportunity_Ghost: 'Sales Opportunity Ghost',
+  GTM_Nurture: 'GTM Nurture',
+  Marketing_Qualified_Lead: 'Marketing Qualified Lead',
+  Marketing_Qualified_Opportunity: 'Marketing Qualified Opportunity',
+  Marketing_Lead: 'Marketing Lead',
+  Marketing_Opportunity: 'Marketing Opportunity',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CrmInputClosedOutcome = typeof CrmInputClosedOutcome[keyof typeof CrmInputClosedOutcome] | null;
+
+
+export const CrmInputClosedOutcome = {
+  Lost: 'Lost',
+  Won: 'Won',
+} as const;
+
+export interface CrmInput {
+  stage: CrmStage | null;
+  /** @nullable */
+  closedOutcome: CrmInputClosedOutcome;
+  /** @maxLength 10000 */
+  notes: string;
+}
+
+export interface CrmSaved {
+  contactId: string;
+}
+
+/**
+ * @nullable
+ */
+export type CrmRecordClosedOutcome = typeof CrmRecordClosedOutcome[keyof typeof CrmRecordClosedOutcome] | null;
+
+
+export const CrmRecordClosedOutcome = {
+  Lost: 'Lost',
+  Won: 'Won',
+} as const;
+
+export interface CrmRecord {
+  contactId: string;
+  name: string;
+  email: string;
+  company: string;
+  stage: CrmStage | null;
+  automaticStage: CrmStage | null;
+  manual: boolean;
+  /** @nullable */
+  closedOutcome: CrmRecordClosedOutcome;
+  notes: string;
+  sent: number;
+  opens: number;
+  clicks: number;
+  replies: number;
+  booked: number;
+  /** @nullable */
+  lastContactAt: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+export interface CrmPage {
+  items: CrmRecord[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
 export type CompanySocialLinkPlatform = typeof CompanySocialLinkPlatform[keyof typeof CompanySocialLinkPlatform];
 
 
@@ -890,6 +973,26 @@ export const UpdateSequenceEnrollmentBodyStatus = {
 export type UpdateSequenceEnrollmentBody = {
   status: UpdateSequenceEnrollmentBodyStatus;
 };
+
+export type ListCrmRecordsParams = {
+  section: ListCrmRecordsSection;
+  /** @maxLength 200 */
+  search?: string;
+  stage?: CrmStage;
+  /**
+   * @minimum 0
+   * @maximum 1000000
+   */
+  offset?: number;
+};
+
+export type ListCrmRecordsSection = typeof ListCrmRecordsSection[keyof typeof ListCrmRecordsSection];
+
+
+export const ListCrmRecordsSection = {
+  leads: 'leads',
+  opportunities: 'opportunities',
+} as const;
 
 export type ListCompaniesParams = {
   /**

@@ -16,6 +16,8 @@ import {
   CalendarDays,
   Library,
   ListOrdered,
+  Target,
+  Handshake,
 } from 'lucide-react';
 import {
   useListActivity,
@@ -120,6 +122,8 @@ const nav = [
   { href: '/emails', label: 'Emails', icon: Mail },
   { href: '/contacts', label: 'Contacts', icon: Users },
   { href: '/companies', label: 'Companies', icon: Building2 },
+  { href: '/leads', label: 'Leads', icon: Target },
+  { href: '/opportunities', label: 'Opportunities', icon: Handshake },
   { href: '/sequences', label: 'Sequences', icon: ListOrdered },
   { href: '/library', label: 'Library', icon: Library },
   { href: '/activity', label: 'Activity', icon: Radio, badge: true },

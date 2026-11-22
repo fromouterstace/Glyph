@@ -5,6 +5,14 @@ Use the [documentation map](index.md) to locate maintained contracts and
 Use the [guardrail register](guardrail-register.md) to identify affected contracts,
 tests, authority boundaries and release stop conditions before a change.
 
+## CRM terminology and evidence
+
+The [CRM contract](crm.md) preserves the user's exact Leads and Opportunities
+terms, including the distinct marketing aliases. Automatic email/booking
+classification must disclose signal ambiguity and never infer meeting attendance,
+contract negotiation, or Won/Lost. Explicit manual stages override automatic
+evidence until reset; all records and mutations remain owner-scoped.
+
 ## Slack forwarding requires owner-scoped consent
 
 The [Slack contract](slack-alerts.md) governs explicit administrator opt-in for

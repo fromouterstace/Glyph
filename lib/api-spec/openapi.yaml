@@ -247,6 +247,60 @@ paths:
         '404': { description: Message not found for this owner }
         '409': { description: Message cannot be replied to safely }
         '502': { description: Gmail reply metadata is unavailable }
+  /glyph/crm:
+    get:
+      operationId: listCrmRecords
+      tags: [glyph]
+      parameters:
+        - {
+            in: query,
+            name: section,
+            required: true,
+            schema: { type: string, enum: [leads, opportunities] },
+          }
+        - { in: query, name: search, schema: { type: string, maxLength: 200 } }
+        - {
+            in: query,
+            name: stage,
+            schema: { $ref: '#/components/schemas/CrmStage' },
+          }
+        - {
+            in: query,
+            name: offset,
+            schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 },
+          }
+      responses:
+        '200':
+          description: Owner-scoped CRM records with current evidence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/crm/{contactId}:
+    patch:
+      operationId: updateCrmRecord
+      tags: [glyph]
+      parameters:
+        - {
+            in: path,
+            name: contactId,
+            required: true,
+            schema: { type: string, minLength: 1, maxLength: 255 },
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CrmInput' }
+      responses:
+        '200':
+          description: Saved manual decision or restored automatic classification
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmSaved' }
+        '400': { description: Invalid CRM stage or outcome }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Contact not found }
   /glyph/companies:
     get:
       operationId: listCompanies
@@ -1112,6 +1166,87 @@ components:
               step: { type: integer }
               messageId: { type: string }
               status: { type: string }
+    CrmStage:
+      type: string
+      enum:
+        - GTM Lead
+        - GTM Qualified Lead
+        - Sales Lead
+        - Sales Qualified Lead
+        - Sales Opportunity
+        - Sales Qualified Opportunity
+        - Closed Opportunity
+        - Sales Opportunity Nurture
+        - Sales Opportunity Ghost
+        - GTM Nurture
+        - Marketing Qualified Lead
+        - Marketing Qualified Opportunity
+        - Marketing Lead
+        - Marketing Opportunity
+    CrmInput:
+      type: object
+      additionalProperties: false
+      required: [stage, closedOutcome, notes]
+      properties:
+        stage:
+          { allOf: [{ $ref: '#/components/schemas/CrmStage' }], nullable: true }
+        closedOutcome: { type: string, enum: [Lost, Won], nullable: true }
+        notes: { type: string, maxLength: 10000 }
+    CrmSaved:
+      type: object
+      required: [contactId]
+      properties:
+        contactId: { type: string }
+    CrmRecord:
+      type: object
+      required:
+        [
+          contactId,
+          name,
+          email,
+          company,
+          stage,
+          automaticStage,
+          manual,
+          closedOutcome,
+          notes,
+          sent,
+          opens,
+          clicks,
+          replies,
+          booked,
+          lastContactAt,
+          updatedAt,
+        ]
+      properties:
+        contactId: { type: string }
+        name: { type: string }
+        email: { type: string }
+        company: { type: string }
+        stage:
+          { allOf: [{ $ref: '#/components/schemas/CrmStage' }], nullable: true }
+        automaticStage:
+          { allOf: [{ $ref: '#/components/schemas/CrmStage' }], nullable: true }
+        manual: { type: boolean }
+        closedOutcome: { type: string, enum: [Lost, Won], nullable: true }
+        notes: { type: string }
+        sent: { type: integer }
+        opens: { type: integer }
+        clicks: { type: integer }
+        replies: { type: integer }
+        booked: { type: integer }
+        lastContactAt: { type: string, nullable: true }
+        updatedAt: { type: string, nullable: true }
+    CrmPage:
+      type: object
+      required: [items, total, offset, limit]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CrmRecord' }
+        total: { type: integer }
+        offset: { type: integer }
+        limit: { type: integer }
     CompanySocialLink:
       type: object
       required: [platform, url]

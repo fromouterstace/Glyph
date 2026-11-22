@@ -30,6 +30,7 @@ Start with the [README](../README.md) for product/setup and
 - [Proposed publish constraint repair and approval requirements](approvals/publish-constraint-repair/README.md)
 - [Operations, monitoring and release observations](operations-runbook.md)
 - [Company identity, contacts and external social profiles](companies.md)
+- [Leads, Opportunities and exact CRM terminology](crm.md)
 - [Conversation grouping and historical recovery](email-conversations.md)
 - [Gmail label imports and contacts](gmail-label-import.md)
 - [Per-user Gmail OAuth](gmail-per-user-oauth.md)

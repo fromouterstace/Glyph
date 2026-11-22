@@ -10,6 +10,11 @@ import {
   slackPrimaryKeyContracts,
   slackReferenceContracts,
 } from './slack-integrity-contract';
+import {
+  crmCheckContracts,
+  crmPrimaryKeyContracts,
+  crmReferenceContracts,
+} from './crm-integrity-contract';
 
 export type DatabaseCheckContract = {
   name: string;
@@ -56,6 +61,7 @@ function check(
 export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
   ...sequenceCheckContracts,
   ...slackCheckContracts,
+  ...crmCheckContracts,
   check(
     'glyph_attachments_library_category_check',
     'glyph_attachments',
@@ -426,6 +432,7 @@ export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] 
   [
     ...sequencePrimaryKeyContracts,
     ...slackPrimaryKeyContracts,
+    ...crmPrimaryKeyContracts,
     primaryKey('glyph_attachments_pkey', 'glyph_attachments', ['id']),
     primaryKey(
       'glyph_calendar_availability_pkey',
@@ -750,6 +757,7 @@ export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
   [
     ...sequenceReferenceContracts,
     ...slackReferenceContracts,
+    ...crmReferenceContracts,
     reference(
       'glyph_calendar_confirmations_offer_fk',
       'glyph_calendar_confirmations',

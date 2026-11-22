@@ -47,6 +47,9 @@ import type {
   Connection,
   ContactDetail,
   ContactPage,
+  CrmInput,
+  CrmPage,
+  CrmSaved,
   DisconnectGmail200,
   EnrollSequenceContacts200,
   EnrollSequenceContactsBody,
@@ -62,6 +65,7 @@ import type {
   ListActivityParams,
   ListCompaniesParams,
   ListContactsParams,
+  ListCrmRecordsParams,
   ListMessagesParams,
   ListSequences200,
   Message,
@@ -969,6 +973,191 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateReplyDraftMutationOptions(options), queryClient);
+    }
+
+export const getListCrmRecordsUrl = (params: ListCrmRecordsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/glyph/crm?${stringifiedParams}` : `/api/glyph/crm`
+}
+
+export const listCrmRecords = async (params: ListCrmRecordsParams, options?: Parameters<typeof customFetch>[1]): Promise<CrmPage> => {
+
+  return customFetch<CrmPage>(getListCrmRecordsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCrmRecordsQueryKey = (params?: ListCrmRecordsParams,) => {
+    return [
+    `/api/glyph/crm`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCrmRecordsQueryOptions = <TData = Awaited<ReturnType<typeof listCrmRecords>>, TError = ErrorType<UnauthorizedResponse>>(params: ListCrmRecordsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCrmRecords>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCrmRecordsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCrmRecords>>> = ({ signal }) => listCrmRecords(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCrmRecords>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCrmRecordsQueryResult = NonNullable<Awaited<ReturnType<typeof listCrmRecords>>>
+export type ListCrmRecordsQueryError = ErrorType<UnauthorizedResponse>
+
+
+export function useListCrmRecords<TData = Awaited<ReturnType<typeof listCrmRecords>>, TError = ErrorType<UnauthorizedResponse>>(
+ params: ListCrmRecordsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCrmRecords>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCrmRecords>>,
+          TError,
+          Awaited<ReturnType<typeof listCrmRecords>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCrmRecords<TData = Awaited<ReturnType<typeof listCrmRecords>>, TError = ErrorType<UnauthorizedResponse>>(
+ params: ListCrmRecordsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCrmRecords>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCrmRecords>>,
+          TError,
+          Awaited<ReturnType<typeof listCrmRecords>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCrmRecords<TData = Awaited<ReturnType<typeof listCrmRecords>>, TError = ErrorType<UnauthorizedResponse>>(
+ params: ListCrmRecordsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCrmRecords>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListCrmRecords<TData = Awaited<ReturnType<typeof listCrmRecords>>, TError = ErrorType<UnauthorizedResponse>>(
+ params: ListCrmRecordsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCrmRecords>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCrmRecordsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCrmRecordUrl = (contactId: string,) => {
+
+
+
+
+  return `/api/glyph/crm/${contactId}`
+}
+
+export const updateCrmRecord = async (contactId: string,
+    crmInput: CrmInput, options?: Parameters<typeof customFetch>[1]): Promise<CrmSaved> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CrmSaved>(getUpdateCrmRecordUrl(contactId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(crmInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCrmRecordMutationKey = () => ['updateCrmRecord'] as const;
+
+export const getUpdateCrmRecordMutationOptions = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCrmRecord>>, TError,UpdateCrmRecordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCrmRecord>>, TError,UpdateCrmRecordMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCrmRecordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCrmRecord>>, UpdateCrmRecordMutationVariables> = (props) => {
+          const {contactId,data} = props ?? {};
+
+          return  updateCrmRecord(contactId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCrmRecordMutationResult = NonNullable<Awaited<ReturnType<typeof updateCrmRecord>>>
+    export type UpdateCrmRecordMutationBody = BodyType<CrmInput>
+    export type UpdateCrmRecordMutationError = ErrorType<void | UnauthorizedResponse>
+    export type UpdateCrmRecordMutationVariables = {contactId: string;data: BodyType<CrmInput>}
+
+    export const useUpdateCrmRecord = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCrmRecord>>, TError,UpdateCrmRecordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCrmRecord>>,
+        TError,
+        UpdateCrmRecordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCrmRecordMutationOptions(options), queryClient);
     }
 
 export const getListCompaniesUrl = (params?: ListCompaniesParams,) => {

@@ -39,6 +39,8 @@ const CompaniesPage = lazy(() => import('@/pages/companies'));
 const CompanyDetailPage = lazy(() => import('@/pages/company-detail'));
 const SequencesPage = lazy(() => import('@/pages/sequences'));
 const SequenceDetailPage = lazy(() => import('@/pages/sequence-detail'));
+const LeadsPage = lazy(() => import('@/pages/leads'));
+const OpportunitiesPage = lazy(() => import('@/pages/opportunities'));
 const LibraryPage = lazy(() => import('@/pages/library'));
 const PublicCalendarBookingPage = lazy(
   () => import('@/pages/public-calendar-booking'),
@@ -271,6 +273,8 @@ const ContactsRoute = wrap(ContactsPage);
 const ContactDetailRoute = wrap(ContactDetailPage);
 const CompaniesRoute = wrap(CompaniesPage);
 const CompanyDetailRoute = wrap(CompanyDetailPage);
+const LeadsRoute = wrap(LeadsPage);
+const OpportunitiesRoute = wrap(OpportunitiesPage);
 const LibraryRoute = wrap(LibraryPage);
 const SequencesRoute = wrap(SequencesPage);
 const SequenceDetailRoute = wrap(SequenceDetailPage);
@@ -325,6 +329,8 @@ function ClerkProviderWithRoutes() {
               <Route path="/contacts/:id" component={ContactDetailRoute} />
               <Route path="/companies" component={CompaniesRoute} />
               <Route path="/companies/:domain" component={CompanyDetailRoute} />
+              <Route path="/leads" component={LeadsRoute} />
+              <Route path="/opportunities" component={OpportunitiesRoute} />
               <Route path="/sequences" component={SequencesRoute} />
               <Route path="/sequences/:id" component={SequenceDetailRoute} />
               <Route path="/library" component={LibraryRoute} />

@@ -9,7 +9,7 @@ export function DirectoryPagination({
   busy,
   onOffset,
 }: {
-  scope: 'contacts' | 'companies';
+  scope: 'contacts' | 'companies' | 'leads' | 'opportunities';
   offset: number;
   limit: number;
   total: number;
