@@ -16,5 +16,11 @@ export function useDirectorySearch() {
       setOffset(0);
     }, 300);
   };
-  return { input, search, offset, setOffset, onSearch };
+  const reset = () => {
+    clearTimeout(timer.current);
+    setInput('');
+    setSearch('');
+    setOffset(0);
+  };
+  return { input, search, offset, setOffset, onSearch, reset };
 }

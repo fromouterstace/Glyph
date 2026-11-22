@@ -14,6 +14,21 @@ const publishedHeaders = {
   'strict-transport-security': 'max-age=63072000; includeSubDomains',
 };
 
+for (const suffix of ['/crm/leads', '/crm/leads/import']) {
+  test(`smoke fails if anonymous lead intake accepts ${suffix}`, async () => {
+    const path = `/api/glyph${suffix}`;
+    await assert.rejects(
+      runSmoke({
+        base: 'http://127.0.0.1:1234',
+        fetchImpl: fixture(
+          new Map([[path, () => Response.json({ contactId: 'unsafe' })]]),
+        ),
+      }),
+      /unexpected HTTP status/,
+    );
+  });
+}
+
 for (const path of [
   '/api/readyz',
   '/assets/app.js',

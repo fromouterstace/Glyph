@@ -6,12 +6,17 @@ import {
   UpdateCrmRecordParams,
   UpdateCrmRecordBody,
   UpdateCrmRecordResponse,
+  CreateCrmLeadResponse,
+  ImportCrmLeadsBody,
+  ImportCrmLeadsResponse,
 } from '@workspace/api-zod';
 import {
   getTrustedRequestOrigin,
   isSameTrustedOrigin,
 } from '../middlewares/clerkProxyMiddleware';
 import { listCrmRecords, updateCrmRecord } from '../lib/crm';
+import { createCrmLead, importCrmLeads } from '../lib/crm-lead-intake';
+import { LeadInputError } from '../lib/crm-lead-validation';
 
 const router = Router();
 // CRM authoring is local data management, not authorization to access Gmail.
@@ -46,6 +51,39 @@ router.get('/glyph/crm', async (req, res): Promise<void> => {
       await listCrmRecords(getAuth(req).userId!, query.data),
     ),
   );
+});
+router.post('/glyph/crm/leads', async (req, res): Promise<void> => {
+  try {
+    const result = await createCrmLead(getAuth(req).userId!, req.body);
+    res.status(201).json(CreateCrmLeadResponse.parse(result));
+  } catch (error) {
+    if (!(error instanceof LeadInputError)) throw error;
+    res.status(error.status).json({ error: error.message });
+  }
+});
+router.post('/glyph/crm/leads/import', async (req, res): Promise<void> => {
+  const input = ImportCrmLeadsBody.strict().safeParse(req.body);
+  if (!input.success) {
+    res.status(400).json({
+      error:
+        'Choose a UTF-8 CSV within the size limit and specify preview or import.',
+    });
+    return;
+  }
+  try {
+    res.json(
+      ImportCrmLeadsResponse.parse(
+        await importCrmLeads(
+          getAuth(req).userId!,
+          input.data.csv,
+          input.data.commit,
+        ),
+      ),
+    );
+  } catch (error) {
+    if (!(error instanceof LeadInputError)) throw error;
+    res.status(error.status).json({ error: error.message });
+  }
 });
 router.patch('/glyph/crm/:contactId', async (req, res): Promise<void> => {
   const path = UpdateCrmRecordParams.safeParse(req.params);

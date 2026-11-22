@@ -69,6 +69,7 @@ test('sequence owner-bound modules inherit the raw database ban', async () => {
   });
   const files = [
     'lib/crm',
+    'lib/crm-lead-intake',
     'routes/glyph-crm',
     'lib/sequences',
     'lib/sequence-enrollment',

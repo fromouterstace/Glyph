@@ -350,6 +350,70 @@ export const ListCrmRecordsResponse = zod.object({
 })
 
 
+export const createCrmLeadBodyFirstNameMax = 200;
+
+export const createCrmLeadBodyLastNameMax = 200;
+
+export const createCrmLeadBodyEmailMin = 3;
+export const createCrmLeadBodyEmailMax = 254;
+
+export const createCrmLeadBodyNotesMax = 10000;
+
+
+
+export const CreateCrmLeadBody = zod.object({
+  "firstName": zod.string().max(createCrmLeadBodyFirstNameMax),
+  "lastName": zod.string().max(createCrmLeadBodyLastNameMax),
+  "email": zod.string().min(createCrmLeadBodyEmailMin).max(createCrmLeadBodyEmailMax),
+  "stage": zod.union([zod.enum(['GTM Lead', 'GTM Qualified Lead', 'Sales Lead', 'Sales Qualified Lead', 'Sales Opportunity', 'Sales Qualified Opportunity', 'Closed Opportunity', 'Sales Opportunity Nurture', 'Sales Opportunity Ghost', 'GTM Nurture', 'Marketing Qualified Lead', 'Marketing Qualified Opportunity', 'Marketing Lead', 'Marketing Opportunity']),zod.null()]),
+  "notes": zod.string().max(createCrmLeadBodyNotesMax)
+})
+
+export const CreateCrmLeadResponse = zod.object({
+  "contactId": zod.string()
+})
+
+
+export const importCrmLeadsBodyCsvMax = 200000;
+
+
+
+export const ImportCrmLeadsBody = zod.object({
+  "csv": zod.string().min(1).max(importCrmLeadsBodyCsvMax),
+  "commit": zod.boolean()
+})
+
+export const importCrmLeadsResponseRowsItemRowMin = 2;
+
+export const importCrmLeadsResponseCreatedMin = 0;
+
+export const importCrmLeadsResponseDuplicatesMin = 0;
+
+export const importCrmLeadsResponseInvalidMin = 0;
+
+export const importCrmLeadsResponseReadyMin = 0;
+
+
+
+export const ImportCrmLeadsResponse = zod.object({
+  "rows": zod.array(zod.object({
+  "row": zod.int().min(importCrmLeadsResponseRowsItemRowMin),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "email": zod.string(),
+  "stage": zod.union([zod.enum(['GTM Lead', 'GTM Qualified Lead', 'Sales Lead', 'Sales Qualified Lead', 'Sales Opportunity', 'Sales Qualified Opportunity', 'Closed Opportunity', 'Sales Opportunity Nurture', 'Sales Opportunity Ghost', 'GTM Nurture', 'Marketing Qualified Lead', 'Marketing Qualified Opportunity', 'Marketing Lead', 'Marketing Opportunity']),zod.null()]),
+  "notes": zod.string(),
+  "status": zod.enum(['ready', 'duplicate', 'invalid', 'created']),
+  "error": zod.string().nullable()
+})),
+  "created": zod.int().min(importCrmLeadsResponseCreatedMin),
+  "duplicates": zod.int().min(importCrmLeadsResponseDuplicatesMin),
+  "invalid": zod.int().min(importCrmLeadsResponseInvalidMin),
+  "ready": zod.int().min(importCrmLeadsResponseReadyMin),
+  "committed": zod.boolean()
+})
+
+
 export const updateCrmRecordPathContactIdMax = 255;
 
 

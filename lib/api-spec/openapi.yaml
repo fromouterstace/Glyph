@@ -276,6 +276,44 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CrmPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/crm/leads:
+    post:
+      operationId: createCrmLead
+      tags: [glyph]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CrmLeadInput' }
+      responses:
+        '201':
+          description: Created contact and optional manual lead decision atomically
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmSaved' }
+        '400': { description: Invalid lead fields or non-lead stage }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          {
+            description: Contact email already exists for this owner; nothing overwritten,
+          }
+  /glyph/crm/leads/import:
+    post:
+      operationId: importCrmLeads
+      tags: [glyph]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CrmLeadCsvInput' }
+      responses:
+        '200':
+          description: Preview or atomic import; invalid rows block all writes and duplicates are skipped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmLeadImportResult' }
+        '400': { description: Invalid CSV structure or upload limit exceeded }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /glyph/crm/{contactId}:
     patch:
       operationId: updateCrmRecord
@@ -1192,6 +1230,51 @@ components:
           { allOf: [{ $ref: '#/components/schemas/CrmStage' }], nullable: true }
         closedOutcome: { type: string, enum: [Lost, Won], nullable: true }
         notes: { type: string, maxLength: 10000 }
+    CrmLeadInput:
+      type: object
+      additionalProperties: false
+      required: [firstName, lastName, email, stage, notes]
+      properties:
+        firstName: { type: string, maxLength: 200 }
+        lastName: { type: string, maxLength: 200 }
+        email: { type: string, minLength: 3, maxLength: 254 }
+        stage:
+          { allOf: [{ $ref: '#/components/schemas/CrmStage' }], nullable: true }
+        notes: { type: string, maxLength: 10000 }
+    CrmLeadCsvInput:
+      type: object
+      additionalProperties: false
+      required: [csv, commit]
+      properties:
+        csv: { type: string, minLength: 1, maxLength: 200000 }
+        commit: { type: boolean }
+    CrmLeadImportRow:
+      type: object
+      required: [row, firstName, lastName, email, stage, notes, status, error]
+      properties:
+        row: { type: integer, minimum: 2 }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string }
+        stage:
+          { allOf: [{ $ref: '#/components/schemas/CrmStage' }], nullable: true }
+        notes: { type: string }
+        status: { type: string, enum: [ready, duplicate, invalid, created] }
+        error: { type: [string, 'null'] }
+    CrmLeadImportResult:
+      type: object
+      required: [rows, created, duplicates, invalid, ready, committed]
+      properties:
+        rows:
+          {
+            type: array,
+            items: { $ref: '#/components/schemas/CrmLeadImportRow' },
+          }
+        created: { type: integer, minimum: 0 }
+        duplicates: { type: integer, minimum: 0 }
+        invalid: { type: integer, minimum: 0 }
+        ready: { type: integer, minimum: 0 }
+        committed: { type: boolean }
     CrmSaved:
       type: object
       required: [contactId]

@@ -211,6 +211,22 @@ export async function runSmoke({
   for (const credentials of [{}, ...spoofedCredentials()]) {
     for (const probe of [
       {
+        path: '/api/glyph/crm/leads',
+        method: 'POST',
+        body: {
+          firstName: 'Smoke',
+          lastName: '',
+          email: 'smoke@example.invalid',
+          stage: null,
+          notes: '',
+        },
+      },
+      {
+        path: '/api/glyph/crm/leads/import',
+        method: 'POST',
+        body: { csv: 'email\nsmoke@example.invalid', commit: true },
+      },
+      {
         path: '/api/glyph/library',
         method: 'POST',
         body: {

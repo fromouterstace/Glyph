@@ -158,6 +158,66 @@ export interface CrmInput {
   notes: string;
 }
 
+export interface CrmLeadInput {
+  /** @maxLength 200 */
+  firstName: string;
+  /** @maxLength 200 */
+  lastName: string;
+  /**
+     * @minLength 3
+     * @maxLength 254
+     */
+  email: string;
+  stage: CrmStage | null;
+  /** @maxLength 10000 */
+  notes: string;
+}
+
+export interface CrmLeadCsvInput {
+  /**
+     * @minLength 1
+     * @maxLength 200000
+     */
+  csv: string;
+  commit: boolean;
+}
+
+export type CrmLeadImportRowStatus = typeof CrmLeadImportRowStatus[keyof typeof CrmLeadImportRowStatus];
+
+
+export const CrmLeadImportRowStatus = {
+  ready: 'ready',
+  duplicate: 'duplicate',
+  invalid: 'invalid',
+  created: 'created',
+} as const;
+
+export interface CrmLeadImportRow {
+  /** @minimum 2 */
+  row: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  stage: CrmStage | null;
+  notes: string;
+  status: CrmLeadImportRowStatus;
+  /** @nullable */
+  error: string | null;
+}
+
+export interface CrmLeadImportResult {
+  rows: CrmLeadImportRow[];
+  /** @minimum 0 */
+  created: number;
+  /** @minimum 0 */
+  duplicates: number;
+  /** @minimum 0 */
+  invalid: number;
+  /** @minimum 0 */
+  ready: number;
+  committed: boolean;
+}
+
 export interface CrmSaved {
   contactId: string;
 }

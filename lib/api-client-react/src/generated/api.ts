@@ -48,6 +48,9 @@ import type {
   ContactDetail,
   ContactPage,
   CrmInput,
+  CrmLeadCsvInput,
+  CrmLeadImportResult,
+  CrmLeadInput,
   CrmPage,
   CrmSaved,
   DisconnectGmail200,
@@ -1076,6 +1079,170 @@ export function useListCrmRecords<TData = Awaited<ReturnType<typeof listCrmRecor
 
 
 
+
+export const getCreateCrmLeadUrl = () => {
+
+
+
+
+  return `/api/glyph/crm/leads`
+}
+
+export const createCrmLead = async (crmLeadInput: CrmLeadInput, options?: Parameters<typeof customFetch>[1]): Promise<CrmSaved> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CrmSaved>(getCreateCrmLeadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(crmLeadInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCrmLeadMutationKey = () => ['createCrmLead'] as const;
+
+export const getCreateCrmLeadMutationOptions = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCrmLead>>, TError,CreateCrmLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCrmLead>>, TError,CreateCrmLeadMutationVariables, TContext> => {
+
+const mutationKey = getCreateCrmLeadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCrmLead>>, CreateCrmLeadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCrmLead(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCrmLeadMutationResult = NonNullable<Awaited<ReturnType<typeof createCrmLead>>>
+    export type CreateCrmLeadMutationBody = BodyType<CrmLeadInput>
+    export type CreateCrmLeadMutationError = ErrorType<void | UnauthorizedResponse>
+    export type CreateCrmLeadMutationVariables = {data: BodyType<CrmLeadInput>}
+
+    export const useCreateCrmLead = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCrmLead>>, TError,CreateCrmLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCrmLead>>,
+        TError,
+        CreateCrmLeadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCrmLeadMutationOptions(options), queryClient);
+    }
+
+export const getImportCrmLeadsUrl = () => {
+
+
+
+
+  return `/api/glyph/crm/leads/import`
+}
+
+export const importCrmLeads = async (crmLeadCsvInput: CrmLeadCsvInput, options?: Parameters<typeof customFetch>[1]): Promise<CrmLeadImportResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CrmLeadImportResult>(getImportCrmLeadsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(crmLeadCsvInput)
+  }
+);}
+
+
+
+
+
+export const getImportCrmLeadsMutationKey = () => ['importCrmLeads'] as const;
+
+export const getImportCrmLeadsMutationOptions = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importCrmLeads>>, TError,ImportCrmLeadsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importCrmLeads>>, TError,ImportCrmLeadsMutationVariables, TContext> => {
+
+const mutationKey = getImportCrmLeadsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importCrmLeads>>, ImportCrmLeadsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importCrmLeads(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportCrmLeadsMutationResult = NonNullable<Awaited<ReturnType<typeof importCrmLeads>>>
+    export type ImportCrmLeadsMutationBody = BodyType<CrmLeadCsvInput>
+    export type ImportCrmLeadsMutationError = ErrorType<void | UnauthorizedResponse>
+    export type ImportCrmLeadsMutationVariables = {data: BodyType<CrmLeadCsvInput>}
+
+    export const useImportCrmLeads = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importCrmLeads>>, TError,ImportCrmLeadsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importCrmLeads>>,
+        TError,
+        ImportCrmLeadsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportCrmLeadsMutationOptions(options), queryClient);
+    }
 
 export const getUpdateCrmRecordUrl = (contactId: string,) => {
 

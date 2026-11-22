@@ -11,6 +11,7 @@ import {
 import { Caveat, EmptyState, ErrorState, SectionHead } from '@/components/bits';
 import { DirectoryPagination } from '@/components/directory-pagination';
 import { CrmEditor } from '@/components/crm-editor';
+import { LeadActions } from '@/components/lead-actions';
 import { useDirectorySearch } from '@/hooks/use-directory-search';
 import { errorText, usePoll } from '@/lib/glyph';
 import { STAGES, STAGE_INFO, sectionStages, type CrmSection } from '@/lib/crm';
@@ -115,7 +116,8 @@ function Glossary() {
 }
 
 export function CrmWorkspace({ section }: { section: CrmSection }) {
-  const { input, search, offset, setOffset, onSearch } = useDirectorySearch();
+  const { input, search, offset, setOffset, onSearch, reset } =
+    useDirectorySearch();
   const [stage, setStage] = useState<CrmStage | ''>('');
   const [picked, setPicked] = useState<CrmRecord | null>(null);
   const poll = usePoll();
@@ -132,6 +134,11 @@ export function CrmWorkspace({ section }: { section: CrmSection }) {
     ? (data?.items.find((r) => r.contactId === picked.contactId) ?? picked)
     : null;
   const filtered = !!(search || stage);
+  const onChanged = () => {
+    reset();
+    setStage('');
+    setPicked(null);
+  };
 
   let body;
   if (q.isLoading) {
@@ -161,7 +168,7 @@ export function CrmWorkspace({ section }: { section: CrmSection }) {
           filtered
             ? 'Nothing matches this search or stage filter.'
             : section === 'leads'
-              ? 'Existing contacts appear here once Glyph imports them.'
+              ? 'Add a lead by hand or import a CSV. Contacts Glyph imports from Gmail also appear here.'
               : 'Move a record into an opportunity stage to see it here.'
         }
       />
@@ -215,8 +222,9 @@ export function CrmWorkspace({ section }: { section: CrmSection }) {
         manual. Post-chat, contract, ghost, nurture, and closed stages always
         need your input; Glyph never assumes a meeting happened.
       </Caveat>
-      <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
-        <div className="border border-border bg-card">
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 border border-border bg-card">
+          {section === 'leads' && <LeadActions onChanged={onChanged} />}
           <div className="flex flex-col gap-2 border-b border-border px-3 py-2.5 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <Search className="size-4 shrink-0 text-muted-foreground" />

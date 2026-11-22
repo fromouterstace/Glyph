@@ -22,6 +22,13 @@ Use [safeguard status](safety-status.md) for evidence boundaries and
 
 ## Required change questions
 
+CRM lead intake follows the [CRM contract](crm.md). Preserve
+[CSV validation tests](../scripts/test-crm-lead-csv.mjs),
+[owner/transaction and duplicate tests](../scripts/tests/crm.integration.test.mjs),
+and [entry/import UI tests](../artifacts/glyph/tests/lead-import.test.tsx).
+Preview is not authorization to write; imports cannot overwrite existing data
+or authorize email sending. No guard or test claim proves marketing consent.
+
 1. Which rule, maintained contract, schema/OpenAPI field and user-facing caveat
    change? Name the relevant row above before implementing a new boundary.
 2. Is there a new public route, background worker, provider scope, external host,

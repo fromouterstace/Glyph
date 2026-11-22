@@ -12,6 +12,10 @@ terms, including the distinct marketing aliases. Automatic email/booking
 classification must disclose signal ambiguity and never infer meeting attendance,
 contract negotiation, or Won/Lost. Explicit manual stages override automatic
 evidence until reset; all records and mutations remain owner-scoped.
+Individual lead entry and CSV import must not invent send/source/consent evidence.
+CSV selection and preview are read-only; confirmation revalidates the payload.
+Reject invalid batches atomically and skip duplicates without overwriting
+existing contacts or their manual CRM decisions.
 
 ## Slack forwarding requires owner-scoped consent
 

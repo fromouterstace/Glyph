@@ -1,7 +1,8 @@
 # Leads and Opportunities
 
 Glyph keeps the user's funnel terms exactly. Leads and Opportunities are
-authenticated, owner-scoped views of existing Contacts. They do not send email,
+authenticated, owner-scoped views backed by Contacts. Leads supports individual
+creation and reviewed CSV import as well as existing Contacts. These actions do not send email,
 create Calendar events, or connect to Salesforce. CRM notes and manual decisions
 are stored in PostgreSQL; reads derive automatic stages from retained evidence.
 
@@ -48,6 +49,42 @@ This feature does not install website collection or determine inbound booking
 attribution. Both pages expose manual choices and evidence limits.
 
 ## Persistence, safety and release
+
+### Individual leads and CSV intake
+
+**Add lead** accepts an email, optional first/last names, a lead stage or
+Automatic, and notes. Names are limited to 200 characters each, email to 254,
+and notes to 10,000. Email identity is trimmed/lowercased; company membership
+comes from its domain. New records are visible in Contacts as well as Leads.
+An email already present for the owner returns a conflict without changing
+the existing identity or CRM decision. These actions do not require a Gmail
+connection or create send/engagement events.
+
+**Import CSV** reads a UTF-8 comma-separated file of up to 200,000 bytes and
+500 data records. The required header is `email`; optional headers are
+`firstName`, `lastName`, `stage`, and `notes`. Header matching ignores case,
+spaces, underscores and hyphens; `emailAddress` is also accepted. Unknown and
+duplicate columns, broken quoting and inconsistent field counts are rejected.
+Quoted commas/newlines and a UTF-8 BOM are supported. A blank stage or
+`Automatic` preserves automatic classification; explicit stages must be from
+Leads, not Opportunities. The template is available from the import control.
+
+File selection and preview never create business records. The owner reviews row
+errors and duplicate counts, then explicitly confirms the same CSV text.
+Any invalid row blocks the entire import. Duplicate emails, including
+case-insensitive repetitions within the file, are skipped; they never update
+existing names, notes or stages. The server reparses and rechecks owner-local
+duplicates on commit, including contacts created since preview. Contact and CRM
+inserts share one owner transaction and concurrent/replayed requests are protected
+by the owner/email unique key. Existing records are not deleted, merged or
+backfilled. CSV bytes are transient request input, not retained files, and are
+not logged. CSV cells are inert data, never evaluated as spreadsheet formulas.
+
+Adding/importing a record is not proof of website origin, marketing consent,
+email delivery, or recipient engagement. Automatic remains unclassified until
+real retained evidence supports a stage. Marketing terms can be selected manually
+without inventing source evidence. No schema change is required for this intake;
+the existing Contact and CRM constraints remain enforced.
 
 There is one CRM decision per owner/contact email, not a multi-deal ledger.
 Changing a stage moves that contact between Leads and Opportunities as appropriate.

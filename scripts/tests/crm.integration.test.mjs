@@ -39,6 +39,242 @@ async function event(message, type) {
   );
 }
 
+function newLead(extra = {}) {
+  return {
+    email: `${fixtureId()}@example.invalid`,
+    firstName: 'CSV',
+    lastName: 'Lead',
+    stage: null,
+    notes: '',
+    ...extra,
+  };
+}
+function addLead(owner, input = newLead(), options = {}) {
+  return h.request('/crm/leads', {
+    user: owner,
+    method: 'POST',
+    body: input,
+    ...options,
+  });
+}
+async function importLeads(owner, csv, commit = false, options = {}) {
+  const response = await h.request('/crm/leads/import', {
+    user: owner,
+    method: 'POST',
+    body: { csv, commit },
+    ...options,
+  });
+  expect(response.status).toBe(200);
+  return response.json();
+}
+
+test('individual lead creation persists a canonical Contact with no invented email activity', async () => {
+  const owner = h.identity(),
+    input = newLead({
+      email: '  PERSON@EXAMPLE.INVALID  ',
+      notes: 'Manually sourced',
+    });
+  const response = await addLead(owner, input);
+  expect(response.status).toBe(201);
+  const result = await response.json();
+  expect((await list(owner)).items).toEqual([
+    expect.objectContaining({
+      contactId: result.contactId,
+      email: 'person@example.invalid',
+      name: 'CSV Lead',
+      stage: null,
+      manual: false,
+      sent: 0,
+      opens: 0,
+      replies: 0,
+      notes: 'Manually sourced',
+    }),
+  ]);
+  const contacts = await (await h.request('/contacts', { user: owner })).json();
+  expect(contacts.contacts.map((c) => c.id)).toContain(result.contactId);
+});
+
+test('individual lead creation enforces input, session and same-origin boundaries', async () => {
+  const owner = h.identity();
+  for (const options of [{ user: null }, { session: '' }])
+    expect((await addLead(owner, newLead(), options)).status).toBe(401);
+  expect(
+    (
+      await addLead(owner, newLead(), {
+        headers: { origin: 'https://attacker.invalid' },
+      })
+    ).status,
+  ).toBe(403);
+  for (const input of [
+    newLead({ ownerId: h.identity() }),
+    newLead({ email: 'bad' }),
+    newLead({ stage: 'Sales Opportunity' }),
+    newLead({ stage: 'Closed Opportunity' }),
+  ])
+    expect((await addLead(owner, input)).status).toBe(400);
+  expect((await list(owner)).total).toBe(0);
+});
+
+test('duplicate individual leads return conflict without overwriting names, notes or stage', async () => {
+  const owner = h.identity(),
+    input = newLead({ stage: 'Marketing Qualified Lead', notes: 'Keep this' });
+  expect((await addLead(owner, input)).status).toBe(201);
+  const duplicate = await addLead(owner, {
+    ...input,
+    email: input.email.toUpperCase(),
+    firstName: 'Replacement',
+    notes: 'wrong',
+    stage: 'GTM Lead',
+  });
+  expect(duplicate.status).toBe(409);
+  expect((await list(owner)).items[0]).toMatchObject({
+    name: 'CSV Lead',
+    stage: 'Marketing Qualified Lead',
+    notes: 'Keep this',
+  });
+  expect((await list(owner)).total).toBe(1);
+});
+
+test('CSV preview writes nothing; confirmed import creates Contacts and lead decisions together', async () => {
+  const owner = h.identity();
+  const csv =
+    '\ufeffE-mail,First Name,Last Name,stage,notes\r\nCSV@EXAMPLE.INVALID,"Ada, A",Example,Marketing Lead,"One ""quoted""\r\ntwo"\r\n';
+  const preview = await importLeads(owner, csv);
+  expect(preview).toMatchObject({
+    ready: 1,
+    created: 0,
+    invalid: 0,
+    committed: false,
+  });
+  expect((await list(owner)).total).toBe(0);
+  const imported = await importLeads(owner, csv, true);
+  expect(imported).toMatchObject({ ready: 0, created: 1, committed: true });
+  expect(imported.rows[0].status).toBe('created');
+  expect((await list(owner)).items[0]).toMatchObject({
+    email: 'csv@example.invalid',
+    name: 'Ada, A Example',
+    stage: 'Marketing Lead',
+    notes: 'One "quoted"\r\ntwo',
+    sent: 0,
+  });
+});
+
+test('CSV duplicates are canonical, owner scoped and never overwrite existing CRM or contact details', async () => {
+  const owner = h.identity(),
+    other = h.identity();
+  const input = newLead({
+    email: 'keep@example.invalid',
+    stage: 'Sales Lead',
+    notes: 'Preserve',
+  });
+  await addLead(owner, input);
+  await addLead(other, newLead({ email: 'fresh@example.invalid' }));
+  const result = await importLeads(
+    owner,
+    'email,firstName,stage,notes\nKEEP@EXAMPLE.INVALID,Wrong,GTM Lead,Overwrite\nfresh@example.invalid,First,,New\nFRESH@EXAMPLE.INVALID,Wrong,,Overwrite',
+    true,
+  );
+  expect(result).toMatchObject({ created: 1, duplicates: 2, invalid: 0 });
+  const items = (await list(owner)).items;
+  expect(items.find((item) => item.email === input.email)).toMatchObject({
+    name: 'CSV Lead',
+    stage: 'Sales Lead',
+    notes: 'Preserve',
+  });
+  expect(
+    items.find((item) => item.email === 'fresh@example.invalid'),
+  ).toMatchObject({ name: 'First', notes: 'New' });
+  expect((await list(other)).total).toBe(1);
+});
+
+test('any invalid CSV row blocks every write even if commit is requested directly', async () => {
+  const owner = h.identity();
+  const csv =
+    'email,stage\nvalid@example.invalid,Sales Lead\ninvalid,Sales Lead\nopportunity@example.invalid,Sales Opportunity';
+  const result = await importLeads(owner, csv, true);
+  expect(result).toMatchObject({
+    created: 0,
+    ready: 1,
+    invalid: 2,
+    committed: false,
+  });
+  expect(result.rows.filter((row) => row.error).length).toBe(2);
+  expect((await list(owner)).total).toBe(0);
+});
+
+test('CSV commits recheck duplicates after preview and safely handle replay', async () => {
+  const owner = h.identity(),
+    csv = 'email,notes\nrace@example.invalid,CSV notes';
+  expect((await importLeads(owner, csv)).ready).toBe(1);
+  await addLead(
+    owner,
+    newLead({ email: 'race@example.invalid', notes: 'Created during review' }),
+  );
+  expect(await importLeads(owner, csv, true)).toMatchObject({
+    created: 0,
+    duplicates: 1,
+    committed: true,
+  });
+  expect(await importLeads(owner, csv, true)).toMatchObject({
+    created: 0,
+    duplicates: 1,
+  });
+  expect((await list(owner)).items[0].notes).toBe('Created during review');
+});
+
+test('concurrent single and CSV requests create exactly one owner/email contact', async () => {
+  const owner = h.identity(),
+    input = newLead();
+  const single = await Promise.all([
+    addLead(owner, input),
+    addLead(owner, input),
+  ]);
+  expect(single.map((r) => r.status).sort()).toEqual([201, 409]);
+  const csv = 'email\nconcurrent@example.invalid';
+  const imports = await Promise.all([
+    importLeads(owner, csv, true),
+    importLeads(owner, csv, true),
+  ]);
+  expect(imports.reduce((count, r) => count + r.created, 0)).toBe(1);
+  expect(imports.reduce((count, r) => count + r.duplicates, 0)).toBe(1);
+  expect((await list(owner)).total).toBe(2);
+});
+
+test('CSV API rejects malformed uploads, owner spoofing and anonymous or cross-site requests', async () => {
+  const owner = h.identity(),
+    body = { csv: 'email\nx@example.invalid', commit: false };
+  for (const [options, status] of [
+    [{ user: null }, 401],
+    [{ session: '' }, 401],
+    [{ headers: { origin: 'https://attacker.invalid' } }, 403],
+  ]) {
+    const response = await h.request('/crm/leads/import', {
+      user: owner,
+      method: 'POST',
+      body,
+      ...options,
+    });
+    expect(response.status).toBe(status);
+  }
+  for (const input of [
+    { ...body, ownerId: h.identity() },
+    { ...body, commit: 'true' },
+    { ...body, csv: 'email,owner_id\nx@example.invalid,other' },
+    { ...body, csv: 'email\n' },
+  ]) {
+    expect(
+      (
+        await h.request('/crm/leads/import', {
+          user: owner,
+          method: 'POST',
+          body: input,
+        })
+      ).status,
+    ).toBe(400);
+  }
+  expect((await list(owner)).total).toBe(0);
+});
+
 test('CRM routes reject missing sessions, foreign owners and cross-origin writes', async () => {
   const owner = h.identity(),
     other = h.identity();

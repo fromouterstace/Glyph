@@ -36,6 +36,12 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
       refetch: vi.fn(),
     };
   },
+  useCreateCrmLead: () => ({
+    mutate: vi.fn(),
+    isPending: false,
+    isError: false,
+  }),
+  useImportCrmLeads: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateCrmRecord: () => ({
     mutate: h.mutate,
     reset: vi.fn(),
@@ -120,6 +126,11 @@ it('shows loading, error, and empty states', () => {
   Object.assign(h, { error: false, data: page([]) });
   view();
   expect(screen.getByTestId('state-empty')).toBeTruthy();
+  expect(screen.getByTestId('button-lead-add')).toBeTruthy();
+  expect(screen.getByTestId('button-lead-import')).toBeTruthy();
+  cleanup();
+  view('opportunities');
+  expect(screen.queryByTestId('button-lead-add')).toBeNull();
 });
 
 it('saves exact stage with required outcome', () => {

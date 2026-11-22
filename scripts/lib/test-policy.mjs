@@ -1,4 +1,6 @@
 export const criticalModules = [
+  'crm-lead-csv',
+  'crm-lead-validation',
   'crm-policy',
   'company-policy',
   'conversation-evidence',
@@ -28,6 +30,7 @@ export const criticalModules = [
 // Discovery is a separate invariant from coverage percentages: absent tests
 // must not silently reduce the suite that produces a green report.
 export const requiredUnitSuites = [
+  'test-crm-lead-csv.mjs',
   'test-crm-policy.mjs',
   'test-documentation-policy.mjs',
   'test-source-structure.mjs',
