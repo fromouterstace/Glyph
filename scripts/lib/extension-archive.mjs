@@ -67,8 +67,14 @@ function archiveFiles(bytes) {
 }
 
 /** Validate the actual stored-file format emitted by extensions/build.mjs. */
-export function assertExtensionArchive(bytes) {
+export function assertExtensionArchive(bytes, expectedFiles = new Map()) {
   const files = archiveFiles(bytes);
+  for (const [name, expected] of expectedFiles) {
+    assert.ok(
+      files.get(`glyph-extension/${name}`)?.equals(Buffer.from(expected)),
+      `Extension ZIP differs from reviewed source: ${name}`,
+    );
+  }
   for (const [name, content] of files) {
     assertNoPublicSecrets(content.toString(), name);
   }

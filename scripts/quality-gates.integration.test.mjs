@@ -268,6 +268,32 @@ test('coverage gate actually rejects an uncovered branch in a negative control',
   );
 });
 
+test('failed extension package parity blocks the main quality chain', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'glyph-extension-gate-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const executable = join(directory, 'pnpm');
+  const marker = join(directory, 'tests-started');
+  await writeFile(
+    executable,
+    `#!/bin/sh\ncase "$*" in check:extension) exit 23;; test) touch "${marker}";; esac\nexit 0\n`,
+  );
+  await chmod(executable, 0o755);
+  const { scripts } = JSON.parse(
+    await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  );
+  assert.match(
+    scripts['check:extension'],
+    /node extensions\/build\.mjs && node scripts\/check-extension-package\.mjs/,
+  );
+  const result = spawnSync('sh', ['-c', scripts.check], {
+    env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  assert.equal(result.status, 23);
+  await assert.rejects(access(marker), { code: 'ENOENT' });
+});
+
 for (const stage of ['check', 'check:integration', 'check:runtime']) {
   test(`the complete release gate propagates a ${stage} failure`, async (t) => {
     const directory = await mkdtemp(join(tmpdir(), 'glyph-smoke-gate-'));

@@ -1,5 +1,29 @@
 # Glyph testing canon and regression gates
 
+## Gmail copy-edit tracking regression gates
+
+Adding Glyph once must survive ordinary body edits. The required extension
+contracts exercise debounced refresh, original destination URLs, new links,
+stale responses, recipient changes during asynchronous work, whole-body
+replacement, Calendar insertion, removal, compose closure and native Send.
+They also cover mutation-only edits, no-op scans, recovery after a failed
+refresh and isolation between open compose windows. These use simulated Gmail
+DOM and time; they do not prove compatibility with every live Gmail rollout.
+
+`pnpm check:extension` builds the downloadable extension and compares every
+source file byte-for-byte with the ZIP, including its manifest. A valid but stale
+ZIP must fail. The main quality chain requires this gate before running tests;
+a negative control verifies that its failure stops the chain. The built-asset
+CLI also checks parity against the final artifact ZIP, not just the public input.
+Existing runtime HTTP and published smoke retain archive structure, entrypoint,
+checksum and recognizable-secret checks; public smoke does not have checkout
+source and therefore does not claim source parity.
+
+Keep the existing 50/100/150/200-line test-body budgets and required-runner
+inventory. Never weaken identity checks, intercept Send, add automatic sending,
+or send live email merely to verify copy refresh. Passing these gates reduces
+known regression risk; it does not establish a numerical failure probability.
+
 ## Slack activity forwarding
 
 The [Slack contract](slack-alerts.md) identifies the mandatory service/UI suites.

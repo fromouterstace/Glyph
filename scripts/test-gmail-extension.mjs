@@ -1169,6 +1169,74 @@ test('closing a compose cancels queued automatic preparation', async (t) => {
   await wait(1000);
   assert.equal(f.calls.filter((c) => c.action === 'prepare').length, 1);
 });
+test('formatting-only mutations refresh automatically without user input events', async (t) => {
+  const f = fixture(t);
+  await wait();
+  await f.add();
+  f.body.querySelector('b').replaceWith('Revised greeting');
+  await wait(1400);
+  assert.match(
+    f.calls.filter((c) => c.action === 'prepare')[1].data.body,
+    /Revised greeting/,
+  );
+  assert.equal(f.body.querySelectorAll('.glyph-native-footer').length, 1);
+  await wait(2000);
+  assert.equal(f.calls.filter((c) => c.action === 'prepare').length, 2);
+});
+test('a later edit recovers a failed refresh without an automatic retry loop', async (t) => {
+  let preparations = 0;
+  const f = fixture(t, {
+    request: async (message) => {
+      if (message.action === 'prepare' && ++preparations === 2)
+        return { ok: false, error: 'Temporarily offline' };
+    },
+  });
+  await wait();
+  await f.add();
+  const pixel = f.body.querySelector('img').src;
+  f.body.append(' First change.');
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  await wait(3000);
+  assert.equal(preparations, 2);
+  f.body.append(' Recovered change.');
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  await wait(1500);
+  assert.equal(preparations, 3);
+  assert.equal(f.body.querySelector('img').src, pixel);
+  assert.match(
+    f.document.querySelector('.glyph-native-status').textContent,
+    /ready/i,
+  );
+  assert.match(
+    f.calls.filter((c) => c.action === 'prepare')[2].data.body,
+    /Recovered change/,
+  );
+});
+test('automatic copy refresh stays within its compose window', async (t) => {
+  const f = fixture(t, { two: true });
+  await wait();
+  await f.add();
+  const otherButton = f.document.querySelector(
+    '#compose1 .glyph-native-toolbar button',
+  );
+  otherButton.click();
+  await wait();
+  const otherBody = f.document.getElementById('body1');
+  const unchanged = otherBody.innerHTML;
+  const preparations = f.calls.filter((c) => c.action === 'prepare');
+  assert.notEqual(
+    preparations[0].data.composeKey,
+    preparations[1].data.composeKey,
+  );
+  f.body.append(' Only the first draft changes.');
+  f.body.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+  await wait(1500);
+  const refreshed = f.calls.filter((c) => c.action === 'prepare');
+  assert.equal(refreshed.length, 3);
+  assert.equal(refreshed[2].data.composeKey, preparations[0].data.composeKey);
+  assert.equal(otherBody.innerHTML, unchanged);
+  assert.equal(otherButton.textContent, 'Remove glyph');
+});
 test('recipient mutation invalidates the attached recipient-specific glyph', async (t) => {
   const f = fixture(t);
   await wait();
