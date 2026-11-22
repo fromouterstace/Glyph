@@ -175,14 +175,26 @@ export async function userGmailRequest(
     throw new GmailAuthorizationError(
       'Gmail connection changed. Retry after reconnecting.',
     );
-  return mailbox.generation
-    ? personalGmailRequest(ownerId, mailbox.generation, path, {
+  const signal =
+    (init.method ?? 'GET').toUpperCase() === 'GET' && readTimeoutMs
+      ? AbortSignal.timeout(readTimeoutMs)
+      : undefined;
+  if (mailbox.generation)
+    return personalGmailRequest(ownerId, mailbox.generation, path, {
+      ...init,
+      ...(signal ? { signal } : {}),
+    });
+  if (!signal) return gmailRequest(path, init);
+  // SDK proxy() drops signals. Its fetch adapter preserves cancellation through
+  // both response headers and body without racing/abandoning an active read.
+  return readGate.run(
+    () =>
+      connectors.createProxyFetch('google-mail')(`/gmail/v1/users/me${path}`, {
         ...init,
-        ...((init.method ?? 'GET').toUpperCase() === 'GET' && readTimeoutMs
-          ? { signal: AbortSignal.timeout(readTimeoutMs) }
-          : {}),
-      })
-    : gmailRequest(path, init);
+        signal,
+      }),
+    signal,
+  );
 }
 
 export async function userMailboxEmail(ownerId: string) {

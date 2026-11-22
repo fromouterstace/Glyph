@@ -375,6 +375,10 @@ regression checks are specified in [web-composer.md](web-composer.md).
   retries, and keep send retries disabled. Cooldowns currently live in process
   memory; do not claim they survive an API process restart unless persistent
   storage and restart tests are added.
+- Timed mailbox reads must forward cancellation through the real provider
+  transport and response body, including the legacy connector's fetch adapter.
+  Never simulate cancellation by abandoning an active operation, extend this
+  read timeout to sends, or claim it bounds ownership checks or the whole request.
 - Notifications reflect persisted eligible event types and the user's individual
   preferences. Browser alarms/notifications require a live browser context and
   signed-in connection tab; offline or throttled polling can delay alerts. Do not

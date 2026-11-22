@@ -414,6 +414,145 @@ test('expired reply budgets still reject an unauthorized mailbox', async () => {
   await expect(syncReplies(owner, () => false)).rejects.toThrow('unavailable');
 });
 
+test.each(['headers', 'body'])(
+  'legacy native read cancellation reaches response %s and leaves the draft pending',
+  async (phase) => {
+    const owner = h.identity();
+    const draft = await messageFixture(h.sql, {
+      ownerId: owner,
+      source: 'gmail',
+      status: 'draft',
+    });
+    const controller = new AbortController();
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const timeoutSpy = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation((ms) =>
+        ms === 2_000 ? controller.signal : timeout(ms),
+      );
+    let receivedSignal;
+    edge.proxy.mockImplementation((integration, path, init) => {
+      if (path.endsWith('/profile'))
+        return json({ emailAddress: 'account-a@example.invalid' });
+      receivedSignal = init?.signal;
+      if (!receivedSignal) throw new Error('Missing transport cancellation');
+      if (phase === 'headers') {
+        controller.abort(new DOMException('Read timed out', 'TimeoutError'));
+        receivedSignal.throwIfAborted();
+      }
+      return new Response(
+        new ReadableStream({
+          start(stream) {
+            receivedSignal.addEventListener(
+              'abort',
+              () => stream.error(receivedSignal.reason),
+              { once: true },
+            );
+            controller.abort(
+              new DOMException('Read timed out', 'TimeoutError'),
+            );
+          },
+        }),
+        { headers: { 'content-type': 'application/json' } },
+      );
+    });
+    try {
+      const { syncNative } =
+        await import('../../artifacts/api-server/src/lib/gmail-native.ts');
+      await expect(syncNative(owner)).rejects.toThrow();
+      expect(receivedSignal?.aborted).toBe(true);
+      expect(
+        (
+          await h.sql('SELECT status FROM glyph_messages WHERE id=$1', [
+            draft.id,
+          ])
+        ).rows[0].status,
+      ).toBe('draft');
+      timeoutSpy.mockRestore();
+      edge.proxy.mockImplementation((integration, path) =>
+        path.endsWith('/profile')
+          ? json({ emailAddress: 'account-a@example.invalid' })
+          : defaultProvider(integration, path),
+      );
+      expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 1 });
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+  },
+);
+
+test('legacy writes do not receive a scan timeout or an automatic replay', async () => {
+  const { userGmailRequest } =
+    await import('../../artifacts/api-server/src/lib/gmail.ts');
+  const attempts = [];
+  edge.proxy.mockImplementation((_integration, path, init) => {
+    if (path.endsWith('/profile'))
+      return json({ emailAddress: 'account-a@example.invalid' });
+    attempts.push(init);
+    throw new Error('Uncertain send');
+  });
+  await expect(
+    userGmailRequest(
+      h.identity(),
+      '/messages/send',
+      { method: 'POST', body: '{}' },
+      undefined,
+      2_000,
+    ),
+  ).rejects.toThrow('Uncertain send');
+  expect(attempts).toHaveLength(1);
+  expect(attempts[0].signal).toBeUndefined();
+});
+
+test('a timed-out queued legacy read returns without starting provider work', async () => {
+  const { requireMailboxOwner, userGmailRequest } =
+    await import('../../artifacts/api-server/src/lib/gmail.ts');
+  const owner = h.identity();
+  edge.proxy.mockImplementation((integration, path) =>
+    path.endsWith('/profile')
+      ? json({ emailAddress: 'account-a@example.invalid' })
+      : defaultProvider(integration, path),
+  );
+  const mailbox = await requireMailboxOwner(owner);
+  const held = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const controller = new AbortController();
+  const timeoutSpy = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockReturnValue(controller.signal);
+  const provider = vi.fn(() => {
+    started.resolve();
+    return held.promise;
+  });
+  edge.proxy.mockImplementation(provider);
+  const first = userGmailRequest(
+    owner,
+    '/messages?first',
+    {},
+    mailbox.identity,
+  );
+  await started.promise;
+  const queued = userGmailRequest(
+    owner,
+    '/messages?queued',
+    {},
+    mailbox.identity,
+    2_000,
+  );
+  const rejected = expect(queued).rejects.toThrow('Read timed out');
+  // Let owner revalidation finish and enqueue the second read.
+  await new Promise((resolve) => setImmediate(resolve));
+  controller.abort(new DOMException('Read timed out', 'TimeoutError'));
+  try {
+    await rejected;
+    expect(provider).toHaveBeenCalledTimes(1);
+  } finally {
+    held.resolve(json({ messages: [] }));
+    await first;
+    timeoutSpy.mockRestore();
+  }
+});
+
 test('reply metadata cache and reply events do not cross mailbox identities', async () => {
   const ownerA = 'reply-owner-a';
   const ownerB = 'reply-owner-b';

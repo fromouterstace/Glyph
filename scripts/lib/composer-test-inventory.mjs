@@ -45,6 +45,7 @@ export const composerSuites = {
     'artifacts/glyph/tests/composer-delivery.test.tsx',
   ],
   integration: [
+    'scripts/tests/gmail-connector-sdk.integration.test.mjs',
     'scripts/tests/crm.integration.test.mjs',
     'scripts/tests/slack-alerts.integration.test.mjs',
     'scripts/tests/sequences.integration.test.mjs',

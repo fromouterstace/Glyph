@@ -101,6 +101,12 @@ the next check to observe a mailbox change. Failed checks and different owners
 must never share retained authorization. These are deterministic work-count
 checks, not a production latency benchmark.
 
+Legacy Gmail sync tests must also prove read cancellation reaches response
+headers and body, leaves unverified drafts pending, and permits a later scan.
+Retain the real connector SDK fetch-adapter contract: a signal accepted by a
+mocked adapter alone is not evidence that the installed SDK forwards it.
+Writes must not inherit a shorter scan timeout or gain automatic replay.
+
 Gmail and Calendar OAuth denial screens must explain that a Google-hosted 403 can
 require the account to be added to the Google Cloud OAuth test-user audience.
 These UI checks diagnose provider configuration; they do not establish Google-side

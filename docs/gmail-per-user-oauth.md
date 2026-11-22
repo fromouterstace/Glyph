@@ -22,8 +22,12 @@ not themselves interruptible; an expired signal prevents the subsequent fetch
 from completing. It is combined with, not
 substituted for, the existing 10-second Google transport timeout. Send/write
 requests do not receive this shorter timeout and are never automatically retried.
-The legacy connector SDK does not forward cancellation signals, so its reads
-retain the soft-budget limitation. This is not a hard whole-request deadline.
+Timed legacy connector reads use the SDK's `createProxyFetch` adapter rather
+than `proxy`, which drops cancellation signals. The same 2,000 ms signal covers
+the mailbox read queue, provider fetch and response-body read. Connector
+identity minting/listing and ownership/profile checks remain outside this
+transport bound. Writes retain their existing adapter, timeout and retry
+behavior. This is not a hard whole-request deadline.
 
 The native Sent scan also stops starting candidate work after 1,500 ms and
 reads at most five uncached full messages per pass. Cached candidates do not

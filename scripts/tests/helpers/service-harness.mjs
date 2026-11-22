@@ -15,6 +15,9 @@ vi.mock('@replit/connectors-sdk', () => ({
     proxy(...args) {
       return edge.proxy(...args);
     }
+    createProxyFetch(connector) {
+      return (path, init) => edge.proxy(connector, path, init);
+    }
     listConnections(...args) {
       return edge.connections(...args);
     }

@@ -46,14 +46,15 @@ this as a hard HTTP deadline or use abandoned promises to simulate cancellation.
 Active read cancellation must reach the actual HTTP transport and response body.
 Do not shorten write timeouts or add retries to improve read latency.
 
-**Why:** A soft scan budget cannot interrupt a slow active read. The legacy
-connector SDK does not forward cancellation signals; the personal Google
-transport can. A transport-level default timeout must not replace a caller's
-shorter signal.
+**Why:** A soft scan budget cannot interrupt a slow active read. Connector
+cancellation support differs by SDK method: the proxy method drops the signal,
+while its fetch adapter preserves it. Treating the whole SDK as uncancellable
+hid a supported remedy. A transport default must not replace a shorter signal.
 
-**How to apply:** Combine caller and default signals for cancellable personal
-reads, preserve credentials and pending evidence after timeouts, and disclose
-uncancellable identity, database and legacy-connector costs separately.
+**How to apply:** Verify the exact shipped adapter with the real SDK, stubbing
+only authentication and raw fetch; cover response headers, body and auth-refresh
+paths. Preserve credentials and pending evidence after timeouts. Disclose
+uncancellable identity and database costs separately from provider-read limits.
 
 Cancel waiting callers without releasing an active mailbox read's queue slot.
 
