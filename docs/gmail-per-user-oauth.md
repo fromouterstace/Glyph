@@ -36,6 +36,14 @@ phase durations, covering both sequential phases rather than only their inner
 provider calls. The request timing starts after the route's authentication and
 same-origin checks.
 
+The parent router's ownership guard is measured separately for HTTP native-sync
+requests as `native_sync_ownership`, with request-correlated duration and
+`mailboxMs` fields. Successful guards under one second stay quiet; denied or
+failed checks are recorded without owner IDs, mailbox addresses, credentials,
+or provider error bodies. This measurement does not skip, cache, or weaken the
+guard and does not extend the scan budget to cover it. It is diagnostic only,
+not an additional latency bound.
+
 Reply checks share a 1,500 ms elapsed-work budget across conversation-header
 recovery and reply scanning. Once it expires, no new header read or search page
 starts; the response reports a partial check. Completed writes are retained.

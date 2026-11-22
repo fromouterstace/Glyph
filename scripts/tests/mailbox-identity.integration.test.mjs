@@ -329,6 +329,79 @@ test.each(['ownership', 'sent list'])(
   },
 );
 
+test.each([
+  ['allowed', '/native/sync'],
+  ['denied', '/native/sync'],
+  ['allowed', '/native/sync/'],
+  ['denied', '/native/sync/'],
+])(
+  'HTTP sync separately times the parent ownership guard when %s at %s',
+  async (outcome, path) => {
+    let now = 0;
+    let profiles = 0;
+    const events = [];
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const timingModule =
+      await import('../../artifacts/api-server/src/lib/operation-timing.ts');
+    const original = timingModule.operationTiming;
+    const timingSpy = vi
+      .spyOn(timingModule, 'operationTiming')
+      .mockImplementation((operation, emit, source) =>
+        original(
+          operation,
+          (fields) => {
+            events.push(fields);
+            emit?.(fields);
+          },
+          source,
+        ),
+      );
+    const owner = h.identity();
+    edge.proxy.mockImplementation((integration, providerPath) => {
+      if (providerPath.endsWith('/profile')) {
+        profiles++;
+        if (profiles === 1) now += 1_600;
+        return json({
+          emailAddress:
+            outcome === 'allowed'
+              ? 'account-a@example.invalid'
+              : 'not-the-owner@example.invalid',
+        });
+      }
+      return defaultProvider(integration, providerPath);
+    });
+    try {
+      const response = await h.request(path, { user: owner, method: 'POST' });
+      expect(response.status).toBe(outcome === 'allowed' ? 200 : 403);
+      expect(
+        events.filter((event) => event.operation === 'native_sync_ownership'),
+      ).toEqual([
+        {
+          operation: 'native_sync_ownership',
+          outcome: outcome === 'allowed' ? 'completed' : 'failed',
+          durationMs: 1_600,
+          mailboxMs: 1_600,
+          providerMs: 0,
+          storageMs: 0,
+          conversationMs: 0,
+        },
+      ]);
+      if (outcome === 'denied') {
+        expect(profiles).toBe(1);
+        expect(
+          timingSpy.mock.calls.some(
+            ([operation]) => operation === 'native_sync_request',
+          ),
+        ).toBe(false);
+      }
+    } finally {
+      timingSpy.mockRestore();
+      clock.mockRestore();
+      edge.proxy.mockImplementation(defaultProvider);
+    }
+  },
+);
+
 test('expired reply budgets still reject an unauthorized mailbox', async () => {
   const { syncReplies } =
     await import('../../artifacts/api-server/src/lib/gmail-replies.ts');

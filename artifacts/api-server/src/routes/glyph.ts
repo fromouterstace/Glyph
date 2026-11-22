@@ -69,6 +69,7 @@ import glyphContactsRouter from './glyph-contacts';
 import glyphCompaniesRouter from './glyph-companies';
 import { resolveTrackingOrigin } from '../lib/tracking-origin';
 import { logSafeError } from '../lib/logger';
+import { operationTiming } from '../lib/operation-timing';
 import {
   conversationIdentity,
   getConversationMessages,
@@ -124,6 +125,23 @@ const responseMessage = async (id: string, ownerId: string) => {
   };
 };
 
+async function checkWriteMailbox(req: Request, ownerId: string) {
+  if (req.method !== 'POST' || !/^\/native\/sync\/?$/.test(req.path))
+    return safeMailboxOwnership(ownerId);
+  const timing = operationTiming('native_sync_ownership', (fields) =>
+    req.log.info(fields, 'Mailbox sync ownership timing'),
+  );
+  let owned = false;
+  try {
+    owned = await timing.measure('mailbox', () =>
+      safeMailboxOwnership(ownerId),
+    );
+    return owned;
+  } finally {
+    timing.finish(owned);
+  }
+}
+
 router.use('/glyph', async (req, res, next): Promise<void> => {
   res.set('Cache-Control', 'private, no-store');
   if (req.method === 'OPTIONS') {
@@ -151,7 +169,7 @@ router.use('/glyph', async (req, res, next): Promise<void> => {
       .json({ error: 'A same-origin browser request is required.' });
     return;
   }
-  if (!(await safeMailboxOwnership(ownerId))) {
+  if (!(await checkWriteMailbox(req, ownerId))) {
     res.status(403).json({
       error:
         'Connect your Gmail account from the Gmail page before changing mailbox data.',

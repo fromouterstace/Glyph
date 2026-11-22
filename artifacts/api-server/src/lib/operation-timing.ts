@@ -4,7 +4,11 @@ import { logger } from './logger';
 type Stage =
   'mailbox' | 'provider' | 'storage' | 'conversation' | 'native' | 'reply';
 type Operation =
-  'label_import' | 'native_sync' | 'reply_sync' | 'native_sync_request';
+  | 'label_import'
+  | 'native_sync'
+  | 'reply_sync'
+  | 'native_sync_request'
+  | 'native_sync_ownership';
 
 /** Fixed field names only: never record owners, URLs, bodies, errors or tokens. */
 export function operationTiming(
