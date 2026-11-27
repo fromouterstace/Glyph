@@ -48,6 +48,8 @@ const protectedReads = [
   '/contacts',
   '/crm?section=leads',
   '/crm?section=opportunities',
+  '/crm/salesforce?section=leads',
+  '/crm/salesforce?section=opportunities',
   '/contacts/smoke-missing-contact',
   '/companies',
   '/companies/smoke-company.example',
@@ -93,6 +95,8 @@ async function checkSpoofedIdentity(read) {
       '/slack/settings',
       '/salesforce/settings',
       '/salesforce/leads',
+      '/crm/salesforce?section=leads',
+      '/crm/salesforce?section=opportunities',
       '/sequences',
     ]) {
       const result = await read(`/api/glyph${path}`, 401, { headers });
@@ -219,6 +223,11 @@ export async function runSmoke({
   await checkPublicBooking(read);
   for (const credentials of [{}, ...spoofedCredentials()]) {
     for (const probe of [
+      {
+        path: '/api/glyph/crm/salesforce/sync',
+        method: 'POST',
+        body: {},
+      },
       {
         path: '/api/glyph/crm/leads',
         method: 'POST',

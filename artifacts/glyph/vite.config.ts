@@ -1,7 +1,7 @@
 import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
+import { defineConfig, type PreviewServer, type ViteDevServer } from 'vite';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 
@@ -27,9 +27,26 @@ if (!basePath) {
   );
 }
 
+function addNoSniffHeader(server: PreviewServer | ViteDevServer) {
+  server.middlewares.use((_request, response, next) => {
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    next();
+  });
+}
+
 export default defineConfig({
   base: basePath,
   plugins: [
+    {
+      name: 'glyph-dev-no-sniff',
+      enforce: 'pre',
+      configureServer(server) {
+        addNoSniffHeader(server);
+      },
+      configurePreviewServer(server) {
+        addNoSniffHeader(server);
+      },
+    },
     react(),
     tailwindcss({ optimize: false }),
     runtimeErrorOverlay(),
@@ -80,6 +97,7 @@ export default defineConfig({
     strictPort: true,
     host: '0.0.0.0',
     allowedHosts: true,
+    headers: { 'X-Content-Type-Options': 'nosniff' },
     fs: {
       strict: true,
     },
@@ -88,5 +106,6 @@ export default defineConfig({
     port,
     host: '0.0.0.0',
     allowedHosts: true,
+    headers: { 'X-Content-Type-Options': 'nosniff' },
   },
 });

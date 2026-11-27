@@ -10,6 +10,7 @@ import {
 } from '@workspace/api-client-react';
 import { Caveat, EmptyState, ErrorState, SectionHead } from '@/components/bits';
 import { DirectoryPagination } from '@/components/directory-pagination';
+import { DirectoryLoadingSkeleton } from '@/components/directory-loading-skeleton';
 import { CrmEditor } from '@/components/crm-editor';
 import { LeadActions } from '@/components/lead-actions';
 import { ContactEnrollBar } from '@/components/contact-enroll-bar';
@@ -190,16 +191,7 @@ function GlyphDirectory({
 
   let body;
   if (q.isLoading) {
-    body = (
-      <ul className="divide-y divide-border" data-testid="state-loading">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <li key={i} className="flex gap-3 px-4 py-3">
-            <span className="h-3 w-40 animate-pulse rounded-sm bg-muted" />
-            <span className="ml-auto h-3 w-24 animate-pulse rounded-sm bg-muted" />
-          </li>
-        ))}
-      </ul>
-    );
+    body = <DirectoryLoadingSkeleton />;
   } else if (q.isError || !data) {
     body = (
       <div className="p-5">

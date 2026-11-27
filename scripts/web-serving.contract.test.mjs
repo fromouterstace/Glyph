@@ -208,3 +208,39 @@ test('deployment and build commands cannot silently revert to headerless static 
     /&& node ..\/..\/scripts\/check-web-server\.mjs dist\/public$/,
   );
 });
+
+test('development and preview Vite servers retain the no-sniff response header', async () => {
+  const config = await readFile(
+    new URL('../artifacts/glyph/vite.config.ts', import.meta.url),
+    'utf8',
+  );
+  assert.match(config, /name: 'glyph-dev-no-sniff',\s+enforce: 'pre'/);
+  assert.equal(
+    [...config.matchAll(/setHeader\('X-Content-Type-Options', 'nosniff'\)/g)]
+      .length,
+    1,
+  );
+  assert.match(
+    config,
+    /configureServer\(server\)\s*{\s*addNoSniffHeader\(server\);\s*}/,
+  );
+  assert.match(
+    config,
+    /configurePreviewServer\(server\)\s*{\s*addNoSniffHeader\(server\);\s*}/,
+  );
+  const server = /server:\s*{([\s\S]*?)\n {2}},\n {2}preview:/.exec(
+    config,
+  )?.[1];
+  const preview = /preview:\s*{([\s\S]*?)\n {2}},/.exec(config)?.[1];
+  for (const [name, source] of [
+    ['development', server],
+    ['preview', preview],
+  ]) {
+    assert.ok(source, `Missing Vite ${name} configuration`);
+    assert.match(
+      source,
+      /headers:\s*{\s*['"]X-Content-Type-Options['"]:\s*['"]nosniff['"]\s*}/,
+      `Vite ${name} responses must be protected from MIME sniffing`,
+    );
+  }
+});

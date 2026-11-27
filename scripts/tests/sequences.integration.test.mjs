@@ -216,6 +216,32 @@ test('sequence routes enforce authentication, origin and account ownership', asy
   ).toBe(400);
 });
 
+test('shared sequence detail never exposes recipient-specific snapshot content', async () => {
+  const { sequence, enrollment } = await setup();
+  const privateValue = `Salesforce-only-${fixtureId()}`;
+  await h.sql(
+    'UPDATE glyph_sequence_enrollments SET steps=$2::jsonb WHERE id=$1',
+    [
+      enrollment.id,
+      JSON.stringify([
+        {
+          ...copy[0],
+          subject: privateValue,
+          body: privateValue,
+          bodyHtml: `<p>${privateValue}</p>`,
+        },
+      ]),
+    ],
+  );
+  const response = await h.request(`/sequences/${sequence.id}`, {
+    user: h.identity(),
+  });
+  expect(response.status).toBe(200);
+  const detail = await response.json();
+  expect(JSON.stringify(detail)).not.toContain(privateValue);
+  expect(detail.enrollments[0]).not.toHaveProperty('steps');
+});
+
 test('enrollment rejects cross-account contacts and previews, deduplicates and snapshots copy', async () => {
   const { sequence, enrollment, contactId } = await setup();
   const same = await request(`/sequences/${sequence.id}/enroll`, {

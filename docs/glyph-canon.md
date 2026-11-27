@@ -19,6 +19,17 @@ CSV selection and preview are read-only; confirmation revalidates the payload.
 Reject invalid batches atomically and skip duplicates without overwriting
 existing contacts or their manual CRM decisions.
 
+## Salesforce CRM mirror and Contacted status
+
+The [Salesforce CRM contract](salesforce-crm-sync.md) shares imported Leads and
+Opportunities with signed-in users. Its only approved automatic Salesforce
+write is narrow: actual logged email activity may advance an unconverted,
+new/uncontacted Lead to the connected org's Contacted-equivalent status, and
+Glyph must display the value Salesforce confirms. A draft, planned Task,
+sequence enrollment, pixel or click is not logged-email evidence. Preserve
+current qualified/later stages, avoid changing other fields, and never create
+records or treat this rule as export consent or permission to send email.
+
 ## Slack forwarding requires owner-scoped consent
 
 The [Slack contract](slack-alerts.md) governs explicit administrator opt-in for
@@ -36,9 +47,22 @@ all-linked-opportunity logging, safe metadata-only payloads and durable receipts
 Connecting Salesforce or viewing shared Glyph records is not export consent.
 Never guess between duplicate recipient records or replay uncertain writes.
 
+## Salesforce fields are controlled copy inputs
+
+The [Salesforce personalization contract](salesforce-activity.md) governs
+administrator-gated field discovery and reads, sequence personalization and web
+compose insertion. Use current readable fields only; escape Salesforce values as
+inert text, freeze sequence values per recipient at enrollment, and keep those
+resolved snapshots out of shared sequence details. Web compose uses one chosen
+record for every recipient and inserts literal editable text. Salesforce read
+permission does not establish that a field is appropriate to email: review the
+selected fields, recipients and rendered copy. Personalization is separate from
+the CRM mirror, Contact imports and activity-export consent.
+
 ## Automatic sequences are explicitly authorized, not send retries
 
-The user approved automatic follow-ups from selected Contacts. The
+The user approved automatic follow-ups from selected Contacts or Salesforce
+Leads. The
 [Sequences contract](sequences.md) governs this separate app-managed workflow;
 Gmail-native compose remains the primary manual workflow. Saving copy does not
 send. Enrollment is explicit authorization, matched replies stop later steps,

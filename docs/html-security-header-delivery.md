@@ -32,6 +32,15 @@ Downloads are not replaced by the SPA shell. Missing assets, source maps, hidden
 files, encoded traversal attempts, and API requests are not served as SPA HTML.
 Errors do not disclose filesystem paths. Unsupported methods are rejected.
 
+## Development and local Preview
+
+The Vite development and preview servers must also send
+`X-Content-Type-Options: nosniff`, including plugin-served assets. Replit's
+development-banner middleware can end its response immediately; the shared
+header middleware therefore stays ordered before that plugin. The real local
+`pnpm check:smoke` follows the injected script and checks the response. This is
+local delivery evidence only, not published-origin evidence.
+
 This is the existing configured CSP, **not** a new `script-src`/`default-src`
 policy or a guarantee against XSS. Fonts, rich composing, attachments, auth scripts,
 and top-level OAuth navigation retain their existing behavior.

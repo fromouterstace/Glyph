@@ -45,8 +45,11 @@ const criticalContracts = [
   'docs/database-integrity-roadmap.md',
   'docs/security-activation.md',
   'docs/sequences.md',
+  'docs/crm.md',
+  'docs/shared-records.md',
   'docs/slack-alerts.md',
   'docs/salesforce-activity.md',
+  'docs/salesforce-crm-sync.md',
   'docs/approvals/sequence-support-keys/README.md',
 ];
 

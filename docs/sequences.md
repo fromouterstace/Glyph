@@ -5,7 +5,8 @@
 Sequences and their template copy/enrollment state are viewable across signed-in
 Glyph users under the [shared-record contract](shared-records.md). Only the owner
 can edit, enroll recipients, pause/activate/archive or send. Private sent-message
-links and provider diagnostics are not shared.
+links, provider diagnostics and recipient-specific resolved copy snapshots are
+not shared.
 
 Open **Sequences**, create named steps with a subject, formatted copy and delay
 in whole hours, and save. New sequences are paused and saving sends nothing.
@@ -71,8 +72,14 @@ assumed delivery. Gmail accepting a send is not proof of recipient delivery.
   day per owner. There are at most 100 sequences per account, 50 contacts per
   enrollment request and 200 lifetime enrollments per sequence. Duplicate
   contacts in the same sequence are skipped, not restarted.
-- Copy supports 1–12 steps; there are no automatic placeholder substitutions.
-  Newly created sequence messages enable pixel and click tracking. Each step
+- Copy supports 1–12 steps. Salesforce Leads can use the **Insert field** control
+  for readable standard or custom Salesforce fields, with explicit configurable
+  fallbacks for blank values. Values resolve per Lead at preview/enrollment and
+  are frozen in the owner-bound enrollment snapshot. Missing or unreadable fields
+  fail closed; review the rendered copy and recipients before enrollment. See the
+  [Salesforce personalization contract](salesforce-activity.md). Resolved
+  recipient copy is not included in shared sequence details. Newly created
+  sequence messages enable pixel and click tracking. Each step
   has separate tokens and its own stored activity history, accessible through
   its message link in enrollment history and through Emails/Activity.
   Pixel loads and link requests are approximate, may be automated, and are

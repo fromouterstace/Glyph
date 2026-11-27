@@ -31,6 +31,24 @@ Bcc-only messages. Separate email addresses with commas or semicolons.
 - Message details retain rich formatting and offer owner-only attachment downloads
   after saving or sending.
 
+### Salesforce field insertion
+
+The composer can insert a readable Salesforce field into the subject or body.
+Choose one Salesforce object and source record for the compose session; every
+To/Cc/Bcc recipient receives the same inserted value. Values become literal,
+editable draft text and remain in the saved draft, so later Salesforce changes
+do not rewrite them. Configurable blank-field fallbacks can use alternate text or
+another readable field with a suffix. Unknown, unreadable or missing values fail
+explicitly; interpolation is not supported in link destinations or HTML
+attributes. Field metadata and values require the appropriate Glyph
+administrator and connected Salesforce permissions. See the
+[Salesforce personalization contract](salesforce-activity.md) for resolution,
+escaping and preview details.
+
+Salesforce field access is not proof that a value is appropriate to email. Review
+the chosen record and resulting copy before sending; all recipients in the
+message receive the same personalized text.
+
 ## Persistence and delivery
 
 PostgreSQL stores sanitized HTML, a plain-text alternative, attachment metadata,

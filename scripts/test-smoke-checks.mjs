@@ -17,10 +17,13 @@ const publishedHeaders = {
 for (const suffix of [
   '/slack/settings',
   '/salesforce/settings',
+  '/crm/salesforce?section=leads',
+  '/crm/salesforce?section=opportunities',
   '/sequences',
   '/sequences/00000000-0000-4000-8000-000000000000',
 ]) {
   test(`smoke rejects anonymous reads of ${suffix}`, async () => {
+    const calls = [];
     await assert.rejects(
       runSmoke({
         base: 'http://localhost',
@@ -28,19 +31,24 @@ for (const suffix of [
           new Map([
             [`/api/glyph${suffix}`, () => Response.json({ unsafe: true })],
           ]),
+          calls,
         ),
       }),
       /unexpected HTTP status/,
     );
+    assert.ok(calls.includes(`/api/glyph${suffix}`));
   });
 }
 
 for (const suffix of [
   '/slack/settings',
   '/salesforce/settings',
+  '/crm/salesforce?section=leads',
+  '/crm/salesforce?section=opportunities',
   '/sequences',
 ]) {
   test(`smoke rejects forged owner access to ${suffix}`, async () => {
+    const calls = [];
     await assert.rejects(
       runSmoke({
         base: 'http://localhost',
@@ -54,10 +62,12 @@ for (const suffix of [
                   : Response.json({ error: 'Sign in' }, { status: 401 }),
             ],
           ]),
+          calls,
         ),
       }),
       /unexpected HTTP status/,
     );
+    assert.ok(calls.includes(`/api/glyph${suffix}`));
   });
 }
 
@@ -73,6 +83,56 @@ for (const suffix of ['/crm/leads', '/crm/leads/import']) {
       }),
       /unexpected HTTP status/,
     );
+  });
+}
+test('smoke rejects an anonymous Salesforce source refresh', async () => {
+  const path = '/api/glyph/crm/salesforce/sync';
+  const calls = [];
+  await assert.rejects(
+    runSmoke({
+      base: 'http://127.0.0.1:1234',
+      fetchImpl: fixture(
+        new Map([
+          [path, () => Response.json({ requested: true }, { status: 202 })],
+        ]),
+        calls,
+      ),
+    }),
+    /unexpected HTTP status/,
+  );
+  assert.ok(calls.includes(path));
+});
+
+for (const header of [
+  'authorization',
+  'x-user-id',
+  'x-owner-id',
+  'x-clerk-auth-user-id',
+  'x-glyph-test-user',
+  'x-test-user',
+]) {
+  test(`smoke rejects ${header} spoofing on the Salesforce refresh action`, async () => {
+    const path = '/api/glyph/crm/salesforce/sync';
+    const calls = [];
+    await assert.rejects(
+      runSmoke({
+        base: 'http://127.0.0.1:1234',
+        fetchImpl: fixture(
+          new Map([
+            [
+              path,
+              (options) =>
+                options.headers?.[header]
+                  ? Response.json({ requested: true }, { status: 202 })
+                  : Response.json({ error: 'Sign in' }, { status: 401 }),
+            ],
+          ]),
+          calls,
+        ),
+      }),
+      /401/,
+    );
+    assert.ok(calls.includes(path));
   });
 }
 
@@ -240,10 +300,13 @@ for (const header of ['authorization', 'x-owner-id', 'x-test-user']) {
 
 function documentFixture(pathname, options, published) {
   const bookingPage = /^\/book\/[A-Za-z0-9_-]{43}$/.test(pathname);
+  const devBanner = published
+    ? ''
+    : '<script src="/@replit/vite-plugin-dev-banner/banner-script.js"></script>';
   return new Response(
     options.method === 'HEAD'
       ? null
-      : '<html><div id="root"></div><script src="/assets/app.js"></script><link rel="stylesheet" href="/assets/app.css"></html>',
+      : `<html><div id="root"></div><script src="/assets/app.js"></script>${devBanner}<link rel="stylesheet" href="/assets/app.css"></html>`,
     {
       headers: {
         'content-type': 'text/html',
@@ -322,16 +385,23 @@ function resourceFixture(pathname, options, published) {
     });
   if (pathname === '/assets/app.css')
     return new Response('body{}', { headers: { 'content-type': 'text/css' } });
+  if (pathname === '/@replit/vite-plugin-dev-banner/banner-script.js')
+    return new Response('void 0', {
+      headers: { 'content-type': 'application/javascript' },
+    });
   return documentFixture(pathname, options, published);
 }
 
 function fixture(overrides = new Map(), calls = [], published = false) {
   return async (input, options = {}) => {
-    const { pathname } = new URL(input);
-    calls.push(pathname);
-    const response = overrides.has(pathname)
-      ? await overrides.get(pathname)(options)
-      : resourceFixture(pathname, options, published);
+    const { pathname, search } = new URL(input);
+    const requestPath = `${pathname}${search}`;
+    calls.push(requestPath);
+    const response = overrides.has(requestPath)
+      ? await overrides.get(requestPath)(options)
+      : overrides.has(pathname)
+        ? await overrides.get(pathname)(options)
+        : resourceFixture(pathname, options, published);
     return secureFixtureResponse(response, published);
   };
 }
@@ -492,6 +562,7 @@ test('smoke checks pages, assets, download and denies anonymous mailbox access',
   assert.ok(calls.includes('/api/glyph/system/access'));
   assert.ok(calls.includes('/api/glyph/system/summary'));
   assert.ok(calls.includes('/assets/app.css'));
+  assert.ok(calls.includes('/@replit/vite-plugin-dev-banner/banner-script.js'));
   for (const path of [
     '/system',
     '/api/glyph/system/access',

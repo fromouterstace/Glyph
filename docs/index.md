@@ -31,6 +31,7 @@ Start with the [README](../README.md) for product/setup and
 - [Operations, monitoring and release observations](operations-runbook.md)
 - [Company identity, contacts and external social profiles](companies.md)
 - [Leads, Opportunities and exact CRM terminology](crm.md)
+- [Shared signed-in viewing and edit authority](shared-records.md)
 - [Conversation grouping and historical recovery](email-conversations.md)
 - [Gmail label imports and contacts](gmail-label-import.md)
 - [Per-user Gmail OAuth](gmail-per-user-oauth.md)
@@ -38,7 +39,8 @@ Start with the [README](../README.md) for product/setup and
 - [Private document library and safe previews](library.md)
 - [Automatic email sequences and scheduling safeguards](sequences.md)
 - [Slack activity forwarding and consent safeguards](slack-alerts.md)
-- [Salesforce activity matching and delivery safeguards](salesforce-activity.md)
+- [Salesforce activity, sequence personalization and copy safeguards](salesforce-activity.md)
+- [Automatic Salesforce CRM sync and Contacted status](salesforce-crm-sync.md)
 - [Secondary web composer and attachments](web-composer.md)
 - [Production HTML security delivery](html-security-header-delivery.md)
 

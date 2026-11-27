@@ -1,4 +1,4 @@
-# Salesforce activity logging
+# Salesforce activity, sequence personalization and copy safeguards
 
 ## Native connection and explicit consent
 
@@ -44,12 +44,15 @@ Search data and selections are account-scoped; selection/confirmation resets on
 sequence, signed-in account or Salesforce organization changes. Search errors and
 permission-check failures must not permit stale enrollment.
 
-This is selected-lead intake, not continuous CRM synchronization. Salesforce opt-out
+This sequence-enrollment path is selected-Lead intake, not continuous CRM
+synchronization. The separate automatic Lead and Opportunity mirror is governed
+by the [Salesforce CRM sync contract](salesforce-crm-sync.md). Salesforce opt-out
 and conversion state are checked at enrollment, not automatically synchronized
-afterward. It does not create Salesforce records, change stages, enable activity
-exports or import the whole CRM. Only contact names and email addresses are
-imported into Contacts; Salesforce personalization values are retained in each
-recipient's private sequence-copy snapshot, not used to overwrite Contacts.
+afterward by this path. It does not create Salesforce records, change stages,
+enable activity exports or import the whole CRM. Only contact names and email
+addresses are imported into Contacts; Salesforce personalization values are
+retained in each recipient's owner-bound sequence-copy snapshot, not used to
+overwrite Contacts or exposed in shared sequence details.
 
 ### Personalized sequence copy
 
@@ -84,6 +87,10 @@ Null, absent, empty and whitespace-only values are blank; zero and false are
 real values. A suffix is never emitted by itself when the fallback field is
 blank. If neither configured field has a usable value, enrollment still fails
 explicitly rather than sending incomplete copy.
+
+Salesforce read permission does not establish that a field is appropriate to
+email. The sender must verify the selected fields, recipients and rendered copy
+before enrolling Leads into an automatically sending sequence.
 
 Saved-copy preview and enrollment use the same renderer and read both referenced
 fields, including custom fields, with current Salesforce permissions. An unknown
@@ -166,7 +173,10 @@ execution while asleep; queued eligible events are retained without a 24-hour cu
 Match the stored message recipient email to an existing Contact or unconverted Lead.
 Zero matches produces an explicit unmatched result. Multiple matches across either
 object are blocked rather than guessed. Converted leads are excluded; their matching
-Contact is used. No automatic Lead/Contact creation or Salesforce stage changes.
+Contact is used. Activity export does not create Leads/Contacts or change their
+stages. The separate, narrowly scoped automatic Lead status update is defined
+in the [Salesforce CRM sync contract](salesforce-crm-sync.md); it must not be
+broadened into a consequence of enrollment, a draft, or an engagement pixel.
 
 A Lead gets a completed Task with `WhoId` and no `WhatId`. For a Contact, collect
 every OpportunityContactRole and direct Opportunity.ContactId relationship, including

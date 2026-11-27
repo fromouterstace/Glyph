@@ -14,6 +14,10 @@ publicly accessible.
   changes, sending, and Gmail connections remain owner-scoped. A shared contact
   cannot be enrolled by another user, and a shared sequence cannot be used to
   send from another account.
+- Imported Salesforce rows remain read-only to signed-in users. The mirror has
+  one system-owned exception: its documented logged-email rule may update only
+  an eligible Lead's Salesforce `Status` and the subsequently confirmed mirror
+  value. Sharing does not grant users a Salesforce write or refresh capability.
 - Library contents can be previewed **and downloaded** by signed-in users. Any
   preview necessarily permits saving or copying the bytes. Pending, retired,
   unverified uploads and ordinary message attachments are not Library files.
@@ -22,8 +26,9 @@ publicly accessible.
   owner's correspondence bodies/excerpts, subjects, message links, individual
   event URLs and histories are not. These are not fetched for foreign contact
   details. The UI explicitly explains the private correspondence boundary.
-- Shared sequences include template copy, recipient enrollments and scheduling
-  state, not private sent-message links or provider diagnostic errors.
+- Shared sequences include template copy, recipient enrollment identity/status
+  and scheduling state. Recipient-specific resolved Salesforce copy snapshots,
+  private sent-message links and provider diagnostic errors are not shared.
 - Opportunities, Emails, Signals, Activity, drafts, mailbox connections and
   credentials are not shared by this change.
 

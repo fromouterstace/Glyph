@@ -82,6 +82,50 @@ Salesforce activity export must retain the
 isolated PostgreSQL claims and mocked writes; read-only native connection verification
 is not evidence of end-to-end Task creation in Salesforce.
 
+## Salesforce CRM mirror and email-to-Contacted automation
+
+The automatic Lead/Opportunity mirror and approved Lead status automation must
+keep their required UI and service tests in
+[the discovery inventory](../scripts/lib/composer-test-inventory.mjs): the
+[directory UI suite](../artifacts/glyph/tests/salesforce-crm.test.tsx), the
+[mirror integration suite](../scripts/tests/salesforce-crm.integration.test.mjs)
+and the
+[Lead status integration suite](../scripts/tests/salesforce-lead-status.integration.test.mjs).
+The service suites verify paginated/resumable PostgreSQL mirrors, connection
+fencing, privacy boundaries and confirmed Salesforce status updates; they use
+isolated databases and mocked provider writes. They must not send mail or
+rewrite converted or later-stage Leads.
+
+These required Vitest service suites are discovery-checked and run by
+`check:all`, but are not included in the separate Node selected-source coverage
+threshold. Do not describe that selected inventory as full-service or whole-app
+line/branch coverage.
+
+Smoke must reject anonymous and forged-identity reads of both shared Salesforce
+directories, plus anonymous requests to queue an administrator sync. This is a
+separate boundary from the owner's private Glyph opportunities and from
+owner/admin checks in service integration tests. A route rendering or successful
+source read does not prove that authorization holds.
+
+## Salesforce sequence personalization and web compose
+
+Keep the field insertion and copy-preview UI tests, plus the isolated
+`salesforce-fields`, `salesforce-leads` and `sequences` service suites in the
+required discovery inventory. They protect administrator and connector
+authorization, fresh field metadata, configurable blank fallbacks, zero/false
+values, escaped text-only rendering, no link-attribute interpolation, read-only
+preview, per-Lead frozen snapshots, atomic enrollment failure and shared-detail
+privacy. Web compose must continue to use one chosen record and insert literal
+text shared by all recipients; draft reload must not require another Salesforce
+read. `scripts/test-sequence-personalization.mjs` remains in the
+critical-function coverage inventory. The UI/service Vitest suites are run by
+the composer/full gates, not counted in the separate numeric Node
+source-coverage threshold.
+
+Keep the user-selected 50/100/150/200-line budgets and per-suite omission
+negative controls. Local provider mocks do not establish published Salesforce
+permissions, provider automations or production data access.
+
 ## Automatic email sequences
 
 The [Sequences contract](sequences.md) defines automatic sending, owner-scoped
@@ -310,6 +354,13 @@ both Host values, deep links, base paths, caching, ZIP integrity, rejected files
 and non-HTML API failures. `scripts/check-web-server.mjs` repeats delivery checks
 against the real compiled output during the artifact build. A gate negative
 control proves its failure prevents a successful build.
+
+Local Vite delivery has a separate `X-Content-Type-Options: nosniff` check.
+Vite's injected Replit development-banner route can finish a response before
+ordinary middleware, so the header plugin must remain ordered ahead of it.
+`pnpm check:smoke` follows the injected asset from a real development page and
+checks its response; the contract suite pins the middleware order. This local
+check does not replace the compiled-server or published-origin checks below.
 
 The independent `scripts/lib/document-security.mjs` response oracle must not import
 the server's policy. Required unit suites cover missing headers, conflicting CSP
