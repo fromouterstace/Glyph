@@ -20,6 +20,210 @@ const step = (patch = {}) => ({
   delayHours: 24,
   ...patch,
 });
+const greeting = '{{Lead.FirstName ?? Lead.Company + " Team"}}';
+function fallbackCopy(values, expression = greeting) {
+  return renderSequenceSteps(
+    [
+      step({
+        subject: 'Greeting',
+        body: `Hey ${expression},`,
+        bodyHtml: `<p>Hey ${expression},</p>`,
+      }),
+    ],
+    { ...fields, salesforce: values },
+  )[0];
+}
+test('configured field fallback uses Company Team only for null, absent, empty or whitespace FirstName', () => {
+  for (const firstName of [null, undefined, '', ' \t\n ']) {
+    const copy = fallbackCopy({ firstname: firstName, company: 'Acme' });
+    assert.equal(copy.body, 'Hey Acme Team,');
+    assert.equal(copy.bodyHtml, '<p>Hey Acme Team,</p>');
+  }
+  assert.equal(fallbackCopy({ company: 'Acme' }).body, 'Hey Acme Team,');
+  for (const name of ['Ada', '0', 'false'])
+    assert.equal(
+      fallbackCopy({ firstname: name, company: 'Acme' }).body,
+      `Hey ${name},`,
+    );
+});
+test('configured alternate text preserves JSON escapes, quotes, question marks and explicit spaces', () => {
+  for (const text of [
+    'there',
+    '0',
+    'false',
+    'the "Acme" team',
+    'R&D + friends ??',
+    '\\Team',
+  ]) {
+    const expression = `{{Lead.FirstName ?? ${JSON.stringify(text)}}}`;
+    assert.equal(
+      fallbackCopy({ firstname: null }, expression).body,
+      `Hey ${text},`,
+    );
+    assert.equal(
+      fallbackCopy({ firstname: 'Ada' }, expression).body,
+      'Hey Ada,',
+    );
+  }
+  assert.equal(
+    fallbackCopy({ firstname: null }, '{{First name ?? "there"}}').body,
+    'Hey Ada,',
+  );
+  assert.equal(
+    renderSequenceSteps(
+      [
+        step({
+          subject: 'Greeting',
+          body: 'Hey {{First name ?? Company + " Team"}},',
+        }),
+      ],
+      { ...fields, firstName: '', company: 'Acme' },
+    )[0].body,
+    'Hey Acme Team,',
+  );
+});
+test('fallback discovery includes both Salesforce fields even if the primary already has a value', () => {
+  const steps = [
+    step({ subject: '{{Lead.FirstName ?? Lead.Company}}', body: greeting }),
+  ];
+  assert.deepEqual(referencedSalesforceFields(steps).sort(), [
+    'Company',
+    'FirstName',
+  ]);
+  validateSequencePlaceholders(steps);
+  assert.equal(
+    fallbackCopy(
+      { firstname: null, company: 'Acme' },
+      '{{Lead.FirstName ?? Lead.Company}}',
+    ).body,
+    'Hey Acme,',
+  );
+});
+test('a missing fallback field still blocks enrollment and never emits the suffix alone', () => {
+  for (const company of [null, undefined, '', ' \t ']) {
+    assert.throws(
+      () => fallbackCopy({ firstname: null, company }),
+      /Missing FirstName and its configured fallback/,
+    );
+  }
+  assert.throws(
+    () =>
+      fallbackCopy(
+        { firstname: null },
+        '{{Lead.FirstName ?? Lead.Unknown__c + " Team"}}',
+      ),
+    PersonalizationError,
+  );
+});
+test('fallback parsing rejects incomplete expressions, scripts, extra branches and blank alternate text', () => {
+  for (const expression of [
+    '{{Lead.FirstName ?? }}',
+    '{{ ?? "there"}}',
+    '{{Lead.FirstName ?? "}}',
+    '{{Lead.FirstName ?? ""}}',
+    '{{Lead.FirstName ?? "   "}}',
+    '{{Lead.FirstName ?? Lead.Company + nope}}',
+    '{{Lead.FirstName ?? Lead.Company ?? "there"}}',
+    '{{Lead.FirstName ?? Lead.Company + " Team" + " More"}}',
+    '{{Lead.FirstName ?? process.exit()}}',
+    '{{Lead.FirstName ?? Contact.Name}}',
+    '{{Lead.FirstName ?? "there" trailing}}',
+  ])
+    assert.throws(
+      () => fallbackCopy({ firstname: null, company: 'Acme' }, expression),
+      PersonalizationError,
+    );
+});
+test('fallback values remain escaped rich text, handle split tokens and preserve body line breaks', () => {
+  const copy = fallbackCopy({ firstname: null, company: 'Acme & Friends' });
+  assert.equal(copy.bodyHtml, '<p>Hey Acme &amp; Friends Team,</p>');
+  const split = renderSequenceSteps(
+    [
+      step({
+        subject: 'Greeting',
+        body: greeting,
+        bodyHtml:
+          '<p>Hey {{Lead.FirstName ?? <strong>Lead.Company</strong> + &quot; Team&quot;}}</p>',
+      }),
+    ],
+    { ...fields, salesforce: { firstname: null, company: 'Acme' } },
+  )[0];
+  assert.ok(split.bodyHtml.includes('Hey Acme Team'));
+  assert.ok(!split.bodyHtml.includes('{{'));
+  const multiline = fallbackCopy(
+    { firstname: null },
+    '{{Lead.FirstName ?? "Hi\\nTeam"}}',
+  );
+  assert.equal(multiline.body, 'Hey Hi\nTeam,');
+  assert.ok(multiline.bodyHtml.includes('Hi<br'));
+});
+test('fallbacks do not bypass header, recursive-template, control character or length safety', () => {
+  for (const text of [
+    'Bad\\nBcc: other@example.invalid',
+    'Bad\\u0001',
+    '{{Lead.Email}}',
+  ]) {
+    const expression = `{{Lead.FirstName ?? "${text}"}}`;
+    assert.throws(
+      () =>
+        renderSequenceSteps([step({ subject: expression, body: 'Hello' })], {
+          ...fields,
+          salesforce: { firstname: null },
+        }),
+      PersonalizationError,
+    );
+  }
+  assert.throws(
+    () => fallbackCopy({ firstname: null, company: 'X'.repeat(20000) }),
+    /length limits/,
+  );
+  assert.throws(
+    () =>
+      renderSequenceSteps(
+        [
+          step({
+            subject: 'Greeting',
+            body: greeting,
+            bodyHtml: `<a href="${greeting}">Open</a>`,
+          }),
+        ],
+        { ...fields, salesforce: { firstname: null, company: 'Acme' } },
+      ),
+    PersonalizationError,
+  );
+});
+test('dispatch requires resolved snapshots even when a raw token has a literal fallback', () => {
+  for (const patch of [
+    { subject: '{{First name ?? "there"}}', body: 'Hello' },
+    { subject: 'Hello', body: 'Hey {{First name ?? "there"}}' },
+    {
+      subject: 'Hello',
+      body: 'Hello',
+      bodyHtml:
+        '<p>Hey &#123;&#123;First name ?? &quot;there&quot;&#125;&#125;</p>',
+    },
+  ]) {
+    assert.throws(
+      () =>
+        renderSequenceSteps([step(patch)], fields, { requireResolved: true }),
+      /Unresolved personalization/,
+    );
+  }
+  assert.equal(
+    renderSequenceSteps(
+      [
+        step({
+          subject: 'Hello',
+          body: 'Hey Acme Team',
+          bodyHtml: '<p>Hey Acme Team</p>',
+        }),
+      ],
+      fields,
+      { requireResolved: true },
+    )[0].body,
+    'Hey Acme Team',
+  );
+});
 test('exact requested placeholders, API names, whitespace and case aliases personalize each recipient', () => {
   const first = renderSequenceSteps([step()], fields)[0];
   assert.equal(first.subject, "Analytical Engines's launch");

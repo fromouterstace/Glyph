@@ -12,12 +12,17 @@ export type SequenceFields = {
   email: string;
   salesforce?: Record<string, string | null>;
 };
-type RenderOptions = { validateOnly?: boolean; references?: Set<string> };
+type RenderOptions = {
+  validateOnly?: boolean;
+  references?: Set<string>;
+  requireResolved?: boolean;
+};
+type FieldKey =
+  Exclude<keyof SequenceFields, 'salesforce'> | { apiName: string };
+type Fallback = { text: string } | { field: string; suffix: string };
 export class PersonalizationError extends Error {}
 const tokenPattern = () => /\{\{[ \t\u00a0]*([^{}\r\n]+?)[ \t\u00a0]*\}\}/g;
-function fieldKey(
-  label: string,
-): Exclude<keyof SequenceFields, 'salesforce'> | { apiName: string } {
+function fieldKey(label: string): FieldKey {
   if (/^Lead\.[A-Za-z][A-Za-z0-9_]{0,79}$/i.test(label.trim()))
     return { apiName: label.trim().slice(5) };
   switch (label.toLowerCase().replace(/[\s_-]/g, '')) {
@@ -42,6 +47,59 @@ function fieldKey(
       );
   }
 }
+function quotedFallback(text: string): string {
+  try {
+    const value: unknown = JSON.parse(text);
+    if (typeof value !== 'string') throw new Error('Not a quoted string');
+    return value;
+  } catch {
+    throw new PersonalizationError(
+      'Invalid fallback text. Use a double-quoted string or Insert field.',
+    );
+  }
+}
+function fieldExpression(label: string): {
+  primary: string;
+  fallback?: Fallback;
+} {
+  const divider = label.indexOf('??');
+  if (divider < 0) return { primary: label };
+  const primary = label.slice(0, divider).trim();
+  const alternate = label.slice(divider + 2).trim();
+  if (alternate.startsWith('"')) {
+    const text = quotedFallback(alternate);
+    if (!text.trim())
+      throw new PersonalizationError('Fallback text cannot be blank.');
+    return { primary, fallback: { text } };
+  }
+  const match = alternate.match(/^([^+?]+?)(?:\s*\+\s*("(?:[^"\\]|\\.)*"))?$/);
+  if (!match)
+    throw new PersonalizationError(
+      'Invalid fallback. Choose alternate text or a field with an optional quoted suffix.',
+    );
+  return {
+    primary,
+    fallback: {
+      field: match[1].trim(),
+      suffix: match[2] === undefined ? '' : quotedFallback(match[2]),
+    },
+  };
+}
+function referencedKey(label: string, options: RenderOptions) {
+  const key = fieldKey(label);
+  if (typeof key !== 'string') options.references?.add(key.apiName);
+  return key;
+}
+function readFieldValue(key: FieldKey, fields: SequenceFields) {
+  const dynamic = fields.salesforce ?? {};
+  const raw =
+    typeof key === 'string'
+      ? fields[key]
+      : Object.hasOwn(dynamic, key.apiName.toLowerCase())
+        ? dynamic[key.apiName.toLowerCase()]
+        : null;
+  return raw?.replace(/\r\n?/g, '\n').trim() || null;
+}
 function tokenMatches(text: string) {
   const matches = [...text.matchAll(tokenPattern())];
   const remainder = text.replace(tokenPattern(), '');
@@ -56,21 +114,30 @@ function valueFor(
   fields: SequenceFields,
   options: RenderOptions,
 ) {
-  const key = fieldKey(label);
-  if (typeof key !== 'string') options.references?.add(key.apiName);
+  if (options.requireResolved)
+    throw new PersonalizationError(
+      'Unresolved personalization in saved enrollment copy. Review this enrollment before sending.',
+    );
+  const { primary, fallback } = fieldExpression(label);
+  const key = referencedKey(primary, options);
+  // Discover and validate both branches, even when the primary is populated.
+  const alternate =
+    fallback && 'field' in fallback
+      ? referencedKey(fallback.field, options)
+      : null;
   if (options.validateOnly) return 'X';
   const name = typeof key === 'string' ? key : key.apiName;
-  const dynamic = fields.salesforce ?? {};
-  const raw =
-    typeof key === 'string'
-      ? fields[key]
-      : Object.hasOwn(dynamic, key.apiName.toLowerCase())
-        ? dynamic[key.apiName.toLowerCase()]
-        : null;
-  const value = raw?.replace(/\r\n?/g, '\n').trim();
+  let value = readFieldValue(key, fields);
+  if (!value && fallback) {
+    if ('text' in fallback) value = fallback.text.replace(/\r\n?/g, '\n');
+    else if (alternate) {
+      const backup = readFieldValue(alternate, fields);
+      value = backup ? backup + fallback.suffix : null;
+    }
+  }
   if (!value)
     throw new PersonalizationError(
-      `Missing ${name} for a recipient. Supply that field before enrollment.`,
+      `Missing ${name}${fallback ? ' and its configured fallback' : ''} for a recipient. Supply that field before enrollment.`,
     );
   if (
     /\p{Cc}/u.test(value.replaceAll('\n', '').replaceAll('\t', '')) ||

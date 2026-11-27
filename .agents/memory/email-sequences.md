@@ -85,6 +85,19 @@ Keep record selection separate from recipient selection. Inserted web-compose
 values become ordinary editable draft text so draft reloads retain the reviewed
 copy without needing a live Salesforce lookup at send time.
 
+Missing-field fallbacks are configurable, not an automatic rewrite of every
+greeting. The user's example is First name falling back to Company + " Team".
+
+**Why:** The user explicitly chose “Configurable field fallbacks” rather than
+an automatic greeting rule.
+
+**How to apply:** Offer alternate text or another readable Salesforce field with
+an optional suffix in Insert field, for sequence copy and chosen-record web
+compose. Treat null/empty/whitespace as missing, but retain zero and false.
+Never insert a suffix by itself. Without a usable configured fallback, keep the
+explicit missing-value block. Freeze resolved sequence copy at enrollment;
+the dispatch unresolved-token guard must also reject tokens that have defaults.
+
 Show the Preview enrollment restriction at the enrollment action before a user
 submits, not only as a returned error below the picker.
 

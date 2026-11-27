@@ -94,13 +94,17 @@ async function createStepMessage(enrollment: SequenceEnrollment) {
     if (!step) throw new Error('Missing sequence step');
     // Old enrollments predate merge-field rendering. Never send literal tokens
     // or guess at missing Salesforce data for an existing recipient snapshot.
-    renderSequenceSteps([step], {
-      firstName: '',
-      lastName: '',
-      fullName: '',
-      company: '',
-      email: '',
-    });
+    renderSequenceSteps(
+      [step],
+      {
+        firstName: '',
+        lastName: '',
+        fullName: '',
+        company: '',
+        email: '',
+      },
+      { requireResolved: true },
+    );
     const id = randomUUID();
     const [message] = await tx
       .insert(glyphMessages)

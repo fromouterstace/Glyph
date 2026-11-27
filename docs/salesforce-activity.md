@@ -64,6 +64,38 @@ metadata and inserts canonical placeholders such as `{{Lead.Title}}` or
 name also works. There is no five-field whitelist or field-search result cap.
 Interpolation inside link destinations/HTML attributes is not supported.
 
+### Configurable blank-field fallbacks
+
+In **Insert field**, configure **If the field is blank** before selecting the
+primary field. Choose **Alternate text**, or **Another Salesforce field** with
+an optional suffix. The default **None** keeps the existing required-field rule.
+For example, choose Company with the suffix ` Team` (including its leading
+space), then insert First Name:
+
+```text
+Hey {{Lead.FirstName ?? Lead.Company + " Team"}},
+```
+
+A Lead with FirstName "Ada" gets "Hey Ada,"; a Lead with blank FirstName and
+Company "Acme" gets "Hey Acme Team,". Literal alternate text is also supported:
+`{{Lead.FirstName ?? "there"}}`. These are bounded field expressions, not code:
+one fallback only, JSON-quoted text/suffixes, and no arbitrary evaluation.
+Null, absent, empty and whitespace-only values are blank; zero and false are
+real values. A suffix is never emitted by itself when the fallback field is
+blank. If neither configured field has a usable value, enrollment still fails
+explicitly rather than sending incomplete copy.
+
+Saved-copy preview and enrollment use the same renderer and read both referenced
+fields, including custom fields, with current Salesforce permissions. An unknown
+or inaccessible fallback field is rejected even if the primary has a value.
+Enrollment freezes the fully resolved copy; dispatch rejects unresolved tokens,
+including tokens with literal fallbacks, instead of recomputing authorized copy.
+
+Web compose uses the same fallback choices against its one chosen record,
+fetching both fields together and inserting literal editable text. It never
+changes recipients or inserts a suffix on its own. Changing the Salesforce
+object resets its active fallback choice; pending reads lock the configuration.
+
 Save sequence edits, open **Add Salesforce leads**, and choose a Lead under
 **Preview personalized copy**. **Preview saved copy** rereads that Lead and
 renders all saved steps without Gmail, importing contacts, scheduling email or

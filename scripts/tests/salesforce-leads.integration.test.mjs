@@ -576,24 +576,40 @@ test('actual MIME submission uses each Salesforce recipient snapshot and retains
     true,
   );
 });
-test('legacy enrollments with unresolved placeholders stop before creating or sending a message', async () => {
-  expect((await enroll()).status).toBe(200);
-  await h.sql('UPDATE glyph_sequence_enrollments SET steps=$1::jsonb', [
-    JSON.stringify(personalizedSteps),
-  ]);
-  const { runSequenceBatch } =
-    await import('../../artifacts/api-server/src/lib/sequence-worker.ts');
-  edge.now += 65_000;
-  await runSequenceBatch(edge.now, () => false);
-  expect(
-    (await h.sql('SELECT status FROM glyph_sequence_enrollments')).rows[0]
-      .status,
-  ).toBe('paused');
-  expect(
-    (await h.sql('SELECT count(*)::int AS n FROM glyph_sequence_attempts'))
-      .rows[0].n,
-  ).toBe(0);
-  expect(
-    edge.proxy.mock.calls.some(([, path]) => path.endsWith('/messages/send')),
-  ).toBe(false);
-});
+test.each([
+  { label: 'legacy', steps: personalizedSteps },
+  {
+    label: 'fallback',
+    steps: [
+      {
+        ...personalizedSteps[0],
+        subject: 'Hello',
+        body: 'Hey {{First name ?? "there"}}',
+        bodyHtml: '<p>Hey {{First name ?? "there"}}</p>',
+      },
+    ],
+  },
+])(
+  '$label enrollments with unresolved placeholders stop before creating or sending a message',
+  async ({ steps }) => {
+    expect((await enroll()).status).toBe(200);
+    await h.sql('UPDATE glyph_sequence_enrollments SET steps=$1::jsonb', [
+      JSON.stringify(steps),
+    ]);
+    const { runSequenceBatch } =
+      await import('../../artifacts/api-server/src/lib/sequence-worker.ts');
+    edge.now += 65_000;
+    await runSequenceBatch(edge.now, () => false);
+    expect(
+      (await h.sql('SELECT status FROM glyph_sequence_enrollments')).rows[0]
+        .status,
+    ).toBe('paused');
+    expect(
+      (await h.sql('SELECT count(*)::int AS n FROM glyph_sequence_attempts'))
+        .rows[0].n,
+    ).toBe(0);
+    expect(
+      edge.proxy.mock.calls.some(([, path]) => path.endsWith('/messages/send')),
+    ).toBe(false);
+  },
+);

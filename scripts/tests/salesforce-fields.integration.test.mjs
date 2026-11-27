@@ -103,6 +103,7 @@ function provider(integration, path, options) {
     let records = isAccount
       ? [{ ...lead(), Id: id('001'), Name: 'Chosen account' }]
       : [lead(), lead(2)];
+    if (mode === 'blank-first') records[0].FirstName = null;
     if (mode === 'null-name') records[0].Name = 'null';
     if (mode === 'null-email')
       Object.assign(records[0], { Name: null, Email: null });
@@ -394,5 +395,93 @@ test('unknown or missing custom fields block enrollment without committing Conta
   }
   expect(
     (await h.sql('SELECT count(*)::int AS n FROM glyph_contacts')).rows[0].n,
+  ).toBe(0);
+});
+test('fallback preview matches frozen per-Lead enrollment copy and reads custom fallback fields', async () => {
+  mode = 'blank-first';
+  const sequence = await sequenceWithFields(
+    'Hey {{Lead.FirstName ?? Lead.Company + " Team"}}, {{Lead.Missing__c ?? Lead.Extra_100__c}}',
+  );
+  const preview = await request('/salesforce/leads/preview', {
+    method: 'POST',
+    body: {
+      sequenceId: sequence.id,
+      organizationId: id('00D'),
+      leadId: id('00Q'),
+    },
+  });
+  expect(preview.status).toBe(200);
+  const expected = 'Hey Company 1 Team, Beyond the first hundred';
+  expect((await preview.json()).steps[0].body).toBe(expected);
+  const response = await request('/salesforce/leads/enroll', {
+    method: 'POST',
+    body: {
+      sequenceId: sequence.id,
+      organizationId: id('00D'),
+      leadIds: [id('00Q'), id('00Q', 2)],
+      permissionConfirmed: true,
+    },
+  });
+  expect(response.status).toBe(200);
+  mode = 'ok';
+  const snapshots = (
+    await h.sql(
+      'SELECT steps FROM glyph_sequence_enrollments ORDER BY contact_email',
+    )
+  ).rows;
+  expect(snapshots[0].steps[0].body).toBe(expected);
+  expect(snapshots[0].steps[0].bodyHtml).toContain('Company 1 Team');
+  expect(snapshots[1].steps[0].body).toBe(
+    'Hey First 2, Beyond the first hundred',
+  );
+  expect(queries.some((query) => query.includes('Extra_100__c'))).toBe(true);
+});
+test('literal fallback previews do not import Contacts or create enrollments', async () => {
+  const sequence = await sequenceWithFields(
+    'Hey {{Lead.Missing__c ?? "there"}},',
+  );
+  const response = await request('/salesforce/leads/preview', {
+    method: 'POST',
+    body: {
+      sequenceId: sequence.id,
+      organizationId: id('00D'),
+      leadId: id('00Q'),
+    },
+  });
+  expect(response.status).toBe(200);
+  expect((await response.json()).steps[0].body).toBe('Hey there,');
+  expect(
+    (await h.sql('SELECT count(*)::int AS n FROM glyph_contacts')).rows[0].n,
+  ).toBe(0);
+  expect(
+    (await h.sql('SELECT count(*)::int AS n FROM glyph_sequence_enrollments'))
+      .rows[0].n,
+  ).toBe(0);
+});
+test('unknown, unreadable or empty fallback fields fail the whole batch without importing anyone', async () => {
+  for (const [expression, providerMode] of [
+    ['{{Lead.FirstName ?? Lead.Unknown__c}}', 'ok'],
+    ['{{Lead.FirstName ?? Lead.Forbidden__c}}', 'ok'],
+    ['{{Lead.Missing__c ?? Lead.FirstName + " Team"}}', 'blank-first'],
+  ]) {
+    mode = providerMode;
+    const sequence = await sequenceWithFields(expression);
+    const response = await request('/salesforce/leads/enroll', {
+      method: 'POST',
+      body: {
+        sequenceId: sequence.id,
+        organizationId: id('00D'),
+        leadIds: [id('00Q'), id('00Q', 2)],
+        permissionConfirmed: true,
+      },
+    });
+    expect(response.status).toBe(409);
+  }
+  expect(
+    (await h.sql('SELECT count(*)::int AS n FROM glyph_contacts')).rows[0].n,
+  ).toBe(0);
+  expect(
+    (await h.sql('SELECT count(*)::int AS n FROM glyph_sequence_enrollments'))
+      .rows[0].n,
   ).toBe(0);
 });

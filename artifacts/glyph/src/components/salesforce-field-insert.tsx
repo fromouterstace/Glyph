@@ -10,10 +10,19 @@ import {
 } from '@workspace/api-client-react';
 import { errorText } from '@/lib/glyph';
 import {
-  fieldValueText,
+  NO_FALLBACK,
+  fallbackError,
+  fallbackReadNames,
+  fallbackToken,
+  resolveFallback,
+  type FallbackConfig,
   type FieldTarget,
   type RecordSource,
 } from '@/lib/salesforce-fields';
+import {
+  SalesforceFallbackControl,
+  useFallbackFields,
+} from './salesforce-fallback-control';
 import { FieldSkeleton, SalesforceFieldList } from './salesforce-field-list';
 import {
   SalesforceObjectSelect,
@@ -125,6 +134,15 @@ function PanelBody(props: FieldInsertProps & { userId: string }) {
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
+  // Fallback settings belong to one object; another object starts at None.
+  const [fallback, setFallback] = useState({
+    objectName: '',
+    config: NO_FALLBACK,
+  });
+  const fallbackFor = (objectName: string) => ({
+    config: fallback.objectName === objectName ? fallback.config : NO_FALLBACK,
+    set: (config: FallbackConfig) => setFallback({ objectName, config }),
+  });
   const current = props.targets.find((t) => t.id === target);
   const blocked = current?.blocked ?? null;
   const insert = (text: string, label: string) => {
@@ -152,12 +170,15 @@ function PanelBody(props: FieldInsertProps & { userId: string }) {
         <LeadFields
           userId={props.userId}
           disabled={props.disabled || !!blocked}
-          onPick={(f) => insert(f.token, f.token)}
+          fallback={fallbackFor('Lead')}
+          onInsert={(token) => insert(token, token)}
+          onError={(text) => setNotice({ ok: false, text })}
         />
       ) : (
         <RecordFields
           {...props}
           disabled={props.disabled || !!blocked}
+          fallbackFor={fallbackFor}
           onValue={insert}
           onError={(text) => setNotice({ ok: false, text })}
         />
@@ -211,27 +232,51 @@ function TargetSwitch({
   );
 }
 
+type FallbackState = {
+  config: FallbackConfig;
+  set: (config: FallbackConfig) => void;
+};
+
 function LeadFields({
   userId,
   disabled,
-  onPick,
+  fallback,
+  onInsert,
+  onError,
 }: {
   userId: string;
   disabled?: boolean;
-  onPick: (f: SalesforceField) => void;
+  fallback: FallbackState;
+  onInsert: (token: string) => void;
+  onError: (text: string) => void;
 }) {
+  const { fields } = useFallbackFields(userId, 'Lead');
+  const pick = (f: SalesforceField) => {
+    const problem = fallbackError(fallback.config, f.name, fields);
+    if (problem) onError(`${problem} Nothing was inserted.`);
+    else onInsert(fallbackToken('Lead', f.name, fallback.config));
+  };
   return (
     <>
       <p className="text-[11px] leading-relaxed text-muted-foreground">
         Inserts a Lead token such as <code>{'{{Lead.Custom__c}}'}</code>. Each
-        enrolled Salesforce Lead gets their own value when enrolled; a missing
-        value blocks that Lead's enrollment.
+        enrolled Salesforce Lead gets their own value when enrolled. Set what to
+        use when the field is blank below; with None, or when the fallback is
+        blank too, that Lead's enrollment is blocked.
       </p>
+      <SalesforceFallbackControl
+        userId={userId}
+        objectName="Lead"
+        mode="lead"
+        value={fallback.config}
+        onChange={fallback.set}
+        disabled={disabled}
+      />
       <SalesforceFieldList
         userId={userId}
         objectName="Lead"
         disabled={disabled}
-        onPick={onPick}
+        onPick={pick}
       />
     </>
   );
@@ -240,6 +285,7 @@ function LeadFields({
 function RecordFields(
   props: Extract<FieldInsertProps, { mode: 'record' }> & {
     userId: string;
+    fallbackFor: (objectName: string) => FallbackState;
     onValue: (text: string, label: string) => void;
     onError: (text: string) => void;
   },
@@ -263,8 +309,14 @@ function RecordFields(
     source?.recordId,
     onPendingChange,
   ]);
+  const fallback = props.fallbackFor(source?.objectName ?? '');
+  const { fields } = useFallbackFields(userId, source?.objectName ?? '');
   const pick = async (field: SalesforceField) => {
     if (!source || props.disabled || busy) return;
+    // Snapshot the fallback at click; the control is locked while reading.
+    const config = fallback.config;
+    const problem = fallbackError(config, field.name, fields);
+    if (problem) return props.onError(`${problem} Nothing was inserted.`);
     const current = generation.current;
     setBusy(field.name);
     props.onPendingChange?.(true);
@@ -274,16 +326,20 @@ function RecordFields(
           organizationId: source.organizationId,
           objectName: source.objectName,
           recordId: source.recordId,
-          fieldNames: [field.name],
+          fieldNames: fallbackReadNames(field.name, config),
         },
       });
       if (generation.current !== current) return;
-      const text = fieldValueText(res.values, field.name);
-      if (text === null)
+      const hit = resolveFallback(res.values, field.name, config);
+      if (hit === null)
         props.onError(
-          `${field.label} is empty on ${source.recordLabel}. Nothing was inserted.`,
+          `${field.label} is empty on ${source.recordLabel}${config.kind === 'none' ? '' : ' and so is the fallback'}. Nothing was inserted.`,
         );
-      else props.onValue(text, field.label);
+      else
+        props.onValue(
+          hit.text,
+          hit.usedFallback ? `the fallback for ${field.label}` : field.label,
+        );
     } catch (e) {
       if (generation.current === current)
         props.onError(
@@ -325,6 +381,16 @@ function RecordFields(
             />
           )}
         </>
+      )}
+      {source && (
+        <SalesforceFallbackControl
+          userId={userId}
+          objectName={source.objectName}
+          mode="record"
+          value={fallback.config}
+          onChange={fallback.set}
+          disabled={props.disabled || !!busy}
+        />
       )}
       {source && (
         <SalesforceFieldList
