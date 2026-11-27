@@ -104,8 +104,8 @@ async function createStepMessage(enrollment: SequenceEnrollment) {
         body: step.body,
         pixelToken: newToken(),
         rfcMessageId: `${id}@glyph.mail`,
-        trackOpens: false,
-        trackClicks: false,
+        trackOpens: true,
+        trackClicks: true,
         deliverySource: 'web',
       })
       .returning();

@@ -95,6 +95,49 @@ it('offers only active sequences and enrolls the selected contact ids', () => {
   expect(screen.getByRole('alert').textContent).toContain('published app');
 });
 
+it('pins the sequence-detail picker to its active sequence and refreshes history', () => {
+  h.sequences = [seq('a', 'active'), seq('b', 'active')];
+  const onClear = vi.fn();
+  wrap(
+    <ContactEnrollBar
+      selected={['lead-contact']}
+      onClear={onClear}
+      targetSequenceId="b"
+    />,
+  );
+  const select = screen.getByTestId(
+    'select-enroll-sequence',
+  ) as HTMLSelectElement;
+  expect(select.value).toBe('b');
+  expect(select.disabled).toBe(true);
+  expect([...select.options].map((o) => o.value)).toEqual(['', 'b']);
+  fireEvent.click(screen.getByTestId('button-enroll-contacts'));
+  expect(h.enroll.mock.calls[0][0]).toEqual({
+    id: 'b',
+    data: { contactIds: ['lead-contact'] },
+  });
+  act(() => h.enroll.mock.calls[0][1].onSuccess({ enrolled: 1, skipped: 0 }));
+  expect(onClear).toHaveBeenCalledOnce();
+  expect(screen.getByRole('status').textContent).toContain('Enrolled 1');
+});
+
+it('does not enroll a paused target through another active sequence', () => {
+  h.sequences = [seq('a', 'active'), seq('b', 'paused')];
+  wrap(
+    <ContactEnrollBar
+      selected={['c1']}
+      onClear={vi.fn()}
+      targetSequenceId="b"
+    />,
+  );
+  const button = screen.getByTestId(
+    'button-enroll-contacts',
+  ) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(h.enroll).not.toHaveBeenCalled();
+});
+
 it('validates and creates a sequence from the list page', () => {
   wrap(<SequencesPage />);
   expect(screen.getByTestId('state-empty')).toBeTruthy();

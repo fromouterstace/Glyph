@@ -4,8 +4,10 @@
 
 Open **Sequences**, create named steps with a subject, plain-text copy and delay
 in whole hours, and save. New sequences are paused and saving sends nothing.
-Activate a sequence, then select contacts on **Contacts**, choose the active
-sequence and explicitly enroll them. Enrollment authorizes automatic delivery.
+Activate a sequence, then use **Add contacts or leads** on its detail page,
+or select recipients on **Contacts** or **Leads**, choose the active sequence
+and explicitly enroll them. Leads share the same owner-scoped contact identity.
+Enrollment authorizes automatic delivery.
 
 The first step accepts zero hours and is queued at least one minute after
 enrollment. Later delays must be at least one hour and run from the preceding
@@ -56,7 +58,13 @@ assumed delivery. Gmail accepting a send is not proof of recipient delivery.
   enrollment request and 200 lifetime enrollments per sequence. Duplicate
   contacts in the same sequence are skipped, not restarted.
 - Copy supports 1–12 steps; there are no automatic placeholder substitutions.
-  Sequence messages default to no pixel or click tracking. Replies remain visible.
+  Newly created sequence messages enable pixel and click tracking. Each step
+  has separate tokens and its own stored activity history, accessible through
+  its message link in enrollment history and through Emails/Activity.
+  Pixel loads and link requests are approximate, may be automated, and are
+  not proof of human reading. Only URLs present in the copy can generate click
+  signals. Already-created messages are unchanged; no historical activity is
+  fabricated or backfilled. Matched replies remain visible.
 - There is an unavoidable gap between checking Gmail and submitting a send:
   a reply arriving during that gap can race with submission.
 

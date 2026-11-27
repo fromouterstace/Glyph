@@ -12,6 +12,8 @@ import { Caveat, EmptyState, ErrorState, SectionHead } from '@/components/bits';
 import { DirectoryPagination } from '@/components/directory-pagination';
 import { CrmEditor } from '@/components/crm-editor';
 import { LeadActions } from '@/components/lead-actions';
+import { ContactEnrollBar } from '@/components/contact-enroll-bar';
+import { MAX_ENROLL } from '@/lib/sequences';
 import { useDirectorySearch } from '@/hooks/use-directory-search';
 import { errorText, usePoll } from '@/lib/glyph';
 import { STAGES, STAGE_INFO, sectionStages, type CrmSection } from '@/lib/crm';
@@ -54,13 +56,26 @@ function Row({
   r,
   active,
   onPick,
+  selected,
+  onToggle,
 }: {
   r: CrmRecord;
   active: boolean;
   onPick: () => void;
+  selected?: boolean;
+  onToggle?: () => void;
 }) {
   return (
-    <li>
+    <li className={onToggle ? 'flex items-center' : ''}>
+      {onToggle && (
+        <input
+          type="checkbox"
+          aria-label={`Select ${r.name || r.email}`}
+          checked={selected ?? false}
+          onChange={onToggle}
+          className="ml-3 size-4 shrink-0 accent-[hsl(var(--primary))]"
+        />
+      )}
       <button
         type="button"
         onClick={onPick}
@@ -120,6 +135,15 @@ export function CrmWorkspace({ section }: { section: CrmSection }) {
     useDirectorySearch();
   const [stage, setStage] = useState<CrmStage | ''>('');
   const [picked, setPicked] = useState<CrmRecord | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const toggle = (id: string) =>
+    setSelected((ids) =>
+      ids.includes(id)
+        ? ids.filter((x) => x !== id)
+        : ids.length < MAX_ENROLL
+          ? [...ids, id]
+          : ids,
+    );
   const poll = usePoll();
   const p = params(section, offset, search, stage);
   const q = useListCrmRecords(p, {
@@ -183,6 +207,10 @@ export function CrmWorkspace({ section }: { section: CrmSection }) {
               r={r}
               active={current?.contactId === r.contactId}
               onPick={() => setPicked(r)}
+              selected={selected.includes(r.contactId)}
+              onToggle={
+                section === 'leads' ? () => toggle(r.contactId) : undefined
+              }
             />
           ))}
         </ul>
@@ -225,6 +253,12 @@ export function CrmWorkspace({ section }: { section: CrmSection }) {
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 border border-border bg-card">
           {section === 'leads' && <LeadActions onChanged={onChanged} />}
+          {section === 'leads' && (
+            <ContactEnrollBar
+              selected={selected}
+              onClear={() => setSelected([])}
+            />
+          )}
           <div className="flex flex-col gap-2 border-b border-border px-3 py-2.5 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <Search className="size-4 shrink-0 text-muted-foreground" />

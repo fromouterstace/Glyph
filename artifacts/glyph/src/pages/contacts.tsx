@@ -34,6 +34,12 @@ function contactListParams(
 }
 
 export default function ContactsPage() {
+  return <ContactsDirectory />;
+}
+
+export function ContactsDirectory({
+  sequenceId,
+}: { sequenceId?: string } = {}) {
   const { input, search, offset, setOffset, onSearch } = useDirectorySearch();
   const [sort, setSort] = useState<DirectorySort>('name');
   // Selection lives above the page query so it survives paging and search.
@@ -60,19 +66,28 @@ export default function ContactsPage() {
 
   return (
     <div className="rise space-y-6">
-      <SectionHead
-        kicker="Imported from your Gmail label"
-        title="Contacts"
-        right={
-          <span
-            className="font-mono text-xs text-muted-foreground"
-            data-testid="text-contacts-total"
-          >
-            {data ? `${total} total` : ''}
-          </span>
-        }
-      />
-      <LabelImportPanel />
+      {sequenceId ? (
+        <p className="text-xs text-muted-foreground">
+          Search your contacts, including individually added and imported leads.
+          Select up to 50 people, then enroll to authorize automatic emails.
+        </p>
+      ) : (
+        <>
+          <SectionHead
+            kicker="Imported from your Gmail label"
+            title="Contacts"
+            right={
+              <span
+                className="font-mono text-xs text-muted-foreground"
+                data-testid="text-contacts-total"
+              >
+                {data ? `${total} total` : ''}
+              </span>
+            }
+          />
+          <LabelImportPanel />
+        </>
+      )}
 
       <div className="border border-border bg-card">
         <div className="flex flex-col gap-2 border-b border-border px-3 py-2.5 sm:flex-row sm:items-center">
@@ -103,7 +118,11 @@ export default function ContactsPage() {
           />
         </div>
 
-        <ContactEnrollBar selected={selected} onClear={() => setSelected([])} />
+        <ContactEnrollBar
+          selected={selected}
+          onClear={() => setSelected([])}
+          targetSequenceId={sequenceId}
+        />
         {q.isLoading ? (
           <ul className="divide-y divide-border" data-testid="state-loading">
             {Array.from({ length: 8 }).map((_, i) => (

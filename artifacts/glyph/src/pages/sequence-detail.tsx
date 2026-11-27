@@ -17,6 +17,7 @@ import {
 import { SequenceControls } from '@/components/sequence-controls';
 import { SequenceEnrollments } from '@/components/sequence-enrollments';
 import { SequenceStepsEditor } from '@/components/sequence-steps-editor';
+import { ContactsDirectory } from '@/pages/contacts';
 import { errorText } from '@/lib/glyph';
 import {
   POLL_MS,
@@ -128,6 +129,19 @@ function SequenceDetail({ id }: { id: string }) {
         }
       />
       <AutomationNotice />
+      {seq.status === 'active' && (
+        <details
+          className="border border-border bg-card"
+          data-testid="sequence-add-recipients"
+        >
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+            Add contacts or leads
+          </summary>
+          <div className="p-3">
+            <ContactsDirectory sequenceId={seq.id} />
+          </div>
+        </details>
+      )}
       {seq.status === 'paused' && (
         <p
           className="text-xs text-muted-foreground"

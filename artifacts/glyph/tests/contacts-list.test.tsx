@@ -11,6 +11,7 @@ import type { ContactPage } from '@workspace/api-client-react';
 const h = vi.hoisted(() => ({
   data: undefined as ContactPage | undefined,
   calls: vi.fn(),
+  enrollment: vi.fn(),
 }));
 vi.mock('@workspace/api-client-react', async (orig) => ({
   ...(await orig<object>()),
@@ -27,12 +28,15 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
   },
 }));
 vi.mock('@/components/contact-enroll-bar', () => ({
-  ContactEnrollBar: () => null,
+  ContactEnrollBar: (props: unknown) => {
+    h.enrollment(props);
+    return null;
+  },
 }));
 vi.mock('@/components/label-import', () => ({
   LabelImportPanel: () => null,
 }));
-import ContactsPage from '../src/pages/contacts';
+import ContactsPage, { ContactsDirectory } from '../src/pages/contacts';
 
 const makePage = (total = 1): ContactPage => ({
   total,
@@ -59,6 +63,22 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+it('offers lead/contact selection inside a sequence and preserves it while paging', () => {
+  h.data = makePage(101);
+  render(<ContactsDirectory sequenceId="sequence-1" />);
+  expect(screen.queryByRole('heading', { name: 'Contacts' })).toBeNull();
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'Select Ada Lovelace' }),
+  );
+  fireEvent.click(screen.getByTestId('button-contacts-next'));
+  expect(h.enrollment).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      selected: ['contact-1'],
+      targetSequenceId: 'sequence-1',
+    }),
+  );
 });
 
 it('shows last-touch information and offers all supported sort modes', () => {

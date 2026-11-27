@@ -262,6 +262,42 @@ test('concurrent workers claim once, send once and wait for the next configured 
   ).toBe(2);
 });
 
+test('each sequence step records its own pixel and link activity', async () => {
+  const steps = copy.map((s) => ({
+    ...s,
+    body: `${s.body} https://example.invalid/demo`,
+  }));
+  const { enrollment } = await setup(steps);
+  await due(enrollment.id);
+  await runBatch();
+  edge.now += 24 * 3_600_000 + 1;
+  await runBatch();
+  const { rows } = await h.sql(
+    `SELECT m.id, m.pixel_token, m.track_opens, m.track_clicks, l.token
+     FROM glyph_sequence_attempts a
+     JOIN glyph_messages m ON m.id=a.message_id
+     JOIN glyph_links l ON l.message_id=m.id
+     WHERE a.enrollment_id=$1 ORDER BY a.step`,
+    [enrollment.id],
+  );
+  expect(rows).toHaveLength(2);
+  expect(new Set(rows.map((r) => r.pixel_token)).size).toBe(2);
+  expect(new Set(rows.map((r) => r.token)).size).toBe(2);
+  for (const r of rows) {
+    expect(r.track_opens).toBe(true);
+    expect(r.track_clicks).toBe(true);
+    expect((await h.request(`/t/${r.pixel_token}.gif`)).status).toBe(200);
+    expect(
+      (await h.request(`/l/${r.token}`, { redirect: 'manual' })).status,
+    ).toBe(302);
+    const events = await h.sql(
+      "SELECT type FROM glyph_events WHERE message_id=$1 AND type IN ('open','click') ORDER BY type",
+      [r.id],
+    );
+    expect(events.rows.map((e) => e.type)).toEqual(['click', 'open']);
+  }
+});
+
 test('paused sequences do not starve active work; paused and cancelled enrollments do not send', async () => {
   const a = await setup();
   await due(a.enrollment.id);

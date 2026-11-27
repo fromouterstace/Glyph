@@ -14,9 +14,11 @@ import { MAX_ENROLL } from '@/lib/sequences';
 export function ContactEnrollBar({
   selected,
   onClear,
+  targetSequenceId,
 }: {
   selected: string[];
   onClear: () => void;
+  targetSequenceId?: string;
 }) {
   const qc = useQueryClient();
   const seqs = useListSequences({
@@ -26,9 +28,11 @@ export function ContactEnrollBar({
   const [sequenceId, setSequenceId] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const active = (seqs.data?.sequences ?? []).filter(
-    (s) => s.status === 'active',
+    (s) =>
+      s.status === 'active' && (!targetSequenceId || s.id === targetSequenceId),
   );
-  const chosen = active.some((s) => s.id === sequenceId) ? sequenceId : '';
+  const candidate = targetSequenceId ?? sequenceId;
+  const chosen = active.some((s) => s.id === candidate) ? candidate : '';
 
   function submit() {
     if (!chosen || !selected.length) return;
@@ -85,7 +89,7 @@ export function ContactEnrollBar({
           <select
             data-testid="select-enroll-sequence"
             value={chosen}
-            disabled={seqs.isLoading || !active.length}
+            disabled={!!targetSequenceId || seqs.isLoading || !active.length}
             onChange={(e) => setSequenceId(e.target.value)}
             className="max-w-56 rounded-sm border border-input bg-card px-2 py-1.5 text-xs"
           >
@@ -126,7 +130,8 @@ export function ContactEnrollBar({
       )}
       <p className="mt-1.5 text-muted-foreground">
         Only enroll people you may contact. Emails send automatically from your
-        connected Gmail.
+        connected Gmail. New sequence emails include a tracking pixel and
+        tracked links; pixel loads and link requests are approximate signals.
       </p>
       {msg && (
         <p

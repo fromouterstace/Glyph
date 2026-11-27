@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   mutate: vi.fn(),
   saveError: false,
   toast: vi.fn(),
+  enroll: vi.fn(),
 }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: h.toast }) }));
 vi.mock('@/lib/glyph', () => ({
@@ -42,6 +43,12 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
     isError: false,
   }),
   useImportCrmLeads: () => ({ mutate: vi.fn(), isPending: false }),
+  useListSequences: () => ({
+    data: { sequences: [{ id: 's1', name: 'Follow-up', status: 'active' }] },
+    isLoading: false,
+    isError: false,
+  }),
+  useEnrollSequenceContacts: () => ({ mutate: h.enroll, isPending: false }),
   useUpdateCrmRecord: () => ({
     mutate: h.mutate,
     reset: vi.fn(),
@@ -112,6 +119,22 @@ it('renders both sections with titles and caveat', () => {
   view('leads');
   expect(screen.getByRole('heading', { name: 'Leads' })).toBeTruthy();
   expect(screen.getByText(/does not identify an individual/)).toBeTruthy();
+});
+
+it('enrolls a selected lead using its contact identity without opening the editor', () => {
+  view('leads');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Ada Byron' }));
+  expect(screen.getByTestId('text-selected-count').textContent).toContain(
+    '1/50',
+  );
+  fireEvent.change(screen.getByTestId('select-enroll-sequence'), {
+    target: { value: 's1' },
+  });
+  fireEvent.click(screen.getByTestId('button-enroll-contacts'));
+  expect(h.enroll.mock.calls[0][0]).toEqual({
+    id: 's1',
+    data: { contactIds: ['c1'] },
+  });
 });
 
 it('shows loading, error, and empty states', () => {

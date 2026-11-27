@@ -25,6 +25,15 @@ authorized for selected recipients.
 changing existing enrollments, require a separate explicit action rather than
 silently inheriting edits during polling or dispatch.
 
+New sequence emails must report their own pixel-load, tracked-link and matched
+reply activity, rather than silently disabling tracking for automation.
+
+**Why:** The user expects each email in a sequence to report opens, clicks and
+other activity.
+
+**How to apply:** Keep distinct message identities and tokens per step. Preserve
+approximate-signal caveats and never fabricate tracking history for older mail.
+
 For this Sequences rollout, the user chose “Stage support keys first” and
 “Keep current hosting.”
 
