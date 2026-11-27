@@ -6,7 +6,10 @@ import {
   screen,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { SalesforceLeadPicker } from '@/components/salesforce-sequence-picker';
+import {
+  SalesforceLeadPicker,
+  SalesforceSequencePicker,
+} from '@/components/salesforce-sequence-picker';
 
 const h = vi.hoisted(() => ({
   userId: 'owner-a',
@@ -300,4 +303,66 @@ it('distinguishes full-directory search and paginated results from the enrollmen
     screen.getByText(/50-lead limit applies to enrollment only, not search/),
   ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Next page' })).toBeTruthy();
+});
+it('keeps typed search text and focus inside the nested sequence disclosure during refreshes', () => {
+  const content = () => (
+    <details open>
+      <summary>Add contacts or leads</summary>
+      <SalesforceSequencePicker sequenceId="s" />
+    </details>
+  );
+  const view = render(content());
+  const disclosure = view.container.querySelectorAll('details')[1];
+  act(() => {
+    disclosure.open = true;
+    fireEvent(disclosure, new Event('toggle'));
+  });
+  const input = screen.getByRole('textbox', {
+    name: 'Search Salesforce leads',
+  }) as HTMLInputElement;
+  act(() => input.focus());
+  let value = '';
+  for (const character of 'Example company') {
+    value += character;
+    fireEvent.input(input, { target: { value } });
+    expect(input.value).toBe(value);
+    expect(document.activeElement).toBe(input);
+  }
+  h.fetching = true;
+  view.rerender(content());
+  fireEvent.input(input, { target: { value: 'Example compan' } });
+  expect(input.value).toBe('Example compan');
+  expect(input.disabled).toBe(false);
+  expect(document.activeElement).toBe(input);
+  h.fetching = false;
+  view.rerender(content());
+  fireEvent.submit(input.closest('form')!);
+  expect(h.query.mock.lastCall?.[0]).toEqual({ search: 'Example compan' });
+  expect(input.value).toBe('Example compan');
+});
+it('returns focus from the clicked Search button so typing works during the request', () => {
+  const view = render(<SalesforceLeadPicker sequenceId="s" />);
+  const input = screen.getByRole('textbox', {
+    name: 'Search Salesforce leads',
+  }) as HTMLInputElement;
+  const button = screen.getByRole('button', {
+    name: 'Search Salesforce',
+  }) as HTMLButtonElement;
+  fireEvent.input(input, { target: { value: 'qz9' } });
+  act(() => button.focus());
+  expect(document.activeElement).toBe(button);
+  fireEvent.click(button);
+  expect(document.activeElement).toBe(input);
+  h.fetching = true;
+  view.rerender(<SalesforceLeadPicker sequenceId="s" />);
+  expect(button.disabled).toBe(true);
+  expect(input.disabled).toBe(false);
+  expect(document.activeElement).toBe(input);
+  fireEvent.input(input, { target: { value: 'qz9xy' } });
+  expect(input.value).toBe('qz9xy');
+  expect(h.query.mock.lastCall?.[0]).toEqual({ search: 'qz9' });
+  h.fetching = false;
+  view.rerender(<SalesforceLeadPicker sequenceId="s" />);
+  fireEvent.submit(input.closest('form')!);
+  expect(h.query.mock.lastCall?.[0]).toEqual({ search: 'qz9xy' });
 });

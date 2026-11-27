@@ -50,6 +50,7 @@ function LeadPicker({
   sequenceId: string;
 }) {
   const cache = useQueryClient();
+  const searchInput = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState<{ search: string; after?: string }>({
     search: '',
@@ -127,6 +128,10 @@ function LeadPicker({
   }
   function find(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
+    // A clicked submit button loses focus when the fetch disables it.
+    // Return focus before that render so subsequent keystrokes remain usable.
+    searchInput.current?.focus({ preventScroll: true });
     setPage({ search: search.trim() });
     setSelection({ scope: '', ids: [], confirmed: false });
     setMessage(null);
@@ -173,6 +178,7 @@ function LeadPicker({
       </p>
       <form onSubmit={find} className="flex gap-2">
         <input
+          ref={searchInput}
           aria-label="Search Salesforce leads"
           aria-describedby="salesforce-search-scope"
           maxLength={100}
