@@ -74,3 +74,13 @@ field insertion in both editors.
 **How to apply:** Discover standard and custom fields available to the connected
 Salesforce account, honor Salesforce access permissions, and use a consistent
 field picker across the two editors.
+
+For web compose with multiple recipients, use one chosen Salesforce record for
+the single email, keeping To/Cc/Bcc intact rather than splitting into messages.
+
+**Why:** The user explicitly chose “Use one chosen record” for group emails.
+
+**How to apply:** All recipients see the chosen record's inserted values.
+Keep record selection separate from recipient selection. Inserted web-compose
+values become ordinary editable draft text so draft reloads retain the reviewed
+copy without needing a live Salesforce lookup at send time.

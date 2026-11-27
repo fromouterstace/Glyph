@@ -53,6 +53,50 @@ test('To, Cc and Bcc round-trip privately, can be cleared, and cannot be read by
   });
   expect((await edited.json()).bccEmails).toEqual([]);
 });
+test('inserted Salesforce copy round-trips as literal draft text without changing To, Cc or Bcc', async () => {
+  const user = h.identity();
+  const copy = {
+    subject: 'Chosen & Company — personalized subject',
+    body: 'Before Chosen & Company After\nTier: 0\nActive: false',
+    bodyHtml:
+      '<p>Before Chosen &amp; Company After<br>Tier: 0<br>Active: false</p>',
+    toEmails: input.toEmails,
+    ccEmails: input.ccEmails,
+    bccEmails: input.bccEmails,
+  };
+  const salesforceReads = () =>
+    edge.proxy.mock.calls.filter(([connector]) => connector === 'salesforce')
+      .length;
+  const before = salesforceReads();
+  const created = await h.request('/messages', {
+    user,
+    method: 'POST',
+    body: { ...input, ...copy },
+  });
+  expect(created.status).toBe(201);
+  const message = await created.json();
+  const normalizedHtml = copy.bodyHtml.replaceAll('<br>', '<br />');
+  expect(message).toMatchObject({ ...copy, bodyHtml: normalizedHtml });
+  const edited = { ...copy, subject: `${copy.subject} — edited` };
+  expect(
+    (
+      await h.request(`/messages/${message.id}`, {
+        user,
+        method: 'PATCH',
+        body: { ...input, ...edited },
+      })
+    ).status,
+  ).toBe(200);
+  const reopened = await (
+    await h.request(`/messages/${message.id}`, { user })
+  ).json();
+  expect(reopened.message).toMatchObject({
+    ...edited,
+    bodyHtml: normalizedHtml,
+    status: 'draft',
+  });
+  expect(salesforceReads()).toBe(before);
+});
 test('invalid addresses, header injection, cross-role duplicates and empty groups fail before saving', async () => {
   const user = h.identity();
   for (const change of [

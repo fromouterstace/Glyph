@@ -8,6 +8,84 @@
 import * as zod from 'zod';
 
 
+export const ListSalesforceObjectsResponse = zod.object({
+  "organizationId": zod.string(),
+  "objects": zod.array(zod.object({
+  "name": zod.string(),
+  "label": zod.string()
+}))
+})
+
+
+export const listSalesforceFieldsQueryObjectNameRegExp = new RegExp('^[A-Za-z][A-Za-z0-9_]{0,79}$');
+
+
+export const ListSalesforceFieldsQueryParams = zod.object({
+  "objectName": zod.coerce.string().regex(listSalesforceFieldsQueryObjectNameRegExp)
+})
+
+export const ListSalesforceFieldsResponse = zod.object({
+  "organizationId": zod.string(),
+  "objectName": zod.string(),
+  "fields": zod.array(zod.object({
+  "name": zod.string(),
+  "label": zod.string(),
+  "type": zod.string(),
+  "custom": zod.boolean(),
+  "token": zod.string()
+}))
+})
+
+
+export const listSalesforceRecordsQueryObjectNameRegExp = new RegExp('^[A-Za-z][A-Za-z0-9_]{0,79}$');
+export const listSalesforceRecordsQuerySearchMax = 100;
+
+export const listSalesforceRecordsQueryAfterRegExp = new RegExp('^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$');
+
+
+export const ListSalesforceRecordsQueryParams = zod.object({
+  "objectName": zod.coerce.string().regex(listSalesforceRecordsQueryObjectNameRegExp),
+  "search": zod.coerce.string().max(listSalesforceRecordsQuerySearchMax).optional(),
+  "after": zod.coerce.string().regex(listSalesforceRecordsQueryAfterRegExp).optional()
+})
+
+export const ListSalesforceRecordsResponse = zod.object({
+  "organizationId": zod.string(),
+  "objectName": zod.string(),
+  "records": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string()
+})),
+  "nextAfter": zod.string().nullable()
+})
+
+
+export const readSalesforceRecordFieldsBodyOrganizationIdRegExp = new RegExp('^00D[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$');
+export const readSalesforceRecordFieldsBodyObjectNameRegExp = new RegExp('^[A-Za-z][A-Za-z0-9_]{0,79}$');
+export const readSalesforceRecordFieldsBodyRecordIdRegExp = new RegExp('^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$');
+export const readSalesforceRecordFieldsBodyFieldNamesItemRegExp = new RegExp('^[A-Za-z][A-Za-z0-9_]{0,79}$');
+export const readSalesforceRecordFieldsBodyFieldNamesMax = 200;
+
+
+
+export const ReadSalesforceRecordFieldsBody = zod.object({
+  "organizationId": zod.string().regex(readSalesforceRecordFieldsBodyOrganizationIdRegExp),
+  "objectName": zod.string().regex(readSalesforceRecordFieldsBodyObjectNameRegExp),
+  "recordId": zod.string().regex(readSalesforceRecordFieldsBodyRecordIdRegExp),
+  "fieldNames": zod.array(zod.string().regex(readSalesforceRecordFieldsBodyFieldNamesItemRegExp)).min(1).max(readSalesforceRecordFieldsBodyFieldNamesMax)
+})
+
+export const ReadSalesforceRecordFieldsResponse = zod.object({
+  "organizationId": zod.string(),
+  "objectName": zod.string(),
+  "recordId": zod.string(),
+  "values": zod.array(zod.object({
+  "name": zod.string(),
+  "value": zod.string().nullable()
+}))
+})
+
+
 export const listSalesforceLeadsQuerySearchDefault = ``;
 export const listSalesforceLeadsQuerySearchMax = 100;
 

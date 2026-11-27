@@ -5,6 +5,71 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface SalesforceObject {
+  name: string;
+  label: string;
+}
+
+export interface SalesforceObjectCatalog {
+  organizationId: string;
+  objects: SalesforceObject[];
+}
+
+export interface SalesforceField {
+  name: string;
+  label: string;
+  type: string;
+  custom: boolean;
+  token: string;
+}
+
+export interface SalesforceFieldCatalog {
+  organizationId: string;
+  objectName: string;
+  fields: SalesforceField[];
+}
+
+export interface SalesforceRecord {
+  id: string;
+  label: string;
+}
+
+export interface SalesforceRecordPage {
+  organizationId: string;
+  objectName: string;
+  records: SalesforceRecord[];
+  /** @nullable */
+  nextAfter: string | null;
+}
+
+export interface SalesforceRecordSelection {
+  /** @pattern ^00D[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$ */
+  organizationId: string;
+  /** @pattern ^[A-Za-z][A-Za-z0-9_]{0,79}$ */
+  objectName: string;
+  /** @pattern ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$ */
+  recordId: string;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     * @items.pattern ^[A-Za-z][A-Za-z0-9_]{0,79}$
+     */
+  fieldNames: string[];
+}
+
+export interface SalesforceFieldValue {
+  name: string;
+  /** @nullable */
+  value: string | null;
+}
+
+export interface SalesforceRecordValues {
+  organizationId: string;
+  objectName: string;
+  recordId: string;
+  values: SalesforceFieldValue[];
+}
+
 export interface SalesforceSubscription {
   enabled: boolean;
 }
@@ -1081,6 +1146,20 @@ export type UnauthorizedResponse = {
 
 export type ForbiddenResponse = {
   error: string;
+};
+
+export type ListSalesforceFieldsParams = {
+  /** @pattern ^[A-Za-z][A-Za-z0-9_]{0,79}$ */
+  objectName: string;
+};
+
+export type ListSalesforceRecordsParams = {
+  /** @pattern ^[A-Za-z][A-Za-z0-9_]{0,79}$ */
+  objectName: string;
+  /** @maxLength 100 */
+  search?: string;
+  /** @pattern ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$ */
+  after?: string;
 };
 
 export type ListSalesforceLeadsParams = {

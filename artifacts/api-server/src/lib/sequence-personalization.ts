@@ -1,6 +1,6 @@
 import { parseDocument } from 'htmlparser2';
 import render from 'dom-serializer';
-import { isTag, isText, type ChildNode, type Text } from 'domhandler';
+import { Element, Text, isTag, isText, type ChildNode } from 'domhandler';
 import type { SequenceStep } from '@workspace/api-zod';
 import { sanitizeEmailHtml } from './email-html';
 
@@ -10,10 +10,16 @@ export type SequenceFields = {
   fullName: string;
   company: string;
   email: string;
+  salesforce?: Record<string, string | null>;
 };
+type RenderOptions = { validateOnly?: boolean; references?: Set<string> };
 export class PersonalizationError extends Error {}
 const tokenPattern = () => /\{\{[ \t\u00a0]*([^{}\r\n]+?)[ \t\u00a0]*\}\}/g;
-function fieldKey(label: string): keyof SequenceFields {
+function fieldKey(
+  label: string,
+): Exclude<keyof SequenceFields, 'salesforce'> | { apiName: string } {
+  if (/^Lead\.[A-Za-z][A-Za-z0-9_]{0,79}$/i.test(label.trim()))
+    return { apiName: label.trim().slice(5) };
   switch (label.toLowerCase().replace(/[\s_-]/g, '')) {
     case 'firstname':
       return 'firstName';
@@ -29,8 +35,10 @@ function fieldKey(label: string): keyof SequenceFields {
     case 'emailaddress':
       return 'email';
     default:
+      if (/^[A-Za-z][A-Za-z0-9_]{0,79}$/.test(label.trim()))
+        return { apiName: label.trim() };
       throw new PersonalizationError(
-        'Unsupported field. Use {{First name}}, {{Last name}}, {{Full name}}, {{COMPANY}} or {{Email}}.',
+        'Invalid field placeholder. Use Insert field to choose a Salesforce Lead field.',
       );
   }
 }
@@ -43,26 +51,52 @@ function tokenMatches(text: string) {
     );
   return matches;
 }
-function valueFor(label: string, fields: SequenceFields) {
+function valueFor(
+  label: string,
+  fields: SequenceFields,
+  options: RenderOptions,
+) {
   const key = fieldKey(label);
-  const value = fields[key]?.trim();
+  if (typeof key !== 'string') options.references?.add(key.apiName);
+  if (options.validateOnly) return 'X';
+  const name = typeof key === 'string' ? key : key.apiName;
+  const dynamic = fields.salesforce ?? {};
+  const raw =
+    typeof key === 'string'
+      ? fields[key]
+      : Object.hasOwn(dynamic, key.apiName.toLowerCase())
+        ? dynamic[key.apiName.toLowerCase()]
+        : null;
+  const value = raw?.replace(/\r\n?/g, '\n').trim();
   if (!value)
     throw new PersonalizationError(
-      `Missing ${key} for a recipient. Supply that field before enrollment.`,
+      `Missing ${name} for a recipient. Supply that field before enrollment.`,
     );
-  if (/\p{Cc}/u.test(value) || value.includes('{{') || value.includes('}}'))
+  if (
+    /\p{Cc}/u.test(value.replaceAll('\n', '').replaceAll('\t', '')) ||
+    value.includes('{{') ||
+    value.includes('}}')
+  )
     throw new PersonalizationError(
-      `The ${key} value cannot safely be used in sequence copy.`,
+      `The ${name} value cannot safely be used in sequence copy.`,
     );
   return value;
 }
-function renderText(text: string, fields: SequenceFields) {
+function renderText(
+  text: string,
+  fields: SequenceFields,
+  options: RenderOptions,
+) {
   tokenMatches(text);
   return text.replace(tokenPattern(), (_token, label: string) =>
-    valueFor(label, fields),
+    valueFor(label, fields, options),
   );
 }
-function renderHtml(html: string, fields: SequenceFields) {
+function renderHtml(
+  html: string,
+  fields: SequenceFields,
+  options: RenderOptions,
+) {
   const document = parseDocument(html);
   const segments: Array<{ node: Text; start: number; end: number }> = [];
   let text = '';
@@ -89,10 +123,11 @@ function renderHtml(html: string, fields: SequenceFields) {
   collect(document.children);
   // Work right-to-left against original offsets. Tokens split by bold/italic
   // spans still resolve, while Salesforce values remain escaped text nodes.
+  const multiline = new Set<Text>();
   for (const match of tokenMatches(text).reverse()) {
     const start = match.index;
     const end = start + match[0].length;
-    const value = valueFor(match[1], fields);
+    const value = valueFor(match[1], fields, options);
     for (const segment of segments) {
       if (segment.end <= start || segment.start >= end) continue;
       const from = Math.max(start, segment.start) - segment.start;
@@ -101,22 +136,38 @@ function renderHtml(html: string, fields: SequenceFields) {
         segment.node.data.slice(0, from) +
         (segment.start <= start ? value : '') +
         segment.node.data.slice(to);
+      if (segment.start <= start && value.includes('\n'))
+        multiline.add(segment.node);
     }
+  }
+  for (const node of multiline) {
+    const parent = node.parent;
+    if (!parent) continue;
+    const children: ChildNode[] = [];
+    node.data.split('\n').forEach((line, index) => {
+      if (index) children.push(new Element('br', {}));
+      if (line) children.push(new Text(line));
+    });
+    children.forEach((child) => {
+      child.parent = parent;
+    });
+    parent.children.splice(parent.children.indexOf(node), 1, ...children);
   }
   return sanitizeEmailHtml(render(document));
 }
 export function renderSequenceSteps(
   steps: SequenceStep[],
   fields: SequenceFields,
+  options: RenderOptions = {},
 ): SequenceStep[] {
   return steps.map((step, index) => {
     try {
-      const subject = renderText(step.subject, fields);
-      const body = renderText(step.body, fields);
+      const subject = renderText(step.subject, fields, options);
+      const body = renderText(step.body, fields, options);
       const bodyHtml =
         step.bodyHtml == null
           ? step.bodyHtml
-          : renderHtml(step.bodyHtml, fields);
+          : renderHtml(step.bodyHtml, fields, options);
       if (
         !subject.trim() ||
         /[\r\n]/.test(subject) ||
@@ -141,11 +192,24 @@ export function renderSequenceSteps(
   });
 }
 export function validateSequencePlaceholders(steps: SequenceStep[]) {
-  renderSequenceSteps(steps, {
-    firstName: 'X',
-    lastName: 'X',
-    fullName: 'X',
-    company: 'X',
-    email: 'X',
-  });
+  renderSequenceSteps(
+    steps,
+    {
+      firstName: 'X',
+      lastName: 'X',
+      fullName: 'X',
+      company: 'X',
+      email: 'X',
+    },
+    { validateOnly: true },
+  );
+}
+export function referencedSalesforceFields(steps: SequenceStep[]) {
+  const references = new Set<string>();
+  renderSequenceSteps(
+    steps,
+    { firstName: '', lastName: '', fullName: '', company: '', email: '' },
+    { validateOnly: true, references },
+  );
+  return [...references];
 }

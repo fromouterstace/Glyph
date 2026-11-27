@@ -53,6 +53,8 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { errorText, useInvalidateAll } from '@/lib/glyph';
 import { Caveat } from '@/components/bits';
+import { SalesforceFieldInsert } from '@/components/salesforce-field-insert';
+import { useComposeFields } from '@/hooks/use-compose-fields';
 import {
   CalendarPanel,
   type CalendarBookingInsertion,
@@ -141,10 +143,18 @@ function ComposeSession({
     composerAttachments(message),
   );
   const [uploading, setUploading] = useState(false);
+  const [fieldPending, setFieldPending] = useState(false);
   const [removedFiles, setRemovedFiles] = useState<string[]>([]);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarInsertion, setCalendarInsertion] =
     useState<ComposerInsertion | null>(null);
+  // One chosen Salesforce record per compose session, shared by subject/body.
+  const fields = useComposeFields({
+    subject: form.subject,
+    reply: context.reply === true,
+    setSubject: (v) => set('subject', v),
+    onEdit: () => setConfirm(false),
+  });
   const changeFiles = (next: Attachment[]) => {
     setRemovedFiles((ids) => [
       ...new Set([
@@ -184,7 +194,7 @@ function ComposeSession({
     form.body.trim() &&
     !messageTooLong(form);
   const mutating = [create, update, send].some((m) => m.isPending);
-  const busy = mutating || uploading;
+  const busy = [mutating, uploading, fieldPending].some(Boolean);
 
   async function save(): Promise<Message | null> {
     setErr(null);
@@ -297,6 +307,7 @@ function ComposeSession({
             <Row label="Subject">
               <Input
                 data-testid="input-subject"
+                {...fields.subjectTrack}
                 value={form.subject}
                 readOnly={context.reply}
                 onChange={(e) => set('subject', e.target.value)}
@@ -305,7 +316,7 @@ function ComposeSession({
                 maxLength={200}
               />
             </Row>
-            <div className="px-5 py-3">
+            <div className="flex flex-wrap items-start gap-2 px-5 py-3">
               <button
                 type="button"
                 aria-expanded={calendarOpen}
@@ -316,23 +327,37 @@ function ComposeSession({
                 <CalendarDays className="size-4" />
                 {calendarOpen ? 'Hide availability' : 'Share availability'}
               </button>
-              <CalendarAvailabilityInComposer
-                open={calendarOpen}
-                onInsert={(insertion) => {
-                  setCalendarInsertion({
-                    id: crypto.randomUUID(),
-                    text: `\n\n${insertion.plainText}`,
-                    links: insertion.links,
-                    introduction: insertion.introduction,
-                    closing: insertion.closing,
-                  });
-                  setConfirm(false);
-                }}
-              />
+              <div className="min-w-0 flex-1">
+                <SalesforceFieldInsert
+                  mode="record"
+                  source={fields.source}
+                  onSourceChange={fields.setSource}
+                  onPendingChange={setFieldPending}
+                  disabled={mutating || uploading}
+                  targets={fields.targets}
+                  onInsert={fields.insert}
+                />
+              </div>
+              <div className="basis-full">
+                <CalendarAvailabilityInComposer
+                  open={calendarOpen}
+                  onInsert={(insertion) => {
+                    setCalendarInsertion({
+                      id: crypto.randomUUID(),
+                      text: `\n\n${insertion.plainText}`,
+                      links: insertion.links,
+                      introduction: insertion.introduction,
+                      closing: insertion.closing,
+                    });
+                    setConfirm(false);
+                  }}
+                />
+              </div>
             </div>
             <ComposerBody
               form={form}
               insert={calendarInsertion}
+              inlineInsert={fields.insertion}
               onChange={(html, text) => {
                 setForm((f) => ({ ...f, body: text, bodyHtml: html }));
                 setConfirm(false);

@@ -1,9 +1,6 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { MAX_STEPS, blankStep, type StepDraft } from '@/lib/sequences';
-import { RichEmailEditor } from '@/components/rich-email-editor';
-
-const field =
-  'w-full rounded-sm border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+import { SequenceStepFields } from '@/components/sequence-step-content';
 
 export function SequenceStepsEditor({
   steps,
@@ -27,20 +24,22 @@ export function SequenceStepsEditor({
       <div className="border border-border bg-secondary/40 p-3 text-xs space-y-1">
         <p className="font-semibold">Personalize subjects and message bodies</p>
         <p>
-          Type <code>{'{{First name}}'}</code>, <code>{'{{Last name}}'}</code>,{' '}
-          <code>{'{{Full name}}'}</code>, <code>{'{{COMPANY}}'}</code> or{' '}
-          <code>{'{{Email}}'}</code>. Capitalization does not matter; Salesforce
-          API names such as <code>{'{{FirstName}}'}</code> work too.
+          Use Insert field on any step to add any readable standard or custom
+          Salesforce Lead field, for example <code>{'{{Lead.Custom__c}}'}</code>
+          . Values resolve separately for each enrolled Salesforce Lead.
         </p>
         <p>
-          Use Add Salesforce leads to supply company values and preview saved
-          copy for a Lead. Save edits before previewing or enrolling. Missing or
-          unsupported fields block enrollment. Each recipient keeps their own
-          personalized copy; later edits do not rewrite existing enrollments.
+          Shorthand such as <code>{'{{First name}}'}</code>,{' '}
+          <code>{'{{Last name}}'}</code>, <code>{'{{Full name}}'}</code>,{' '}
+          <code>{'{{COMPANY}}'}</code> and <code>{'{{Email}}'}</code> still
+          works; capitalization does not matter.
         </p>
         <p>
-          Use fields in text only, not link destinations. Other Salesforce
-          fields and custom fields are not supported.
+          Save edits before previewing or enrolling with Add Salesforce leads. A
+          field that is empty or unreadable for a Lead blocks that Lead's
+          enrollment. Each recipient keeps their own personalized copy; later
+          edits do not rewrite existing enrollments. Use fields in text only,
+          not link destinations.
         </p>
       </div>
       <ol className="space-y-3">
@@ -85,59 +84,12 @@ export function SequenceStepsEditor({
                 <Trash2 className="size-3.5" />
               </button>
             </div>
-            <div className="grid gap-2 sm:grid-cols-[1fr_9rem]">
-              <label className="text-xs font-medium">
-                Subject
-                <input
-                  className={field + ' mt-1'}
-                  value={s.subject}
-                  maxLength={998}
-                  disabled={disabled}
-                  data-testid={`input-step-subject-${i}`}
-                  onChange={(e) => patch(i, { subject: e.target.value })}
-                />
-              </label>
-              <label className="text-xs font-medium">
-                Delay (hours)
-                <input
-                  className={field + ' mt-1 font-mono'}
-                  type="number"
-                  min={i === 0 ? 0 : 1}
-                  max={8760}
-                  step={1}
-                  inputMode="numeric"
-                  value={s.delayHours}
-                  disabled={disabled}
-                  data-testid={`input-step-delay-${i}`}
-                  onChange={(e) => patch(i, { delayHours: e.target.value })}
-                />
-              </label>
-              <p className="-mt-1 text-[11px] text-muted-foreground sm:col-span-2">
-                {i === 0
-                  ? 'Measured from enrollment. The first send is never sooner than one minute.'
-                  : 'At least 1 hour, measured from the confirmed send of the previous step.'}
-              </p>
-              <div
-                className="min-w-0 sm:col-span-2"
-                role="group"
-                aria-label={`Step ${i + 1} body`}
-                data-testid={`input-step-body-${i}`}
-              >
-                <p className="mb-1 text-xs font-medium">Body</p>
-                <div className="border border-input">
-                  <RichEmailEditor
-                    value={s.bodyHtml ?? ''}
-                    plainText={s.body}
-                    disabled={disabled}
-                    onChange={(bodyHtml, body) => patch(i, { bodyHtml, body })}
-                  />
-                </div>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Uses the web composer formatting tools. Saving does not send;
-                  the sequence supplies recipients and timing.
-                </p>
-              </div>
-            </div>
+            <SequenceStepFields
+              index={i}
+              step={s}
+              disabled={disabled}
+              patch={(p) => patch(i, p)}
+            />
           </li>
         ))}
       </ol>

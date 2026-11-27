@@ -19,6 +19,7 @@ import {
 import {
   PersonalizationError,
   renderSequenceSteps,
+  referencedSalesforceFields,
 } from './sequence-personalization';
 
 export async function enrollSelectedSalesforceLeads(
@@ -41,24 +42,33 @@ export async function enrollSelectedSalesforceLeads(
     );
   }
   // Reject foreign or inactive sequences before accessing shared CRM records.
-  await withOwnerTransaction(ownerId, async (tx) => {
+  const initialSequence = await withOwnerTransaction(ownerId, async (tx) => {
     const sequence = await ownSequence(tx, ownerId, input.sequenceId);
     if (sequence.status !== 'active')
       throw new SequenceError(
         409,
         'Activate this sequence before enrolling leads.',
       );
+    return sequence;
   });
   const prepared = await prepareSequenceEnrollment(ownerId, origin);
   const leads = await selectedSalesforceLeads(
     input.leadIds,
     input.organizationId,
+    referencedSalesforceFields(initialSequence.steps),
   );
   if (!(await hasSalesforceAdminAccess(ownerId)))
     throw new SalesforceError('administrator_access_changed');
   const unique = [...new Map(leads.map((lead) => [lead.email, lead])).values()];
   return withOwnerTransaction(ownerId, async (tx) => {
     const sequence = await ownSequence(tx, ownerId, input.sequenceId);
+    if (
+      JSON.stringify(sequence.steps) !== JSON.stringify(initialSequence.steps)
+    )
+      throw new SequenceError(
+        409,
+        'Sequence copy changed while Salesforce was read. Refresh and try again.',
+      );
     const fields = salesforceFieldsByEmail(leads, sequence.steps);
     const created = await tx
       .insert(glyphContacts)
@@ -112,7 +122,11 @@ export async function previewSalesforceSequenceCopy(
   const sequence = await withOwnerTransaction(ownerId, (tx) =>
     ownSequence(tx, ownerId, sequenceId),
   );
-  const [lead] = await selectedSalesforceLeads([leadId], organizationId);
+  const [lead] = await selectedSalesforceLeads(
+    [leadId],
+    organizationId,
+    referencedSalesforceFields(sequence.steps),
+  );
   if (!(await hasSalesforceAdminAccess(ownerId)))
     throw new SalesforceError('administrator_access_changed');
   try {

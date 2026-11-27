@@ -4,6 +4,7 @@ import {
   renderSequenceSteps,
   validateSequencePlaceholders,
   PersonalizationError,
+  referencedSalesforceFields,
 } from '../artifacts/api-server/src/lib/sequence-personalization.ts';
 
 const fields = {
@@ -142,7 +143,7 @@ test('save-time validation recognizes fields without requiring real recipient va
     ]),
   );
   assert.throws(
-    () => validateSequencePlaceholders([step({ body: '{{Industry__c}}' })]),
+    () => validateSequencePlaceholders([step({ body: '{{Invalid field}}' })]),
     PersonalizationError,
   );
 });
@@ -150,5 +151,66 @@ test('unexpected programming errors are not disguised as missing merge values', 
   assert.throws(
     () => renderSequenceSteps([step({ body: undefined })], fields),
     TypeError,
+  );
+});
+test('discovers standard and custom API names without maintaining a whitelist', () => {
+  const steps = [
+    step({
+      body: '{{Title}} {{Lead.Custom_Notes__c}}',
+      bodyHtml: '<p>{{lead.custom_notes__c}} {{Lead.AnnualRevenue}}</p>',
+    }),
+  ];
+  assert.doesNotThrow(() => validateSequencePlaceholders(steps));
+  assert.deepEqual(
+    referencedSalesforceFields(steps).sort(),
+    ['Title', 'Custom_Notes__c', 'custom_notes__c', 'AnnualRevenue'].sort(),
+  );
+  const rendered = renderSequenceSteps(steps, {
+    ...fields,
+    salesforce: {
+      title: 'Engineer',
+      custom_notes__c: 'Private notes',
+      annualrevenue: '0',
+    },
+  })[0];
+  assert.equal(rendered.body, 'Engineer Private notes');
+  assert.equal(rendered.bodyHtml, '<p>Private notes 0</p>');
+});
+test('custom values preserve false and zero, and multiline values remain hard breaks', () => {
+  const rendered = renderSequenceSteps(
+    [
+      step({
+        body: '{{Lead.Flag__c}} {{Lead.Amount__c}} {{Lead.Notes__c}}',
+        bodyHtml: '<p><strong>{{Lead.Notes__c}}</strong></p>',
+      }),
+    ],
+    {
+      ...fields,
+      salesforce: {
+        flag__c: 'false',
+        amount__c: '0',
+        notes__c: 'Line one\n\nLine two',
+      },
+    },
+  )[0];
+  assert.equal(rendered.body, 'false 0 Line one\n\nLine two');
+  assert.match(
+    rendered.bodyHtml,
+    /<p><strong>Line one<br\s*\/?><br\s*\/?>Line two<\/strong><\/p>/,
+  );
+});
+test('unavailable custom fields and prototype names never produce fallback values', () => {
+  assert.throws(
+    () => renderSequenceSteps([step({ body: '{{Lead.Missing__c}}' })], fields),
+    /Missing Missing__c/,
+  );
+  assert.throws(
+    () => renderSequenceSteps([step({ body: '{{constructor}}' })], fields),
+    PersonalizationError,
+  );
+  assert.throws(
+    () =>
+      renderSequenceSteps([step({ body: '{{Contact.FirstName}}' })], fields),
+    PersonalizationError,
   );
 });

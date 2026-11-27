@@ -57,9 +57,12 @@ Subjects, plain-text bodies and formatted bodies support `{{First name}}`,
 `{{Last name}}`, `{{Full name}}`, `{{COMPANY}}` and `{{Email}}`.
 Capitalization, spaces, underscores and hyphens are ignored in field names;
 Salesforce API names such as `{{FirstName}}` also work. `{{Name}}`,
-`{{Company name}}` and `{{Email address}}` are aliases. Other standard fields,
-custom fields and interpolation inside link destinations/HTML attributes are
-not supported.
+`{{Company name}}` and `{{Email address}}` are aliases.
+**Insert field** discovers all standard/custom Lead fields exposed by Salesforce
+metadata and inserts canonical placeholders such as `{{Lead.Title}}` or
+`{{Lead.Your_Field__c}}` into the selected subject/body position. A bare API field
+name also works. There is no five-field whitelist or field-search result cap.
+Interpolation inside link destinations/HTML attributes is not supported.
 
 Save sequence edits, open **Add Salesforce leads**, and choose a Lead under
 **Preview personalized copy**. **Preview saved copy** rereads that Lead and
@@ -82,6 +85,34 @@ placeholders split across inline spans), and escape Salesforce values. Store
 rendered copies at enrollment, so later Salesforce or template edits do not
 rewrite authorized emails. Legacy snapshots still containing unresolved fields
 are paused before message creation and require review, never silently sent.
+
+### Salesforce fields in web compose
+
+Web compose also has **Insert field**, with a subject/body target and caret-aware
+insertion. Choose any queryable Salesforce object, then search/page its readable
+records and choose one source record. The source stays shared between subject
+and body for the compose session, separate from To/Cc/Bcc. Each picked value is
+inserted as literal, editable draft text, not a token or a new recipient. All
+recipients see the same chosen-record values. Changing the source affects future
+insertions only; already inserted copy remains unchanged. Draft reloads retain
+the actual inserted copy without requiring a later Salesforce read. Replies
+retain their subject. Calendar availability insertion remains separate.
+
+Metadata and values are restricted to existing Glyph administrators and the
+connected Salesforce account's permissions. Object/field names must match fresh
+metadata, never browser-supplied query expressions. Record reads pin organization
+and integration-user identity; malformed, inaccessible or missing fields fail
+explicitly. Numbers, booleans (including zero/false), dates and structured values
+have text representations. Multiline fields retain body line breaks. Null or
+empty values insert nothing and show an explanation; Salesforce markup remains
+literal text, never executable HTML. Saving/sending waits for a pending value
+read, and closing/changing the picker invalidates stale read results.
+
+Sequence preview/enrollment refetches only the referenced dynamic fields along
+with the same Lead eligibility read, before any owner-bound SQL transaction.
+Changing the sequence while those values are fetched aborts enrollment rather
+than mixing old field reads with new copy. The normal per-recipient snapshot,
+atomic import rollback, tracking and reply-stop protections still apply.
 
 Regression gates include `scripts/test-sequence-personalization.mjs` (in the
 100% critical-function coverage inventory), the Salesforce/sequence service

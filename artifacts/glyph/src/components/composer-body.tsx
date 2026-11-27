@@ -17,11 +17,13 @@ export function ComposerBody({
   onChange,
   disabled,
   insert,
+  inlineInsert,
 }: {
   form: MessageInput;
   onChange: (html: string, text: string) => void;
   disabled: boolean;
   insert?: ComposerInsertion | null;
+  inlineInsert?: { id: string; text: string } | null;
 }) {
   return (
     <>
@@ -31,6 +33,7 @@ export function ComposerBody({
         onChange={onChange}
         disabled={disabled}
         insert={insert ?? undefined}
+        inlineInsert={inlineInsert ?? undefined}
         placeholder="Write your message"
       />
       {messageTooLong(form) && (

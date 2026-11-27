@@ -11,6 +11,7 @@ type LeadCopy = {
   lastName: string;
   email: string;
   company: string;
+  salesforceFields?: Record<string, string | null>;
 };
 export const salesforceSequenceFields = (lead: LeadCopy): SequenceFields => ({
   firstName: lead.firstName,
@@ -18,6 +19,7 @@ export const salesforceSequenceFields = (lead: LeadCopy): SequenceFields => ({
   fullName: [lead.firstName, lead.lastName].filter(Boolean).join(' '),
   company: lead.company,
   email: lead.email,
+  salesforce: lead.salesforceFields,
 });
 export function salesforceFieldsByEmail(
   leads: LeadCopy[],

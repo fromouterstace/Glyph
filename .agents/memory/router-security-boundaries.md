@@ -15,3 +15,15 @@ guaranteed inheritance or a demonstrated current bypass overstates the evidence.
 chain and its ordering, preserve session/ownership/origin checks, and prove
 cross-site rejection occurs before provider side effects. Test dependent routes
 through their owning router without relying on unrelated siblings.
+
+Scope specialized guards to their own URL namespace, not every request that
+passes through a mounted router.
+
+**Why:** Express runs router-wide middleware even when no handler in that router
+matches. An unscoped Salesforce administrator guard can therefore reject ordinary
+users on unrelated Glyph routes and turn anonymous authentication failures into
+the wrong permission response.
+
+**How to apply:** Test both protected feature endpoints and unrelated endpoints
+with ordinary signed-in and anonymous callers. A specialized integration guard
+must not change the rest of the app's authentication behavior.

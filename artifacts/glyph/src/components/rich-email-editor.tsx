@@ -8,6 +8,7 @@ import {
 import StarterKit from '@tiptap/starter-kit';
 import { TextStyleKit } from '@tiptap/extension-text-style';
 import TextAlign from '@tiptap/extension-text-align';
+import { inlineTextContent } from '@/lib/salesforce-fields';
 import {
   Bold,
   Italic,
@@ -36,6 +37,8 @@ export type RichEmailEditorProps = {
     links?: { label: string; url: string }[];
     closing?: string;
   };
+  /** Inserts literal text at the current selection (replacing it). */
+  inlineInsert?: { id: string; text: string };
 };
 
 export const FONT_FAMILIES = [
@@ -185,7 +188,23 @@ function useRichEditor(props: RichEmailEditorProps) {
           }));
     editor.chain().focus('end').insertContent(content).run();
   }, [editor, insert]);
+  useInlineInsert(editor, props.inlineInsert);
   return editor;
+}
+
+function useInlineInsert(
+  editor: Editor | null,
+  insert: RichEmailEditorProps['inlineInsert'],
+) {
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    if (!editor || !insert || last.current === insert.id) return;
+    last.current = insert.id;
+    const content = inlineTextContent(insert.text);
+    if (!content.length) return;
+    // focus() without a position restores the saved selection/caret.
+    editor.chain().focus().insertContent(content).run();
+  }, [editor, insert]);
 }
 
 function useToolbarState(editor: Editor) {

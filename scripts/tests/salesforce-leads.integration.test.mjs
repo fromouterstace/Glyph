@@ -501,7 +501,7 @@ test('ambiguous duplicate addresses cannot silently choose different Salesforce 
 });
 test('unknown fields and placeholders in links are rejected when sequence copy is saved', async () => {
   for (const patch of [
-    { body: 'Hi {{Industry__c}}' },
+    { body: 'Hi {{Invalid field}}' },
     { bodyHtml: '<a href="https://example.invalid/{{COMPANY}}">Click</a>' },
   ]) {
     const response = await request(`/sequences/${sequence.id}`, {

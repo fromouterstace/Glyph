@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { ListSalesforceLeadsResponse } from '@workspace/api-zod';
 import { normalizeLead } from './crm-lead-validation';
 import {
+  describedSalesforceObject,
+  selectSalesforceFields,
+  formatSalesforceValue,
+} from './salesforce-field-metadata';
+import {
   SalesforceError,
   salesforceIdentity,
   salesforceRequest,
@@ -11,7 +16,7 @@ const fields =
   'Id, FirstName, LastName, Email, Company, IsConverted, HasOptedOutOfEmail';
 type SalesforceLead = z.infer<
   typeof ListSalesforceLeadsResponse
->['leads'][number];
+>['leads'][number] & { salesforceFields?: Record<string, string | null> };
 const leadRecord = z.object({
   Id: z.string().regex(/^00Q[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/),
   FirstName: z.string().max(100).nullable(),
@@ -59,16 +64,41 @@ function presentLead(value: unknown): SalesforceLead {
   }
   return lead;
 }
-async function readLeads(soql: string, expectedOrganization?: string) {
+async function readLeads(
+  conditions: string,
+  expectedOrganization?: string,
+  extraFieldNames: string[] = [],
+) {
   const identity = await salesforceIdentity();
   if (expectedOrganization && identity.organizationId !== expectedOrganization)
     throw new SalesforceError('organization_changed');
+  const extras = extraFieldNames.length
+    ? selectSalesforceFields(
+        (await describedSalesforceObject('Lead')).fields,
+        extraFieldNames,
+      )
+    : [];
+  const selected = [
+    ...new Set([...fields.split(',').map((field) => field.trim()), ...extras]),
+  ];
+  const soql = `SELECT ${selected.join(', ')} FROM Lead ${conditions}`;
   const result = await salesforceRequest(
     `/services/data/v66.0/query?q=${encodeURIComponent(soql)}`,
   );
   if (!result.records || result.done !== true || result.records.length > 50)
     throw new SalesforceError('incomplete_lead_results');
-  const leads = result.records.map(presentLead);
+  const leads = result.records.map((record) => {
+    const lead = presentLead(record);
+    if (extras.length)
+      lead.salesforceFields = Object.fromEntries(
+        extras.map((name) => {
+          if (!Object.hasOwn(record, name))
+            throw new SalesforceError('field_not_readable');
+          return [name.toLowerCase(), formatSalesforceValue(record[name])];
+        }),
+      );
+    return lead;
+  });
   const after = await salesforceIdentity();
   if (
     after.organizationId !== identity.organizationId ||
@@ -93,7 +123,7 @@ export async function listSalesforceLeadPage(search: string, after?: string) {
     );
   if (after) terms.push(`Id > '${after}'`);
   const page = await readLeads(
-    `SELECT ${fields} FROM Lead WHERE ${terms.join(' AND ')} ORDER BY Id ASC LIMIT 26`,
+    `WHERE ${terms.join(' AND ')} ORDER BY Id ASC LIMIT 26`,
   );
   if (page.leads.length > 26) throw new SalesforceError('invalid_lead_page');
   return {
@@ -105,6 +135,7 @@ export async function listSalesforceLeadPage(search: string, after?: string) {
 export async function selectedSalesforceLeads(
   ids: string[],
   organizationId: string,
+  extraFieldNames: string[] = [],
 ) {
   // This module is also used independently of HTTP validation.
   if (
@@ -115,8 +146,9 @@ export async function selectedSalesforceLeads(
   )
     throw new SalesforceError('invalid_lead_selection');
   const page = await readLeads(
-    `SELECT ${fields} FROM Lead WHERE Id IN (${ids.map((id) => `'${id}'`).join(',')}) LIMIT 50`,
+    `WHERE Id IN (${ids.map((id) => `'${id}'`).join(',')}) LIMIT 50`,
     organizationId,
+    extraFieldNames,
   );
   const returned = new Set(page.leads.map((lead) => lead.id));
   if (

@@ -11,6 +11,87 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /glyph/salesforce/objects:
+    get:
+      operationId: listSalesforceObjects
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Salesforce identity or permission changed }
+        '503': { description: Salesforce metadata unavailable }
+        '200':
+          description: Queryable standard and custom Salesforce objects
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceObjectCatalog' }
+  /glyph/salesforce/fields:
+    get:
+      operationId: listSalesforceFields
+      parameters:
+        - {
+            name: objectName,
+            in: query,
+            required: true,
+            schema: { type: string, pattern: '^[A-Za-z][A-Za-z0-9_]{0,79}$' },
+          }
+      responses:
+        '400': { description: Invalid object selection }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Object unavailable or identity changed }
+        '503': { description: Salesforce metadata unavailable }
+        '200':
+          description: Fields exposed by Salesforce metadata for this object
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceFieldCatalog' }
+  /glyph/salesforce/records:
+    get:
+      operationId: listSalesforceRecords
+      parameters:
+        - {
+            name: objectName,
+            in: query,
+            required: true,
+            schema: { type: string, pattern: '^[A-Za-z][A-Za-z0-9_]{0,79}$' },
+          }
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - {
+            name: after,
+            in: query,
+            schema:
+              { type: string, pattern: '^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$' },
+          }
+      responses:
+        '400': { description: Invalid record search }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Record access or identity changed }
+        '503': { description: Salesforce records unavailable }
+        '200':
+          description: One page of readable Salesforce records
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceRecordPage' }
+  /glyph/salesforce/record-fields:
+    post:
+      operationId: readSalesforceRecordFields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SalesforceRecordSelection' }
+      responses:
+        '400': { description: Invalid record or field selection }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Fields unavailable or identity changed }
+        '503': { description: Salesforce field values unavailable }
+        '200':
+          description: Read-only field values for one explicitly chosen record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceRecordValues' }
   /glyph/salesforce/leads:
     get:
       operationId: listSalesforceLeads
@@ -1218,6 +1299,85 @@ components:
             properties:
               error: { type: string }
   schemas:
+    SalesforceObject:
+      type: object
+      required: [name, label]
+      properties:
+        name: { type: string }
+        label: { type: string }
+    SalesforceObjectCatalog:
+      type: object
+      required: [organizationId, objects]
+      properties:
+        organizationId: { type: string }
+        objects:
+          type: array
+          items: { $ref: '#/components/schemas/SalesforceObject' }
+    SalesforceField:
+      type: object
+      required: [name, label, type, custom, token]
+      properties:
+        name: { type: string }
+        label: { type: string }
+        type: { type: string }
+        custom: { type: boolean }
+        token: { type: string }
+    SalesforceFieldCatalog:
+      type: object
+      required: [organizationId, objectName, fields]
+      properties:
+        organizationId: { type: string }
+        objectName: { type: string }
+        fields:
+          type: array
+          items: { $ref: '#/components/schemas/SalesforceField' }
+    SalesforceRecord:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string }
+        label: { type: string }
+    SalesforceRecordPage:
+      type: object
+      required: [organizationId, objectName, records, nextAfter]
+      properties:
+        organizationId: { type: string }
+        objectName: { type: string }
+        records:
+          type: array
+          items: { $ref: '#/components/schemas/SalesforceRecord' }
+        nextAfter: { type: [string, 'null'] }
+    SalesforceRecordSelection:
+      type: object
+      additionalProperties: false
+      required: [organizationId, objectName, recordId, fieldNames]
+      properties:
+        organizationId:
+          { type: string, pattern: '^00D[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$' }
+        objectName: { type: string, pattern: '^[A-Za-z][A-Za-z0-9_]{0,79}$' }
+        recordId:
+          { type: string, pattern: '^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$' }
+        fieldNames:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, pattern: '^[A-Za-z][A-Za-z0-9_]{0,79}$' }
+    SalesforceFieldValue:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string }
+        value: { type: [string, 'null'] }
+    SalesforceRecordValues:
+      type: object
+      required: [organizationId, objectName, recordId, values]
+      properties:
+        organizationId: { type: string }
+        objectName: { type: string }
+        recordId: { type: string }
+        values:
+          type: array
+          items: { $ref: '#/components/schemas/SalesforceFieldValue' }
     SalesforceSubscription:
       type: object
       additionalProperties: false

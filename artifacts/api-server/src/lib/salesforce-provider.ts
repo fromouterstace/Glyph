@@ -39,7 +39,7 @@ export type SalesforceTarget = {
   whatId: string | null;
   taskId?: string;
 };
-export async function salesforceRequest(
+async function salesforceResource(
   path: string,
   body?: Record<string, unknown>,
 ) {
@@ -70,7 +70,17 @@ export async function salesforceRequest(
         ? 'access_denied'
         : 'request_rejected',
     );
-  return providerResult.parse(await withinDeadline(response.json(), 5000));
+  return withinDeadline(response.json(), 5000);
+}
+export async function salesforceRequest(
+  path: string,
+  body?: Record<string, unknown>,
+) {
+  return providerResult.parse(await salesforceResource(path, body));
+}
+/** Read-only metadata access; callers must validate metadata and pin identity. */
+export async function readSalesforceResource(path: string): Promise<unknown> {
+  return salesforceResource(path);
 }
 export async function salesforceIdentity(): Promise<SalesforceIdentity> {
   const data = await salesforceRequest('/services/oauth2/userinfo');
