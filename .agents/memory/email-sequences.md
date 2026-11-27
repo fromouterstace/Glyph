@@ -63,3 +63,14 @@ not make the personalized copy refer to a different name or company.
 **How to apply:** Keep contact identity preservation separate from outbound-copy
 values. Freeze recipient-specific copy when authorized, and reject missing
 required fields rather than guessing a company from an email domain.
+
+Salesforce personalization must support any field included in Salesforce, not
+a fixed five-field list. Both web compose and sequence editing must have an
+**Insert field** button.
+
+**Why:** The user explicitly corrected the limited field support and requested
+field insertion in both editors.
+
+**How to apply:** Discover standard and custom fields available to the connected
+Salesforce account, honor Salesforce access permissions, and use a consistent
+field picker across the two editors.
