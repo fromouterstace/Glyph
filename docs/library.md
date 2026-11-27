@@ -1,10 +1,10 @@
-# Private document library
+# Shared signed-in document library
 
 The authenticated **Library** navigation item opens `/library`. Users upload
 foundational documents, sales assets, and four cohort types: Inbound Copy,
 Outbound Copy, Sequitor Copy and Other. The page lists only completed files
-owned by the signed-in account, supports local search and cohort filters, and
-offers private previews and downloads.
+across signed-in accounts, supports local search and cohort filters, and
+offers authenticated previews and downloads. See [shared access](shared-records.md).
 
 ## Storage and safety contract
 
@@ -19,10 +19,11 @@ offers private previews and downloads.
 - Every library endpoint enforces a valid user/session independently of sibling
   routers. Mutations require a trusted same-origin request. Gmail connection and
   mailbox permissions are not prerequisites for document storage.
-- Ownership and library membership are checked before completion and download.
-  Pending, retired, quarantined and other users' files are not listed.
+- Ownership and library membership are checked before completion. Downloads
+  require sign-in and finalized Library membership, not ownership. Pending,
+  retired, quarantined and ordinary message attachments are not listed.
 - Download responses remain forced attachments with private/no-store, nosniff
-  and sandbox CSP. The in-app preview fetches the same owner-checked,
+  and sandbox CSP. The in-app preview fetches the same authenticated,
   immutable-generation bytes and renders PDF pages locally to a bounded canvas,
   allowlisted raster images, and text as inert React text. SVG and office/archive
   formats are not embedded; unsupported types remain downloadable. No third-party
@@ -33,7 +34,7 @@ offers private previews and downloads.
   only page graphics are rendered. Page navigation bounds bitmap memory, parse
   and render failures show explicit errors, and Download original remains
   available. Closing cancels render work and destroys the worker. Do not fix
-  preview errors by removing download CSP, nosniff or ownership checks.
+  preview errors by removing download CSP, nosniff or access checks.
 - Limits: 10 MiB per file, sharing the existing 100-file/100-MiB retained account
   quota with mail attachments. Incomplete reservations also count. No physical
   deletion or automatic cleanup of valid retained files is introduced.
@@ -60,7 +61,7 @@ production schema/data was changed.
 
 The database integration gate covers both original categories, all four cohorts,
 legacy nulls and invalid values. Service contracts cover independent
-authentication/origin checks, cross-owner isolation, category validation,
+authentication/origin checks, cross-owner reading and owner-only writes, category validation,
 pending-file visibility, generation pinning, safe download headers, size
 rejection and retry-safe finalization. Frontend tests cover upload sequencing,
 cohort preservation, safe text rendering, local PDF rendering and pagination,

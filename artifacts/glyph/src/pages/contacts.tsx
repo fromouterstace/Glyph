@@ -184,8 +184,9 @@ export function ContactsDirectory({
                       type="checkbox"
                       checked={selected.includes(c.id)}
                       disabled={
-                        !selected.includes(c.id) &&
-                        selected.length >= MAX_ENROLL
+                        c.canEdit === false ||
+                        (!selected.includes(c.id) &&
+                          selected.length >= MAX_ENROLL)
                       }
                       onChange={() => toggle(c.id)}
                       aria-label={`Select ${name || c.email}`}
@@ -209,6 +210,11 @@ export function ContactsDirectory({
                       </span>
                       <span className="truncate text-xs text-muted-foreground md:text-sm md:text-foreground/80">
                         {c.email}
+                        {c.canEdit === false && (
+                          <span className="ml-2 text-[10px]">
+                            Shared · view only
+                          </span>
+                        )}
                       </span>
                       <span className="hidden font-mono text-xs text-muted-foreground md:inline">
                         {c.emailSuffix}

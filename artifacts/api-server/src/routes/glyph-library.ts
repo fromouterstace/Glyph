@@ -16,7 +16,7 @@ import {
   listLibrary,
   requestLibraryUpload,
   completeLibraryFile,
-  downloadLibraryFile,
+  downloadSharedLibraryFile,
 } from '../lib/library';
 
 const router = Router();
@@ -40,7 +40,7 @@ router.use('/glyph/library', (req, res, next) => {
   next();
 });
 router.get('/glyph/library', async (req, res): Promise<void> => {
-  const files = await listLibrary(getAuth(req).userId!);
+  const files = await listLibrary(getAuth(req).userId!, true);
   res.json(
     ListLibraryDocumentsResponse.parse(
       files.map((file) => ({
@@ -80,7 +80,10 @@ router.get('/glyph/library/:id/content', async (req, res): Promise<void> => {
     res.status(400).json({ error: 'Invalid document.' });
     return;
   }
-  const file = await downloadLibraryFile(getAuth(req).userId!, path.data.id);
+  const file = await downloadSharedLibraryFile(
+    getAuth(req).userId!,
+    path.data.id,
+  );
   res
     .set({
       'Content-Type': 'application/octet-stream',

@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { getAuth } from '@clerk/express';
-import { and, count, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, count, ilike, or, sql } from 'drizzle-orm';
 import { glyphContacts } from '@workspace/db';
-import { withOwnerTransaction } from '../lib/owner-database';
+import { withSharedReadTransaction } from '../lib/shared-read-database';
 import {
   ListContactsQueryParams,
   ListContactsResponse,
@@ -33,6 +33,7 @@ router.get('/glyph/contacts/:id', async (req, res) => {
     path.data.id,
     parsed.data.messageOffset ?? 0,
     parsed.data.eventOffset ?? 0,
+    true,
   );
   if (!data) {
     res.status(404).json({ error: 'Contact not found.' });
@@ -54,7 +55,7 @@ router.get('/glyph/contacts', async (req, res) => {
       WHERE e.message_id = m.id AND e.type IN ('sent', 'reply')
     )))
     FROM glyph_messages m
-    WHERE m.owner_id = ${getAuth(req).userId!}
+    WHERE m.owner_id = ${glyphContacts.ownerId}
       AND m.status = 'sent' AND m.archived_at IS NULL
       AND EXISTS (
         SELECT 1 FROM unnest(
@@ -64,7 +65,6 @@ router.get('/glyph/contacts', async (req, res) => {
       )
   )`;
   const predicate = and(
-    eq(glyphContacts.ownerId, getAuth(req).userId!),
     pattern
       ? or(
           ilike(glyphContacts.firstName, pattern),
@@ -86,12 +86,13 @@ router.get('/glyph/contacts', async (req, res) => {
       : sort === 'days'
         ? [sql`${lastCommunicationTimestamp} ASC NULLS LAST`, ...alphabetical]
         : alphabetical;
-  const [rows, [totals]] = await withOwnerTransaction(
+  const [rows, [totals]] = await withSharedReadTransaction(
     getAuth(req).userId!,
     async (database) => {
       const rows = await database
         .select({
           id: glyphContacts.id,
+          ownerId: glyphContacts.ownerId,
           firstName: glyphContacts.firstName,
           lastName: glyphContacts.lastName,
           email: glyphContacts.email,
@@ -115,12 +116,13 @@ router.get('/glyph/contacts', async (req, res) => {
   );
   res.json(
     ListContactsResponse.parse({
-      contacts: rows.map((row) => {
+      contacts: rows.map(({ ownerId, ...row }) => {
         const lastCommunicationAt = row.lastCommunicationAt
           ? new Date(row.lastCommunicationAt).toISOString()
           : null;
         return {
           ...row,
+          canEdit: ownerId === getAuth(req).userId!,
           createdAt: row.createdAt.toISOString(),
           lastCommunicationAt,
           daysSinceLastCommunication: lastCommunicationAt

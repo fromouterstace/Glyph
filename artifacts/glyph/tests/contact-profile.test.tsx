@@ -20,6 +20,13 @@ vi.mock('wouter', () => ({
 
 afterEach(cleanup);
 
+it('shared contact profiles explain that correspondence remains private', () => {
+  view({ ...base, contact: { ...base.contact, canEdit: false } });
+  expect(screen.getByTestId('contact-shared-readonly')).toBeTruthy();
+  expect(screen.getByText(/Correspondence, message subjects/)).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Correspondence' })).toBeNull();
+});
+
 const base: ContactDetail = {
   contact: {
     id: 'c1',

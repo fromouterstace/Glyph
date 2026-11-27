@@ -209,7 +209,9 @@ export function CrmWorkspace({ section }: { section: CrmSection }) {
               onPick={() => setPicked(r)}
               selected={selected.includes(r.contactId)}
               onToggle={
-                section === 'leads' ? () => toggle(r.contactId) : undefined
+                section === 'leads' && r.canEdit !== false
+                  ? () => toggle(r.contactId)
+                  : undefined
               }
             />
           ))}

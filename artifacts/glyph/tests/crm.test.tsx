@@ -103,6 +103,17 @@ beforeEach(() => {
     saveError: false,
   });
 });
+it('shared leads are view-only and cannot be selected for enrollment', () => {
+  h.data = page([rec({ canEdit: false, notes: 'Shared business note' })]);
+  view();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  fireEvent.click(screen.getByText('Ada Byron'));
+  expect(screen.getByTestId('panel-crm-readonly')).toBeTruthy();
+  expect(screen.getByText('Shared business note')).toBeTruthy();
+  expect(screen.queryByTestId('button-crm-save')).toBeNull();
+  expect(h.mutate).not.toHaveBeenCalled();
+  expect(h.enroll).not.toHaveBeenCalled();
+});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

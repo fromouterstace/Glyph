@@ -382,9 +382,11 @@ test('Glyph label import uses the real personal Gmail transport and stores owner
     email: 'grace@example.invalid',
     emailSuffix: 'example.invalid',
   });
-  expect(
-    (await (await h.request('/contacts', { user: account() })).json()).total,
-  ).toBe(0);
+  const sharedContacts = await (
+    await h.request('/contacts', { user: account() })
+  ).json();
+  expect(sharedContacts.total).toBe(1);
+  expect(sharedContacts.contacts[0].canEdit).toBe(false);
 });
 
 test('personal label discovery keeps writes, unexpected paths and cross-owner access blocked', async () => {

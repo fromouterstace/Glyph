@@ -84,6 +84,7 @@ export const SequenceStatus = {
 } as const;
 
 export interface Sequence {
+  canEdit?: boolean;
   id: string;
   name: string;
   steps: SequenceStep[];
@@ -239,6 +240,7 @@ export const CrmRecordClosedOutcome = {
 } as const;
 
 export interface CrmRecord {
+  canEdit?: boolean;
   contactId: string;
   name: string;
   email: string;
@@ -300,6 +302,7 @@ export interface CompanyProfileInput {
 }
 
 export interface Company {
+  canEdit?: boolean;
   domain: string;
   name: string;
   website: string;
@@ -320,6 +323,7 @@ export interface CompanyPage {
 }
 
 export interface Contact {
+  canEdit?: boolean;
   id: string;
   firstName: string;
   lastName: string;
@@ -683,6 +687,7 @@ export const LibraryDocumentCategory = {
 } as const;
 
 export interface LibraryDocument {
+  canEdit?: boolean;
   id: string;
   name: string;
   size: number;

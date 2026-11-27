@@ -84,3 +84,6 @@ When a product or safety contract changes, update the relevant contract,
 README/setup instructions, operating procedure, API/schema and tests together.
 Keep unknowns explicit. Never turn a policy, a configuration flag, a passing
 fixture or an old audit into a claim that production enforcement is active.
+
+Shared cross-account viewing of Leads, Contacts, Companies, Library contents
+and Sequences follows the [shared-record permission contract](shared-records.md).

@@ -8,6 +8,7 @@
 import type { LibraryDocumentCategory } from './libraryDocumentCategory';
 
 export interface LibraryDocument {
+  canEdit?: boolean;
   id: string;
   name: string;
   size: number;

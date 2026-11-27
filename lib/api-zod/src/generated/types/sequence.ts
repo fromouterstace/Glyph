@@ -9,6 +9,7 @@ import type { SequenceStatus } from './sequenceStatus';
 import type { SequenceStep } from './sequenceStep';
 
 export interface Sequence {
+  canEdit?: boolean;
   id: string;
   name: string;
   steps: SequenceStep[];

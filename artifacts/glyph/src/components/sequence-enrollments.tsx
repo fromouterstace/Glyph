@@ -22,7 +22,15 @@ const actionLabel: Record<EnrollmentAction, string> = {
   cancelled: 'Cancel',
 };
 
-function Row({ e, sequenceId }: { e: SequenceEnrollment; sequenceId: string }) {
+function Row({
+  e,
+  sequenceId,
+  readOnly,
+}: {
+  e: SequenceEnrollment;
+  sequenceId: string;
+  readOnly: boolean;
+}) {
   const qc = useQueryClient();
   const update = useUpdateSequenceEnrollment();
   const [error, setError] = useState<string | null>(null);
@@ -122,7 +130,7 @@ function Row({ e, sequenceId }: { e: SequenceEnrollment; sequenceId: string }) {
         )}
       </div>
       <div className="flex gap-1.5 md:justify-end">
-        {enrollmentActions(e.status).map((s) => (
+        {(readOnly ? [] : enrollmentActions(e.status)).map((s) => (
           <button
             key={s}
             data-testid={`button-enrollment-${s}-${e.id}`}
@@ -146,29 +154,35 @@ function Row({ e, sequenceId }: { e: SequenceEnrollment; sequenceId: string }) {
 export function SequenceEnrollments({
   sequenceId,
   enrollments,
+  readOnly = false,
 }: {
   sequenceId: string;
   enrollments: SequenceEnrollment[];
+  readOnly?: boolean;
 }) {
   if (!enrollments.length)
     return (
       <EmptyState
         title="Nobody enrolled yet"
         body={
-          <>
-            Activate this sequence, then select people on the{' '}
-            <Link href="/contacts" className="text-primary underline">
-              Contacts
-            </Link>{' '}
-            page and choose Enroll contacts.
-          </>
+          readOnly ? (
+            'This shared sequence has no enrollments. Only its owner can add recipients.'
+          ) : (
+            <>
+              Activate this sequence, then select people on the{' '}
+              <Link href="/contacts" className="text-primary underline">
+                Contacts
+              </Link>{' '}
+              page and choose Enroll contacts.
+            </>
+          )
         }
       />
     );
   return (
     <ul className="divide-y divide-border" data-testid="list-enrollments">
       {enrollments.map((e) => (
-        <Row key={e.id} e={e} sequenceId={sequenceId} />
+        <Row key={e.id} e={e} sequenceId={sequenceId} readOnly={readOnly} />
       ))}
     </ul>
   );

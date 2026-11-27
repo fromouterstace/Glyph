@@ -9,6 +9,7 @@ import {
 import type { SequenceStep } from '@workspace/api-zod';
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { sanitizeEmailHtml } from './email-html';
+import { withSharedReadTransaction } from './shared-read-database';
 
 function formattedSteps(steps: SequenceStep[]): SequenceStep[] {
   return steps.map((step) => {
@@ -44,12 +45,16 @@ export function validateSequenceCopy(name: string, steps: SequenceStep[]) {
       'Add a name, subject and body for every step. Follow-ups must be at least one hour apart.',
     );
 }
-export const publicSequence = (row: typeof glyphSequences.$inferSelect) => ({
+export const publicSequence = (
+  row: typeof glyphSequences.$inferSelect,
+  viewerId = row.ownerId,
+) => ({
   id: row.id,
   name: row.name,
   steps: row.steps,
   status: row.status,
   createdAt: row.createdAt.toISOString(),
+  canEdit: row.ownerId === viewerId,
 });
 export async function ownSequence(
   tx: OwnerTransaction,
@@ -64,16 +69,16 @@ export async function ownSequence(
   if (!row) throw new SequenceError(404, 'Sequence not found.');
   return row;
 }
-export async function listSequences(ownerId: string) {
-  return withOwnerTransaction(ownerId, async (tx) => ({
+export async function listSequences(ownerId: string, shared = false) {
+  const read = shared ? withSharedReadTransaction : withOwnerTransaction;
+  return read(ownerId, async (tx) => ({
     sequences: (
       await tx
         .select()
         .from(glyphSequences)
-        .where(eq(glyphSequences.ownerId, ownerId))
+        .where(shared ? undefined : eq(glyphSequences.ownerId, ownerId))
         .orderBy(desc(glyphSequences.createdAt))
-        .limit(100)
-    ).map(publicSequence),
+    ).map((row) => publicSequence(row, ownerId)),
   }));
 }
 export async function createSequence(
@@ -145,45 +150,61 @@ export async function updateSequence(
     return publicSequence(row);
   });
 }
-export async function sequenceDetail(ownerId: string, id: string) {
-  return withOwnerTransaction(ownerId, async (tx) => {
-    const sequence = await ownSequence(tx, ownerId, id);
+export async function sequenceDetail(
+  ownerId: string,
+  id: string,
+  shared = false,
+) {
+  const read = shared ? withSharedReadTransaction : withOwnerTransaction;
+  return read(ownerId, async (tx) => {
+    const [sequence] = await tx
+      .select()
+      .from(glyphSequences)
+      .where(
+        and(
+          eq(glyphSequences.id, id),
+          shared ? undefined : eq(glyphSequences.ownerId, ownerId),
+        ),
+      );
+    if (!sequence) throw new SequenceError(404, 'Sequence not found.');
+    const canEdit = sequence.ownerId === ownerId;
     const enrollments = await tx
       .select()
       .from(glyphSequenceEnrollments)
       .where(
         and(
-          eq(glyphSequenceEnrollments.ownerId, ownerId),
+          eq(glyphSequenceEnrollments.ownerId, sequence.ownerId),
           eq(glyphSequenceEnrollments.sequenceId, id),
         ),
       )
       .orderBy(desc(glyphSequenceEnrollments.createdAt))
       .limit(200);
-    const attempts = enrollments.length
-      ? await tx
-          .select({
-            enrollmentId: glyphSequenceAttempts.enrollmentId,
-            step: glyphSequenceAttempts.step,
-            messageId: glyphSequenceAttempts.messageId,
-            status: glyphMessages.status,
-          })
-          .from(glyphSequenceAttempts)
-          .innerJoin(
-            glyphMessages,
-            eq(glyphMessages.id, glyphSequenceAttempts.messageId),
-          )
-          .where(
-            and(
-              eq(glyphSequenceAttempts.ownerId, ownerId),
-              inArray(
-                glyphSequenceAttempts.enrollmentId,
-                enrollments.map((e) => e.id),
+    const attempts =
+      canEdit && enrollments.length
+        ? await tx
+            .select({
+              enrollmentId: glyphSequenceAttempts.enrollmentId,
+              step: glyphSequenceAttempts.step,
+              messageId: glyphSequenceAttempts.messageId,
+              status: glyphMessages.status,
+            })
+            .from(glyphSequenceAttempts)
+            .innerJoin(
+              glyphMessages,
+              eq(glyphMessages.id, glyphSequenceAttempts.messageId),
+            )
+            .where(
+              and(
+                eq(glyphSequenceAttempts.ownerId, ownerId),
+                inArray(
+                  glyphSequenceAttempts.enrollmentId,
+                  enrollments.map((e) => e.id),
+                ),
               ),
-            ),
-          )
-      : [];
+            )
+        : [];
     return {
-      sequence: publicSequence(sequence),
+      sequence: publicSequence(sequence, ownerId),
       enrollments: enrollments.map((e) => ({
         id: e.id,
         sequenceId: e.sequenceId,
@@ -193,7 +214,7 @@ export async function sequenceDetail(ownerId: string, id: string) {
         nextStep: e.nextStep,
         stepCount: e.steps.length,
         nextAt: e.nextAt.toISOString(),
-        lastError: e.lastError,
+        lastError: canEdit ? e.lastError : null,
         attempts: attempts
           .filter((a) => a.enrollmentId === e.id)
           .sort((a, b) => a.step - b.step)

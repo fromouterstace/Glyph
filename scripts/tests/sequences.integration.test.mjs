@@ -145,9 +145,29 @@ test('shutdown stops new claims and archiving cancels already-claimed pending wo
 test('sequence routes enforce authentication, origin and account ownership', async () => {
   expect((await h.request('/sequences')).status).toBe(401);
   const { sequence } = await setup();
+  const shared = await h.request(`/sequences/${sequence.id}`, {
+    user: h.identity(),
+  });
+  expect(shared.status).toBe(200);
+  expect((await shared.json()).sequence).toMatchObject({
+    id: sequence.id,
+    canEdit: false,
+  });
+  const viewer = h.identity();
+  const sharedList = await (
+    await h.request('/sequences', { user: viewer })
+  ).json();
+  expect(sharedList.sequences).toContainEqual(
+    expect.objectContaining({ id: sequence.id, canEdit: false }),
+  );
   expect(
-    (await h.request(`/sequences/${sequence.id}`, { user: h.identity() }))
-      .status,
+    (
+      await h.request(`/sequences/${sequence.id}`, {
+        user: viewer,
+        method: 'PATCH',
+        body: { name: 'Foreign edit' },
+      })
+    ).status,
   ).toBe(404);
   expect(
     (

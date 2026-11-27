@@ -8,6 +8,7 @@
 import type { CompanySocialLink } from './companySocialLink';
 
 export interface Company {
+  canEdit?: boolean;
   domain: string;
   name: string;
   website: string;

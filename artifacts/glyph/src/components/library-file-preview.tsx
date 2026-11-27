@@ -99,7 +99,7 @@ export function LibraryFilePreview({
             {document.name}
           </DialogTitle>
           <DialogDescription>
-            Private preview · {document.contentType}
+            Signed-in preview · {document.contentType}
           </DialogDescription>
           <button
             type="button"
@@ -118,8 +118,8 @@ export function LibraryFilePreview({
                 This file format cannot be safely previewed in the browser.
               </p>
               <p className="text-sm text-muted-foreground">
-                Download it to open it with a trusted application. The file
-                remains private to your account.
+                Download it to open it with a trusted application. The file is
+                shared with signed-in Glyph users.
               </p>
               <button
                 type="button"
@@ -136,7 +136,7 @@ export function LibraryFilePreview({
             role="status"
             className="grid min-h-56 place-items-center rounded-sm border border-border bg-background text-sm text-muted-foreground"
           >
-            Loading private preview…
+            Loading file preview…
           </div>
         ) : preview.status === 'error' ? (
           <div

@@ -51,6 +51,7 @@ export const listSequencesResponseSequencesItemStepsItemDelayHoursMax = 8760;
 
 export const ListSequencesResponse = zod.object({
   "sequences": zod.array(zod.object({
+  "canEdit": zod.boolean().optional(),
   "id": zod.string(),
   "name": zod.string(),
   "steps": zod.array(zod.object({
@@ -102,6 +103,7 @@ export const createSequenceResponseStepsItemDelayHoursMax = 8760;
 
 
 export const CreateSequenceResponse = zod.object({
+  "canEdit": zod.boolean().optional(),
   "id": zod.string(),
   "name": zod.string(),
   "steps": zod.array(zod.object({
@@ -136,6 +138,7 @@ export const getSequenceResponseSequenceStepsItemDelayHoursMax = 8760;
 
 export const GetSequenceResponse = zod.object({
   "sequence": zod.object({
+  "canEdit": zod.boolean().optional(),
   "id": zod.string(),
   "name": zod.string(),
   "steps": zod.array(zod.object({
@@ -212,6 +215,7 @@ export const updateSequenceResponseStepsItemDelayHoursMax = 8760;
 
 
 export const UpdateSequenceResponse = zod.object({
+  "canEdit": zod.boolean().optional(),
   "id": zod.string(),
   "name": zod.string(),
   "steps": zod.array(zod.object({
@@ -345,6 +349,7 @@ export const ListCrmRecordsQueryParams = zod.object({
 
 export const ListCrmRecordsResponse = zod.object({
   "items": zod.array(zod.object({
+  "canEdit": zod.boolean().optional(),
   "contactId": zod.string(),
   "name": zod.string(),
   "email": zod.string(),
@@ -475,6 +480,7 @@ export const listCompaniesResponseCompaniesItemSocialLinksItemUrlMax = 500;
 
 export const ListCompaniesResponse = zod.object({
   "companies": zod.array(zod.object({
+  "canEdit": zod.boolean().optional(),
   "domain": zod.string(),
   "name": zod.string(),
   "website": zod.string(),
@@ -517,6 +523,7 @@ export const getCompanyResponseCompanySocialLinksItemUrlMax = 500;
 
 export const GetCompanyResponse = zod.object({
   "company": zod.object({
+  "canEdit": zod.boolean().optional(),
   "domain": zod.string(),
   "name": zod.string(),
   "website": zod.string(),
@@ -530,6 +537,7 @@ export const GetCompanyResponse = zod.object({
   "daysSinceLastCommunication": zod.int().nullable()
 }),
   "contacts": zod.array(zod.object({
+  "canEdit": zod.boolean().optional(),
   "id": zod.string(),
   "firstName": zod.string(),
   "lastName": zod.string(),
@@ -577,6 +585,7 @@ export const updateCompanyResponseSocialLinksItemUrlMax = 500;
 
 
 export const UpdateCompanyResponse = zod.object({
+  "canEdit": zod.boolean().optional(),
   "domain": zod.string(),
   "name": zod.string(),
   "website": zod.string(),
@@ -607,6 +616,7 @@ export const ListContactsQueryParams = zod.object({
 
 export const ListContactsResponse = zod.object({
   "contacts": zod.array(zod.object({
+  "canEdit": zod.boolean().optional(),
   "id": zod.string(),
   "firstName": zod.string(),
   "lastName": zod.string(),
@@ -653,6 +663,7 @@ export const getContactDetailResponseMessagesItemExcerptMax = 240;
 
 export const GetContactDetailResponse = zod.object({
   "contact": zod.object({
+  "canEdit": zod.boolean().optional(),
   "id": zod.string(),
   "firstName": zod.string(),
   "lastName": zod.string(),
@@ -1640,6 +1651,7 @@ export const ReadinessCheckResponse = zod.object({
 
 
 export const ListLibraryDocumentsResponseItem = zod.object({
+  "canEdit": zod.boolean().optional(),
   "id": zod.string(),
   "name": zod.string(),
   "size": zod.int(),

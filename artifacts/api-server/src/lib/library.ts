@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import { glyphAttachments } from '@workspace/db';
 import { withOwnerTransaction } from './owner-database';
+import { withSharedReadTransaction } from './shared-read-database';
 import {
   completeUpload,
   ownedAttachment,
@@ -23,11 +24,13 @@ export const libraryCategories = [
 export type LibraryCategory = (typeof libraryCategories)[number];
 type LibraryCohort = (typeof libraryCohorts)[number];
 
-export async function listLibrary(owner: string) {
-  return withOwnerTransaction(owner, (tx) =>
+export async function listLibrary(owner: string, shared = false) {
+  const read = shared ? withSharedReadTransaction : withOwnerTransaction;
+  return read(owner, (tx) =>
     tx
       .select({
         id: glyphAttachments.id,
+        ownerId: glyphAttachments.ownerId,
         name: glyphAttachments.name,
         size: glyphAttachments.size,
         contentType: glyphAttachments.contentType,
@@ -38,7 +41,7 @@ export async function listLibrary(owner: string) {
       .from(glyphAttachments)
       .where(
         and(
-          eq(glyphAttachments.ownerId, owner),
+          shared ? undefined : eq(glyphAttachments.ownerId, owner),
           or(
             inArray(glyphAttachments.libraryCategory, [
               'foundational',
@@ -51,10 +54,10 @@ export async function listLibrary(owner: string) {
         ),
       )
       .orderBy(desc(glyphAttachments.createdAt), desc(glyphAttachments.id))
-      .limit(100)
       .then((files) =>
-        files.map((file) => ({
+        files.map(({ ownerId, ...file }) => ({
           ...file,
+          canEdit: ownerId === owner,
           category:
             (file.cohort as LibraryCohort | null) ??
             (file.category as 'foundational' | 'sales'),
@@ -107,4 +110,30 @@ export async function completeLibraryFile(owner: string, id: string) {
 export async function downloadLibraryFile(owner: string, id: string) {
   await requireLibraryFile(owner, id);
   return readAttachment(owner, id);
+}
+
+export async function downloadSharedLibraryFile(viewerId: string, id: string) {
+  const [file] = await withSharedReadTransaction(viewerId, (tx) =>
+    tx
+      .select({ ownerId: glyphAttachments.ownerId })
+      .from(glyphAttachments)
+      .where(
+        and(
+          eq(glyphAttachments.id, id),
+          isNull(glyphAttachments.retiredAt),
+          isNotNull(glyphAttachments.generation),
+          or(
+            inArray(glyphAttachments.libraryCategory, [
+              'foundational',
+              'sales',
+            ]),
+            inArray(glyphAttachments.libraryCohort, [...libraryCohorts]),
+          ),
+        ),
+      )
+      .limit(1),
+  );
+  if (!file) throw new ComposerError(404, 'Library document not found.');
+  // Resolve and revalidate the pinned generation through the existing reader.
+  return downloadLibraryFile(file.ownerId, id);
 }

@@ -28,6 +28,7 @@ router.get('/glyph/companies', async (req, res): Promise<void> => {
         parsed.data.offset ?? 0,
         parsed.data.search,
         parsed.data.sort ?? 'name',
+        true,
       ),
     ),
   );
@@ -43,6 +44,7 @@ router.get('/glyph/companies/:domain', async (req, res): Promise<void> => {
     getAuth(req).userId!,
     path.data.domain,
     query.data.offset ?? 0,
+    true,
   );
   if (!result) {
     res.status(404).json({ error: 'Company not found.' });

@@ -64,6 +64,15 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
+it('shared contacts remain visible but cannot be selected for enrollment', () => {
+  const data = makePage();
+  data.contacts[0].canEdit = false;
+  h.data = data;
+  render(<ContactsDirectory />);
+  const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
+  expect(checkbox.disabled).toBe(true);
+  expect(screen.getByText(/Shared · view only/)).toBeTruthy();
+});
 
 it('offers lead/contact selection inside a sequence and preserves it while paging', () => {
   h.data = makePage(101);

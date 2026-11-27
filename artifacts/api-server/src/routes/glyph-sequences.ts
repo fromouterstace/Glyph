@@ -74,7 +74,9 @@ function guarded(work: (req: Request, res: Response) => Promise<void>) {
 router.get(
   '/glyph/sequences',
   guarded(async (req, res) => {
-    res.json(ListSequencesResponse.parse(await listSequences(owner(req))));
+    res.json(
+      ListSequencesResponse.parse(await listSequences(owner(req), true)),
+    );
   }),
 );
 router.post(
@@ -106,7 +108,7 @@ router.get(
     }
     res.json(
       GetSequenceResponse.parse(
-        await sequenceDetail(owner(req), params.data.id),
+        await sequenceDetail(owner(req), params.data.id, true),
       ),
     );
   }),

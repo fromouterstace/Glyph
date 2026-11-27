@@ -1,7 +1,10 @@
-import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { serviceHarness, edge } from './helpers/service-harness.mjs';
 
 const store = vi.hoisted(() => ({ files: new Map(), next: 0 }));
+beforeEach(async () => {
+  await h.sql('TRUNCATE glyph_attachments CASCADE');
+});
 vi.mock('../../artifacts/api-server/src/lib/objectStorage', () => ({
   ObjectStorageService: class {
     async getObjectEntityUploadURL() {
@@ -90,7 +93,7 @@ test('library independently requires a session and same-origin writes but no Gma
   expect((await h.request('/library', { user })).status).toBe(200);
 });
 
-test('only finalized owner library files are listed; mail attachments and other accounts stay separate', async () => {
+test('finalized library files are shared but pending uploads and mail attachments stay private', async () => {
   const user = h.identity();
   const other = h.identity();
   const pending = await reserve(user);
@@ -105,7 +108,7 @@ test('only finalized owner library files are listed; mail attachments and other 
     'other',
   ])
     cohortFiles.push(await completed(user, category));
-  await completed(other);
+  const shared = await completed(other);
   await h.sql(
     `INSERT INTO glyph_attachments
     (id,owner_id,name,size,content_type,object_path,generation)
@@ -119,6 +122,7 @@ test('only finalized owner library files are listed; mail attachments and other 
     [
       first.attachment.id,
       second.attachment.id,
+      shared.attachment.id,
       ...cohortFiles.map((f) => f.attachment.id),
     ].sort(),
   );
@@ -128,14 +132,17 @@ test('only finalized owner library files are listed; mail attachments and other 
     'other',
     'outbound_copy',
     'sales',
+    'sales',
     'sequitor_copy',
   ]);
   expect(JSON.stringify(files)).not.toMatch(
     /ownerId|objectPath|generation|storage.googleapis/,
   );
+  expect(files.find((f) => f.id === shared.attachment.id).canEdit).toBe(false);
+  expect(files.find((f) => f.id === first.attachment.id).canEdit).toBe(true);
 });
 
-test('completion and downloads do not accept another owner or an ordinary mail attachment', async () => {
+test('library downloads are shared but completion and ordinary attachments remain private', async () => {
   const user = h.identity();
   const other = h.identity();
   const file = await completed(user);
@@ -150,7 +157,7 @@ test('completion and downloads do not accept another owner or an ordinary mail a
           method,
         })
       ).status,
-    ).toBe(404);
+    ).toBe(method === 'GET' ? 200 : 404);
   }
   const id = crypto.randomUUID();
   await h.sql(

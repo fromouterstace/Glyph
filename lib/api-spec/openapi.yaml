@@ -1152,6 +1152,7 @@ components:
       type: object
       required: [id, name, steps, status, createdAt]
       properties:
+        canEdit: { type: boolean }
         id: { type: string }
         name: { type: string }
         steps:
@@ -1303,6 +1304,7 @@ components:
           updatedAt,
         ]
       properties:
+        canEdit: { type: boolean }
         contactId: { type: string }
         name: { type: string }
         email: { type: string }
@@ -1362,6 +1364,7 @@ components:
           daysSinceLastCommunication,
         ]
       properties:
+        canEdit: { type: boolean }
         domain: { type: string }
         name: { type: string }
         website: { type: string }
@@ -1397,6 +1400,7 @@ components:
       type: object
       required: [id, firstName, lastName, email, emailSuffix, createdAt]
       properties:
+        canEdit: { type: boolean }
         id: { type: string }
         firstName: { type: string }
         lastName: { type: string }
@@ -1709,6 +1713,7 @@ components:
       type: object
       required: [id, name, size, contentType, category, createdAt]
       properties:
+        canEdit: { type: boolean }
         id: { type: string }
         name: { type: string }
         size: { type: integer }

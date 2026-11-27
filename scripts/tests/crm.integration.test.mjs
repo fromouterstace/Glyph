@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, expect, test } from 'vitest';
+import { beforeAll, afterAll, beforeEach, expect, test } from 'vitest';
 import { serviceHarness } from './helpers/service-harness.mjs';
 import { fixtureId, messageFixture } from '../lib/database-fixture.mjs';
 import { createHash } from 'node:crypto';
@@ -9,6 +9,13 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await h?.close();
+});
+// Each test owns this disposable schema. Shared directories must not depend on
+// records left behind by an earlier test's different account.
+beforeEach(async () => {
+  await h.sql(
+    'TRUNCATE glyph_contacts, glyph_messages, glyph_calendar_booking_offers CASCADE',
+  );
 });
 async function contact(owner, email = `${fixtureId()}@example.invalid`) {
   const id = fixtureId();
@@ -184,7 +191,10 @@ test('CSV duplicates are canonical, owner scoped and never overwrite existing CR
   expect(
     items.find((item) => item.email === 'fresh@example.invalid'),
   ).toMatchObject({ name: 'First', notes: 'New' });
-  expect((await list(other)).total).toBe(1);
+  expect((await list(other)).total).toBe(3);
+  expect((await list(other)).items.filter((item) => item.canEdit)).toHaveLength(
+    1,
+  );
 });
 
 test('any invalid CSV row blocks every write even if commit is requested directly', async () => {
@@ -285,7 +295,9 @@ test('CRM routes reject missing sessions, foreign owners and cross-origin writes
       .status,
   ).toBe(401);
   expect((await save(other, c.id, 'Sales Lead')).status).toBe(404);
-  expect((await list(other)).items).toEqual([]);
+  expect((await list(other)).items).toEqual([
+    expect.objectContaining({ contactId: c.id, canEdit: false }),
+  ]);
   const denied = await h.request(`/crm/${c.id}`, {
     user: owner,
     method: 'PATCH',
@@ -445,7 +457,7 @@ test('only owner-matched booked offers promote SQL, never elapsed or unbooked sl
           ])
         ).rows[0].owner_id,
       )
-    ).items[0].booked,
+    ).items.find((item) => item.contactId === other.id).booked,
   ).toBe(0);
 });
 
@@ -577,7 +589,9 @@ test('search and stage filters apply before pagination without leaking another o
     (await list(owner, 'leads', '&search=CRM-SEARCH&stage=Marketing%20Lead'))
       .total,
   ).toBe(1);
-  expect((await list(owner, 'leads', '&search=private-search')).total).toBe(0);
+  expect((await list(owner, 'leads', '&search=private-search')).items).toEqual([
+    expect.objectContaining({ canEdit: false }),
+  ]);
   expect((await list(owner, 'leads', '&offset=50')).items).toEqual([]);
   expect(
     (await h.request('/crm?section=unknown', { user: owner })).status,

@@ -25,6 +25,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { errorText, stamp, usePoll, useSession } from '@/lib/glyph';
 
+function companyAllowsEdits(
+  data: { company: { canEdit?: boolean } } | undefined,
+) {
+  return data?.company.canEdit !== false;
+}
+
 export default function CompanyDetailPage() {
   const raw = useParams<{ domain: string }>().domain ?? '';
   let domain = raw;
@@ -49,7 +55,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
   const settings = useGetSettings({
     query: { enabled: isSignedIn, queryKey: getGetSettingsQueryKey() },
   });
-  const locked = !isSignedIn || (settings.data?.readOnly ?? true);
+  const accountLocked = !isSignedIn || (settings.data?.readOnly ?? true);
 
   const params = { offset };
   const q = useGetCompany(domain, params, {
@@ -75,6 +81,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
       onError: (err) => setSaveError(errorText(err)),
     },
   });
+  const locked = accountLocked || !companyAllowsEdits(q.data);
 
   const status = (q.error as { status?: number } | null)?.status;
   let body: ReactNode;

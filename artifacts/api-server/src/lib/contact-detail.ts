@@ -1,6 +1,7 @@
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { glyphContacts, glyphEvents, glyphMessages } from '@workspace/db';
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
+import { withSharedReadTransaction } from './shared-read-database';
 
 const MESSAGE_LIMIT = 25;
 const EVENT_LIMIT = 50;
@@ -38,9 +39,18 @@ export async function contactDetail(
   id: string,
   messageOffset: number,
   eventOffset: number,
+  shared = false,
 ) {
-  return withOwnerTransaction(ownerId, (database) =>
-    readContactDetail(database, ownerId, id, messageOffset, eventOffset),
+  const read = shared ? withSharedReadTransaction : withOwnerTransaction;
+  return read(ownerId, (database) =>
+    readContactDetail(
+      database,
+      ownerId,
+      id,
+      messageOffset,
+      eventOffset,
+      shared,
+    ),
   );
 }
 
@@ -50,33 +60,44 @@ async function readContactDetail(
   id: string,
   messageOffset: number,
   eventOffset: number,
+  shared: boolean,
 ) {
   const [contact] = await database
     .select()
     .from(glyphContacts)
-    .where(and(eq(glyphContacts.id, id), eq(glyphContacts.ownerId, ownerId)));
+    .where(
+      and(
+        eq(glyphContacts.id, id),
+        shared ? undefined : eq(glyphContacts.ownerId, ownerId),
+      ),
+    );
   if (!contact) return null;
-  const predicate = relatedMessages(ownerId, contact.email);
-  const messages = await database
-    .select({
-      id: glyphMessages.id,
-      subject: glyphMessages.subject,
-      excerpt: sql<string>`left(${glyphMessages.body}, 240)`,
-      sentAt: glyphMessages.sentAt,
-      createdAt: glyphMessages.createdAt,
-      deliverySource: glyphMessages.deliverySource,
-      status: glyphMessages.status,
-      trackOpens: glyphMessages.trackOpens,
-      trackClicks: glyphMessages.trackClicks,
-    })
-    .from(glyphMessages)
-    .where(predicate)
-    .orderBy(
-      desc(sql`coalesce(${glyphMessages.sentAt}, ${glyphMessages.createdAt})`),
-      desc(glyphMessages.id),
-    )
-    .limit(MESSAGE_LIMIT)
-    .offset(messageOffset);
+  const canEdit = contact.ownerId === ownerId;
+  const predicate = relatedMessages(contact.ownerId, contact.email);
+  const messages = canEdit
+    ? await database
+        .select({
+          id: glyphMessages.id,
+          subject: glyphMessages.subject,
+          excerpt: sql<string>`left(${glyphMessages.body}, 240)`,
+          sentAt: glyphMessages.sentAt,
+          createdAt: glyphMessages.createdAt,
+          deliverySource: glyphMessages.deliverySource,
+          status: glyphMessages.status,
+          trackOpens: glyphMessages.trackOpens,
+          trackClicks: glyphMessages.trackClicks,
+        })
+        .from(glyphMessages)
+        .where(predicate)
+        .orderBy(
+          desc(
+            sql`coalesce(${glyphMessages.sentAt}, ${glyphMessages.createdAt})`,
+          ),
+          desc(glyphMessages.id),
+        )
+        .limit(MESSAGE_LIMIT)
+        .offset(messageOffset)
+    : [];
   const [messageSummary] = await database
     .select({
       count: count(),
@@ -86,23 +107,25 @@ async function readContactDetail(
     })
     .from(glyphMessages)
     .where(predicate);
-  const events = await database
-    .select({
-      id: glyphEvents.id,
-      messageId: glyphEvents.messageId,
-      subject: glyphMessages.subject,
-      type: glyphEvents.type,
-      occurredAt: glyphEvents.occurredAt,
-      url: glyphEvents.url,
-      automated: glyphEvents.automated,
-      source: glyphEvents.source,
-    })
-    .from(glyphEvents)
-    .innerJoin(glyphMessages, eq(glyphMessages.id, glyphEvents.messageId))
-    .where(predicate)
-    .orderBy(desc(glyphEvents.occurredAt), desc(glyphEvents.id))
-    .limit(EVENT_LIMIT)
-    .offset(eventOffset);
+  const events = canEdit
+    ? await database
+        .select({
+          id: glyphEvents.id,
+          messageId: glyphEvents.messageId,
+          subject: glyphMessages.subject,
+          type: glyphEvents.type,
+          occurredAt: glyphEvents.occurredAt,
+          url: glyphEvents.url,
+          automated: glyphEvents.automated,
+          source: glyphEvents.source,
+        })
+        .from(glyphEvents)
+        .innerJoin(glyphMessages, eq(glyphMessages.id, glyphEvents.messageId))
+        .where(predicate)
+        .orderBy(desc(glyphEvents.occurredAt), desc(glyphEvents.id))
+        .limit(EVENT_LIMIT)
+        .offset(eventOffset)
+    : [];
   const [eventSummary] = await database
     .select({
       count: count(),
@@ -133,6 +156,7 @@ async function readContactDetail(
   return {
     contact: {
       ...publicContact,
+      canEdit,
       createdAt: contact.createdAt.toISOString(),
     },
     lastCommunicationAt: last.at,

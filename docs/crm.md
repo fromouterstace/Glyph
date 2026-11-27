@@ -1,7 +1,9 @@
 # Leads and Opportunities
 
 Glyph keeps the user's funnel terms exactly. Leads and Opportunities are
-authenticated, owner-scoped views backed by Contacts. Leads supports individual
+authenticated views backed by Contacts. Leads are shared across signed-in users;
+Opportunities remain owner-private. All mutations remain owner-scoped under the
+[shared-record contract](shared-records.md). Leads supports individual
 creation and reviewed CSV import as well as existing Contacts. These actions do not send email,
 create Calendar events, or connect to Salesforce. CRM notes and manual decisions
 are stored in PostgreSQL; reads derive automatic stages from retained evidence.

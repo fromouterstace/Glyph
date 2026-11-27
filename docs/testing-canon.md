@@ -658,3 +658,8 @@ Scheduled external smoke and explicit seven-day release observation commands are
 documented in [the operations runbook](operations-runbook.md). A workflow file is
 not evidence a scheduler is active; a recorded publication is not a completed
 regression observation. Live Gmail evidence remains separately permission-gated.
+
+Shared signed-in business views must retain the two-account/anonymous and
+read-only transaction checks in [the shared-record contract](shared-records.md).
+Disposable integration schemas reset their business records between tests so
+shared directories never accidentally depend on earlier test accounts.

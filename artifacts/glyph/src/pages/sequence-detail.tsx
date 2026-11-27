@@ -29,13 +29,26 @@ import {
 
 function pollWhileLive(data: GetSequence200 | undefined) {
   if (!data) return false as const;
-  return data.enrollments.some(isLive) ? POLL_MS : (false as const);
+  return data.sequence.canEdit === false || data.enrollments.some(isLive)
+    ? POLL_MS
+    : (false as const);
 }
 
 // Keyed by id so drafts, messages and dialogs never leak between sequences.
 export default function SequenceDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   return <SequenceDetail key={id} id={id} />;
+}
+
+function shouldSyncSequence(
+  seq: GetSequence200['sequence'] | undefined,
+  previousId: string | null,
+) {
+  return !!seq && (previousId !== seq.id || seq.canEdit === false);
+}
+
+function sequenceLocked(seq: GetSequence200['sequence']) {
+  return seq.status === 'archived' || seq.canEdit === false;
 }
 
 function SequenceDetail({ id }: { id: string }) {
@@ -57,7 +70,7 @@ function SequenceDetail({ id }: { id: string }) {
 
   // Initialise once per sequence so background polling never overwrites edits.
   useEffect(() => {
-    if (seq && initFor.current !== seq.id) {
+    if (seq && shouldSyncSequence(seq, initFor.current)) {
       initFor.current = seq.id;
       setName(seq.name);
       setSteps(toDrafts(seq.steps));
@@ -77,19 +90,20 @@ function SequenceDetail({ id }: { id: string }) {
       <ErrorState error={errorText(q.error)} onRetry={() => q.refetch()} />
     );
 
-  const archived = seq.status === 'archived';
+  const sharedReadOnly = seq.canEdit === false;
+  const archived = sequenceLocked(seq);
   function save() {
-    if (!seq) return;
+    if (archived) return;
     if (!name.trim()) return setMsg({ ok: false, text: 'Name the sequence.' });
     const parsed = parseSteps(steps);
     if (!parsed.steps) return setMsg({ ok: false, text: parsed.problem });
     setMsg(null);
     update.mutate(
-      { id: seq.id, data: { name: name.trim(), steps: parsed.steps } },
+      { id, data: { name: name.trim(), steps: parsed.steps } },
       {
         onSuccess: (next) => {
           qc.setQueryData(
-            getGetSequenceQueryKey(seq.id),
+            getGetSequenceQueryKey(id),
             (old: GetSequence200 | undefined) =>
               old ? { ...old, sequence: next } : old,
           );
@@ -124,24 +138,14 @@ function SequenceDetail({ id }: { id: string }) {
         right={
           <div className="flex items-center gap-4">
             <SequenceStatusTag status={seq.status} />
-            <SequenceControls key={seq.id} sequence={seq} />
+            {!sharedReadOnly && (
+              <SequenceControls key={seq.id} sequence={seq} />
+            )}
           </div>
         }
       />
       <AutomationNotice />
-      {seq.status === 'active' && (
-        <details
-          className="border border-border bg-card"
-          data-testid="sequence-add-recipients"
-        >
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
-            Add contacts or leads
-          </summary>
-          <div className="p-3">
-            <ContactsDirectory sequenceId={seq.id} />
-          </div>
-        </details>
-      )}
+      <SequenceAccess sequence={seq} />
       {seq.status === 'paused' && (
         <p
           className="text-xs text-muted-foreground"
@@ -229,6 +233,7 @@ function SequenceDetail({ id }: { id: string }) {
           <SequenceEnrollments
             sequenceId={seq.id}
             enrollments={q.data.enrollments}
+            readOnly={sharedReadOnly}
           />
         </div>
         <p className="text-[11px] text-muted-foreground">
@@ -237,5 +242,37 @@ function SequenceDetail({ id }: { id: string }) {
         </p>
       </section>
     </div>
+  );
+}
+
+function SequenceAccess({
+  sequence,
+}: {
+  sequence: GetSequence200['sequence'];
+}) {
+  if (sequence.canEdit === false)
+    return (
+      <p
+        className="text-sm text-muted-foreground"
+        data-testid="sequence-shared-readonly"
+      >
+        Shared sequence · view only. Only its owner can edit, enroll recipients,
+        or control sending. Private sent-message links and diagnostics are not
+        shared.
+      </p>
+    );
+  if (sequence.status !== 'active') return null;
+  return (
+    <details
+      className="border border-border bg-card"
+      data-testid="sequence-add-recipients"
+    >
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+        Add contacts or leads
+      </summary>
+      <div className="p-3">
+        <ContactsDirectory sequenceId={sequence.id} />
+      </div>
+    </details>
   );
 }

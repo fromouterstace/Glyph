@@ -66,7 +66,7 @@ export default function LibraryPage() {
   return (
     <div className="rise space-y-6">
       <SectionHead
-        kicker="Private to your account"
+        kicker="Shared with signed-in Glyph users"
         title="Library"
         right={
           <span
@@ -79,7 +79,8 @@ export default function LibraryPage() {
       />
       <p className="max-w-2xl text-sm text-muted-foreground">
         Keep the documents you lean on every deal: positioning, pricing,
-        one-pagers, case studies. Files stay private to your Glyph account.
+        one-pagers, case studies. All signed-in Glyph users can view and
+        download Library files.
       </p>
 
       <LibraryUploader

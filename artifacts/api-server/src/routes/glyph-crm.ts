@@ -48,7 +48,11 @@ router.get('/glyph/crm', async (req, res): Promise<void> => {
   }
   res.json(
     ListCrmRecordsResponse.parse(
-      await listCrmRecords(getAuth(req).userId!, query.data),
+      await listCrmRecords(
+        getAuth(req).userId!,
+        query.data,
+        query.data.section !== 'opportunities',
+      ),
     ),
   );
 });

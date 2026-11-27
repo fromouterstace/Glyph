@@ -29,7 +29,9 @@ export function ContactEnrollBar({
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const active = (seqs.data?.sequences ?? []).filter(
     (s) =>
-      s.status === 'active' && (!targetSequenceId || s.id === targetSequenceId),
+      s.status === 'active' &&
+      s.canEdit !== false &&
+      (!targetSequenceId || s.id === targetSequenceId),
   );
   const candidate = targetSequenceId ?? sequenceId;
   const chosen = active.some((s) => s.id === candidate) ? candidate : '';

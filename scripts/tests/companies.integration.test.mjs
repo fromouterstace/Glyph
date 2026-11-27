@@ -11,7 +11,10 @@ let h;
 beforeAll(async () => {
   h = await serviceHarness();
 });
-beforeEach(() => {
+beforeEach(async () => {
+  await h.sql(
+    'TRUNCATE glyph_contacts, glyph_companies, glyph_messages CASCADE',
+  );
   edge.now += 180_000;
   edge.proxy.mockImplementation(defaultProvider);
   edge.connections.mockResolvedValue(gmailConnections());
@@ -39,6 +42,37 @@ const profile = {
   ],
 };
 
+test('shared reads enforce database read-only mode and clear viewer context', async () => {
+  const { withSharedReadTransaction } =
+    await import('../../artifacts/api-server/src/lib/shared-read-database.ts');
+  const { db } = await import('@workspace/db');
+  const viewer = h.identity();
+  const context = await withSharedReadTransaction(viewer, (tx) =>
+    tx.execute(
+      "SELECT current_setting('transaction_read_only') AS readonly, current_setting('glyph.owner_id',true) AS owner, current_setting('glyph.shared_read',true) AS shared",
+    ),
+  );
+  expect(context.rows[0]).toEqual({
+    readonly: 'on',
+    owner: viewer,
+    shared: 'true',
+  });
+  await expect(
+    withSharedReadTransaction(viewer, (tx) =>
+      tx.execute(
+        "INSERT INTO glyph_companies(owner_id,domain,name) VALUES('readonly-test','readonly.invalid','Must not write')",
+      ),
+    ),
+  ).rejects.toMatchObject({ cause: { code: '25006' } });
+  const after = await db.execute(
+    "SELECT nullif(current_setting('glyph.owner_id',true),'') AS owner, nullif(current_setting('glyph.shared_read',true),'') AS shared",
+  );
+  expect(after.rows[0]).toEqual({ owner: null, shared: null });
+  await expect(withSharedReadTransaction('', async () => null)).rejects.toThrow(
+    /authenticated/,
+  );
+});
+
 test('company routes require authentication including profile writes', async () => {
   for (const path of ['/companies', '/companies/example.com'])
     expect((await h.request(path)).status).toBe(401);
@@ -52,7 +86,7 @@ test('company routes require authentication including profile writes', async () 
   ).toBe(401);
 });
 
-test('business contacts form exact owner-scoped groups and consumer addresses stay separate', async () => {
+test('business contacts form shared domain groups and consumer addresses stay separate', async () => {
   const owner = h.identity();
   const id = await contact(owner, 'a@example.com');
   await contact(owner, 'b@example.com');
@@ -61,14 +95,15 @@ test('business contacts form exact owner-scoped groups and consumer addresses st
   await contact(h.identity(), 'foreign@example.com');
   const page = await (await h.request('/companies', { user: owner })).json();
   expect(page.companies.map((c) => [c.domain, c.contactCount])).toEqual([
-    ['example.com', 2],
+    ['example.com', 3],
     ['sub.example.com', 1],
   ]);
   const detail = await (
     await h.request('/companies/example.com', { user: owner })
   ).json();
   expect(detail.contacts.map((c) => c.id)).toContain(id);
-  expect(detail.totalContacts).toBe(2);
+  expect(detail.totalContacts).toBe(3);
+  expect(detail.contacts.some((c) => c.canEdit === false)).toBe(true);
   expect(detail.company).toMatchObject({
     name: 'example.com',
     website: 'https://example.com',
@@ -168,8 +203,8 @@ test('profile edits persist per owner and can reset the suggested site and clear
   ).json();
   expect(mine.company).toMatchObject({ ...profile, websiteSuggested: false });
   expect(theirs.company).toMatchObject({
-    name: 'example.com',
-    socialLinks: [],
+    ...profile,
+    canEdit: false,
   });
   const reset = await (
     await h.request('/companies/example.com', {
@@ -237,13 +272,13 @@ test('company writes use the authenticated transaction owner under concurrent re
   }
 });
 
-test('unknown and foreign-only company domains cannot be read or edited', async () => {
+test('foreign companies are shared read-only and unknown domains remain missing', async () => {
   const owner = h.identity();
   await contact(h.identity(), 'foreign@example.com');
   for (const domain of ['example.com', 'missing.com', 'gmail.com']) {
     expect(
       (await h.request(`/companies/${domain}`, { user: owner })).status,
-    ).toBe(404);
+    ).toBe(domain === 'example.com' ? 200 : 404);
     expect(
       (
         await h.request(`/companies/${domain}`, {
@@ -410,7 +445,7 @@ test('database rejects malformed company profiles while the composite key allows
   ).rejects.toThrow();
 });
 
-test('company list pages cover all grouped domains without borrowing another owner’s companies', async () => {
+test('company list pages cover all shared grouped domains', async () => {
   const owner = h.identity();
   await h.sql(
     `INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix)
@@ -424,11 +459,11 @@ test('company list pages cover all grouped domains without borrowing another own
     await h.request('/companies?offset=50', { user: owner })
   ).json();
   expect([first.companies.length, next.companies.length, next.total]).toEqual([
-    50, 1, 51,
+    50, 2, 52,
   ]);
   expect(
     new Set([...first.companies, ...next.companies].map((c) => c.domain)).size,
-  ).toBe(51);
+  ).toBe(52);
 });
 
 test('company correspondence includes Cc and Bcc but excludes archived history', async () => {

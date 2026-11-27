@@ -62,6 +62,19 @@ export function ContactProfileView(props: {
   onEventOffset: (n: number) => void;
 }) {
   const { detail: d, busy } = props;
+  if (d.contact.canEdit === false)
+    return (
+      <div className="space-y-6" data-testid="contact-shared-readonly">
+        <ContactHeader detail={d} />
+        <ContactFigures detail={d} />
+        <SignalCaveat />
+        <p className="border border-border bg-card p-4 text-sm text-muted-foreground">
+          Shared contact · view only. Correspondence, message subjects, link
+          destinations and individual signal histories remain private to the
+          owner.
+        </p>
+      </div>
+    );
   return (
     <div className="space-y-6">
       <ContactHeader detail={d} />

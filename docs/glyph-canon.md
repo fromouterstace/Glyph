@@ -11,7 +11,9 @@ The [CRM contract](crm.md) preserves the user's exact Leads and Opportunities
 terms, including the distinct marketing aliases. Automatic email/booking
 classification must disclose signal ambiguity and never infer meeting attendance,
 contract negotiation, or Won/Lost. Explicit manual stages override automatic
-evidence until reset; all records and mutations remain owner-scoped.
+evidence until reset; mutations remain owner-scoped. Leads are readable across
+signed-in accounts under the [shared-record contract](shared-records.md);
+Opportunities remain owner-private.
 Individual lead entry and CSV import must not invent send/source/consent evidence.
 CSV selection and preview are read-only; confirmation revalidates the payload.
 Reject invalid batches atomically and skip duplicates without overwriting
@@ -207,6 +209,10 @@ regression checks are specified in [web-composer.md](web-composer.md).
   state with the authenticated Clerk user ID. Derive ownership from the validated
   session on the server; never accept a client-supplied owner ID as authority.
   Test cross-owner denial and rightful-owner success against PostgreSQL.
+- Leads, Contacts, Companies, Library contents, and Sequences are deliberately
+  shared for viewing across all signed-in accounts, not publicly. Follow the
+  [shared-record contract](shared-records.md): ownership still governs writes,
+  enrollment and sending, while private correspondence stays private.
 - The public landing page may contain static copy only, not account activity or
   another user's data. Static UI copy and documented first-use preference
   defaults are not activity data.

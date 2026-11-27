@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { glyphContacts, glyphCrmRecords } from '@workspace/db';
 import { withOwnerTransaction } from './owner-database';
+import { withSharedReadTransaction } from './shared-read-database';
 import { automaticCrmStage, opportunityStages } from './crm-policy';
 import { hashOAuthValue } from './gmail-oauth-config';
 import { z } from 'zod';
@@ -15,6 +16,7 @@ type CrmRecord = z.infer<typeof ListCrmRecordsResponse>['items'][number];
 type ListCrmRecordsParams = z.infer<typeof ListCrmRecordsQueryParams>;
 
 type EvidenceRow = {
+  owner_id: string;
   id: string;
   first_name: string;
   last_name: string;
@@ -35,10 +37,12 @@ type EvidenceRow = {
 export async function listCrmRecords(
   ownerId: string,
   filters: ListCrmRecordsParams,
+  shared = false,
 ) {
-  return withOwnerTransaction(ownerId, async (database) => {
+  const read = shared ? withSharedReadTransaction : withOwnerTransaction;
+  return read(ownerId, async (database) => {
     const rows = await database.execute<EvidenceRow>(sql`
-      select c.id, c.first_name, c.last_name, c.email, c.email_suffix,
+      select c.id, c.owner_id, c.first_name, c.last_name, c.email, c.email_suffix,
         r.stage, r.closed_outcome, r.notes, r.updated_at::text,
         coalesce(m.sent, 0)::int as sent, coalesce(m.opens, 0)::int as opens,
         coalesce(m.clicks, 0)::int as clicks, coalesce(m.replies, 0)::int as replies,
@@ -62,16 +66,20 @@ export async function listCrmRecords(
           and lower(coalesce(thread.sender_email,'')) <> c.email
           and (lower(msg.recipient_email)=c.email or c.email=any(msg.to_emails || msg.cc_emails || msg.bcc_emails))
       ) m on true
-      where c.owner_id=${ownerId}
+      where ${shared ? sql`true` : sql`c.owner_id=${ownerId}`}
       order by lower(c.last_name), lower(c.first_name), c.id`);
     const bookings = await database.execute<{
       guest_email_hash: string;
+      owner_id: string;
       booked: number;
     }>(sql`
-      select guest_email_hash, count(*)::int as booked from glyph_calendar_booking_offers
-      where owner_id=${ownerId} and state='booked' group by guest_email_hash`);
+      select owner_id, guest_email_hash, count(*)::int as booked from glyph_calendar_booking_offers
+      where ${shared ? sql`true` : sql`owner_id=${ownerId}`} and state='booked' group by owner_id, guest_email_hash`);
     const bookedByHash = new Map(
-      bookings.rows.map((row) => [row.guest_email_hash, row.booked]),
+      bookings.rows.map((row) => [
+        row.owner_id + ':' + row.guest_email_hash,
+        row.booked,
+      ]),
     );
     const search = filters.search?.toLowerCase().trim() ?? '';
     const items = rows.rows
@@ -81,13 +89,16 @@ export async function listCrmRecords(
           opens: row.opens,
           clicks: row.clicks,
           replies: row.replies,
-          booked: bookedByHash.get(hashOAuthValue(row.email)) ?? 0,
+          booked:
+            bookedByHash.get(row.owner_id + ':' + hashOAuthValue(row.email)) ??
+            0,
         };
         const automaticStage = automaticCrmStage(
           evidence,
         ) as CrmRecord['stage'];
         return {
           contactId: row.id,
+          canEdit: row.owner_id === ownerId,
           name: `${row.first_name} ${row.last_name}`.trim() || row.email,
           email: row.email,
           company: row.email_suffix,

@@ -2,6 +2,11 @@
 
 ## User workflow
 
+Sequences and their template copy/enrollment state are viewable across signed-in
+Glyph users under the [shared-record contract](shared-records.md). Only the owner
+can edit, enroll recipients, pause/activate/archive or send. Private sent-message
+links and provider diagnostics are not shared.
+
 Open **Sequences**, create named steps with a subject, formatted copy and delay
 in whole hours, and save. New sequences are paused and saving sends nothing.
 Activate a sequence, then use **Add contacts or leads** on its detail page,

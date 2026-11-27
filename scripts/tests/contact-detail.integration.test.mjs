@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { serviceHarness, edge } from './helpers/service-harness.mjs';
 import { messageFixture } from '../lib/database-fixture.mjs';
 
@@ -10,6 +10,9 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await h?.close();
+});
+beforeEach(async () => {
+  await h.sql('TRUNCATE glyph_contacts, glyph_messages CASCADE');
 });
 
 async function contact(
@@ -61,15 +64,47 @@ async function event(messageId, type, daysAgo, extra = {}) {
   return id;
 }
 
-test('contact profiles require sign-in and conceal contacts belonging to another owner', async () => {
+test('contact profiles share records but not private correspondence', async () => {
   const owner = h.identity();
   const id = await contact(owner);
   const other = h.identity();
+  const m = await message(
+    owner,
+    'person@example.invalid',
+    {},
+    {
+      status: 'sent',
+      subject: 'Private subject',
+      body: 'Private correspondence body',
+    },
+  );
+  await h.sql('UPDATE glyph_messages SET subject=$2, body=$3 WHERE id=$1', [
+    m.id,
+    'Private subject',
+    'Private correspondence body',
+  ]);
+  await event(m.id, 'click', 1, { url: 'https://private-link.invalid/secret' });
   expect((await h.request(`/contacts/${id}`)).status).toBe(401);
   const foreign = await h.request(`/contacts/${id}`, { user: other });
   const missing = await h.request(`/contacts/${randomUUID()}`, { user: other });
-  expect(foreign.status).toBe(404);
-  expect(await foreign.json()).toEqual(await missing.json());
+  expect(foreign.status).toBe(200);
+  expect(missing.status).toBe(404);
+  const shared = await foreign.json();
+  expect(shared.contact).toMatchObject({ id, canEdit: false });
+  expect(shared.messages).toEqual([]);
+  expect(shared.events).toEqual([]);
+  expect(shared.totalMessages).toBe(1);
+  expect(JSON.stringify(shared)).not.toMatch(
+    /Private subject|Private correspondence body|private-link/,
+  );
+  expect((await h.request(`/messages/${m.id}`, { user: other })).status).toBe(
+    404,
+  );
+  const mine = await (
+    await h.request(`/contacts/${id}`, { user: owner })
+  ).json();
+  expect(mine.contact.canEdit).toBe(true);
+  expect(mine.messages[0].subject).toBe('Private subject');
   expect(
     (await h.request(`/contacts/${id}?messageOffset=-1`, { user: owner }))
       .status,
@@ -304,7 +339,8 @@ test('contact history rejects malformed offsets and does not honor a forged owne
   const foreign = await h.request(`/contacts/${id}?ownerId=${owner}`, {
     user: h.identity(),
   });
-  expect(foreign.status).toBe(404);
+  expect(foreign.status).toBe(200);
+  expect((await foreign.json()).contact.canEdit).toBe(false);
 });
 
 test('duplicate roles do not duplicate correspondence or expose message secrets or unrelated signals', async () => {

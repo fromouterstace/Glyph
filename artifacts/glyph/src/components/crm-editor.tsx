@@ -55,6 +55,8 @@ export function CrmEditor({
     );
   }
 
+  if (record.canEdit === false)
+    return <SharedCrmRecord record={record} onClose={onClose} />;
   return (
     <section
       aria-label={`Edit ${record.name || record.email}`}
@@ -215,6 +217,46 @@ export function CrmEditor({
           </button>
         )}
       </div>
+    </section>
+  );
+}
+
+function SharedCrmRecord({
+  record,
+  onClose,
+}: {
+  record: CrmRecord;
+  onClose: () => void;
+}) {
+  return (
+    <section
+      className="space-y-3 border border-border bg-card p-4"
+      data-testid="panel-crm-readonly"
+    >
+      <h2 className="font-display text-lg font-bold">
+        {record.name || record.email}
+      </h2>
+      <p className="text-xs text-muted-foreground">
+        Shared record · view only. Only its owner can change its stage or enroll
+        it.
+      </p>
+      <Link
+        href={`/contacts/${record.contactId}`}
+        className="text-sm text-primary underline"
+      >
+        View contact
+      </Link>
+      <p className="text-sm">
+        {record.stage ?? 'Unclassified'} {record.closedOutcome ?? ''}
+      </p>
+      <p className="whitespace-pre-wrap text-sm">{record.notes}</p>
+      <button
+        type="button"
+        onClick={onClose}
+        className="block text-xs underline"
+      >
+        Close
+      </button>
     </section>
   );
 }

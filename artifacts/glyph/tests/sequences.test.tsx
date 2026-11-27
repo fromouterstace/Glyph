@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
     status: string;
     steps: unknown[];
     createdAt: string;
+    canEdit?: boolean;
   }>,
   create: vi.fn(),
   enroll: vi.fn(),
@@ -57,6 +58,17 @@ const wrap = (ui: ReactNode) =>
   render(
     <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>,
   );
+
+it('shared active sequences cannot be chosen for enrollment', () => {
+  h.sequences = [{ ...seq('foreign', 'active'), canEdit: false }];
+  wrap(<ContactEnrollBar selected={['c1']} onClear={vi.fn()} />);
+  expect(screen.queryByRole('option', { name: 'Seq foreign' })).toBeNull();
+  expect(
+    (screen.getByTestId('button-enroll-contacts') as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(h.enroll).not.toHaveBeenCalled();
+});
 const seq = (id: string, status: string) => ({
   id,
   name: `Seq ${id}`,
@@ -213,7 +225,9 @@ it('preserves rich editor content through step reorder and removal', () => {
   expect(stepEditor(0).getHTML()).toContain('<em>Two</em>');
   expect(stepEditor(1).getHTML()).toContain('<strong>Edited one</strong>');
   act(() => {
-    stepEditor(0).commands.setContent('<p><em>Edited two after moving</em></p>');
+    stepEditor(0).commands.setContent(
+      '<p><em>Edited two after moving</em></p>',
+    );
   });
   expect(stepEditor(0).getHTML()).toContain('<em>Edited two after moving</em>');
   expect(stepEditor(1).getHTML()).toContain('<strong>Edited one</strong>');

@@ -8,7 +8,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await h?.close();
 });
-beforeEach(() => {
+beforeEach(async () => {
+  await h.sql('TRUNCATE glyph_contacts CASCADE');
   edge.now += 180_000;
 });
 
@@ -101,14 +102,14 @@ test('repeated imports create one owner message/contact with no tracking or fals
   expect(overview.totalSent).toBe(0);
 });
 
-test('the same provider message and contact stay isolated across owners and searches', async () => {
+test('shared imported contacts retain separate ownership and private messages', async () => {
   provider();
   const a = h.identity();
   const b = h.identity();
   await h.request('/label-import', { user: a, method: 'POST' });
-  expect((await (await h.request('/contacts', { user: b })).json()).total).toBe(
-    0,
-  );
+  const shared = await (await h.request('/contacts', { user: b })).json();
+  expect(shared.total).toBe(1);
+  expect(shared.contacts[0].canEdit).toBe(false);
   await h.request('/label-import', { user: b, method: 'POST' });
   expect(
     (
@@ -120,7 +121,7 @@ test('the same provider message and contact stay isolated across owners and sear
   ).toHaveLength(2);
   expect(
     (await (await h.request('/contacts?search=Ada', { user: a })).json()).total,
-  ).toBe(1);
+  ).toBe(2);
   expect(
     (await (await h.request('/contacts?search=%25', { user: a })).json()).total,
   ).toBe(0);

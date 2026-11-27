@@ -9,6 +9,7 @@ import type { CrmRecordClosedOutcome } from './crmRecordClosedOutcome';
 import type { CrmStage } from './crmStage';
 
 export interface CrmRecord {
+  canEdit?: boolean;
   contactId: string;
   name: string;
   email: string;
