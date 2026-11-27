@@ -13,6 +13,13 @@ export const protectedPages = [
   'companies',
   'company-detail',
   'system',
+  'availability',
+  'public-calendar-booking',
+  'leads',
+  'opportunities',
+  'sequences',
+  'sequence-detail',
+  'library',
 ].map((page) => `src/pages/${page}.tsx`);
 
 const deferredComposer = 'src/components/compose-dialog.tsx';
@@ -46,12 +53,14 @@ function entryFor(manifest, sourcePath) {
     .split('/')
     .at(-1)
     .replace(/\.tsx?$/, '');
-  return Object.entries(manifest).find(
-    ([key, chunk]) =>
-      key === sourcePath ||
-      chunk.src === sourcePath ||
-      chunk.name === routeName,
-  )?.[0];
+  if (manifest[sourcePath]) return sourcePath;
+  const entries = Object.entries(manifest);
+  return (
+    entries.find(([, chunk]) => chunk.src === sourcePath)?.[0] ??
+    entries.find(
+      ([, chunk]) => chunk.name === routeName && chunk.isDynamicEntry,
+    )?.[0]
+  );
 }
 
 export function checkRouteChunks(manifest) {

@@ -25,6 +25,22 @@ function manifest() {
 test('accepts separately loaded routes and shared dependencies', () => {
   assert.doesNotThrow(() => checkRouteChunks(manifest()));
 });
+test('a shared library name cannot shadow an exact page source entry', () => {
+  const value = {
+    '_sequences-shared.js': { name: 'sequences', file: 'sequences-shared.js' },
+    ...manifest(),
+  };
+  assert.doesNotThrow(() => checkRouteChunks(value));
+});
+test('a shared library cannot impersonate a missing route entry', () => {
+  const value = manifest();
+  delete value['src/pages/sequences.tsx'];
+  value['_sequences-shared.js'] = {
+    name: 'sequences',
+    file: 'sequences-shared.js',
+  };
+  assert.throws(() => checkRouteChunks(value), /must remain a lazy entry/);
+});
 
 test('rejects a missing frontend entry', () => {
   const value = manifest();

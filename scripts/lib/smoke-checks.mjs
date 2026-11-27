@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { smokeOrigin, waitForHealth } from './health-probe.mjs';
 import {
-  CONTACT_FEATURE_CHUNKS,
-  CALENDAR_FEATURE_CHUNKS,
+  APP_FEATURE_CHUNKS,
   checkSmokeAssets,
   entryAssets,
   assertNoPublicSecrets,
@@ -22,12 +21,15 @@ export const pages = [
   '/emails/smoke-missing-message',
   '/activity',
   '/settings',
+  '/settings/admin',
   '/gmail',
   '/contacts',
   '/contacts/smoke-missing-contact',
   '/companies',
   '/leads',
   '/opportunities',
+  '/sequences',
+  '/sequences/smoke-missing-sequence',
   '/companies/smoke-company.example',
   '/availability',
   '/library',
@@ -54,6 +56,10 @@ const protectedReads = [
   '/calendar/availability',
   '/system/access',
   '/system/summary',
+  '/slack/settings',
+  '/salesforce/settings',
+  '/sequences',
+  '/sequences/00000000-0000-4000-8000-000000000000',
   '/messages/00000000-0000-4000-8000-000000000000',
   '/messages/00000000-0000-4000-8000-000000000000/conversation/0',
   '/attachments/00000000-0000-4000-8000-000000000000',
@@ -83,6 +89,9 @@ async function checkSpoofedIdentity(read) {
       '/calendar/availability',
       '/library',
       '/system/summary',
+      '/slack/settings',
+      '/salesforce/settings',
+      '/sequences',
     ]) {
       const result = await read(`/api/glyph${path}`, 401, { headers });
       assert.match(
@@ -182,9 +191,7 @@ export async function runSmoke({
   }
   const assets = entryAssets(shell, origin);
   await checkSmokeAssets(assets, read, {
-    requiredChunks: requireContactChunks
-      ? [...CONTACT_FEATURE_CHUNKS, ...CALENDAR_FEATURE_CHUNKS]
-      : [],
+    requiredChunks: requireContactChunks ? APP_FEATURE_CHUNKS : [],
   });
   const zip = await read('/glyph-extension.zip', 200);
   assert.equal(

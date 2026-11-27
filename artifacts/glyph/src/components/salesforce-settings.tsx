@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { IntegrationAccessNotice } from './integration-access-notice';
 import { useUser } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -54,7 +55,8 @@ export function SalesforceSettings() {
   const { isSignedIn, state, access, update, verify } = useSalesforceEditor();
   if (!isSignedIn) return null;
   const data = state.data;
-  const admin = !!access.data?.isSystemAdmin;
+  const admin =
+    !access.isPending && !access.isError && !!access.data?.isSystemAdmin;
   const error = state.error ?? update.error ?? verify.error;
   const busy = update.isPending || verify.isPending;
   return (
@@ -81,18 +83,16 @@ export function SalesforceSettings() {
         Uncertain writes are held, not automatically repeated. A write already
         submitted may finish after disabling.
       </p>
-      {data && !data.workerEnabled && (
-        <p className="text-sm">
-          Preview never forwards activity. Enable this in published Glyph after
-          updating the app.
-        </p>
-      )}
-      {!admin && (
-        <p className="text-sm">
-          An administrator must enable use of the shared Salesforce connection
-          for their own activity.
-        </p>
-      )}
+      <IntegrationAccessNotice
+        id="salesforce-access-notice"
+        loading={access.isPending}
+        error={access.isError}
+        admin={admin}
+        preview={data?.workerEnabled === false}
+        retry={() => {
+          void access.refetch();
+        }}
+      />
       {data && <SalesforceStatus data={data} />}
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -110,6 +110,7 @@ export function SalesforceSettings() {
           type="button"
           className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
           data-testid="button-salesforce-enable"
+          aria-describedby="salesforce-access-notice"
           disabled={toggleDisabled(data, busy, admin)}
           onClick={() => update.mutate({ data: { enabled: !data?.enabled } })}
         >
@@ -123,6 +124,7 @@ export function SalesforceSettings() {
           type="button"
           className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
           data-testid="button-salesforce-verify"
+          aria-describedby="salesforce-access-notice"
           disabled={busy || !admin}
           onClick={() => verify.mutate()}
         >

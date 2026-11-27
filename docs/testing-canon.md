@@ -1,5 +1,48 @@
 # Glyph testing canon and regression gates
 
+## Whole-app route and feature inventory
+
+`regression-inventory.contract.test.mjs` parses the real frontend JSX routes
+and lazy page imports. Every declared route must have a concrete smoke path,
+and every lazy page must be required in compiled asset smoke. New routes,
+computed paths, missing chunks, malformed JSX and misleading route comments
+have negative controls. This checks shell delivery and compiled imports, not
+successful signed-in rendering or a completed user journey.
+
+Runtime and published smoke include Sequences, sequence detail and the
+administrator settings route. They also deny anonymous and forged-identity
+reads of Slack settings, Salesforce settings and sequences. These added
+integration probes are read-only: they never send connection-test messages or
+enable forwarding. The fresh production runtime gate exercises the same smoke
+implementation against its freshly built artifact.
+
+The required discovery inventory includes all currently reviewed UI and
+service suites, including Library upload/storage and owner-context isolation.
+Dedicated-runner omission checks also retain the database integrity,
+publish-repair and source-structure contracts. A discovered test is not evidence
+that its behavior passed; the relevant runner must still execute it.
+
+Slack and Salesforce controls distinguish pending administrator checks,
+failed permission lookups, successful non-admin responses and Preview-only
+restrictions. Their component tests reject actions with stale cached admin
+data after a failed lookup, exercise retry and preserve emergency opt-out even
+when administrator lookup fails in Preview. They do not prove real provider
+delivery, change integration opt-in or bypass backend authorization.
+
+Owner-scoped integration settings and routers inherit the raw database-access
+lint prohibition. Cross-owner queue workers are intentionally separate reviewed
+boundaries, not incorrectly treated as owner-only data readers.
+
+### Audit evidence limits
+
+Passing these checks cannot establish absence of every regression. Selected
+source coverage is not whole-app branch coverage. Public smoke cannot verify
+signed-in UI interactions; simulated integration writes do not prove real
+Gmail, Slack or Salesforce delivery. Provider consent, connector grants,
+browser extensions and actual user mailboxes require separately authorized
+live evidence. Keep existing release failures blocking rather than relaxing
+thresholds to obtain a green result.
+
 ## Gmail copy-edit tracking regression gates
 
 Adding Glyph once must survive ordinary body edits. The required extension

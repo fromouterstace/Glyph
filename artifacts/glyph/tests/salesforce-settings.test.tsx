@@ -6,6 +6,9 @@ import type { SalesforceSettingsState } from '@workspace/api-client-react';
 const h = vi.hoisted(() => ({
   signedIn: true,
   admin: true,
+  accessPending: false,
+  accessError: false,
+  retryAccess: vi.fn(),
   userId: 'owner-a',
   data: {
     enabled: false,
@@ -37,7 +40,12 @@ vi.mock('@/lib/glyph', () => ({
 vi.mock('@workspace/api-client-react', () => ({
   getGetSystemAccessQueryKey: () => ['/access'],
   getGetSalesforceSettingsQueryKey: () => ['/salesforce/settings'],
-  useGetSystemAccess: () => ({ data: { isSystemAdmin: h.admin } }),
+  useGetSystemAccess: () => ({
+    data: { isSystemAdmin: h.admin },
+    isPending: h.accessPending,
+    isError: h.accessError,
+    refetch: h.retryAccess,
+  }),
   useGetSalesforceSettings: (options: unknown) => {
     h.query(options);
     return { data: h.data, error: null, isError: false };
@@ -59,6 +67,8 @@ afterEach(() => {
   vi.clearAllMocks();
   h.signedIn = true;
   h.admin = true;
+  h.accessPending = false;
+  h.accessError = false;
   h.userId = 'owner-a';
   h.verified = false;
   h.data = {
@@ -68,6 +78,54 @@ afterEach(() => {
     counts: {},
     recent: [],
   };
+});
+it('distinguishes a pending administrator check from denied access', () => {
+  h.accessPending = true;
+  render(<SalesforceSettings />);
+  expect(screen.getByRole('status').textContent).toContain(
+    'Checking administrator access',
+  );
+  fireEvent.click(screen.getByTestId('button-salesforce-enable'));
+  fireEvent.click(screen.getByTestId('button-salesforce-verify'));
+  expect(h.mutate).not.toHaveBeenCalled();
+  expect(h.verify).not.toHaveBeenCalled();
+});
+it.each([true, false])(
+  'explains a failed administrator lookup without trusting cached access %s',
+  (cachedAdmin) => {
+    h.admin = cachedAdmin;
+    h.accessError = true;
+    render(<SalesforceSettings />);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'does not mean your account lacks permission',
+    );
+    fireEvent.click(screen.getByTestId('button-salesforce-enable'));
+    fireEvent.click(screen.getByTestId('button-salesforce-verify'));
+    expect(h.mutate).not.toHaveBeenCalled();
+    expect(h.verify).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry administrator check' }),
+    );
+    expect(h.retryAccess).toHaveBeenCalledOnce();
+  },
+);
+it('preserves emergency opt-out when the administrator lookup fails in Preview', () => {
+  h.accessError = true;
+  h.data.enabled = true;
+  h.data.workerEnabled = false;
+  render(<SalesforceSettings />);
+  fireEvent.click(screen.getByTestId('button-salesforce-enable'));
+  expect(h.mutate).toHaveBeenCalledWith({ data: { enabled: false } });
+});
+it('links the disabled Preview control to its explanation', () => {
+  h.data.workerEnabled = false;
+  render(<SalesforceSettings />);
+  const control = screen.getByTestId('button-salesforce-enable');
+  expect(
+    document.getElementById(control.getAttribute('aria-describedby')!)
+      ?.textContent,
+  ).toContain('unavailable in development Preview');
+  expect(h.mutate).not.toHaveBeenCalled();
 });
 it('discloses all-opportunity matching, privacy and approximate signals before opt-in', () => {
   render(<SalesforceSettings />);

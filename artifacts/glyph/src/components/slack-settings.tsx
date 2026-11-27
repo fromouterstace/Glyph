@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { IntegrationAccessNotice } from './integration-access-notice';
 import { useUser } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -50,15 +51,21 @@ function useSlackEditor() {
   }, [user?.id, resetUpdate, resetConnection]);
   return {
     visible:
-      isSignedIn && (!!access.data?.isSystemAdmin || !!state.data?.configured),
-    admin: !!access.data?.isSystemAdmin,
+      isSignedIn &&
+      (!!access.data?.isSystemAdmin ||
+        !!state.data?.configured ||
+        access.isPending ||
+        access.isError),
+    admin: !access.isPending && !access.isError && !!access.data?.isSystemAdmin,
+    access,
     state,
     update,
     connection,
   };
 }
 export function SlackSettings() {
-  const { visible, admin, state, update, connection } = useSlackEditor();
+  const { visible, admin, access, state, update, connection } =
+    useSlackEditor();
   if (!visible) return null;
   const data = state.data;
   const busy = update.isPending || connection.isPending;
@@ -82,11 +89,16 @@ export function SlackSettings() {
         recipient identity. An alert already being submitted may finish after
         disabling. Uncertain posts are held and never automatically resent.
       </p>
-      {data && !data.workerEnabled && (
-        <p className="text-sm">
-          Preview does not forward activity. Enable this in published Glyph.
-        </p>
-      )}
+      <IntegrationAccessNotice
+        id="slack-access-notice"
+        loading={access.isPending}
+        error={access.isError}
+        admin={admin}
+        preview={data?.workerEnabled === false}
+        retry={() => {
+          void access.refetch();
+        }}
+      />
       {data && <SlackDeliveryStatus data={data} />}
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -106,6 +118,7 @@ export function SlackSettings() {
           onClick={() => update.mutate({ data: { enabled: !data?.enabled } })}
           className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
           data-testid="button-slack-enable"
+          aria-describedby="slack-access-notice"
         >
           {update.isPending
             ? 'Saving…'
@@ -119,6 +132,7 @@ export function SlackSettings() {
           onClick={() => connection.mutate()}
           className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
           data-testid="button-slack-test"
+          aria-describedby="slack-access-notice"
         >
           {connection.isPending ? 'Sending test…' : 'Send connection test'}
         </button>

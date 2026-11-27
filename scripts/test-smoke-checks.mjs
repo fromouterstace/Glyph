@@ -14,6 +14,53 @@ const publishedHeaders = {
   'strict-transport-security': 'max-age=63072000; includeSubDomains',
 };
 
+for (const suffix of [
+  '/slack/settings',
+  '/salesforce/settings',
+  '/sequences',
+  '/sequences/00000000-0000-4000-8000-000000000000',
+]) {
+  test(`smoke rejects anonymous reads of ${suffix}`, async () => {
+    await assert.rejects(
+      runSmoke({
+        base: 'http://localhost',
+        fetchImpl: fixture(
+          new Map([
+            [`/api/glyph${suffix}`, () => Response.json({ unsafe: true })],
+          ]),
+        ),
+      }),
+      /unexpected HTTP status/,
+    );
+  });
+}
+
+for (const suffix of [
+  '/slack/settings',
+  '/salesforce/settings',
+  '/sequences',
+]) {
+  test(`smoke rejects forged owner access to ${suffix}`, async () => {
+    await assert.rejects(
+      runSmoke({
+        base: 'http://localhost',
+        fetchImpl: fixture(
+          new Map([
+            [
+              `/api/glyph${suffix}`,
+              (options) =>
+                options.headers?.['x-owner-id']
+                  ? Response.json({ unsafe: true })
+                  : Response.json({ error: 'Sign in' }, { status: 401 }),
+            ],
+          ]),
+        ),
+      }),
+      /unexpected HTTP status/,
+    );
+  });
+}
+
 for (const suffix of ['/crm/leads', '/crm/leads/import']) {
   test(`smoke fails if anonymous lead intake accepts ${suffix}`, async () => {
     const path = `/api/glyph${suffix}`;

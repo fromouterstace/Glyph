@@ -77,6 +77,21 @@ export const CALENDAR_FEATURE_CHUNKS = [
   'availability',
   'public-calendar-booking',
 ];
+export const APP_FEATURE_CHUNKS = [
+  ...CONTACT_FEATURE_CHUNKS,
+  ...CALENDAR_FEATURE_CHUNKS,
+  'dashboard',
+  'emails',
+  'activity',
+  'settings',
+  'gmail',
+  'system',
+  'leads',
+  'opportunities',
+  'sequences',
+  'sequence-detail',
+  'library',
+];
 
 export async function checkSmokeAssets(
   entries,

@@ -12,6 +12,9 @@ import SettingsPage from '@/pages/settings';
 
 vi.mock('@/components/admin-settings', () => ({ AdminSettings: () => null }));
 vi.mock('@/components/slack-settings', () => ({ SlackSettings: () => null }));
+vi.mock('@/components/salesforce-settings', () => ({
+  SalesforceSettings: () => null,
+}));
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),

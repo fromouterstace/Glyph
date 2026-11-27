@@ -58,8 +58,8 @@ export default defineConfig(
   },
   {
     files: [
-      'artifacts/api-server/src/lib/{companies,contact-detail,conversation-queries,conversation-storage,glyph-queries,message-signal-queries,message-lifecycle,attachments,web-replies,gmail-label-storage,sequences,sequence-enrollment,sequence-dispatch,sequence-replies,web-send-submission,crm,crm-lead-intake}.ts',
-      'artifacts/api-server/src/routes/{glyph,glyph-contacts,glyph-companies,glyph-sequences,glyph-crm}.ts',
+      'artifacts/api-server/src/lib/{companies,contact-detail,conversation-queries,conversation-storage,glyph-queries,message-signal-queries,message-lifecycle,attachments,web-replies,gmail-label-storage,sequences,sequence-enrollment,sequence-dispatch,sequence-replies,web-send-submission,crm,crm-lead-intake,slack-settings,salesforce-settings}.ts',
+      'artifacts/api-server/src/routes/{glyph,glyph-contacts,glyph-companies,glyph-sequences,glyph-crm,glyph-slack,glyph-salesforce}.ts',
     ],
     rules: {
       'no-restricted-imports': [

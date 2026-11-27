@@ -3,9 +3,35 @@ import assert from 'node:assert/strict';
 import {
   assertNoPublicSecrets,
   CALENDAR_FEATURE_CHUNKS,
+  APP_FEATURE_CHUNKS,
   checkSmokeAssets,
   moduleAssets,
 } from './lib/smoke-assets.mjs';
+
+for (const missing of [null, ...APP_FEATURE_CHUNKS]) {
+  test(`whole-app lazy smoke ${missing ? `rejects missing ${missing}` : 'accepts all required chunks'}`, async () => {
+    const read = async (path) => ({
+      response: new Response('', {
+        headers: { 'content-type': 'application/javascript' },
+      }),
+      body: Buffer.from(
+        path.endsWith('app.js')
+          ? APP_FEATURE_CHUNKS.filter((name) => name !== missing)
+              .map((name) => `import("./${name}-fixture.js")`)
+              .join(';')
+          : 'export const loaded = true',
+      ),
+      done: () => {},
+    });
+    const check = () =>
+      checkSmokeAssets([new URL('https://glyph.example/assets/app.js')], read, {
+        requiredChunks: APP_FEATURE_CHUNKS,
+      });
+    if (missing)
+      await assert.rejects(check(), new RegExp(`missing.*${missing}`, 'i'));
+    else await check();
+  });
+}
 
 test('published feature asset smoke requires both Calendar flows', async () => {
   const read = async (path) => ({
