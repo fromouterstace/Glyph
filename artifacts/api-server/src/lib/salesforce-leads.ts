@@ -1,0 +1,131 @@
+import { z } from 'zod';
+import { ListSalesforceLeadsResponse } from '@workspace/api-zod';
+import { normalizeLead } from './crm-lead-validation';
+import {
+  SalesforceError,
+  salesforceIdentity,
+  salesforceRequest,
+} from './salesforce-provider';
+
+const fields =
+  'Id, FirstName, LastName, Email, Company, IsConverted, HasOptedOutOfEmail';
+type SalesforceLead = z.infer<
+  typeof ListSalesforceLeadsResponse
+>['leads'][number];
+const leadRecord = z.object({
+  Id: z.string().regex(/^00Q[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/),
+  FirstName: z.string().max(100).nullable(),
+  LastName: z.string().max(100),
+  Email: z.string().max(254).nullable(),
+  Company: z.string().max(255).nullable(),
+  IsConverted: z.boolean(),
+  HasOptedOutOfEmail: z.boolean(),
+});
+function presentLead(value: unknown): SalesforceLead {
+  const parsed = leadRecord.safeParse(value);
+  if (!parsed.success) throw new SalesforceError('invalid_lead_result');
+  const record = parsed.data;
+  const lead = {
+    id: record.Id,
+    firstName: record.FirstName ?? '',
+    lastName: record.LastName,
+    email: (record.Email ?? '').trim().toLowerCase(),
+    company: record.Company ?? '',
+    disabledReason: null as string | null,
+  };
+  if (record.IsConverted) lead.disabledReason = 'Lead has been converted.';
+  else if (record.HasOptedOutOfEmail)
+    lead.disabledReason = 'Lead has opted out of email.';
+  else {
+    try {
+      const clean = normalizeLead({
+        firstName: lead.firstName,
+        lastName: lead.lastName,
+        email: lead.email,
+        stage: null,
+        notes: '',
+      });
+      Object.assign(lead, {
+        firstName: clean.firstName,
+        lastName: clean.lastName,
+        email: clean.email,
+      });
+      if (/["\\]/.test(lead.email))
+        throw new Error('Unsupported sequence address');
+    } catch {
+      lead.disabledReason =
+        'Lead does not have a usable name or email address.';
+    }
+  }
+  return lead;
+}
+async function readLeads(soql: string, expectedOrganization?: string) {
+  const identity = await salesforceIdentity();
+  if (expectedOrganization && identity.organizationId !== expectedOrganization)
+    throw new SalesforceError('organization_changed');
+  const result = await salesforceRequest(
+    `/services/data/v66.0/query?q=${encodeURIComponent(soql)}`,
+  );
+  if (!result.records || result.done !== true || result.records.length > 50)
+    throw new SalesforceError('incomplete_lead_results');
+  const leads = result.records.map(presentLead);
+  const after = await salesforceIdentity();
+  if (
+    after.organizationId !== identity.organizationId ||
+    after.userId !== identity.userId
+  )
+    throw new SalesforceError('connection_changed');
+  return { organizationId: identity.organizationId, leads };
+}
+export async function listSalesforceLeadPage(search: string, after?: string) {
+  if (/\p{Cc}/u.test(search)) throw new SalesforceError('invalid_search');
+  // Escape SOQL syntax and LIKE wildcards separately; no raw user expression.
+  const literal = search
+    .trim()
+    .replaceAll('\\', '\\\\')
+    .replaceAll("'", "\\'")
+    .replaceAll('%', '\\%')
+    .replaceAll('_', '\\_');
+  const terms = ['IsConverted = false'];
+  if (literal)
+    terms.push(
+      `(Name LIKE '%${literal}%' OR Email LIKE '%${literal}%' OR Company LIKE '%${literal}%')`,
+    );
+  if (after) terms.push(`Id > '${after}'`);
+  const page = await readLeads(
+    `SELECT ${fields} FROM Lead WHERE ${terms.join(' AND ')} ORDER BY Id ASC LIMIT 26`,
+  );
+  if (page.leads.length > 26) throw new SalesforceError('invalid_lead_page');
+  return {
+    organizationId: page.organizationId,
+    leads: page.leads.slice(0, 25),
+    nextAfter: page.leads.length > 25 ? page.leads[24].id : null,
+  };
+}
+export async function selectedSalesforceLeads(
+  ids: string[],
+  organizationId: string,
+) {
+  // This module is also used independently of HTTP validation.
+  if (
+    !ids.length ||
+    ids.length > 50 ||
+    new Set(ids).size !== ids.length ||
+    !ids.every((id) => /^00Q[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(id))
+  )
+    throw new SalesforceError('invalid_lead_selection');
+  const page = await readLeads(
+    `SELECT ${fields} FROM Lead WHERE Id IN (${ids.map((id) => `'${id}'`).join(',')}) LIMIT 50`,
+    organizationId,
+  );
+  const returned = new Set(page.leads.map((lead) => lead.id));
+  if (
+    returned.size !== ids.length ||
+    page.leads.length !== ids.length ||
+    !ids.every((id) => returned.has(id))
+  )
+    throw new SalesforceError('selected_lead_missing');
+  if (page.leads.some((lead) => lead.disabledReason))
+    throw new SalesforceError('selected_lead_ineligible');
+  return page.leads;
+}

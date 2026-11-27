@@ -1,0 +1,264 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { SalesforceLeadPicker } from '@/components/salesforce-sequence-picker';
+
+const h = vi.hoisted(() => ({
+  userId: 'owner-a',
+  admin: true,
+  accessPending: false,
+  accessError: false,
+  fetching: false,
+  pending: false,
+  failed: false,
+  mutationPending: false,
+  organizationId: 'org-a',
+  nextAfter: null as string | null,
+  rows: [] as Array<{
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    company: string;
+    disabledReason: string | null;
+  }>,
+  mutate: vi.fn(),
+  reset: vi.fn(),
+  invalidate: vi.fn(),
+  accessRetry: vi.fn(),
+  retry: vi.fn(),
+  query: vi.fn(),
+  access: vi.fn(),
+}));
+vi.mock('@clerk/react', () => ({
+  useUser: () => ({ user: { id: h.userId } }),
+}));
+vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: h.invalidate }),
+}));
+vi.mock('@workspace/api-client-react', async (orig) => ({
+  ...(await orig<object>()),
+  useGetSystemAccess: (options: unknown) => {
+    h.access(options);
+    return {
+      data: { isSystemAdmin: h.admin },
+      isPending: h.accessPending,
+      isError: h.accessError,
+      refetch: h.accessRetry,
+    };
+  },
+  useListSalesforceLeads: (page: unknown, options: unknown) => {
+    h.query(page, options);
+    return {
+      data: {
+        organizationId: h.organizationId,
+        leads: h.rows,
+        nextAfter: h.nextAfter,
+      },
+      isPending: h.pending,
+      isFetching: h.fetching,
+      isError: h.failed,
+      error: new Error('Salesforce unavailable'),
+      refetch: h.retry,
+    };
+  },
+  useEnrollSalesforceLeads: () => ({
+    mutate: h.mutate,
+    reset: h.reset,
+    isPending: h.mutationPending,
+    isError: false,
+  }),
+}));
+const lead = (n: number, reason: string | null = null) => ({
+  id: `lead-${n}`,
+  firstName: 'Lead',
+  lastName: String(n),
+  email: `lead-${n}@example.invalid`,
+  company: 'Fixture',
+  disabledReason: reason,
+});
+const pick = (n = 1) =>
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: `Select lead-${n}@example.invalid` }),
+  );
+const confirm = () =>
+  fireEvent.click(screen.getByRole('checkbox', { name: /I have permission/ }));
+const submit = () =>
+  screen.getByRole('button', {
+    name: 'Import and enroll selected leads',
+  }) as HTMLButtonElement;
+beforeEach(() => {
+  Object.assign(h, {
+    userId: 'owner-a',
+    admin: true,
+    accessPending: false,
+    accessError: false,
+    fetching: false,
+    pending: false,
+    failed: false,
+    mutationPending: false,
+    organizationId: 'org-a',
+    nextAfter: null,
+    rows: [lead(1)],
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+it('requires selection and explicit consent and sends only IDs, organization and sequence', () => {
+  render(<SalesforceLeadPicker sequenceId="sequence-a" />);
+  expect(submit().disabled).toBe(true);
+  pick();
+  expect(submit().disabled).toBe(true);
+  confirm();
+  fireEvent.click(submit());
+  expect(h.mutate).toHaveBeenCalledWith(
+    {
+      data: {
+        sequenceId: 'sequence-a',
+        organizationId: 'org-a',
+        leadIds: ['lead-1'],
+        permissionConfirmed: true,
+      },
+    },
+    expect.any(Object),
+  );
+  expect(screen.getByText(/visible to all signed-in/)).toBeTruthy();
+});
+it('never queries Salesforce when administrator access is denied, pending or failed', () => {
+  h.admin = false;
+  const view = render(<SalesforceLeadPicker sequenceId="s" />);
+  for (const state of [
+    { admin: false },
+    { admin: true, accessPending: true },
+    { accessPending: false, accessError: true },
+  ]) {
+    Object.assign(h, state);
+    view.rerender(<SalesforceLeadPicker sequenceId="s" />);
+    expect(h.query.mock.lastCall?.[1].query.enabled).toBe(false);
+    expect(screen.queryByTestId('salesforce-lead-picker')).toBeNull();
+  }
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry administrator check' }),
+  );
+  expect(h.accessRetry).toHaveBeenCalled();
+});
+it('disables opted-out and invalid leads with their reasons', () => {
+  h.rows = [
+    lead(1, 'Lead has opted out of email.'),
+    lead(2, 'No usable email.'),
+  ];
+  render(<SalesforceLeadPicker sequenceId="s" />);
+  expect(
+    (
+      screen.getByRole('checkbox', {
+        name: /Select lead-1/,
+      }) as HTMLInputElement
+    ).disabled,
+  ).toBe(true);
+  expect(screen.getByText('Lead has opted out of email.')).toBeTruthy();
+});
+it('paginates while preserving selection, but clears selection when searching', () => {
+  h.nextAfter = 'cursor-a';
+  const view = render(<SalesforceLeadPicker sequenceId="s" />);
+  pick();
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  expect(h.query.mock.lastCall?.[0]).toEqual({ search: '', after: 'cursor-a' });
+  h.rows = [lead(2)];
+  h.nextAfter = null;
+  view.rerender(<SalesforceLeadPicker sequenceId="s" />);
+  pick(2);
+  expect(screen.getByText('2/50 Salesforce leads selected')).toBeTruthy();
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Search Salesforce leads' }),
+    { target: { value: 'Acme' } },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Search Salesforce' }));
+  expect(h.query.mock.lastCall?.[0]).toEqual({ search: 'Acme' });
+  expect(screen.getByText('0/50 Salesforce leads selected')).toBeTruthy();
+});
+it('resets confirmation when the selection changes', () => {
+  h.rows = [lead(1), lead(2)];
+  render(<SalesforceLeadPicker sequenceId="s" />);
+  pick();
+  confirm();
+  expect(submit().disabled).toBe(false);
+  pick(2);
+  expect(submit().disabled).toBe(true);
+});
+it('resets selection for sequence, user and Salesforce organization changes', () => {
+  const view = render(<SalesforceLeadPicker sequenceId="s" />);
+  for (const change of [
+    () => {
+      h.organizationId = 'org-b';
+    },
+    () => {
+      h.organizationId = 'org-a';
+    },
+    () => {
+      h.userId = 'owner-b';
+    },
+  ]) {
+    pick();
+    confirm();
+    change();
+    view.rerender(<SalesforceLeadPicker sequenceId="s" />);
+    expect(submit().disabled).toBe(true);
+    expect(screen.getByText('0/50 Salesforce leads selected')).toBeTruthy();
+  }
+  pick();
+  confirm();
+  view.rerender(<SalesforceLeadPicker sequenceId="other-sequence" />);
+  expect(submit().disabled).toBe(true);
+});
+it('fails closed on a search error or refresh, even with selected and confirmed leads', () => {
+  const view = render(<SalesforceLeadPicker sequenceId="s" />);
+  pick();
+  confirm();
+  h.fetching = true;
+  view.rerender(<SalesforceLeadPicker sequenceId="s" />);
+  expect(submit().disabled).toBe(true);
+  h.fetching = false;
+  h.failed = true;
+  view.rerender(<SalesforceLeadPicker sequenceId="s" />);
+  expect(submit().disabled).toBe(true);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry Salesforce search' }),
+  );
+  expect(h.retry).toHaveBeenCalled();
+  expect(h.mutate).not.toHaveBeenCalled();
+});
+it('enforces the 50-lead selection bound', () => {
+  h.rows = Array.from({ length: 51 }, (_, i) => lead(i + 1));
+  render(<SalesforceLeadPicker sequenceId="s" />);
+  for (let n = 1; n <= 50; n++) pick(n);
+  expect(
+    (
+      screen.getByRole('checkbox', {
+        name: 'Select lead-51@example.invalid',
+      }) as HTMLInputElement
+    ).disabled,
+  ).toBe(true);
+  expect(screen.getByText('50/50 Salesforce leads selected')).toBeTruthy();
+});
+it('clears selection after success and refreshes contacts and sequence history', () => {
+  render(<SalesforceLeadPicker sequenceId="s" />);
+  pick();
+  confirm();
+  fireEvent.click(submit());
+  act(() => {
+    h.mutate.mock.lastCall?.[1].onSuccess({
+      imported: 1,
+      enrolled: 1,
+      skipped: 0,
+    });
+  });
+  expect(h.invalidate).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('0/50 Salesforce leads selected')).toBeTruthy();
+});

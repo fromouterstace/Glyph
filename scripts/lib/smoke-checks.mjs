@@ -58,6 +58,7 @@ const protectedReads = [
   '/system/summary',
   '/slack/settings',
   '/salesforce/settings',
+  '/salesforce/leads',
   '/sequences',
   '/sequences/00000000-0000-4000-8000-000000000000',
   '/messages/00000000-0000-4000-8000-000000000000',
@@ -91,6 +92,7 @@ async function checkSpoofedIdentity(read) {
       '/system/summary',
       '/slack/settings',
       '/salesforce/settings',
+      '/salesforce/leads',
       '/sequences',
     ]) {
       const result = await read(`/api/glyph${path}`, 401, { headers });

@@ -5,6 +5,10 @@ import {
   UpdateSalesforceSettingsBody,
   UpdateSalesforceSettingsResponse,
   VerifySalesforceConnectionResponse,
+  ListSalesforceLeadsQueryParams,
+  ListSalesforceLeadsResponse,
+  EnrollSalesforceLeadsBody,
+  EnrollSalesforceLeadsResponse,
 } from '@workspace/api-zod';
 import { hasSalesforceAdminAccess } from '../lib/salesforce-access';
 import {
@@ -20,6 +24,9 @@ import {
   isSameTrustedOrigin,
 } from '../middlewares/clerkProxyMiddleware';
 import { logSafeError } from '../lib/logger';
+import { listSalesforceLeadPage } from '../lib/salesforce-leads';
+import { enrollSelectedSalesforceLeads } from '../lib/salesforce-lead-enrollment';
+import { SequenceError } from '../lib/sequences';
 
 const router = Router();
 router.use('/glyph/salesforce', async (req, res, next) => {
@@ -107,6 +114,80 @@ router.post('/glyph/salesforce/verify', async (req, res) => {
           ? `Salesforce unavailable (${error.code}).`
           : 'Salesforce verification unavailable. No records were created.',
     });
+  }
+});
+router.get('/glyph/salesforce/leads', async (req, res) => {
+  // GET settings is owner-readable; shared Salesforce records are not.
+  if (!(await hasSalesforceAdminAccess(getAuth(req).userId!))) {
+    res.status(403).json({
+      error:
+        'Glyph administrator access is required to browse Salesforce Leads.',
+    });
+    return;
+  }
+  const input = ListSalesforceLeadsQueryParams.strict().safeParse(req.query);
+  if (!input.success || /\p{Cc}/u.test(input.data.search ?? '')) {
+    res.status(400).json({
+      error:
+        'Provide a search of at most 100 characters and a valid Lead cursor.',
+    });
+    return;
+  }
+  try {
+    res.json(
+      ListSalesforceLeadsResponse.parse(
+        await listSalesforceLeadPage(input.data.search ?? '', input.data.after),
+      ),
+    );
+  } catch (error) {
+    logSafeError(req.log, error, 'Salesforce lead search unavailable');
+    res.status(503).json({
+      error:
+        'Salesforce Leads are unavailable. Check the native connection and try again.',
+    });
+  }
+});
+router.post('/glyph/salesforce/leads/enroll', async (req, res) => {
+  const input = EnrollSalesforceLeadsBody.strict().safeParse(req.body);
+  if (
+    !input.success ||
+    input.data.permissionConfirmed !== true ||
+    new Set(input.data.leadIds).size !== input.data.leadIds.length
+  ) {
+    res.status(400).json({
+      error:
+        'Select 1–50 distinct Salesforce Leads and confirm permission to contact them.',
+    });
+    return;
+  }
+  try {
+    res.json(
+      EnrollSalesforceLeadsResponse.parse(
+        await enrollSelectedSalesforceLeads(
+          getAuth(req).userId!,
+          input.data,
+          getTrustedRequestOrigin(req)!,
+        ),
+      ),
+    );
+  } catch (error) {
+    logSafeError(req.log, error, 'Salesforce lead enrollment unavailable');
+    res
+      .status(
+        error instanceof SequenceError
+          ? error.status
+          : error instanceof SalesforceError
+            ? 409
+            : 503,
+      )
+      .json({
+        error:
+          error instanceof SequenceError
+            ? error.message
+            : error instanceof SalesforceError
+              ? `Salesforce selection could not be enrolled (${error.code}). Refresh the selection; no new contacts were committed.`
+              : 'Could not verify enrollment. Refresh sequence history before retrying.',
+      });
   }
 });
 export default router;

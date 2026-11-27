@@ -1,0 +1,317 @@
+import { beforeAll, beforeEach, afterAll, expect, test } from 'vitest';
+import {
+  serviceHarness,
+  edge,
+  json,
+  defaultProvider,
+  gmailConnections,
+  mailbox,
+} from './helpers/service-harness.mjs';
+import { fixtureId } from '../lib/database-fixture.mjs';
+
+const originalAdmins = process.env.GLYPH_ADMIN_EMAILS;
+const id = (prefix, n = 1) => prefix + String(n).padStart(12, '0') + 'AAA';
+const record = (n = 1, extra = {}) => ({
+  Id: id('00Q', n),
+  FirstName: 'Lead',
+  LastName: `Person ${n}`,
+  Email: `salesforce-${n}@example.invalid`,
+  Company: 'Fixture company',
+  IsConverted: false,
+  HasOptedOutOfEmail: false,
+  ...extra,
+});
+let h, sequence, rows, mode, org, admin, queries, identityReads;
+function provider(integration, path, options) {
+  if (integration !== 'salesforce')
+    return defaultProvider(integration, path, options);
+  if (options.method !== 'GET')
+    throw new Error('Salesforce must remain read-only');
+  if (mode === 'offline') return json({}, 503);
+  if (path === '/services/oauth2/userinfo') {
+    identityReads++;
+    return json({
+      organization_id:
+        mode === 'changed' && identityReads > 1 ? id('00D', 2) : org,
+      user_id: id('005'),
+    });
+  }
+  if (path.includes('/query?')) {
+    const query = new URL(path, 'https://fixture.invalid').searchParams.get(
+      'q',
+    );
+    queries.push(query);
+    if (mode === 'revoked') admin = false;
+    let selected = rows;
+    if (query.includes('Id IN'))
+      selected = rows.filter((row) => query.includes(`'${row.Id}'`));
+    if (query.includes('Id >')) selected = rows.slice(25);
+    return json({
+      records: selected.slice(0, query.includes('LIMIT 26') ? 26 : 50),
+      done: mode !== 'partial',
+    });
+  }
+  throw new Error('Unexpected Salesforce read');
+}
+const request = (path, options = {}) =>
+  h.request(path, { user: 'system_admin', ...options });
+const payload = (extra = {}) => ({
+  sequenceId: sequence.id,
+  organizationId: id('00D'),
+  leadIds: [id('00Q')],
+  permissionConfirmed: true,
+  ...extra,
+});
+const enroll = (body = payload(), options = {}) =>
+  request('/salesforce/leads/enroll', { method: 'POST', body, ...options });
+const totals = async () =>
+  (
+    await h.sql(
+      'SELECT (SELECT count(*)::int FROM glyph_contacts) AS contacts, (SELECT count(*)::int FROM glyph_sequence_enrollments) AS enrollments',
+    )
+  ).rows[0];
+beforeAll(async () => {
+  process.env.GLYPH_ADMIN_EMAILS = mailbox;
+  h = await serviceHarness();
+});
+beforeEach(async () => {
+  // Only the service harness's disposable schema is reset.
+  await h.sql(
+    'TRUNCATE glyph_sequence_attempts, glyph_sequence_enrollments, glyph_sequences, glyph_contacts CASCADE',
+  );
+  edge.now = new Date().getTime();
+  rows = [record()];
+  mode = 'ok';
+  org = id('00D');
+  admin = true;
+  queries = [];
+  identityReads = 0;
+  edge.proxy.mockReset().mockImplementation(provider);
+  edge.connections.mockResolvedValue(gmailConnections());
+  edge.getUser.mockImplementation(async (user) => ({
+    emailAddresses: [
+      {
+        emailAddress:
+          user === 'system_admin' && admin
+            ? mailbox
+            : 'ordinary@example.invalid',
+        verification: { status: 'verified' },
+      },
+    ],
+  }));
+  const response = await request('/sequences', {
+    method: 'POST',
+    body: {
+      name: 'Salesforce fixture',
+      steps: [{ subject: 'Hello', body: 'Prepared copy', delayHours: 0 }],
+    },
+  });
+  expect(response.status).toBe(201);
+  sequence = await response.json();
+  expect(
+    (
+      await request(`/sequences/${sequence.id}`, {
+        method: 'PATCH',
+        body: { status: 'active' },
+      })
+    ).status,
+  ).toBe(200);
+  edge.proxy.mockClear();
+});
+afterAll(async () => {
+  if (originalAdmins === undefined) delete process.env.GLYPH_ADMIN_EMAILS;
+  else process.env.GLYPH_ADMIN_EMAILS = originalAdmins;
+  await h?.close();
+});
+
+test('anonymous, forged, sessionless and ordinary users cannot read shared Salesforce leads', async () => {
+  for (const options of [
+    { user: null },
+    { user: null, headers: { 'x-owner-id': 'system_admin' } },
+    { session: null },
+    { user: h.identity() },
+  ]) {
+    const response = await request('/salesforce/leads', options);
+    expect([401, 403]).toContain(response.status);
+  }
+  expect(edge.proxy).not.toHaveBeenCalled();
+});
+test('cross-origin and non-admin enrollment fails before touching Salesforce', async () => {
+  expect(
+    (await enroll(payload(), { headers: { origin: 'https://evil.invalid' } }))
+      .status,
+  ).toBe(403);
+  expect((await enroll(payload(), { user: h.identity() })).status).toBe(403);
+  expect(edge.proxy).not.toHaveBeenCalled();
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});
+test('only bounded typed search, lead IDs and explicit permission are accepted', async () => {
+  expect(
+    (await request(`/salesforce/leads?search=${'x'.repeat(101)}`)).status,
+  ).toBe(400);
+  expect((await request('/salesforce/leads?after=untrusted')).status).toBe(400);
+  for (const extra of [
+    { permissionConfirmed: false },
+    { ownerId: 'forged' },
+    { leadIds: [] },
+    { leadIds: [id('00Q'), id('00Q')] },
+    { leadIds: ["00Q' OR true"] },
+  ])
+    expect((await enroll(payload(extra))).status).toBe(400);
+  expect(edge.proxy).not.toHaveBeenCalled();
+});
+test('search is private and read-only, and ineligible records explain why they cannot be selected', async () => {
+  rows = [
+    record(),
+    record(2, { HasOptedOutOfEmail: true }),
+    record(3, { Email: null }),
+    record(4, { IsConverted: true }),
+  ];
+  const response = await request('/salesforce/leads?search=fixture');
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  const page = await response.json();
+  expect(page.leads.map((lead) => !!lead.disabledReason)).toEqual([
+    false,
+    true,
+    true,
+    true,
+  ]);
+  expect(page.leads[0]).toMatchObject({
+    company: 'Fixture company',
+    email: 'salesforce-1@example.invalid',
+  });
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});
+test('keyset pagination returns 25 leads and a next cursor rather than truncating the directory', async () => {
+  rows = Array.from({ length: 26 }, (_, i) => record(i + 1));
+  const first = await (await request('/salesforce/leads')).json();
+  expect(first.leads).toHaveLength(25);
+  expect(first.nextAfter).toBe(id('00Q', 25));
+  const next = await (
+    await request(`/salesforce/leads?after=${first.nextAfter}`)
+  ).json();
+  expect(next.leads).toHaveLength(1);
+  expect(next.nextAfter).toBeNull();
+  expect(queries[1]).toContain(`Id > '${id('00Q', 25)}'`);
+});
+test('SOQL search treats quotes and LIKE wildcards as data', async () => {
+  const response = await request(
+    `/salesforce/leads?search=${encodeURIComponent("O'Reilly%_")}`,
+  );
+  expect(response.status).toBe(200);
+  expect(queries[0]).toContain("LIKE '%O\\'Reilly\\%\\_%'");
+  expect(queries[0]).toContain('ORDER BY Id ASC LIMIT 26');
+});
+test('selected leads import and enroll atomically without overwriting existing or foreign contacts', async () => {
+  rows = [record(), record(2)];
+  const existing = fixtureId();
+  await h.sql(
+    "INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix) VALUES($1,'system_admin','Keep','Name','salesforce-1@example.invalid','example.invalid'),($2,'foreign','Private','Original','salesforce-2@example.invalid','example.invalid')",
+    [existing, fixtureId()],
+  );
+  const response = await enroll(
+    payload({ leadIds: rows.map((row) => row.Id) }),
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    imported: 1,
+    enrolled: 2,
+    skipped: 0,
+  });
+  const saved = (
+    await h.sql('SELECT first_name,last_name FROM glyph_contacts WHERE id=$1', [
+      existing,
+    ])
+  ).rows[0];
+  expect(saved).toEqual({ first_name: 'Keep', last_name: 'Name' });
+  const enrolled = (await h.sql('SELECT * FROM glyph_sequence_enrollments'))
+    .rows;
+  expect(enrolled.every((row) => row.owner_id === 'system_admin')).toBe(true);
+  expect(
+    enrolled.every(
+      (row) => new Date(row.next_at).getTime() >= edge.now + 60000,
+    ),
+  ).toBe(true);
+  expect(enrolled[0].steps).toEqual(sequence.steps);
+  expect(
+    edge.proxy.mock.calls.every(
+      ([connector, , init]) =>
+        connector !== 'salesforce' || init.method === 'GET',
+    ),
+  ).toBe(true);
+  expect(
+    edge.proxy.mock.calls.some(([, path]) => path.includes('/messages/send')),
+  ).toBe(false);
+});
+test('repeated selection and duplicate Salesforce email addresses do not duplicate enrollment', async () => {
+  rows = [record(), record(2, { Email: 'SALESFORCE-1@example.invalid' })];
+  const body = payload({ leadIds: rows.map((row) => row.Id) });
+  expect(await (await enroll(body)).json()).toEqual({
+    imported: 1,
+    enrolled: 1,
+    skipped: 1,
+  });
+  expect(await (await enroll(body)).json()).toEqual({
+    imported: 0,
+    enrolled: 0,
+    skipped: 2,
+  });
+  expect(await totals()).toEqual({ contacts: 1, enrollments: 1 });
+});
+for (const change of [
+  { HasOptedOutOfEmail: true },
+  { IsConverted: true },
+  { Email: null },
+  { Email: 'bad email' },
+]) {
+  test(`enrollment rechecks lead eligibility: ${Object.keys(change).join(',')} ${String(Object.values(change)[0])}`, async () => {
+    expect((await request('/salesforce/leads')).status).toBe(200);
+    rows = [record(1, change)];
+    expect((await enroll()).status).toBe(409);
+    expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+  });
+}
+for (const failure of ['changed', 'partial', 'offline', 'revoked']) {
+  test(`provider ${failure} cannot commit imported contacts or enrollment`, async () => {
+    mode = failure;
+    expect([409, 503]).toContain((await enroll()).status);
+    expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+  });
+}
+test('missing leads or a changed organization cannot be replaced with forged email/name fields', async () => {
+  expect((await enroll(payload({ organizationId: id('00D', 2) }))).status).toBe(
+    409,
+  );
+  rows = [];
+  expect((await enroll()).status).toBe(409);
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});
+test('foreign sequences, paused sequences and Preview reject before provider reads', async () => {
+  expect((await enroll(payload({ sequenceId: fixtureId() }))).status).toBe(404);
+  expect(
+    (
+      await enroll(payload(), {
+        headers: {
+          origin: 'https://workspace.replit.dev',
+          'x-forwarded-host': 'workspace.replit.dev',
+        },
+      })
+    ).status,
+  ).toBe(409);
+  await request(`/sequences/${sequence.id}`, {
+    method: 'PATCH',
+    body: { status: 'paused' },
+  });
+  expect((await enroll()).status).toBe(409);
+  expect(edge.proxy).not.toHaveBeenCalled();
+});
+test('mailbox failure and self-enrollment roll back contact imports too', async () => {
+  rows = [record(1, { Email: mailbox })];
+  expect((await enroll()).status).toBe(400);
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+  rows = [record()];
+  edge.connections.mockResolvedValue([]);
+  expect((await enroll()).status).toBe(409);
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});

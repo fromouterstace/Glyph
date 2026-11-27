@@ -3,12 +3,52 @@
 ## Native connection and explicit consent
 
 Use Replit's native Salesforce API connector. Never accept Salesforce tokens,
-instance URLs, SOQL or arbitrary Salesforce record IDs from a browser.
+instance URLs, SOQL or arbitrary export targets from a browser.
 The connector is application-wide, so enabling and read-only verification require
 Glyph administrator access. Each administrator opts in only their own message
 activity in Settings. Connecting the integration alone does not opt anyone in.
 Status and disabling remain available to the owner after administrator removal
 or a provider outage. Shared business-record visibility does not authorize export.
+
+## Selecting Salesforce Leads for sequences
+
+An editable, active sequence offers **Add contacts or leads → Add Salesforce
+leads**. Glyph administrators can search the native connection by name, email or
+company, page through bounded results, and select up to 50 Leads. Browsing works
+in Preview without enabling Salesforce activity exports or requiring Task-create
+permission. It never writes to Salesforce.
+
+The enrollment request accepts only a sequence ID, the displayed organization ID,
+bounded syntactically valid Lead IDs and explicit permission confirmation. It
+does not accept names, email addresses or company details supplied by the browser.
+Refetch every selected Lead and verify the connection identity around the read.
+Missing, converted, email-opted-out or invalid-address Leads fail the entire batch.
+Recheck administrator access after provider reads. Reject foreign/inactive
+sequences and Preview enrollment. Shared sequence visibility never permits sending.
+
+Resolve Gmail ownership and Salesforce reads **before** opening the import
+transaction. Within one owner-bound transaction, preserve existing contacts by
+canonical email, insert only selected new contacts' names and addresses, and reuse
+normal sequence enrollment safeguards and step snapshots. Duplicate emails enroll
+once. Any enrollment failure rolls back newly imported contacts. No email sends
+in the enrollment request; existing production scheduling, tracking and reply-stop
+behavior apply. Refresh history after an uncertain network result before retrying.
+
+The confirmation explains both automatic sending and that imported contact details
+become visible to other signed-in Glyph users under the shared-record policy.
+Search data and selections are account-scoped; selection/confirmation resets on
+sequence, signed-in account or Salesforce organization changes. Search errors and
+permission-check failures must not permit stale enrollment.
+
+This is selected-lead intake, not continuous CRM synchronization. Salesforce opt-out
+and conversion state are checked at enrollment, not automatically synchronized
+afterward. It does not create Salesforce records, change stages, enable activity
+exports or import the whole CRM. Company text is displayed to identify Leads;
+only contact names and email addresses are imported.
+
+Required picker and isolated-service suites protect these boundaries, and private
+smoke checks reject anonymous and forged Salesforce Lead reads. Fixtures must
+never send real email or create Salesforce Tasks.
 
 Preview never activates or automatically forwards activity. Connection verification
 reads identity and Task metadata only; it creates no Salesforce records.

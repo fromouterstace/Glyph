@@ -18,6 +18,7 @@ import { SequenceControls } from '@/components/sequence-controls';
 import { SequenceEnrollments } from '@/components/sequence-enrollments';
 import { SequenceStepsEditor } from '@/components/sequence-steps-editor';
 import { ContactsDirectory } from '@/pages/contacts';
+import { SalesforceSequencePicker } from '@/components/salesforce-sequence-picker';
 import { errorText } from '@/lib/glyph';
 import {
   POLL_MS,
@@ -271,6 +272,7 @@ function SequenceAccess({
         Add contacts or leads
       </summary>
       <div className="p-3">
+        <SalesforceSequencePicker sequenceId={sequence.id} />
         <ContactsDirectory sequenceId={sequence.id} />
       </div>
     </details>

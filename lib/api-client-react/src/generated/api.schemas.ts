@@ -13,6 +13,46 @@ export interface SalesforceVerification {
   verified: boolean;
 }
 
+export interface SalesforceLead {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  company: string;
+  /** @nullable */
+  disabledReason: string | null;
+}
+
+export interface SalesforceLeadPage {
+  organizationId: string;
+  leads: SalesforceLead[];
+  /** @nullable */
+  nextAfter: string | null;
+}
+
+export interface SalesforceLeadEnrollment {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  sequenceId: string;
+  /** @pattern ^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$ */
+  organizationId: string;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     * @items.pattern ^00Q[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$
+     */
+  leadIds: string[];
+  permissionConfirmed: true;
+}
+
+export interface SalesforceEnrollmentResult {
+  imported: number;
+  enrolled: number;
+  skipped: number;
+}
+
 export type SalesforceSettingsStateCounts = {[key: string]: number};
 
 export interface SalesforceDeliveryResult {
@@ -1024,6 +1064,13 @@ export type UnauthorizedResponse = {
 
 export type ForbiddenResponse = {
   error: string;
+};
+
+export type ListSalesforceLeadsParams = {
+  /** @maxLength 100 */
+  search?: string;
+  /** @pattern ^00Q[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$ */
+  after?: string;
 };
 
 export type UpdateSlackSettingsBody = {

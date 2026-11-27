@@ -12,6 +12,15 @@ export async function enrollSequenceContacts(
   ids: string[],
   origin: string,
 ) {
+  const prepared = await prepareSequenceEnrollment(ownerId, origin);
+  return enrollPreparedSequenceContacts(ownerId, sequenceId, ids, prepared);
+}
+
+// Resolve provider identity before opening any database transaction.
+export async function prepareSequenceEnrollment(
+  ownerId: string,
+  origin: string,
+) {
   // Bind scheduled mail to the environment which owns these records.
   let publicOrigin: string;
   try {
@@ -31,6 +40,21 @@ export async function enrollSequenceContacts(
       'Connect or reconnect your own Gmail account before starting automatic email sequences.',
     );
   }
+  return { ownerId, mailboxEmail, publicOrigin };
+}
+
+export async function enrollPreparedSequenceContacts(
+  ownerId: string,
+  sequenceId: string,
+  ids: string[],
+  prepared: Awaited<ReturnType<typeof prepareSequenceEnrollment>>,
+) {
+  if (prepared.ownerId !== ownerId)
+    throw new SequenceError(
+      400,
+      'The sending mailbox must belong to this account.',
+    );
+  const { mailboxEmail, publicOrigin } = prepared;
   return withOwnerTransaction(ownerId, async (tx) => {
     const sequence = await ownSequence(tx, ownerId, sequenceId);
     if (sequence.status !== 'active')

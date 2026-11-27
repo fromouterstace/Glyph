@@ -70,6 +70,7 @@ import type {
   ListContactsParams,
   ListCrmRecordsParams,
   ListMessagesParams,
+  ListSalesforceLeadsParams,
   ListSequences200,
   Message,
   MessageDetail,
@@ -84,6 +85,9 @@ import type {
   PublicCalendarBookingResult,
   ReadinessStatus,
   ReplyDraftInput,
+  SalesforceEnrollmentResult,
+  SalesforceLeadEnrollment,
+  SalesforceLeadPage,
   SalesforceSettingsState,
   SalesforceSubscription,
   SalesforceVerification,
@@ -128,6 +132,190 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListSalesforceLeadsUrl = (params?: ListSalesforceLeadsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/glyph/salesforce/leads?${stringifiedParams}` : `/api/glyph/salesforce/leads`
+}
+
+export const listSalesforceLeads = async (params?: ListSalesforceLeadsParams, options?: Parameters<typeof customFetch>[1]): Promise<SalesforceLeadPage> => {
+
+  return customFetch<SalesforceLeadPage>(getListSalesforceLeadsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSalesforceLeadsQueryKey = (params?: ListSalesforceLeadsParams,) => {
+    return [
+    `/api/glyph/salesforce/leads`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSalesforceLeadsQueryOptions = <TData = Awaited<ReturnType<typeof listSalesforceLeads>>, TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>>(params?: ListSalesforceLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesforceLeads>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSalesforceLeadsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSalesforceLeads>>> = ({ signal }) => listSalesforceLeads(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSalesforceLeads>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSalesforceLeadsQueryResult = NonNullable<Awaited<ReturnType<typeof listSalesforceLeads>>>
+export type ListSalesforceLeadsQueryError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+
+
+export function useListSalesforceLeads<TData = Awaited<ReturnType<typeof listSalesforceLeads>>, TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>>(
+ params: undefined |  ListSalesforceLeadsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesforceLeads>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSalesforceLeads>>,
+          TError,
+          Awaited<ReturnType<typeof listSalesforceLeads>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSalesforceLeads<TData = Awaited<ReturnType<typeof listSalesforceLeads>>, TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>>(
+ params?: ListSalesforceLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesforceLeads>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSalesforceLeads>>,
+          TError,
+          Awaited<ReturnType<typeof listSalesforceLeads>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSalesforceLeads<TData = Awaited<ReturnType<typeof listSalesforceLeads>>, TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>>(
+ params?: ListSalesforceLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesforceLeads>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListSalesforceLeads<TData = Awaited<ReturnType<typeof listSalesforceLeads>>, TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>>(
+ params?: ListSalesforceLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesforceLeads>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSalesforceLeadsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getEnrollSalesforceLeadsUrl = () => {
+
+
+
+
+  return `/api/glyph/salesforce/leads/enroll`
+}
+
+export const enrollSalesforceLeads = async (salesforceLeadEnrollment: SalesforceLeadEnrollment, options?: Parameters<typeof customFetch>[1]): Promise<SalesforceEnrollmentResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SalesforceEnrollmentResult>(getEnrollSalesforceLeadsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(salesforceLeadEnrollment)
+  }
+);}
+
+
+
+
+
+export const getEnrollSalesforceLeadsMutationKey = () => ['enrollSalesforceLeads'] as const;
+
+export const getEnrollSalesforceLeadsMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollSalesforceLeads>>, TError,EnrollSalesforceLeadsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof enrollSalesforceLeads>>, TError,EnrollSalesforceLeadsMutationVariables, TContext> => {
+
+const mutationKey = getEnrollSalesforceLeadsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof enrollSalesforceLeads>>, EnrollSalesforceLeadsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  enrollSalesforceLeads(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnrollSalesforceLeadsMutationResult = NonNullable<Awaited<ReturnType<typeof enrollSalesforceLeads>>>
+    export type EnrollSalesforceLeadsMutationBody = BodyType<SalesforceLeadEnrollment>
+    export type EnrollSalesforceLeadsMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type EnrollSalesforceLeadsMutationVariables = {data: BodyType<SalesforceLeadEnrollment>}
+
+    export const useEnrollSalesforceLeads = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollSalesforceLeads>>, TError,EnrollSalesforceLeadsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof enrollSalesforceLeads>>,
+        TError,
+        EnrollSalesforceLeadsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEnrollSalesforceLeadsMutationOptions(options), queryClient);
+    }
 
 export const getGetSalesforceSettingsUrl = () => {
 

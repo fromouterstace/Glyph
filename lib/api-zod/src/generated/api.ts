@@ -8,6 +8,53 @@
 import * as zod from 'zod';
 
 
+export const listSalesforceLeadsQuerySearchDefault = ``;
+export const listSalesforceLeadsQuerySearchMax = 100;
+
+export const listSalesforceLeadsQueryAfterRegExp = new RegExp('^00Q[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+
+
+export const ListSalesforceLeadsQueryParams = zod.object({
+  "search": zod.coerce.string().max(listSalesforceLeadsQuerySearchMax).default(listSalesforceLeadsQuerySearchDefault),
+  "after": zod.coerce.string().regex(listSalesforceLeadsQueryAfterRegExp).optional()
+})
+
+export const ListSalesforceLeadsResponse = zod.object({
+  "organizationId": zod.string(),
+  "leads": zod.array(zod.object({
+  "id": zod.string(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "email": zod.string(),
+  "company": zod.string(),
+  "disabledReason": zod.string().nullable()
+})),
+  "nextAfter": zod.string().nullable()
+})
+
+
+export const enrollSalesforceLeadsBodySequenceIdMax = 200;
+
+export const enrollSalesforceLeadsBodyOrganizationIdRegExp = new RegExp('^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+export const enrollSalesforceLeadsBodyLeadIdsItemRegExp = new RegExp('^00Q[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+export const enrollSalesforceLeadsBodyLeadIdsMax = 50;
+
+
+
+export const EnrollSalesforceLeadsBody = zod.object({
+  "sequenceId": zod.string().min(1).max(enrollSalesforceLeadsBodySequenceIdMax),
+  "organizationId": zod.string().regex(enrollSalesforceLeadsBodyOrganizationIdRegExp),
+  "leadIds": zod.array(zod.string().regex(enrollSalesforceLeadsBodyLeadIdsItemRegExp)).min(1).max(enrollSalesforceLeadsBodyLeadIdsMax),
+  "permissionConfirmed": zod.literal(true)
+})
+
+export const EnrollSalesforceLeadsResponse = zod.object({
+  "imported": zod.int(),
+  "enrolled": zod.int(),
+  "skipped": zod.int()
+})
+
+
 export const GetSalesforceSettingsResponse = zod.object({
   "enabled": zod.boolean(),
   "configured": zod.boolean(),
