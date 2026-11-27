@@ -24,6 +24,25 @@ export function SequenceStepsEditor({
   };
   return (
     <div className="space-y-3">
+      <div className="border border-border bg-secondary/40 p-3 text-xs space-y-1">
+        <p className="font-semibold">Personalize subjects and message bodies</p>
+        <p>
+          Type <code>{'{{First name}}'}</code>, <code>{'{{Last name}}'}</code>,{' '}
+          <code>{'{{Full name}}'}</code>, <code>{'{{COMPANY}}'}</code> or{' '}
+          <code>{'{{Email}}'}</code>. Capitalization does not matter; Salesforce
+          API names such as <code>{'{{FirstName}}'}</code> work too.
+        </p>
+        <p>
+          Use Add Salesforce leads to supply company values and preview saved
+          copy for a Lead. Save edits before previewing or enrolling. Missing or
+          unsupported fields block enrollment. Each recipient keeps their own
+          personalized copy; later edits do not rewrite existing enrollments.
+        </p>
+        <p>
+          Use fields in text only, not link destinations. Other Salesforce
+          fields and custom fields are not supported.
+        </p>
+      </div>
       <ol className="space-y-3">
         {steps.map((s, i) => (
           <li

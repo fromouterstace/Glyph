@@ -27,7 +27,7 @@
 - [Calendar booking recovery](calendar-booking-recovery.md) — Google side effects survive failed local transactions; recovery tests must reflect the resulting busy time.
 - [Calendar first-use consistency](calendar-first-use.md) — cover accounts without saved hours; suggestions and booking links must use the same effective schedule.
 - [Calendar booking conventions](calendar-booking-conventions.md) — user requested Frevana meeting titles, Pacific times and confirmation emails for both participants.
-- [Automatic email sequences](email-sequences.md) — user chose automatically scheduled follow-ups from selected Contacts, stopping when sequence emails receive a reply.
+- [Automatic email sequences](email-sequences.md) — automatic follow-ups stop on replies; personalize from selected Salesforce Leads without overwriting existing Contacts.
 - [Slack activity destination](slack-activity-destination.md) — user chose ops-sales for activity notifications, including opens, clicks and replies.
 - [CRM terminology](crm-terminology.md) — keep the user's exact funnel names and distinct marketing aliases; support automatic and manual management.
 - [Shared business records](shared-record-access.md) — five sections and Library contents are globally readable to signed-in users; changes and sending remain owner-only.

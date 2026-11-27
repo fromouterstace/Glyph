@@ -12,6 +12,7 @@ export const composerSuites = {
     'artifacts/glyph/tests/slack-settings.test.tsx',
     'artifacts/glyph/tests/salesforce-settings.test.tsx',
     'artifacts/glyph/tests/salesforce-sequence-picker.test.tsx',
+    'artifacts/glyph/tests/salesforce-copy-preview.test.tsx',
     'artifacts/glyph/tests/sequences.test.tsx',
     'artifacts/glyph/tests/error-state.test.tsx',
     'artifacts/glyph/tests/query-refresh.test.tsx',

@@ -1,4 +1,5 @@
 export const criticalModules = [
+  'sequence-personalization',
   'crm-lead-csv',
   'crm-lead-validation',
   'crm-policy',
@@ -30,6 +31,7 @@ export const criticalModules = [
 // Discovery is a separate invariant from coverage percentages: absent tests
 // must not silently reduce the suite that produces a green report.
 export const requiredUnitSuites = [
+  'test-sequence-personalization.mjs',
   'test-crm-lead-csv.mjs',
   'test-crm-policy.mjs',
   'test-documentation-policy.mjs',

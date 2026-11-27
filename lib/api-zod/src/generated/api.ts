@@ -33,6 +33,40 @@ export const ListSalesforceLeadsResponse = zod.object({
 })
 
 
+export const previewSalesforceSequenceBodySequenceIdMax = 200;
+
+export const previewSalesforceSequenceBodyOrganizationIdRegExp = new RegExp('^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+export const previewSalesforceSequenceBodyLeadIdRegExp = new RegExp('^00Q[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+
+
+export const PreviewSalesforceSequenceBody = zod.object({
+  "sequenceId": zod.string().min(1).max(previewSalesforceSequenceBodySequenceIdMax),
+  "organizationId": zod.string().regex(previewSalesforceSequenceBodyOrganizationIdRegExp),
+  "leadId": zod.string().regex(previewSalesforceSequenceBodyLeadIdRegExp)
+})
+
+export const previewSalesforceSequenceResponseStepsItemSubjectMax = 998;
+
+export const previewSalesforceSequenceResponseStepsItemBodyMax = 20000;
+
+export const previewSalesforceSequenceResponseStepsItemBodyHtmlMax = 50000;
+
+export const previewSalesforceSequenceResponseStepsItemDelayHoursMin = 0;
+export const previewSalesforceSequenceResponseStepsItemDelayHoursMax = 8760;
+
+
+
+export const PreviewSalesforceSequenceResponse = zod.object({
+  "recipientEmail": zod.string(),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(previewSalesforceSequenceResponseStepsItemSubjectMax),
+  "body": zod.string().min(1).max(previewSalesforceSequenceResponseStepsItemBodyMax),
+  "bodyHtml": zod.string().max(previewSalesforceSequenceResponseStepsItemBodyHtmlMax).nullish(),
+  "delayHours": zod.int().min(previewSalesforceSequenceResponseStepsItemDelayHoursMin).max(previewSalesforceSequenceResponseStepsItemDelayHoursMax)
+}))
+})
+
+
 export const enrollSalesforceLeadsBodySequenceIdMax = 200;
 
 export const enrollSalesforceLeadsBodyOrganizationIdRegExp = new RegExp('^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');

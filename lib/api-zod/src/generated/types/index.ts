@@ -108,6 +108,8 @@ export * from './salesforceEnrollmentResult';
 export * from './salesforceLead';
 export * from './salesforceLeadEnrollment';
 export * from './salesforceLeadPage';
+export * from './salesforceSequencePreview';
+export * from './salesforceSequencePreviewInput';
 export * from './salesforceSettingsState';
 export * from './salesforceSettingsStateCounts';
 export * from './salesforceSubscription';

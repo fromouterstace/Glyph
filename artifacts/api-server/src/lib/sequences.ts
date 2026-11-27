@@ -10,6 +10,10 @@ import type { SequenceStep } from '@workspace/api-zod';
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { sanitizeEmailHtml } from './email-html';
 import { withSharedReadTransaction } from './shared-read-database';
+import {
+  PersonalizationError,
+  validateSequencePlaceholders,
+} from './sequence-personalization';
 
 function formattedSteps(steps: SequenceStep[]): SequenceStep[] {
   return steps.map((step) => {
@@ -30,6 +34,13 @@ export class SequenceError extends Error {
   }
 }
 export function validateSequenceCopy(name: string, steps: SequenceStep[]) {
+  try {
+    validateSequencePlaceholders(steps);
+  } catch (error) {
+    if (error instanceof PersonalizationError)
+      throw new SequenceError(400, error.message);
+    throw error;
+  }
   if (
     !name.trim() ||
     steps.some(

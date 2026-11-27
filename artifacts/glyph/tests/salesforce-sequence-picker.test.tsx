@@ -76,6 +76,12 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
     isPending: h.mutationPending,
     isError: false,
   }),
+  usePreviewSalesforceSequence: () => ({
+    mutate: vi.fn(),
+    reset: vi.fn(),
+    isPending: false,
+    isError: false,
+  }),
 }));
 const lead = (n: number, reason: string | null = null) => ({
   id: `lead-${n}`,

@@ -47,8 +47,47 @@ permission-check failures must not permit stale enrollment.
 This is selected-lead intake, not continuous CRM synchronization. Salesforce opt-out
 and conversion state are checked at enrollment, not automatically synchronized
 afterward. It does not create Salesforce records, change stages, enable activity
-exports or import the whole CRM. Company text is displayed to identify Leads;
-only contact names and email addresses are imported.
+exports or import the whole CRM. Only contact names and email addresses are
+imported into Contacts; Salesforce personalization values are retained in each
+recipient's private sequence-copy snapshot, not used to overwrite Contacts.
+
+### Personalized sequence copy
+
+Subjects, plain-text bodies and formatted bodies support `{{First name}}`,
+`{{Last name}}`, `{{Full name}}`, `{{COMPANY}}` and `{{Email}}`.
+Capitalization, spaces, underscores and hyphens are ignored in field names;
+Salesforce API names such as `{{FirstName}}` also work. `{{Name}}`,
+`{{Company name}}` and `{{Email address}}` are aliases. Other standard fields,
+custom fields and interpolation inside link destinations/HTML attributes are
+not supported.
+
+Save sequence edits, open **Add Salesforce leads**, and choose a Lead under
+**Preview personalized copy**. **Preview saved copy** rereads that Lead and
+renders all saved steps without Gmail, importing contacts, scheduling email or
+writing to Salesforce. This read-only preview works in development. It is
+administrator-only and sequence-owner-only, with trusted-origin and connection
+identity checks.
+
+At enrollment, use the freshly verified Salesforce values even if an existing
+Glyph Contact has a different preserved name. Resolve every step for every
+recipient before committing any imports or enrollments. Missing required
+values, unknown/malformed placeholders, unsafe header values, expanded length
+overflows and duplicate addresses with conflicting personalized copy fail the
+entire batch. Do not guess company from an email domain or silently replace
+missing values with empty text. Normal Contacts can supply names and email;
+company placeholders require the Salesforce enrollment picker.
+
+HTML substitutions affect text nodes only, preserve rich formatting (including
+placeholders split across inline spans), and escape Salesforce values. Store
+rendered copies at enrollment, so later Salesforce or template edits do not
+rewrite authorized emails. Legacy snapshots still containing unresolved fields
+are paused before message creation and require review, never silently sent.
+
+Regression gates include `scripts/test-sequence-personalization.mjs` (in the
+100% critical-function coverage inventory), the Salesforce/sequence service
+suites, and `artifacts/glyph/tests/salesforce-copy-preview.test.tsx`.
+Provider mocks verify actual submitted MIME, per-recipient copy and retained
+tracking without sending real emails.
 
 Required picker and isolated-service suites protect these boundaries, and private
 smoke checks reject anonymous and forged Salesforce Lead reads. Fixtures must

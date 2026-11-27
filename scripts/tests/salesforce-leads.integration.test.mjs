@@ -357,3 +357,243 @@ test('mailbox failure and self-enrollment roll back contact imports too', async 
   expect((await enroll()).status).toBe(409);
   expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
 });
+const personalizedSteps = [
+  {
+    subject: "{{COMPANY}}'s launch",
+    body: 'Hey {{First name}} at {{Company}}',
+    bodyHtml: '<p>Hey <strong>{{First name}}</strong> at {{COMPANY}}</p>',
+    delayHours: 0,
+  },
+  {
+    subject: 'Following up with {{Full name}}',
+    body: '{{Email}} at {{COMPANY}}',
+    delayHours: 24,
+  },
+];
+async function savePersonalizedSteps(steps = personalizedSteps) {
+  const response = await request(`/sequences/${sequence.id}`, {
+    method: 'PATCH',
+    body: { steps },
+  });
+  expect(response.status).toBe(200);
+}
+test('personalized saved-copy preview works in Preview without Gmail or enrollment', async () => {
+  await savePersonalizedSteps();
+  edge.connections.mockResolvedValue([]);
+  const response = await request('/salesforce/leads/preview', {
+    method: 'POST',
+    body: { sequenceId: sequence.id, organizationId: org, leadId: id('00Q') },
+    headers: {
+      origin: 'https://workspace.replit.dev',
+      'x-forwarded-host': 'workspace.replit.dev',
+    },
+  });
+  expect(response.status).toBe(200);
+  const preview = await response.json();
+  expect(preview.steps[0].subject).toBe("Fixture company's launch");
+  expect(preview.steps[0].bodyHtml).toContain('<strong>Lead</strong>');
+  expect(preview.steps[1].body).toBe(
+    'salesforce-1@example.invalid at Fixture company',
+  );
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});
+test('personalized preview requires trusted origin, administrator access and sequence ownership', async () => {
+  const body = {
+    sequenceId: sequence.id,
+    organizationId: org,
+    leadId: id('00Q'),
+  };
+  for (const [options, status] of [
+    [{ user: null }, 401],
+    [{ user: h.identity() }, 403],
+    [{ headers: { origin: 'https://evil.invalid' } }, 403],
+  ]) {
+    expect(
+      (
+        await request('/salesforce/leads/preview', {
+          method: 'POST',
+          body,
+          ...options,
+        })
+      ).status,
+    ).toBe(status);
+  }
+  expect(
+    (
+      await request('/salesforce/leads/preview', {
+        method: 'POST',
+        body: { ...body, sequenceId: fixtureId() },
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await request('/salesforce/leads/preview', {
+        method: 'POST',
+        body: { ...body, email: 'forged@example.invalid' },
+      })
+    ).status,
+  ).toBe(400);
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});
+test('each Salesforce recipient gets a frozen personalized snapshot without overwriting Contacts', async () => {
+  rows = [
+    record(1, { FirstName: 'Ada', Company: 'Engine One' }),
+    record(2, { FirstName: 'Grace', Company: 'Engine Two' }),
+  ];
+  await savePersonalizedSteps();
+  const existing = fixtureId();
+  await h.sql(
+    "INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix) VALUES($1,'system_admin','Keep','Original','salesforce-1@example.invalid','example.invalid')",
+    [existing],
+  );
+  expect(
+    (await enroll(payload({ leadIds: rows.map((row) => row.Id) }))).status,
+  ).toBe(200);
+  const snapshots = (
+    await h.sql(
+      'SELECT contact_email,steps FROM glyph_sequence_enrollments ORDER BY contact_email',
+    )
+  ).rows;
+  expect(snapshots[0].steps[0].body).toBe('Hey Ada at Engine One');
+  expect(snapshots[1].steps[0].body).toBe('Hey Grace at Engine Two');
+  expect(snapshots[1].steps[1].body).toBe(
+    'salesforce-2@example.invalid at Engine Two',
+  );
+  rows[0].Company = 'Changed later';
+  const frozen = (
+    await h.sql(
+      'SELECT steps FROM glyph_sequence_enrollments WHERE contact_email=$1',
+      ['salesforce-1@example.invalid'],
+    )
+  ).rows[0];
+  expect(frozen.steps[0].subject).toBe("Engine One's launch");
+  expect(
+    (
+      await h.sql('SELECT first_name FROM glyph_contacts WHERE id=$1', [
+        existing,
+      ])
+    ).rows[0].first_name,
+  ).toBe('Keep');
+});
+test('missing Salesforce company blocks the entire batch and rolls back new Contacts', async () => {
+  rows = [record(), record(2, { Company: null })];
+  await savePersonalizedSteps();
+  const response = await enroll(
+    payload({ leadIds: rows.map((row) => row.Id) }),
+  );
+  expect(response.status).toBe(409);
+  expect((await response.json()).error).toMatch(/missing company/i);
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});
+test('ambiguous duplicate addresses cannot silently choose different Salesforce personalization', async () => {
+  rows = [
+    record(),
+    record(2, { Email: record().Email, Company: 'Another company' }),
+  ];
+  await savePersonalizedSteps();
+  const response = await enroll(
+    payload({ leadIds: rows.map((row) => row.Id) }),
+  );
+  expect(response.status).toBe(409);
+  expect((await response.json()).error).toMatch(/different personalized copy/);
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});
+test('unknown fields and placeholders in links are rejected when sequence copy is saved', async () => {
+  for (const patch of [
+    { body: 'Hi {{Industry__c}}' },
+    { bodyHtml: '<a href="https://example.invalid/{{COMPANY}}">Click</a>' },
+  ]) {
+    const response = await request(`/sequences/${sequence.id}`, {
+      method: 'PATCH',
+      body: { steps: [{ ...personalizedSteps[0], ...patch }] },
+    });
+    expect(response.status).toBe(400);
+  }
+});
+test('actual MIME submission uses each Salesforce recipient snapshot and retains tracking', async () => {
+  rows = [
+    record(1, { FirstName: 'Ada', Company: 'EngineOne' }),
+    record(2, { FirstName: 'Grace', Company: 'EngineTwo' }),
+  ];
+  await savePersonalizedSteps();
+  expect(
+    (await enroll(payload({ leadIds: rows.map((row) => row.Id) }))).status,
+  ).toBe(200);
+  const sent = [];
+  edge.proxy.mockImplementation((integration, path, options) => {
+    if (integration !== 'salesforce' && path.endsWith('/messages/send')) {
+      const mime = Buffer.from(
+        JSON.parse(options.body).raw,
+        'base64url',
+      ).toString();
+      sent.push({
+        subject: Buffer.from(
+          mime.match(/Subject: =\?UTF-8\?B\?([^?]+)\?=/)[1],
+          'base64',
+        ).toString(),
+        html: Buffer.from(
+          mime
+            .match(
+              /Content-Type: text\/html[^]*?base64\r\n\r\n([^]*?)\r\n--/,
+            )[1]
+            .replaceAll('\r\n', ''),
+          'base64',
+        ).toString(),
+      });
+      return json({ id: `personalized-fixture-${sent.length}` });
+    }
+    return provider(integration, path, options);
+  });
+  const { runSequenceBatch } =
+    await import('../../artifacts/api-server/src/lib/sequence-worker.ts');
+  edge.now += 65_000;
+  await runSequenceBatch(edge.now, () => false);
+  edge.now += 65_000;
+  await runSequenceBatch(edge.now, () => false);
+  expect(sent).toHaveLength(2);
+  expect(
+    sent.some(
+      (mime) =>
+        mime.subject === "EngineOne's launch" && mime.html.includes('Ada'),
+    ),
+  ).toBe(true);
+  expect(
+    sent.some(
+      (mime) =>
+        mime.subject === "EngineTwo's launch" && mime.html.includes('Grace'),
+    ),
+  ).toBe(true);
+  expect(
+    sent.every(
+      (mime) => !mime.html.includes('{{') && mime.html.includes('/t/'),
+    ),
+  ).toBe(true);
+  const tracking = (
+    await h.sql('SELECT track_opens,track_clicks FROM glyph_messages')
+  ).rows;
+  expect(tracking.every((row) => row.track_opens && row.track_clicks)).toBe(
+    true,
+  );
+});
+test('legacy enrollments with unresolved placeholders stop before creating or sending a message', async () => {
+  expect((await enroll()).status).toBe(200);
+  await h.sql('UPDATE glyph_sequence_enrollments SET steps=$1::jsonb', [
+    JSON.stringify(personalizedSteps),
+  ]);
+  const { runSequenceBatch } =
+    await import('../../artifacts/api-server/src/lib/sequence-worker.ts');
+  edge.now += 65_000;
+  await runSequenceBatch(edge.now, () => false);
+  expect(
+    (await h.sql('SELECT status FROM glyph_sequence_enrollments')).rows[0]
+      .status,
+  ).toBe('paused');
+  expect(
+    (await h.sql('SELECT count(*)::int AS n FROM glyph_sequence_attempts'))
+      .rows[0].n,
+  ).toBe(0);
+  expect(
+    edge.proxy.mock.calls.some(([, path]) => path.endsWith('/messages/send')),
+  ).toBe(false);
+});

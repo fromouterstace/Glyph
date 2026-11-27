@@ -5,6 +5,11 @@ import { userMailboxEmail } from './gmail';
 import { withOwnerTransaction } from './owner-database';
 import { ownSequence, SequenceError, sequenceDetail } from './sequences';
 import { resolveTrackingOrigin } from './tracking-origin';
+import {
+  PersonalizationError,
+  renderSequenceSteps,
+  type SequenceFields,
+} from './sequence-personalization';
 
 export async function enrollSequenceContacts(
   ownerId: string,
@@ -48,6 +53,7 @@ export async function enrollPreparedSequenceContacts(
   sequenceId: string,
   ids: string[],
   prepared: Awaited<ReturnType<typeof prepareSequenceEnrollment>>,
+  recipientFields: ReadonlyMap<string, SequenceFields> = new Map(),
 ) {
   if (prepared.ownerId !== ownerId)
     throw new SequenceError(
@@ -103,25 +109,42 @@ export async function enrollPreparedSequenceContacts(
         409,
         'Each sequence supports at most 200 enrollments, including history.',
       );
-    const inserted = await tx
-      .insert(glyphSequenceEnrollments)
-      .values(
-        contacts.map((c) => ({
+    let values;
+    try {
+      values = contacts.map((c) => {
+        const fields = recipientFields.get(c.email) ?? {
+          firstName: c.firstName,
+          lastName: c.lastName,
+          fullName: [c.firstName, c.lastName].filter(Boolean).join(' '),
+          email: c.email,
+          company: '',
+        };
+        return {
           id: randomUUID(),
           ownerId,
           sequenceId,
           contactEmail: c.email,
-          contactName: [c.firstName, c.lastName].filter(Boolean).join(' '),
+          contactName: [fields.firstName, fields.lastName]
+            .filter(Boolean)
+            .join(' '),
           mailboxEmail,
           origin: publicOrigin,
-          steps: sequence.steps,
+          steps: renderSequenceSteps(sequence.steps, fields),
           status: 'active',
           nextAt: new Date(
             Date.now() +
               Math.max(60_000, sequence.steps[0].delayHours * 3_600_000),
           ),
-        })),
-      )
+        };
+      });
+    } catch (error) {
+      if (error instanceof PersonalizationError)
+        throw new SequenceError(409, error.message);
+      throw error;
+    }
+    const inserted = await tx
+      .insert(glyphSequenceEnrollments)
+      .values(values)
       .onConflictDoNothing()
       .returning({ id: glyphSequenceEnrollments.id });
     return {

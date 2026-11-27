@@ -30,6 +30,46 @@ export interface SalesforceLeadPage {
   nextAfter: string | null;
 }
 
+export interface SalesforceSequencePreviewInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  sequenceId: string;
+  /** @pattern ^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$ */
+  organizationId: string;
+  /** @pattern ^00Q[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$ */
+  leadId: string;
+}
+
+export interface SequenceStep {
+  /**
+     * @minLength 1
+     * @maxLength 998
+     */
+  subject: string;
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  /**
+     * @maxLength 50000
+     * @nullable
+     */
+  bodyHtml?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 8760
+     */
+  delayHours: number;
+}
+
+export interface SalesforceSequencePreview {
+  recipientEmail: string;
+  steps: SequenceStep[];
+}
+
 export interface SalesforceLeadEnrollment {
   /**
      * @minLength 1
@@ -80,29 +120,6 @@ export interface SlackSettingsState {
   channel: string;
   workerEnabled: boolean;
   counts: SlackSettingsStateCounts;
-}
-
-export interface SequenceStep {
-  /**
-     * @minLength 1
-     * @maxLength 998
-     */
-  subject: string;
-  /**
-     * @minLength 1
-     * @maxLength 20000
-     */
-  body: string;
-  /**
-     * @maxLength 50000
-     * @nullable
-     */
-  bodyHtml?: string | null;
-  /**
-     * @minimum 0
-     * @maximum 8760
-     */
-  delayHours: number;
 }
 
 export interface SequenceInput {

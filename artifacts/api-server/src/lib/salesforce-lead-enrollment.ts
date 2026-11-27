@@ -12,6 +12,14 @@ import { resolveTrackingOrigin } from './tracking-origin';
 import { selectedSalesforceLeads } from './salesforce-leads';
 import { hasSalesforceAdminAccess } from './salesforce-access';
 import { SalesforceError } from './salesforce-provider';
+import {
+  salesforceFieldsByEmail,
+  salesforceSequenceFields,
+} from './salesforce-sequence-copy';
+import {
+  PersonalizationError,
+  renderSequenceSteps,
+} from './sequence-personalization';
 
 export async function enrollSelectedSalesforceLeads(
   ownerId: string,
@@ -50,7 +58,8 @@ export async function enrollSelectedSalesforceLeads(
     throw new SalesforceError('administrator_access_changed');
   const unique = [...new Map(leads.map((lead) => [lead.email, lead])).values()];
   return withOwnerTransaction(ownerId, async (tx) => {
-    await ownSequence(tx, ownerId, input.sequenceId);
+    const sequence = await ownSequence(tx, ownerId, input.sequenceId);
+    const fields = salesforceFieldsByEmail(leads, sequence.steps);
     const created = await tx
       .insert(glyphContacts)
       .values(
@@ -84,6 +93,7 @@ export async function enrollSelectedSalesforceLeads(
       input.sequenceId,
       contacts.map((contact) => contact.id),
       prepared,
+      fields,
     );
     return {
       imported: created.length,
@@ -91,4 +101,31 @@ export async function enrollSelectedSalesforceLeads(
       skipped: result.skipped + leads.length - unique.length,
     };
   });
+}
+
+export async function previewSalesforceSequenceCopy(
+  ownerId: string,
+  sequenceId: string,
+  organizationId: string,
+  leadId: string,
+) {
+  const sequence = await withOwnerTransaction(ownerId, (tx) =>
+    ownSequence(tx, ownerId, sequenceId),
+  );
+  const [lead] = await selectedSalesforceLeads([leadId], organizationId);
+  if (!(await hasSalesforceAdminAccess(ownerId)))
+    throw new SalesforceError('administrator_access_changed');
+  try {
+    return {
+      recipientEmail: lead.email,
+      steps: renderSequenceSteps(
+        sequence.steps,
+        salesforceSequenceFields(lead),
+      ),
+    };
+  } catch (error) {
+    if (error instanceof PersonalizationError)
+      throw new SequenceError(409, error.message);
+    throw error;
+  }
 }

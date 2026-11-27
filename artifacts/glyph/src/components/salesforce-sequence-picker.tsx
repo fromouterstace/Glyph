@@ -13,6 +13,7 @@ import {
   type SalesforceLeadPage,
 } from '@workspace/api-client-react';
 import { errorText } from '@/lib/glyph';
+import { SalesforceCopyPreviewPage } from '@/components/salesforce-copy-preview';
 
 export function SalesforceSequencePicker({
   sequenceId,
@@ -226,6 +227,13 @@ function LeadPicker({
         confirm={(value) =>
           setSelection({ scope, ids: selected, confirmed: value })
         }
+      />
+      <SalesforceCopyPreviewPage
+        pageKey={JSON.stringify(page)}
+        sequenceId={sequenceId}
+        data={leads.data}
+        busy={busy}
+        unavailable={unavailable}
       />
       {enroll.isError && (
         <p role="alert">

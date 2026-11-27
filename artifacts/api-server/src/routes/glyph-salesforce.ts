@@ -9,6 +9,8 @@ import {
   ListSalesforceLeadsResponse,
   EnrollSalesforceLeadsBody,
   EnrollSalesforceLeadsResponse,
+  PreviewSalesforceSequenceBody,
+  PreviewSalesforceSequenceResponse,
 } from '@workspace/api-zod';
 import { hasSalesforceAdminAccess } from '../lib/salesforce-access';
 import {
@@ -25,7 +27,10 @@ import {
 } from '../middlewares/clerkProxyMiddleware';
 import { logSafeError } from '../lib/logger';
 import { listSalesforceLeadPage } from '../lib/salesforce-leads';
-import { enrollSelectedSalesforceLeads } from '../lib/salesforce-lead-enrollment';
+import {
+  enrollSelectedSalesforceLeads,
+  previewSalesforceSequenceCopy,
+} from '../lib/salesforce-lead-enrollment';
 import { SequenceError } from '../lib/sequences';
 
 const router = Router();
@@ -145,6 +150,43 @@ router.get('/glyph/salesforce/leads', async (req, res) => {
       error:
         'Salesforce Leads are unavailable. Check the native connection and try again.',
     });
+  }
+});
+router.post('/glyph/salesforce/leads/preview', async (req, res) => {
+  const input = PreviewSalesforceSequenceBody.strict().safeParse(req.body);
+  if (!input.success) {
+    res
+      .status(400)
+      .json({ error: 'Choose a Salesforce Lead and your saved sequence.' });
+    return;
+  }
+  try {
+    res.json(
+      PreviewSalesforceSequenceResponse.parse(
+        await previewSalesforceSequenceCopy(
+          getAuth(req).userId!,
+          input.data.sequenceId,
+          input.data.organizationId,
+          input.data.leadId,
+        ),
+      ),
+    );
+  } catch (error) {
+    logSafeError(req.log, error, 'Salesforce copy preview unavailable');
+    res
+      .status(
+        error instanceof SequenceError
+          ? error.status
+          : error instanceof SalesforceError
+            ? 409
+            : 503,
+      )
+      .json({
+        error:
+          error instanceof SequenceError
+            ? error.message
+            : 'Could not preview Salesforce copy. Check the selected Lead and connection; no email was scheduled.',
+      });
   }
 });
 router.post('/glyph/salesforce/leads/enroll', async (req, res) => {

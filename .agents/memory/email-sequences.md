@@ -52,3 +52,14 @@ For this Sequences rollout, the user chose “Stage support keys first” and
 **How to apply:** Prepare the staged key/FK repair under the existing protected
 change approvals. Do not switch hosting; keep the unattended timing limitation
 visible while Autoscale can sleep.
+
+Sequence personalization must use the selected Salesforce Lead's fields, not
+silently substitute preserved Glyph Contact details for the same address.
+
+**Why:** The user wants each email personalized from Salesforce, explicitly
+including `{{COMPANY}}` and `{{First name}}`. Existing-contact preservation must
+not make the personalized copy refer to a different name or company.
+
+**How to apply:** Keep contact identity preservation separate from outbound-copy
+values. Freeze recipient-specific copy when authorized, and reject missing
+required fields rather than guessing a company from an email domain.

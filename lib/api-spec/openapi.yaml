@@ -32,6 +32,30 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { description: Salesforce unavailable; no contacts imported }
+  /glyph/salesforce/leads/preview:
+    post:
+      operationId: previewSalesforceSequence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              { $ref: '#/components/schemas/SalesforceSequencePreviewInput' }
+      responses:
+        '200':
+          description: Read-only personalized preview of saved sequence copy; schedules and sends nothing
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceSequencePreview' }
+        '400': { description: Invalid selection }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Own sequence not found }
+        '409':
+          {
+            description: Missing personalization data or Salesforce unavailable,
+          }
+        '503': { description: Preview unavailable }
   /glyph/salesforce/leads/enroll:
     post:
       operationId: enrollSalesforceLeads
@@ -1224,6 +1248,24 @@ components:
           type: array
           items: { $ref: '#/components/schemas/SalesforceLead' }
         nextAfter: { type: [string, 'null'] }
+    SalesforceSequencePreviewInput:
+      type: object
+      additionalProperties: false
+      required: [sequenceId, organizationId, leadId]
+      properties:
+        sequenceId: { type: string, minLength: 1, maxLength: 200 }
+        organizationId:
+          { type: string, pattern: '^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+        leadId:
+          { type: string, pattern: '^00Q[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+    SalesforceSequencePreview:
+      type: object
+      required: [recipientEmail, steps]
+      properties:
+        recipientEmail: { type: string }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/SequenceStep' }
     SalesforceLeadEnrollment:
       type: object
       additionalProperties: false

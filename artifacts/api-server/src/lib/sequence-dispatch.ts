@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { renderSequenceSteps } from './sequence-personalization';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   glyphMessages,
@@ -91,6 +92,15 @@ async function createStepMessage(enrollment: SequenceEnrollment) {
     const step: import('@workspace/api-zod').SequenceStep | undefined =
       current.steps[nextStep];
     if (!step) throw new Error('Missing sequence step');
+    // Old enrollments predate merge-field rendering. Never send literal tokens
+    // or guess at missing Salesforce data for an existing recipient snapshot.
+    renderSequenceSteps([step], {
+      firstName: '',
+      lastName: '',
+      fullName: '',
+      company: '',
+      email: '',
+    });
     const id = randomUUID();
     const [message] = await tx
       .insert(glyphMessages)
