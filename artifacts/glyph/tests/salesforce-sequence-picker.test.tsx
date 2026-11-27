@@ -14,6 +14,7 @@ import {
 const h = vi.hoisted(() => ({
   userId: 'owner-a',
   admin: true,
+  published: true,
   accessPending: false,
   accessError: false,
   fetching: false,
@@ -40,6 +41,10 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@clerk/react', () => ({
   useUser: () => ({ user: { id: h.userId } }),
+}));
+vi.mock('@/lib/tracking-origin', async (orig) => ({
+  ...(await orig<object>()),
+  validTrackingOrigin: () => h.published,
 }));
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: h.invalidate }),
@@ -105,6 +110,7 @@ beforeEach(() => {
   Object.assign(h, {
     userId: 'owner-a',
     admin: true,
+    published: true,
     accessPending: false,
     accessError: false,
     fetching: false,
@@ -157,6 +163,31 @@ it('never queries Salesforce when administrator access is denied, pending or fai
     screen.getByRole('button', { name: 'Retry administrator check' }),
   );
   expect(h.accessRetry).toHaveBeenCalled();
+});
+it('explains the Preview restriction before submission without blocking search or copy previews', () => {
+  h.published = false;
+  render(<SalesforceLeadPicker sequenceId="s" />);
+  pick();
+  confirm();
+  expect(submit().disabled).toBe(true);
+  expect(submit().getAttribute('aria-describedby')).toBe(
+    'salesforce-enrollment-preview',
+  );
+  expect(screen.getByText(/Not enrolled: automatic enrollment/)).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: 'Open published Glyph sequences' })
+      .getAttribute('href'),
+  ).toBe('https://glyph.rocks/sequences');
+  expect(
+    (
+      screen.getByRole('textbox', {
+        name: 'Search Salesforce leads',
+      }) as HTMLInputElement
+    ).disabled,
+  ).toBe(false);
+  fireEvent.submit(submit().closest('form')!);
+  expect(h.mutate).not.toHaveBeenCalled();
 });
 it('disables opted-out and invalid leads with their reasons', () => {
   h.rows = [

@@ -84,3 +84,14 @@ the single email, keeping To/Cc/Bcc intact rather than splitting into messages.
 Keep record selection separate from recipient selection. Inserted web-compose
 values become ordinary editable draft text so draft reloads retain the reviewed
 copy without needing a live Salesforce lookup at send time.
+
+Show the Preview enrollment restriction at the enrollment action before a user
+submits, not only as a returned error below the picker.
+
+**Why:** Enrollment authorizes real automatic emails. Repeated user attempts in
+Preview showed that an enabled-looking button plus a distant error reads as a
+silent failure. Preview data and selections are separate from published data.
+
+**How to apply:** Keep Salesforce browsing and copy previews usable, visibly
+disable real enrollment in Preview, and link to published Sequences without
+assuming a development sequence ID exists there.

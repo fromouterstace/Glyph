@@ -13,6 +13,10 @@ import {
   type SalesforceLeadPage,
 } from '@workspace/api-client-react';
 import { errorText } from '@/lib/glyph';
+import {
+  PUBLISHED_GLYPH_ORIGIN,
+  validTrackingOrigin,
+} from '@/lib/tracking-origin';
 import { SalesforceCopyPreviewPage } from '@/components/salesforce-copy-preview';
 
 export function SalesforceSequencePicker({
@@ -91,10 +95,13 @@ function LeadPicker({
   const selected = selection.scope === scope ? selection.ids : [];
   const confirmed = selection.scope === scope && selection.confirmed;
   const busy = enroll.isPending;
+  const origin = globalThis.location?.origin ?? '';
+  const preview = !validTrackingOrigin(origin, origin);
   const unavailable = leads.isError || leads.isFetching || !leads.data;
   function submit(event: FormEvent) {
     event.preventDefault();
     if (
+      preview ||
       !admin ||
       !scope ||
       !selected.length ||
@@ -223,6 +230,7 @@ function LeadPicker({
         confirmed={confirmed}
         busy={busy}
         unavailable={unavailable}
+        preview={preview}
         submit={submit}
         confirm={(value) =>
           setSelection({ scope, ids: selected, confirmed: value })
@@ -326,6 +334,7 @@ function SelectionForm({
   confirmed,
   busy,
   unavailable,
+  preview,
   submit,
   confirm,
 }: {
@@ -333,6 +342,7 @@ function SelectionForm({
   confirmed: boolean;
   busy: boolean;
   unavailable: boolean;
+  preview: boolean;
   submit: (event: FormEvent) => void;
   confirm: (value: boolean) => void;
 }) {
@@ -357,11 +367,37 @@ function SelectionForm({
       </label>
       <button
         type="submit"
-        disabled={busy || !confirmed || !count || unavailable}
+        disabled={busy || !confirmed || !count || unavailable || preview}
+        aria-describedby={preview ? 'salesforce-enrollment-preview' : undefined}
         className="rounded-sm bg-primary px-3 py-2 text-primary-foreground disabled:opacity-40"
       >
         {busy ? 'Importing and enrolling…' : 'Import and enroll selected leads'}
       </button>
+      {preview && (
+        <div
+          id="salesforce-enrollment-preview"
+          role="status"
+          className="border border-primary/30 bg-primary/[0.06] p-3"
+        >
+          <p className="font-semibold">
+            Not enrolled: automatic enrollment is unavailable in Preview.
+          </p>
+          <p>
+            Enrollment schedules real emails. Open the published app, choose an
+            active sequence you own, select the leads and confirm permission
+            there. Preview sequences and selections do not transfer
+            automatically.
+          </p>
+          <a
+            href={`${PUBLISHED_GLYPH_ORIGIN}/sequences`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-primary underline"
+          >
+            Open published Glyph sequences
+          </a>
+        </div>
+      )}
     </form>
   );
 }
