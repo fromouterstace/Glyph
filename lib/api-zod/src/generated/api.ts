@@ -571,6 +571,60 @@ export const ListCrmRecordsResponse = zod.object({
 })
 
 
+export const listSalesforceCrmRecordsQuerySearchMax = 200;
+
+export const listSalesforceCrmRecordsQueryStageMax = 255;
+
+export const listSalesforceCrmRecordsQueryOffsetDefault = 0;
+export const listSalesforceCrmRecordsQueryOffsetMin = 0;
+export const listSalesforceCrmRecordsQueryOffsetMax = 100000000;
+
+
+
+export const ListSalesforceCrmRecordsQueryParams = zod.object({
+  "section": zod.enum(['leads', 'opportunities']),
+  "search": zod.coerce.string().max(listSalesforceCrmRecordsQuerySearchMax).optional(),
+  "stage": zod.coerce.string().max(listSalesforceCrmRecordsQueryStageMax).optional(),
+  "offset": zod.coerce.number().int().min(listSalesforceCrmRecordsQueryOffsetMin).max(listSalesforceCrmRecordsQueryOffsetMax).default(listSalesforceCrmRecordsQueryOffsetDefault)
+})
+
+export const ListSalesforceCrmRecordsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "objectType": zod.enum(['Lead', 'Opportunity']),
+  "name": zod.string(),
+  "email": zod.string().nullable(),
+  "company": zod.string().nullable(),
+  "stage": zod.string().nullable(),
+  "amount": zod.string().nullable(),
+  "currency": zod.string().nullable(),
+  "closeDate": zod.string().nullable(),
+  "converted": zod.boolean().nullable(),
+  "optedOut": zod.boolean().nullable(),
+  "modifiedAt": zod.string().nullable(),
+  "syncedAt": zod.string()
+})),
+  "total": zod.int(),
+  "offset": zod.int(),
+  "limit": zod.int(),
+  "stages": zod.array(zod.string()),
+  "sync": zod.object({
+  "phase": zod.enum(['queued', 'syncing', 'ready', 'error']),
+  "processed": zod.int(),
+  "expected": zod.int().nullable(),
+  "lastSuccessAt": zod.string().nullable(),
+  "nextSyncAt": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "omittedFields": zod.array(zod.string())
+})
+})
+
+
+export const RequestSalesforceCrmSyncResponse = zod.object({
+  "requested": zod.boolean()
+})
+
+
 export const createCrmLeadBodyFirstNameMax = 200;
 
 export const createCrmLeadBodyLastNameMax = 200;

@@ -17,6 +17,7 @@ import {
 import { listCrmRecords, updateCrmRecord } from '../lib/crm';
 import { createCrmLead, importCrmLeads } from '../lib/crm-lead-intake';
 import { LeadInputError } from '../lib/crm-lead-validation';
+import salesforceCrmRouter from './glyph-salesforce-crm';
 
 const router = Router();
 // CRM authoring is local data management, not authorization to access Gmail.
@@ -40,6 +41,7 @@ router.use('/glyph/crm', (req, res, next) => {
   }
   next();
 });
+router.use('/glyph/crm/salesforce', salesforceCrmRouter);
 router.get('/glyph/crm', async (req, res): Promise<void> => {
   const query = ListCrmRecordsQueryParams.safeParse(req.query);
   if (!query.success) {

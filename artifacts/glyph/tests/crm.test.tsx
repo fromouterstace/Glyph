@@ -89,7 +89,7 @@ const qc = new QueryClient();
 const view = (section: 'leads' | 'opportunities' = 'leads') =>
   render(
     <QueryClientProvider client={qc}>
-      <CrmWorkspace section={section} />
+      <CrmWorkspace defaultSource="glyph" section={section} />
     </QueryClientProvider>,
   );
 
@@ -200,7 +200,7 @@ it('closes the editor after a successful save, not after a failure', () => {
   h.saveError = false;
   rerender(
     <QueryClientProvider client={qc}>
-      <CrmWorkspace section="leads" />
+      <CrmWorkspace defaultSource="glyph" section="leads" />
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByTestId('button-crm-save'));
@@ -236,7 +236,7 @@ it('keeps edits after failed save and across polling', () => {
   h.data = page([rec({ notes: 'server copy', opens: 9 })]);
   rerender(
     <QueryClientProvider client={qc}>
-      <CrmWorkspace section="leads" />
+      <CrmWorkspace defaultSource="glyph" section="leads" />
     </QueryClientProvider>,
   );
   expect(

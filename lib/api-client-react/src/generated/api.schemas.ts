@@ -373,6 +373,76 @@ export interface CrmLeadImportResult {
   committed: boolean;
 }
 
+export type SalesforceCrmRecordObjectType = typeof SalesforceCrmRecordObjectType[keyof typeof SalesforceCrmRecordObjectType];
+
+
+export const SalesforceCrmRecordObjectType = {
+  Lead: 'Lead',
+  Opportunity: 'Opportunity',
+} as const;
+
+export interface SalesforceCrmRecord {
+  id: string;
+  objectType: SalesforceCrmRecordObjectType;
+  name: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  company: string | null;
+  /** @nullable */
+  stage: string | null;
+  /** @nullable */
+  amount: string | null;
+  /** @nullable */
+  currency: string | null;
+  /** @nullable */
+  closeDate: string | null;
+  /** @nullable */
+  converted: boolean | null;
+  /** @nullable */
+  optedOut: boolean | null;
+  /** @nullable */
+  modifiedAt: string | null;
+  syncedAt: string;
+}
+
+export type SalesforceCrmSyncStatusPhase = typeof SalesforceCrmSyncStatusPhase[keyof typeof SalesforceCrmSyncStatusPhase];
+
+
+export const SalesforceCrmSyncStatusPhase = {
+  queued: 'queued',
+  syncing: 'syncing',
+  ready: 'ready',
+  error: 'error',
+} as const;
+
+export interface SalesforceCrmSyncStatus {
+  phase: SalesforceCrmSyncStatusPhase;
+  processed: number;
+  /** @nullable */
+  expected: number | null;
+  /** @nullable */
+  lastSuccessAt: string | null;
+  /** @nullable */
+  nextSyncAt: string | null;
+  /** @nullable */
+  error: string | null;
+  omittedFields: string[];
+}
+
+export interface SalesforceCrmPage {
+  items: SalesforceCrmRecord[];
+  total: number;
+  offset: number;
+  limit: number;
+  stages: string[];
+  sync: SalesforceCrmSyncStatus;
+}
+
+export interface SalesforceCrmSyncRequested {
+  requested: boolean;
+}
+
 export interface CrmSaved {
   contactId: string;
 }
@@ -1230,6 +1300,27 @@ export type ListCrmRecordsSection = typeof ListCrmRecordsSection[keyof typeof Li
 
 
 export const ListCrmRecordsSection = {
+  leads: 'leads',
+  opportunities: 'opportunities',
+} as const;
+
+export type ListSalesforceCrmRecordsParams = {
+  section: ListSalesforceCrmRecordsSection;
+  /** @maxLength 200 */
+  search?: string;
+  /** @maxLength 255 */
+  stage?: string;
+  /**
+   * @minimum 0
+   * @maximum 100000000
+   */
+  offset?: number;
+};
+
+export type ListSalesforceCrmRecordsSection = typeof ListSalesforceCrmRecordsSection[keyof typeof ListSalesforceCrmRecordsSection];
+
+
+export const ListSalesforceCrmRecordsSection = {
   leads: 'leads',
   opportunities: 'opportunities',
 } as const;

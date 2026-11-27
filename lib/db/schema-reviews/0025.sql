@@ -1,0 +1,40 @@
+CREATE TABLE "glyph_salesforce_crm_records" (
+  "organization_id" text NOT NULL,
+  "object_type" text NOT NULL,
+  "salesforce_id" text NOT NULL,
+  "name" text NOT NULL,
+  "email" text,
+  "company" text,
+  "stage" text,
+  "amount" text,
+  "currency" text,
+  "close_date" date,
+  "converted" boolean,
+  "opted_out" boolean,
+  "modified_at" text,
+  "synced_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "run_id" text NOT NULL,
+  "available" boolean DEFAULT true NOT NULL,
+  CONSTRAINT "glyph_salesforce_crm_records_pk" PRIMARY KEY ("organization_id","object_type","salesforce_id"),
+  CONSTRAINT "glyph_salesforce_crm_object_check" CHECK ("object_type" IN ('Lead','Opportunity'))
+);
+CREATE TABLE "glyph_salesforce_crm_sync" (
+  "object_type" text PRIMARY KEY NOT NULL,
+  "organization_id" text,
+  "user_id" text,
+  "run_id" text,
+  "cursor" text,
+  "fields" text[] DEFAULT '{}'::text[] NOT NULL,
+  "omitted_fields" text[] DEFAULT '{}'::text[] NOT NULL,
+  "seen_cursors" text[] DEFAULT '{}'::text[] NOT NULL,
+  "processed" integer DEFAULT 0 NOT NULL,
+  "expected" integer,
+  "last_success_at" timestamp with time zone,
+  "next_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "lease_until" timestamp with time zone,
+  "lease_token" text,
+  "error_code" text,
+  CONSTRAINT "glyph_salesforce_crm_sync_object_check" CHECK ("object_type" IN ('Lead','Opportunity')),
+  CONSTRAINT "glyph_salesforce_crm_sync_progress_check" CHECK ("processed" >= 0 AND ("expected" IS NULL OR "expected" >= 0))
+);
+CREATE INDEX "glyph_salesforce_crm_directory_idx" ON "glyph_salesforce_crm_records" ("organization_id","object_type","available","name","salesforce_id");

@@ -21,3 +21,14 @@ first 50.
 
 **How to apply:** Keep full-directory search separate from bounded result pages
 and enrollment safety limits. Explain the distinction in recipient pickers.
+
+Automatically sync all accessible Salesforce Leads and Opportunities into Glyph,
+and share the imported Opportunities with all signed-in users.
+
+**Why:** The user selected “Automatically sync all records” and then
+“Share with all signed-in users” for synced Opportunities.
+
+**How to apply:** Preserve distinct source IDs and multiple opportunities per
+company, keep Salesforce read-only and preserve existing Glyph records. This
+sharing approval concerns imported Salesforce opportunities, not a blanket change
+to owner-authored Glyph opportunities or private correspondence.

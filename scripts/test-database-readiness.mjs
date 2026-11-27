@@ -150,7 +150,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 43);
+  assert.equal(names.size, 46);
 });
 
 test('fingerprint alternatives are limited to the reviewed booking round-trip pair', () => {
@@ -185,7 +185,7 @@ test('primary-key and index manifests cover all reviewed application tables', as
   );
   assert.deepEqual([...primaryTables].sort(), Object.keys(shape).sort());
   assert.equal(new Set(primaryTables).size, primaryTables.length);
-  assert.equal(databaseIndexContracts.length, 41);
+  assert.equal(databaseIndexContracts.length, 42);
   assert.equal(
     new Set(databaseIndexContracts.map((contract) => contract.name)).size,
     databaseIndexContracts.length,

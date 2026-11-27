@@ -21,6 +21,11 @@ import {
   salesforcePrimaryKeyContracts,
   salesforceReferenceContracts,
 } from './salesforce-integrity-contract';
+import {
+  salesforceCrmCheckContracts,
+  salesforceCrmIndexContracts,
+  salesforceCrmPrimaryKeyContracts,
+} from './salesforce-crm-integrity';
 
 export type DatabaseCheckContract = {
   name: string;
@@ -65,6 +70,7 @@ function check(
 // pg_get_expr may format the same associative weekday predicate differently
 // across dev/prod catalogs. Only those two reviewed forms are accepted.
 export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
+  ...salesforceCrmCheckContracts,
   ...sequenceCheckContracts,
   ...slackCheckContracts,
   ...crmCheckContracts,
@@ -441,6 +447,7 @@ export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] 
     ...slackPrimaryKeyContracts,
     ...crmPrimaryKeyContracts,
     ...salesforcePrimaryKeyContracts,
+    ...salesforceCrmPrimaryKeyContracts,
     primaryKey('glyph_attachments_pkey', 'glyph_attachments', ['id']),
     primaryKey(
       'glyph_calendar_availability_pkey',
@@ -528,6 +535,7 @@ export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
   ...sequenceIndexContracts,
   ...slackIndexContracts,
   ...salesforceIndexContracts,
+  ...salesforceCrmIndexContracts,
   index(
     'glyph_attachments_owner_id_unique',
     'glyph_attachments',

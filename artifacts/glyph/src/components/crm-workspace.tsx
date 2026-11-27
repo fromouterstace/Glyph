@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import {
@@ -16,6 +16,8 @@ import { ContactEnrollBar } from '@/components/contact-enroll-bar';
 import { MAX_ENROLL } from '@/lib/sequences';
 import { useDirectorySearch } from '@/hooks/use-directory-search';
 import { errorText, usePoll } from '@/lib/glyph';
+import { SalesforceDirectory, SourceSwitch } from '@/components/salesforce-crm';
+import type { CrmSource } from '@/lib/salesforce-crm';
 import { STAGES, STAGE_INFO, sectionStages, type CrmSection } from '@/lib/crm';
 
 const TITLES: Record<CrmSection, string> = {
@@ -130,7 +132,29 @@ function Glossary() {
   );
 }
 
-export function CrmWorkspace({ section }: { section: CrmSection }) {
+export function CrmWorkspace({
+  section,
+  defaultSource = 'salesforce',
+}: {
+  section: CrmSection;
+  defaultSource?: CrmSource;
+}) {
+  const [source, setSource] = useState<CrmSource>(defaultSource);
+  const sw = <SourceSwitch source={source} onSource={setSource} />;
+  return source === 'salesforce' ? (
+    <SalesforceDirectory key={section} section={section} sourceSwitch={sw} />
+  ) : (
+    <GlyphDirectory key={section} section={section} sourceSwitch={sw} />
+  );
+}
+
+function GlyphDirectory({
+  section,
+  sourceSwitch,
+}: {
+  section: CrmSection;
+  sourceSwitch: ReactNode;
+}) {
   const { input, search, offset, setOffset, onSearch, reset } =
     useDirectorySearch();
   const [stage, setStage] = useState<CrmStage | ''>('');
@@ -232,15 +256,18 @@ export function CrmWorkspace({ section }: { section: CrmSection }) {
   return (
     <div className="rise space-y-5">
       <SectionHead
-        kicker="Relationship records"
+        kicker="Glyph records"
         title={TITLES[section]}
         right={
-          <span
-            className="font-mono text-xs text-muted-foreground"
-            data-testid="text-crm-total"
-          >
-            {data ? `${data.total} total` : ''}
-          </span>
+          <div className="flex items-center gap-3">
+            <span
+              className="font-mono text-xs text-muted-foreground"
+              data-testid="text-crm-total"
+            >
+              {data ? `${data.total} total` : ''}
+            </span>
+            {sourceSwitch}
+          </div>
         }
       />
       <Caveat>

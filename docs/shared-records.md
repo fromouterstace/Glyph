@@ -27,6 +27,10 @@ publicly accessible.
 - Opportunities, Emails, Signals, Activity, drafts, mailbox connections and
   credentials are not shared by this change.
 
+The later [automatic Salesforce CRM import](salesforce-crm-sync.md) deliberately
+adds signed-in read access to imported Salesforce Leads and Opportunities.
+It does not share owner-authored Glyph opportunities or private correspondence.
+
 ## Identity and grouping
 
 Contact and lead records retain their original IDs and ownership; equal email

@@ -1,0 +1,27 @@
+{
+  "version": 25,
+  "phase": "expand",
+  "reason": "Add automatic read-only Salesforce Lead and Opportunity mirrors shared with all signed-in users as explicitly requested.",
+  "compatibility": "Two additive empty tables. Existing Glyph contacts, manual stages, notes, enrollments and activity receipts are not replaced or rewritten. Source IDs remain distinct across objects and organizations.",
+  "recovery": "Stop the CRM mirror worker while retaining checkpoints and source rows. Provider reads are idempotent; missing records are retained and marked unavailable only after a complete successful scan. No production startup DDL or data deletion.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "9f181fbe4566314e4d197eaaa2a1bb07e965526a210664bf18fd1461c0579611",
+    "lib/db/src/schema/glyph-calendar-confirmations.ts": "e12075c7588bd5d09f8ba97dd456e36224fd9aa084fee985e7a7a648121955f9",
+    "lib/db/src/schema/glyph-calendar.ts": "b9c83770f758348ab5a128f7f0c6bcec5e2e4f86e52a0bd559bfe522f0472556",
+    "lib/db/src/schema/glyph-companies.ts": "35b7d9cc0ae75109a6fa34b0acd1ce2a7482079303df8e1c17569ac4d1058172",
+    "lib/db/src/schema/glyph-contacts.ts": "c04239ad12ddb5befe0e945e0206911f6d918dff445332809e0322ab18718a1b",
+    "lib/db/src/schema/glyph-crm.ts": "8235a833c5cd298d8c6027f881501bb1299c3c1e0fd343853cd23e81a9e92ca8",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-message-attachments.ts": "c67c0d786979f25f698e4c4ac061c19f47bc623a7568f97fd7b7df0b9cee2f7f",
+    "lib/db/src/schema/glyph-read-access.ts": "f60fd40d15200667a216c2b63872572a6b8a0ee44abf03efffcdb369cc725d55",
+    "lib/db/src/schema/glyph-salesforce-crm.ts": "cbf93902d3d0fe1ef5da66df62e1b000823357101b2356e29a88dbdcd12c9fbf",
+    "lib/db/src/schema/glyph-salesforce.ts": "479d4ad90e90edf61e4ca839ee6ca4525d6f96f2d57adb2c51b7465bc461b3ef",
+    "lib/db/src/schema/glyph-sequences.ts": "8a669154a530136e84c184142a47ece278ad35878d210b72336dae17738d51c0",
+    "lib/db/src/schema/glyph-slack.ts": "c895795d1606ce5dfd02745a16cded6f00501fd634209d60a12b9740c7e086e3",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "dafdb0df9defc38af6a1296aa06682171fb448fa5abbb4c9335eff839e243427",
+    "lib/db/src/schema/index.ts": "76f377c40b6b816e21cc967d8a601aebc553b66f94a9f8cbca73fb48d8578e2d"
+  },
+  "planSha256": "95e58ee4a2124634a14e70880e3ebd204a7f4c1954c7812c0c4872a3f0cdbac7"
+}

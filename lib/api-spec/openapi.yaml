@@ -473,6 +473,46 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CrmPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/crm/salesforce:
+    get:
+      operationId: listSalesforceCrmRecords
+      tags: [glyph]
+      parameters:
+        - {
+            in: query,
+            name: section,
+            required: true,
+            schema: { type: string, enum: [leads, opportunities] },
+          }
+        - { in: query, name: search, schema: { type: string, maxLength: 200 } }
+        - { in: query, name: stage, schema: { type: string, maxLength: 255 } }
+        - {
+            in: query,
+            name: offset,
+            schema:
+              { type: integer, minimum: 0, maximum: 100000000, default: 0 },
+          }
+      responses:
+        '200':
+          description: Shared signed-in read-only Salesforce directory and automatic sync status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceCrmPage' }
+        '400': { description: Invalid directory filters }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/crm/salesforce/sync:
+    post:
+      operationId: requestSalesforceCrmSync
+      tags: [glyph]
+      responses:
+        '202':
+          description: Automatic sync requested; existing active leases are preserved
+          content:
+            application/json:
+              schema:
+                { $ref: '#/components/schemas/SalesforceCrmSyncRequested' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /glyph/crm/leads:
     post:
       operationId: createCrmLead
@@ -1646,6 +1686,79 @@ components:
         invalid: { type: integer, minimum: 0 }
         ready: { type: integer, minimum: 0 }
         committed: { type: boolean }
+    SalesforceCrmRecord:
+      type: object
+      required:
+        [
+          id,
+          objectType,
+          name,
+          email,
+          company,
+          stage,
+          amount,
+          currency,
+          closeDate,
+          converted,
+          optedOut,
+          modifiedAt,
+          syncedAt,
+        ]
+      properties:
+        id: { type: string }
+        objectType: { type: string, enum: [Lead, Opportunity] }
+        name: { type: string }
+        email: { type: [string, 'null'] }
+        company: { type: [string, 'null'] }
+        stage: { type: [string, 'null'] }
+        amount: { type: [string, 'null'] }
+        currency: { type: [string, 'null'] }
+        closeDate: { type: [string, 'null'] }
+        converted: { type: [boolean, 'null'] }
+        optedOut: { type: [boolean, 'null'] }
+        modifiedAt: { type: [string, 'null'] }
+        syncedAt: { type: string }
+    SalesforceCrmSyncStatus:
+      type: object
+      required:
+        [
+          phase,
+          processed,
+          expected,
+          lastSuccessAt,
+          nextSyncAt,
+          error,
+          omittedFields,
+        ]
+      properties:
+        phase: { type: string, enum: [queued, syncing, ready, error] }
+        processed: { type: integer }
+        expected: { type: [integer, 'null'] }
+        lastSuccessAt: { type: [string, 'null'] }
+        nextSyncAt: { type: [string, 'null'] }
+        error: { type: [string, 'null'] }
+        omittedFields:
+          type: array
+          items: { type: string }
+    SalesforceCrmPage:
+      type: object
+      required: [items, total, offset, limit, stages, sync]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SalesforceCrmRecord' }
+        total: { type: integer }
+        offset: { type: integer }
+        limit: { type: integer }
+        stages:
+          type: array
+          items: { type: string }
+        sync: { $ref: '#/components/schemas/SalesforceCrmSyncStatus' }
+    SalesforceCrmSyncRequested:
+      type: object
+      required: [requested]
+      properties:
+        requested: { type: boolean }
     CrmSaved:
       type: object
       required: [contactId]

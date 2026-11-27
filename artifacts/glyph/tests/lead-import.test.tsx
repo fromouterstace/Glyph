@@ -47,12 +47,15 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
 import { CrmWorkspace } from '../src/components/crm-workspace';
 
 const qc = new QueryClient();
-const view = () =>
-  render(
+const view = () => {
+  const result = render(
     <QueryClientProvider client={qc}>
       <CrmWorkspace section="leads" />
     </QueryClientProvider>,
   );
+  fireEvent.click(screen.getByRole('tab', { name: 'Glyph' }));
+  return result;
+};
 const row = (o: Partial<CrmLeadImportRow>): CrmLeadImportRow => ({
   row: 2,
   firstName: 'Ada',

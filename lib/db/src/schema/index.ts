@@ -31,3 +31,4 @@ export * from './glyph-read-access';
 export * from './glyph-slack';
 export * from './glyph-crm';
 export * from './glyph-salesforce';
+export * from './glyph-salesforce-crm';
