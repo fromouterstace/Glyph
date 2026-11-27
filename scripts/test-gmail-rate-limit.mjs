@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { performance } from 'node:perf_hooks';
 import {
   createGmailReadGate,
   GmailRateLimitError,
@@ -277,6 +278,32 @@ test('cached headers do not consume the next pass budget, allowing forward progr
     true,
   );
   assert.deepEqual(saved, ['cached', 'fresh']);
+});
+
+test('the default reply-scan budget uses the monotonic clock and stops at 1500ms', (t) => {
+  let now = 10_000;
+  t.mock.method(performance, 'now', () => now);
+  t.mock.method(Date, 'now', () => {
+    assert.fail('A scan deadline must not depend on wall-clock adjustments');
+  });
+  const allowed = createScanBudget();
+  assert.equal(allowed(), true);
+  now += 1_499;
+  assert.equal(allowed(), true);
+  now += 1;
+  assert.equal(allowed(), false);
+  now += 5_000;
+  assert.equal(allowed(), false);
+});
+
+test('a custom reply-scan duration still uses the default monotonic clock', (t) => {
+  let now = 50;
+  t.mock.method(performance, 'now', () => now);
+  const allowed = createScanBudget(10);
+  now = 59;
+  assert.equal(allowed(), true);
+  now = 60;
+  assert.equal(allowed(), false);
 });
 
 test('elapsed budget preserves completed work and resumes through cached headers next pass', async () => {
