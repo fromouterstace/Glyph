@@ -1,0 +1,89 @@
+# Salesforce activity logging
+
+## Native connection and explicit consent
+
+Use Replit's native Salesforce API connector. Never accept Salesforce tokens,
+instance URLs, SOQL or arbitrary Salesforce record IDs from a browser.
+The connector is application-wide, so enabling and read-only verification require
+Glyph administrator access. Each administrator opts in only their own message
+activity in Settings. Connecting the integration alone does not opt anyone in.
+Status and disabling remain available to the owner after administrator removal
+or a provider outage. Shared business-record visibility does not authorize export.
+
+Preview never activates or automatically forwards activity. Connection verification
+reads identity and Task metadata only; it creates no Salesforce records.
+The published worker polls while its server runs. Current hosting does not guarantee
+execution while asleep; queued eligible events are retained without a 24-hour cutoff.
+
+## Matching and all linked opportunities
+
+Match the stored message recipient email to an existing Contact or unconverted Lead.
+Zero matches produces an explicit unmatched result. Multiple matches across either
+object are blocked rather than guessed. Converted leads are excluded; their matching
+Contact is used. No automatic Lead/Contact creation or Salesforce stage changes.
+
+A Lead gets a completed Task with `WhoId` and no `WhatId`. For a Contact, collect
+every OpportunityContactRole and direct Opportunity.ContactId relationship, including
+closed opportunities, paginate fully, and deduplicate Opportunity IDs before any
+writes. Create one Task per distinct linked Opportunity with both Contact `WhoId`
+and Opportunity `WhatId`. Without an Opportunity, log one Contact-only Task.
+The user explicitly chose logging to **all linked opportunities**, not a single
+selected opportunity. A matching-limit or pagination failure must not export a
+partial opportunity set.
+
+## Data disclosure and tracking accuracy
+
+Only confirmed sent-message events of types sent, open, click and reply are
+eligible. Explicitly automated events, future events and events predating the
+owner's opt-in are excluded. There is no historical backfill.
+
+Tasks contain event identity, email subject, addressed recipient, recorded timestamp
+and a signal caveat. Never export email bodies, attachments, tracked URLs,
+mailbox grants or other owners' correspondence. Salesforce's record visibility
+determines who can see those metadata once exported.
+
+Pixel loads and link requests are approximate signals, never verified human reading,
+clicking or recipient identity. Reply matching identifies a thread reference and
+may reflect another thread participant. Sent confirmation is not delivery proof.
+Do not aggregate multiple per-opportunity Tasks as multiple independent email events.
+
+## Durable delivery and failure policy
+
+The event primary key admits one delivery ledger row. Ownership derives only through
+the event's stored message. Pin consent generation, Salesforce organization and
+integration user; changed connector identity blocks sending. A new consent generation
+does not replay pending work from an old subscription. Disabling/rechecking consent
+stops unsubmitted destinations; a request already being submitted may still finish.
+
+Atomic conditional claims prevent concurrent workers from submitting the same event.
+Persist the complete target snapshot before the first write, and checkpoint each
+confirmed Task ID before starting another target. Explicit 429 responses may retry
+with bounded attempts/backoff, skipping targets whose receipts were saved. Preflight
+read failures can retry safely. Definite provider rejections are blocked. Lost,
+malformed or server-error write confirmations and interrupted sending rows are held
+as uncertain, never automatically replayed. This favors avoiding duplicates over
+pretending guaranteed exactly-once remote delivery.
+
+Recent owner-only results show pending, submitting, confirmed, held and unmatched
+events, safe reason codes and confirmed destination counts. No automatic recovery
+button replays held writes. Reconcile uncertain Tasks in Salesforce using their
+Glyph event marker before any separately authorized manual repair.
+
+## Schema and regression gates
+
+The additive settings and delivery tables have reviewed schema records, event
+references, state/attempt CHECKs, a due-work index and readiness verification.
+Do not alter unrelated constraints to apply them. Production schema updates use
+Publish's reviewed diff only, never startup or deployment migration hooks.
+
+Required regression suites:
+
+- `scripts/tests/salesforce.integration.test.mjs`
+- `artifacts/glyph/tests/salesforce-settings.test.tsx`
+
+The suites exercise actual isolated PostgreSQL ownership/claims and provider mocks,
+all-opportunity fan-out/deduplication, pagination, Lead/Contact matching, ambiguity,
+metadata boundaries, consent/role removal, connector changes, opt-out through outages,
+partial rate limiting, interrupted writes and account-specific UI state.
+Real connector metadata reads prove access, not end-to-end remote Task creation.
+Do not write synthetic Tasks into a real Salesforce organization merely to run tests.

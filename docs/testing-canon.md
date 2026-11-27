@@ -32,6 +32,13 @@ all supported signals, fresh eligibility, concurrent claims, rate limits and hel
 uncertainty. A synthetic Slack post is not evidence of real event delivery.
 Use isolated PostgreSQL and mocked provider writes for regression tests.
 
+## Salesforce activity export
+
+Salesforce activity export must retain the
+[matching and delivery regression suites](salesforce-activity.md). Exercise actual
+isolated PostgreSQL claims and mocked writes; read-only native connection verification
+is not evidence of end-to-end Task creation in Salesforce.
+
 ## Automatic email sequences
 
 The [Sequences contract](sequences.md) defines automatic sending, owner-scoped

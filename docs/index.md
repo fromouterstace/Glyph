@@ -38,6 +38,7 @@ Start with the [README](../README.md) for product/setup and
 - [Private document library and safe previews](library.md)
 - [Automatic email sequences and scheduling safeguards](sequences.md)
 - [Slack activity forwarding and consent safeguards](slack-alerts.md)
+- [Salesforce activity matching and delivery safeguards](salesforce-activity.md)
 - [Secondary web composer and attachments](web-composer.md)
 - [Production HTML security delivery](html-security-header-delivery.md)
 

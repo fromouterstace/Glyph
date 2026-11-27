@@ -28,6 +28,14 @@ Opt-out must survive role removal. Background sending rechecks authorization.
 Preview never automatically forwards; current hosting does not guarantee delivery
 while asleep. Never replay ambiguous posts or weaken tracking/auth boundaries.
 
+## Salesforce activity requires explicit export consent
+
+The [Salesforce contract](salesforce-activity.md) requires owner-specific
+administrator opt-in for the native shared connection, conservative email matching,
+all-linked-opportunity logging, safe metadata-only payloads and durable receipts.
+Connecting Salesforce or viewing shared Glyph records is not export consent.
+Never guess between duplicate recipient records or replay uncertain writes.
+
 ## Automatic sequences are explicitly authorized, not send retries
 
 The user approved automatic follow-ups from selected Contacts. The

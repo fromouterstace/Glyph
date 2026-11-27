@@ -8,6 +8,7 @@ import { observeRuntimeWarnings } from './lib/runtime-warnings';
 import { startCalendarConfirmationWorker } from './lib/calendar-confirmations';
 import { startSequenceWorker } from './lib/sequence-worker';
 import { startSlackAlertWorker } from './lib/slack-alert-worker';
+import { startSalesforceWorker } from './lib/salesforce-worker';
 
 const rawPort = process.env['PORT'];
 
@@ -28,6 +29,7 @@ let stopImports = () => {};
 let stopConfirmations = () => {};
 let stopSequences = () => {};
 let stopSlack = () => {};
+let stopSalesforce = () => {};
 const stopWarnings = observeRuntimeWarnings(logger);
 const { server } = startManagedServer({
   app,
@@ -39,6 +41,7 @@ const { server } = startManagedServer({
     stopConfirmations();
     stopSequences();
     stopSlack();
+    stopSalesforce();
     stopWarnings();
     await pool.end();
   },
@@ -49,4 +52,5 @@ server.once('listening', () => {
   stopConfirmations = startCalendarConfirmationWorker();
   stopSequences = startSequenceWorker();
   stopSlack = startSlackAlertWorker();
+  stopSalesforce = startSalesforceWorker();
 });

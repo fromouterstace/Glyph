@@ -8,6 +8,45 @@
 import * as zod from 'zod';
 
 
+export const GetSalesforceSettingsResponse = zod.object({
+  "enabled": zod.boolean(),
+  "configured": zod.boolean(),
+  "workerEnabled": zod.boolean(),
+  "counts": zod.record(zod.string(), zod.int()),
+  "recent": zod.array(zod.object({
+  "eventId": zod.string(),
+  "status": zod.string(),
+  "errorCode": zod.string().nullable(),
+  "confirmedTasks": zod.int(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+export const UpdateSalesforceSettingsBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const UpdateSalesforceSettingsResponse = zod.object({
+  "enabled": zod.boolean(),
+  "configured": zod.boolean(),
+  "workerEnabled": zod.boolean(),
+  "counts": zod.record(zod.string(), zod.int()),
+  "recent": zod.array(zod.object({
+  "eventId": zod.string(),
+  "status": zod.string(),
+  "errorCode": zod.string().nullable(),
+  "confirmedTasks": zod.int(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+export const VerifySalesforceConnectionResponse = zod.object({
+  "verified": zod.boolean()
+})
+
+
 export const GetSlackSettingsResponse = zod.object({
   "enabled": zod.boolean(),
   "configured": zod.boolean(),

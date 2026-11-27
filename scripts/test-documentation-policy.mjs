@@ -46,6 +46,7 @@ const criticalContracts = [
   'docs/security-activation.md',
   'docs/sequences.md',
   'docs/slack-alerts.md',
+  'docs/salesforce-activity.md',
   'docs/approvals/sequence-support-keys/README.md',
 ];
 

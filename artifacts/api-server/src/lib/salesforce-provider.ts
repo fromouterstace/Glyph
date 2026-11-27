@@ -1,0 +1,176 @@
+import { ReplitConnectors } from '@replit/connectors-sdk';
+import { withinDeadline } from './alert-policy';
+import { z } from 'zod';
+
+const connectors = new ReplitConnectors();
+const base = '/services/data/v66.0';
+const providerResult = z.object({
+  organization_id: z.string().optional(),
+  user_id: z.string().optional(),
+  createable: z.boolean().optional(),
+  fields: z
+    .array(
+      z.object({
+        name: z.string(),
+        createable: z.boolean(),
+        picklistValues: z
+          .array(z.object({ value: z.string(), active: z.boolean() }))
+          .optional(),
+      }),
+    )
+    .optional(),
+  records: z.array(z.record(z.string(), z.unknown())).optional(),
+  done: z.boolean().optional(),
+  nextRecordsUrl: z.string().optional(),
+  success: z.boolean().optional(),
+  id: z.string().optional(),
+});
+export class SalesforceError extends Error {
+  constructor(
+    public code: string,
+    public retryAfter = 60,
+  ) {
+    super(`Salesforce: ${code}`);
+  }
+}
+export type SalesforceIdentity = { organizationId: string; userId: string };
+export type SalesforceTarget = {
+  whoId: string;
+  whatId: string | null;
+  taskId?: string;
+};
+export async function salesforceRequest(
+  path: string,
+  body?: Record<string, unknown>,
+) {
+  const response = await withinDeadline(
+    connectors.proxy('salesforce', path, {
+      method: body ? 'POST' : 'GET',
+      ...(body
+        ? {
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          }
+        : {}),
+    }),
+    10_000,
+  );
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get('retry-after'));
+    throw new SalesforceError(
+      'rate_limited',
+      Number.isFinite(seconds) ? Math.min(86400, Math.max(1, seconds)) : 60,
+    );
+  }
+  // A timeout, malformed response or 5xx may conceal an accepted Task.
+  if (response.status >= 500) throw new Error('Salesforce outcome unknown');
+  if (!response.ok)
+    throw new SalesforceError(
+      response.status === 401 || response.status === 403
+        ? 'access_denied'
+        : 'request_rejected',
+    );
+  return providerResult.parse(await withinDeadline(response.json(), 5000));
+}
+export async function salesforceIdentity(): Promise<SalesforceIdentity> {
+  const data = await salesforceRequest('/services/oauth2/userinfo');
+  if (!validId(data.organization_id) || !validId(data.user_id))
+    throw new SalesforceError('identity_unavailable');
+  return { organizationId: data.organization_id, userId: data.user_id };
+}
+export async function verifySalesforceAccess() {
+  const identity = await salesforceIdentity();
+  const task = await salesforceRequest(`${base}/sobjects/Task/describe`);
+  const required = ['WhoId', 'WhatId', 'Subject', 'Description', 'Status'];
+  if (
+    !task.createable ||
+    !required.every((name) =>
+      task.fields?.some(
+        (f: { name: string; createable: boolean }) =>
+          f.name === name && f.createable,
+      ),
+    ) ||
+    !task.fields?.some(
+      (f: {
+        name: string;
+        picklistValues?: Array<{ value: string; active: boolean }>;
+      }) =>
+        f.name === 'Status' &&
+        f.picklistValues?.some((p) => p.active && p.value === 'Completed'),
+    )
+  )
+    throw new SalesforceError('task_permission_required');
+  return identity;
+}
+function validId(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(value)
+  );
+}
+async function query(soql: string) {
+  let path = `${base}/query?q=${encodeURIComponent(soql)}`;
+  const records: Array<Record<string, unknown>> = [];
+  for (let page = 0; page < 20; page++) {
+    const data = await salesforceRequest(path);
+    if (!Array.isArray(data.records))
+      throw new SalesforceError('invalid_query_result');
+    records.push(...data.records);
+    if (data.done === true) return records;
+    if (
+      typeof data.nextRecordsUrl !== 'string' ||
+      !/^\/services\/data\/v66\.0\/query\/[a-zA-Z0-9-]+$/.test(
+        data.nextRecordsUrl,
+      )
+    )
+      throw new SalesforceError('invalid_pagination');
+    path = data.nextRecordsUrl;
+  }
+  // Never deliver to a partial set of opportunities.
+  throw new SalesforceError('too_many_matches');
+}
+export async function findSalesforceTargets(
+  email: string,
+): Promise<SalesforceTarget[]> {
+  if (
+    !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email) ||
+    email.length > 254
+  )
+    throw new SalesforceError('recipient_not_single_address');
+  const literal = email.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
+  const contacts = await query(
+    `SELECT Id FROM Contact WHERE Email = '${literal}' LIMIT 2`,
+  );
+  const leads = await query(
+    `SELECT Id FROM Lead WHERE Email = '${literal}' AND IsConverted = false LIMIT 2`,
+  );
+  if (contacts.length + leads.length > 1)
+    throw new SalesforceError('ambiguous_recipient');
+  const match = contacts[0] ?? leads[0];
+  if (!match) return [];
+  if (!validId(match.Id)) throw new SalesforceError('invalid_record_id');
+  const whoId = match.Id;
+  if (!contacts.length) return [{ whoId, whatId: null }];
+  const roles = await query(
+    `SELECT OpportunityId FROM OpportunityContactRole WHERE ContactId = '${match.Id}'`,
+  );
+  const direct = await query(
+    `SELECT Id FROM Opportunity WHERE ContactId = '${match.Id}'`,
+  );
+  const ids = [
+    ...new Set([
+      ...roles.map((r) => r.OpportunityId),
+      ...direct.map((r) => r.Id),
+    ]),
+  ];
+  if (!ids.every(validId)) throw new SalesforceError('invalid_record_id');
+  return ids.length
+    ? ids.map((whatId) => ({ whoId, whatId }))
+    : [{ whoId, whatId: null }];
+}
+export async function createSalesforceActivity(body: Record<string, unknown>) {
+  const result = await salesforceRequest(`${base}/sobjects/Task`, body);
+  if (result.success !== true || !validId(result.id))
+    throw new Error('Salesforce Task confirmation missing');
+  return result.id as string;
+}

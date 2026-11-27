@@ -11,6 +11,48 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /glyph/salesforce/settings:
+    get:
+      operationId: getSalesforceSettings
+      responses:
+        '200':
+          description: Own Salesforce opt-in and sync results
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceSettingsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: updateSalesforceSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SalesforceSubscription' }
+      responses:
+        '200':
+          description: Updated own subscription
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceSettingsState' }
+        '400': { description: Invalid setting }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Preview disabled or Salesforce unavailable }
+        '503':
+          { description: Could not verify setting; refresh before retrying }
+  /glyph/salesforce/verify:
+    post:
+      operationId: verifySalesforceConnection
+      responses:
+        '200':
+          description: Read-only connection and Task permission check; creates no records
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceVerification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Salesforce unavailable }
+        '503': { description: Verification unavailable }
   /glyph/slack/settings:
     get:
       operationId: getSlackSettings
@@ -1102,6 +1144,39 @@ components:
             properties:
               error: { type: string }
   schemas:
+    SalesforceSubscription:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    SalesforceVerification:
+      type: object
+      required: [verified]
+      properties:
+        verified: { type: boolean }
+    SalesforceSettingsState:
+      type: object
+      required: [enabled, configured, workerEnabled, counts, recent]
+      properties:
+        enabled: { type: boolean }
+        configured: { type: boolean }
+        workerEnabled: { type: boolean }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+        recent:
+          type: array
+          items: { $ref: '#/components/schemas/SalesforceDeliveryResult' }
+    SalesforceDeliveryResult:
+      type: object
+      required: [eventId, status, errorCode, confirmedTasks, updatedAt]
+      properties:
+        eventId: { type: string }
+        status: { type: string }
+        errorCode: { type: [string, 'null'] }
+        confirmedTasks: { type: integer }
+        updatedAt: { type: string, format: date-time }
     SlackSettingsState:
       type: object
       required: [enabled, configured, channel, workerEnabled, counts]

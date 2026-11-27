@@ -31,3 +31,4 @@
 - [Slack activity destination](slack-activity-destination.md) — user chose ops-sales for activity notifications, including opens, clicks and replies.
 - [CRM terminology](crm-terminology.md) — keep the user's exact funnel names and distinct marketing aliases; support automatic and manual management.
 - [Shared business records](shared-record-access.md) — five sections and Library contents are globally readable to signed-in users; changes and sending remain owner-only.
+- [Salesforce activity matching](salesforce-activity.md) — use the native connection and log Contact activity to all linked Opportunities.

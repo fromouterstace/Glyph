@@ -15,6 +15,12 @@ import {
   crmPrimaryKeyContracts,
   crmReferenceContracts,
 } from './crm-integrity-contract';
+import {
+  salesforceCheckContracts,
+  salesforceIndexContracts,
+  salesforcePrimaryKeyContracts,
+  salesforceReferenceContracts,
+} from './salesforce-integrity-contract';
 
 export type DatabaseCheckContract = {
   name: string;
@@ -62,6 +68,7 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
   ...sequenceCheckContracts,
   ...slackCheckContracts,
   ...crmCheckContracts,
+  ...salesforceCheckContracts,
   check(
     'glyph_attachments_library_category_check',
     'glyph_attachments',
@@ -433,6 +440,7 @@ export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] 
     ...sequencePrimaryKeyContracts,
     ...slackPrimaryKeyContracts,
     ...crmPrimaryKeyContracts,
+    ...salesforcePrimaryKeyContracts,
     primaryKey('glyph_attachments_pkey', 'glyph_attachments', ['id']),
     primaryKey(
       'glyph_calendar_availability_pkey',
@@ -519,6 +527,7 @@ function index(
 export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
   ...sequenceIndexContracts,
   ...slackIndexContracts,
+  ...salesforceIndexContracts,
   index(
     'glyph_attachments_owner_id_unique',
     'glyph_attachments',
@@ -758,6 +767,7 @@ export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
     ...sequenceReferenceContracts,
     ...slackReferenceContracts,
     ...crmReferenceContracts,
+    ...salesforceReferenceContracts,
     reference(
       'glyph_calendar_confirmations_offer_fk',
       'glyph_calendar_confirmations',

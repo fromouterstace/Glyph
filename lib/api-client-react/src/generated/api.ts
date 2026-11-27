@@ -84,6 +84,9 @@ import type {
   PublicCalendarBookingResult,
   ReadinessStatus,
   ReplyDraftInput,
+  SalesforceSettingsState,
+  SalesforceSubscription,
+  SalesforceVerification,
   Sequence,
   SequenceEnrollment,
   SequenceInput,
@@ -125,6 +128,251 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetSalesforceSettingsUrl = () => {
+
+
+
+
+  return `/api/glyph/salesforce/settings`
+}
+
+export const getSalesforceSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<SalesforceSettingsState> => {
+
+  return customFetch<SalesforceSettingsState>(getGetSalesforceSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesforceSettingsQueryKey = () => {
+    return [
+    `/api/glyph/salesforce/settings`
+    ] as const;
+    }
+
+
+export const getGetSalesforceSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getSalesforceSettings>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesforceSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSalesforceSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesforceSettings>>> = ({ signal }) => getSalesforceSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesforceSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSalesforceSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesforceSettings>>>
+export type GetSalesforceSettingsQueryError = ErrorType<UnauthorizedResponse>
+
+
+export function useGetSalesforceSettings<TData = Awaited<ReturnType<typeof getSalesforceSettings>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesforceSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesforceSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesforceSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesforceSettings<TData = Awaited<ReturnType<typeof getSalesforceSettings>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesforceSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesforceSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesforceSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesforceSettings<TData = Awaited<ReturnType<typeof getSalesforceSettings>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesforceSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetSalesforceSettings<TData = Awaited<ReturnType<typeof getSalesforceSettings>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesforceSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSalesforceSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateSalesforceSettingsUrl = () => {
+
+
+
+
+  return `/api/glyph/salesforce/settings`
+}
+
+export const updateSalesforceSettings = async (salesforceSubscription: SalesforceSubscription, options?: Parameters<typeof customFetch>[1]): Promise<SalesforceSettingsState> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SalesforceSettingsState>(getUpdateSalesforceSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(salesforceSubscription)
+  }
+);}
+
+
+
+
+
+export const getUpdateSalesforceSettingsMutationKey = () => ['updateSalesforceSettings'] as const;
+
+export const getUpdateSalesforceSettingsMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSalesforceSettings>>, TError,UpdateSalesforceSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSalesforceSettings>>, TError,UpdateSalesforceSettingsMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSalesforceSettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSalesforceSettings>>, UpdateSalesforceSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateSalesforceSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSalesforceSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateSalesforceSettings>>>
+    export type UpdateSalesforceSettingsMutationBody = BodyType<SalesforceSubscription>
+    export type UpdateSalesforceSettingsMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type UpdateSalesforceSettingsMutationVariables = {data: BodyType<SalesforceSubscription>}
+
+    export const useUpdateSalesforceSettings = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSalesforceSettings>>, TError,UpdateSalesforceSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSalesforceSettings>>,
+        TError,
+        UpdateSalesforceSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSalesforceSettingsMutationOptions(options), queryClient);
+    }
+
+export const getVerifySalesforceConnectionUrl = () => {
+
+
+
+
+  return `/api/glyph/salesforce/verify`
+}
+
+export const verifySalesforceConnection = async ( options?: Parameters<typeof customFetch>[1]): Promise<SalesforceVerification> => {
+
+  return customFetch<SalesforceVerification>(getVerifySalesforceConnectionUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getVerifySalesforceConnectionMutationKey = () => ['verifySalesforceConnection'] as const;
+
+export const getVerifySalesforceConnectionMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifySalesforceConnection>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof verifySalesforceConnection>>, TError,void, TContext> => {
+
+const mutationKey = getVerifySalesforceConnectionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifySalesforceConnection>>, void> = () => {
+
+
+          return  verifySalesforceConnection(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifySalesforceConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof verifySalesforceConnection>>>
+
+    export type VerifySalesforceConnectionMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse | void>
+
+
+    export const useVerifySalesforceConnection = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifySalesforceConnection>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof verifySalesforceConnection>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getVerifySalesforceConnectionMutationOptions(options), queryClient);
+    }
 
 export const getGetSlackSettingsUrl = () => {
 

@@ -53,6 +53,9 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   sc.owner_id, sc.enabled, sc.enabled_since, sc.consent_id, sc.team_id, sc.channel_id, sc.updated_at,
   sd.event_id, sd.consent_id, sd.team_id, sd.channel_id, sd.status, sd.attempts,
   sd.next_at, sd.updated_at, sd.slack_ts, sd.error_code,
+  sf.owner_id, sf.enabled, sf.enabled_since, sf.consent_id, sf.organization_id, sf.user_id, sf.updated_at,
+  sfd.event_id, sfd.consent_id, sfd.organization_id, sfd.user_id, sfd.status, sfd.attempts,
+  sfd.targets, sfd.error_code, sfd.next_at, sfd.updated_at,
   crm.owner_id, crm.contact_email, crm.stage, crm.closed_outcome, crm.notes, crm.updated_at
   FROM glyph_messages m LEFT JOIN glyph_events e ON false
   LEFT JOIN glyph_links l ON false LEFT JOIN glyph_system_events s ON false
@@ -76,6 +79,8 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_read_access ra ON false
   LEFT JOIN glyph_slack_settings sc ON false
   LEFT JOIN glyph_slack_deliveries sd ON false
+  LEFT JOIN glyph_salesforce_settings sf ON false
+  LEFT JOIN glyph_salesforce_deliveries sfd ON false
   LEFT JOIN glyph_crm_records crm ON false LIMIT 0`;
 
 // Constraint/index names are diagnostic labels. Runtime readiness compares

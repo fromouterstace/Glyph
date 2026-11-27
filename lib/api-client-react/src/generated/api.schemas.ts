@@ -5,6 +5,33 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface SalesforceSubscription {
+  enabled: boolean;
+}
+
+export interface SalesforceVerification {
+  verified: boolean;
+}
+
+export type SalesforceSettingsStateCounts = {[key: string]: number};
+
+export interface SalesforceDeliveryResult {
+  eventId: string;
+  status: string;
+  /** @nullable */
+  errorCode: string | null;
+  confirmedTasks: number;
+  updatedAt: string;
+}
+
+export interface SalesforceSettingsState {
+  enabled: boolean;
+  configured: boolean;
+  workerEnabled: boolean;
+  counts: SalesforceSettingsStateCounts;
+  recent: SalesforceDeliveryResult[];
+}
+
 export type SlackSettingsStateCounts = {[key: string]: number};
 
 export interface SlackSettingsState {
