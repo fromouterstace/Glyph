@@ -45,7 +45,17 @@ function provider(integration, path, options) {
     let selected = rows;
     if (query.includes('Id IN'))
       selected = rows.filter((row) => query.includes(`'${row.Id}'`));
-    if (query.includes('Id >')) selected = rows.slice(25);
+    const cursor = query.match(/Id > '(00Q[a-zA-Z0-9]+)'/)?.[1];
+    if (cursor) selected = selected.filter((row) => row.Id > cursor);
+    const search = query.match(/Name LIKE '%((?:\\.|[^'\\])*)%'/)?.[1];
+    if (search !== undefined) {
+      const term = search.replace(/\\(.)/g, '$1').toLowerCase();
+      selected = selected.filter((row) =>
+        `${row.FirstName ?? ''} ${row.LastName ?? ''} ${row.Email ?? ''} ${row.Company ?? ''}`
+          .toLowerCase()
+          .includes(term),
+      );
+    }
     return json({
       records: selected.slice(0, query.includes('LIMIT 26') ? 26 : 50),
       done: mode !== 'partial',
@@ -202,6 +212,38 @@ test('SOQL search treats quotes and LIKE wildcards as data', async () => {
   expect(response.status).toBe(200);
   expect(queries[0]).toContain("LIKE '%O\\'Reilly\\%\\_%'");
   expect(queries[0]).toContain('ORDER BY Id ASC LIMIT 26');
+});
+test('browsing continues beyond 50 results without repeats or missing leads', async () => {
+  rows = Array.from({ length: 101 }, (_, i) => record(i + 1));
+  const seen = [];
+  let after;
+  for (let pageNumber = 0; pageNumber < 6; pageNumber++) {
+    const response = await request(
+      `/salesforce/leads${after ? `?after=${after}` : ''}`,
+    );
+    expect(response.status).toBe(200);
+    const page = await response.json();
+    seen.push(...page.leads.map((lead) => lead.id));
+    after = page.nextAfter;
+    if (!after) break;
+  }
+  expect(after).toBeNull();
+  expect(seen).toEqual(rows.map((row) => row.Id));
+  expect(new Set(seen).size).toBe(101);
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});
+test('search finds a lead outside the first 50 results without loading earlier pages', async () => {
+  rows = Array.from({ length: 101 }, (_, i) => record(i + 1));
+  const response = await request(
+    '/salesforce/leads?search=salesforce-101%40example.invalid',
+  );
+  expect(response.status).toBe(200);
+  const page = await response.json();
+  expect(page.leads.map((lead) => lead.id)).toEqual([id('00Q', 101)]);
+  expect(page.nextAfter).toBeNull();
+  expect(queries).toHaveLength(1);
+  expect(queries[0]).not.toContain('Id >');
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
 });
 test('selected leads import and enroll atomically without overwriting existing or foreign contacts', async () => {
   rows = [record(), record(2)];

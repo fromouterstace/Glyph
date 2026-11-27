@@ -174,12 +174,13 @@ function LeadPicker({
       <form onSubmit={find} className="flex gap-2">
         <input
           aria-label="Search Salesforce leads"
+          aria-describedby="salesforce-search-scope"
           maxLength={100}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           disabled={busy}
           className="min-w-0 flex-1 border border-input bg-background px-2 py-1"
-          placeholder="Name, email or company"
+          placeholder="Search all leads by name, email or company"
         />
         <button
           type="submit"
@@ -189,6 +190,11 @@ function LeadPicker({
           Search Salesforce
         </button>
       </form>
+      <p id="salesforce-search-scope" className="text-xs text-muted-foreground">
+        Search all unconverted Leads your Salesforce connection can access, not
+        just the leads on this page. Results appear 25 per page; use Next page
+        to keep browsing.
+      </p>
       <SearchResults
         query={leads}
         selected={selected}
@@ -264,12 +270,19 @@ function SearchResults({
         </div>
       )}
       {!query.isError && query.data && (
-        <LeadRows
-          leads={query.data.leads}
-          selected={selected}
-          busy={busy || query.isFetching}
-          toggle={toggle}
-        />
+        <>
+          <p role="status" className="text-xs text-muted-foreground">
+            Showing {query.data.leads.length} leads on this page.
+            {query.data.nextAfter &&
+              ' More results are available on the next page.'}
+          </p>
+          <LeadRows
+            leads={query.data.leads}
+            selected={selected}
+            busy={busy || query.isFetching}
+            toggle={toggle}
+          />
+        </>
       )}
       <div className="flex gap-3">
         {after && (
@@ -311,7 +324,13 @@ function SelectionForm({
 }) {
   return (
     <form onSubmit={submit} className="space-y-2">
-      <p aria-live="polite">{count}/50 Salesforce leads selected</p>
+      <p aria-live="polite">
+        {count}/50 Salesforce leads selected for this enrollment batch
+      </p>
+      <p className="text-xs text-muted-foreground">
+        The 50-lead limit applies to enrollment only, not search. You can select
+        leads across result pages and enroll additional batches afterward.
+      </p>
       <label className="flex items-start gap-2">
         <input
           type="checkbox"

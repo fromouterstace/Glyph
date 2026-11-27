@@ -14,8 +14,12 @@ or a provider outage. Shared business-record visibility does not authorize expor
 
 An editable, active sequence offers **Add contacts or leads → Add Salesforce
 leads**. Glyph administrators can search the native connection by name, email or
-company, page through bounded results, and select up to 50 Leads. Browsing works
-in Preview without enabling Salesforce activity exports or requiring Task-create
+company, page through bounded results, and select up to 50 Leads. Search covers
+all unconverted Leads accessible to the connection, not just the first
+50 or the currently displayed page. Search filters run in Salesforce before
+keyset pagination; each page contains at most 25 results, with no total browsing
+cap. The 50-Lead maximum applies only to one enrollment batch.
+Browsing works in Preview without enabling Salesforce activity exports or requiring Task-create
 permission. It never writes to Salesforce.
 
 The enrollment request accepts only a sequence ID, the displayed organization ID,

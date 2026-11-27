@@ -174,14 +174,22 @@ it('paginates while preserving selection, but clears selection when searching', 
   h.nextAfter = null;
   view.rerender(<SalesforceLeadPicker sequenceId="s" />);
   pick(2);
-  expect(screen.getByText('2/50 Salesforce leads selected')).toBeTruthy();
+  expect(
+    screen.getByText(
+      '2/50 Salesforce leads selected for this enrollment batch',
+    ),
+  ).toBeTruthy();
   fireEvent.change(
     screen.getByRole('textbox', { name: 'Search Salesforce leads' }),
     { target: { value: 'Acme' } },
   );
   fireEvent.click(screen.getByRole('button', { name: 'Search Salesforce' }));
   expect(h.query.mock.lastCall?.[0]).toEqual({ search: 'Acme' });
-  expect(screen.getByText('0/50 Salesforce leads selected')).toBeTruthy();
+  expect(
+    screen.getByText(
+      '0/50 Salesforce leads selected for this enrollment batch',
+    ),
+  ).toBeTruthy();
 });
 it('resets confirmation when the selection changes', () => {
   h.rows = [lead(1), lead(2)];
@@ -210,7 +218,11 @@ it('resets selection for sequence, user and Salesforce organization changes', ()
     change();
     view.rerender(<SalesforceLeadPicker sequenceId="s" />);
     expect(submit().disabled).toBe(true);
-    expect(screen.getByText('0/50 Salesforce leads selected')).toBeTruthy();
+    expect(
+      screen.getByText(
+        '0/50 Salesforce leads selected for this enrollment batch',
+      ),
+    ).toBeTruthy();
   }
   pick();
   confirm();
@@ -245,7 +257,11 @@ it('enforces the 50-lead selection bound', () => {
       }) as HTMLInputElement
     ).disabled,
   ).toBe(true);
-  expect(screen.getByText('50/50 Salesforce leads selected')).toBeTruthy();
+  expect(
+    screen.getByText(
+      '50/50 Salesforce leads selected for this enrollment batch',
+    ),
+  ).toBeTruthy();
 });
 it('clears selection after success and refreshes contacts and sequence history', () => {
   render(<SalesforceLeadPicker sequenceId="s" />);
@@ -260,5 +276,28 @@ it('clears selection after success and refreshes contacts and sequence history',
     });
   });
   expect(h.invalidate).toHaveBeenCalledTimes(2);
-  expect(screen.getByText('0/50 Salesforce leads selected')).toBeTruthy();
+  expect(
+    screen.getByText(
+      '0/50 Salesforce leads selected for this enrollment batch',
+    ),
+  ).toBeTruthy();
+});
+it('distinguishes full-directory search and paginated results from the enrollment batch limit', () => {
+  h.nextAfter = 'more-leads';
+  render(<SalesforceLeadPicker sequenceId="s" />);
+  const search = screen.getByRole('textbox', {
+    name: 'Search Salesforce leads',
+  });
+  expect(search.getAttribute('aria-describedby')).toBe(
+    'salesforce-search-scope',
+  );
+  expect(screen.getByText(/Search all unconverted Leads/)).toBeTruthy();
+  expect(screen.getByText(/Showing 1 leads on this page/)).toBeTruthy();
+  expect(
+    screen.getByText(/More results are available on the next page/),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(/50-lead limit applies to enrollment only, not search/),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Next page' })).toBeTruthy();
 });
