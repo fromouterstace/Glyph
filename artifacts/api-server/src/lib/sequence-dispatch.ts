@@ -87,7 +87,9 @@ async function createStepMessage(enrollment: SequenceEnrollment) {
       )
       .for('update');
     if (!current) return undefined;
-    const step = current.steps[nextStep];
+    // Optional HTML extends the existing JSON step format; legacy rows omit it.
+    const step: import('@workspace/api-zod').SequenceStep | undefined =
+      current.steps[nextStep];
     if (!step) throw new Error('Missing sequence step');
     const id = randomUUID();
     const [message] = await tx
@@ -102,6 +104,7 @@ async function createStepMessage(enrollment: SequenceEnrollment) {
         bccEmails: [],
         subject: step.subject,
         body: step.body,
+        bodyHtml: step.bodyHtml ?? null,
         pixelToken: newToken(),
         rfcMessageId: `${id}@glyph.mail`,
         trackOpens: true,

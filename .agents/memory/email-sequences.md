@@ -34,6 +34,16 @@ other activity.
 **How to apply:** Keep distinct message identities and tokens per step. Preserve
 approximate-signal caveats and never fabricate tracking history for older mail.
 
+Sequence authoring should use the web composer's formatting editor rather than
+an unrelated plain-text-only field.
+
+**Why:** The user explicitly asked why the web composer was unavailable when
+creating an email sequence.
+
+**How to apply:** Reuse the shared editing tools and preserve formatting through
+the enrollment snapshot and outgoing email, following the rich-composer storage
+rules. Saving sequence copy must remain separate from sending.
+
 For this Sequences rollout, the user chose “Stage support keys first” and
 “Keep current hosting.”
 

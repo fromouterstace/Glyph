@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { MAX_STEPS, blankStep, type StepDraft } from '@/lib/sequences';
+import { RichEmailEditor } from '@/components/rich-email-editor';
 
 const field =
   'w-full rounded-sm border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
@@ -26,7 +27,7 @@ export function SequenceStepsEditor({
       <ol className="space-y-3">
         {steps.map((s, i) => (
           <li
-            key={i}
+            key={s.editorKey ?? i}
             data-testid={`card-step-${i}`}
             className="grid gap-2 border border-border bg-card p-3 md:grid-cols-[3rem_1fr]"
           >
@@ -97,17 +98,26 @@ export function SequenceStepsEditor({
                   ? 'Measured from enrollment. The first send is never sooner than one minute.'
                   : 'At least 1 hour, measured from the confirmed send of the previous step.'}
               </p>
-              <label className="text-xs font-medium sm:col-span-2">
-                Body
-                <textarea
-                  className={field + ' mt-1 min-h-28 resize-y'}
-                  value={s.body}
-                  maxLength={20000}
-                  disabled={disabled}
-                  data-testid={`input-step-body-${i}`}
-                  onChange={(e) => patch(i, { body: e.target.value })}
-                />
-              </label>
+              <div
+                className="min-w-0 sm:col-span-2"
+                role="group"
+                aria-label={`Step ${i + 1} body`}
+                data-testid={`input-step-body-${i}`}
+              >
+                <p className="mb-1 text-xs font-medium">Body</p>
+                <div className="border border-input">
+                  <RichEmailEditor
+                    value={s.bodyHtml ?? ''}
+                    plainText={s.body}
+                    disabled={disabled}
+                    onChange={(bodyHtml, body) => patch(i, { bodyHtml, body })}
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Uses the web composer formatting tools. Saving does not send;
+                  the sequence supplies recipients and timing.
+                </p>
+              </div>
             </div>
           </li>
         ))}

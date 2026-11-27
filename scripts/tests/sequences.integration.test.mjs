@@ -16,6 +16,7 @@ let claim;
 let sendCount = 0;
 let sendMode = 'ok';
 let reply = null;
+let sentMime = '';
 const copy = [
   {
     subject: 'Sequence introduction',
@@ -36,6 +37,10 @@ beforeAll(async () => {
     await import('../../artifacts/api-server/src/lib/sequence-worker.ts'));
   edge.proxy.mockImplementation((_id, path, options) => {
     if (path.endsWith('/messages/send')) {
+      sentMime = Buffer.from(
+        JSON.parse(options.body).raw,
+        'base64url',
+      ).toString();
       sendCount++;
       if (sendMode === 'throw')
         throw new Error('Interrupted provider response');
@@ -296,6 +301,55 @@ test('each sequence step records its own pixel and link activity', async () => {
     );
     expect(events.rows.map((e) => e.type)).toEqual(['click', 'open']);
   }
+});
+
+test('rich sequence copy is sanitized, snapshotted, reloaded and sent with tracked labeled links', async () => {
+  const bodyHtml =
+    '<p><strong>Welcome</strong> <a href="https://example.invalid/offer">View offer</a><script>alert(1)</script><img src="https://example.invalid/private"></p>';
+  const { sequence, enrollment } = await setup([
+    {
+      subject: 'Rich introduction',
+      body: 'Welcome View offer',
+      bodyHtml,
+      delayHours: 0,
+    },
+  ]);
+  expect(sequence.steps[0].bodyHtml).toContain('<strong>Welcome</strong>');
+  expect(sequence.steps[0].bodyHtml).not.toMatch(/script|img|alert/);
+  await request(`/sequences/${sequence.id}`, {
+    method: 'PATCH',
+    body: {
+      steps: [
+        {
+          subject: 'Edited',
+          body: 'Changed',
+          bodyHtml: '<p><em>Changed</em></p>',
+          delayHours: 0,
+        },
+      ],
+    },
+  });
+  const updated = await (await request(`/sequences/${sequence.id}`)).json();
+  expect(updated.sequence.steps[0].bodyHtml).toContain('<em>Changed</em>');
+  expect((await stored(enrollment.id)).steps[0].bodyHtml).toContain(
+    '<strong>Welcome</strong>',
+  );
+  await due(enrollment.id);
+  await runBatch();
+  const encoded = sentMime.match(
+    /Content-Type: text\/html[^]*?base64\r\n\r\n([^]*?)\r\n--/,
+  )[1];
+  const html = Buffer.from(encoded.replaceAll('\r\n', ''), 'base64').toString();
+  expect(html).toContain('<strong>Welcome</strong>');
+  expect(html).toContain('>View offer</a>');
+  expect(html).toContain('/api/glyph/l/');
+  expect(html).toContain('/api/glyph/t/');
+  expect(html).not.toMatch(/<script|private|Changed/);
+  const messages = await h.sql(
+    'SELECT m.body_html FROM glyph_sequence_attempts a JOIN glyph_messages m ON m.id=a.message_id WHERE a.enrollment_id=$1',
+    [enrollment.id],
+  );
+  expect(messages.rows[0].body_html).toContain('<strong>Welcome</strong>');
 });
 
 test('paused sequences do not starve active work; paused and cancelled enrollments do not send', async () => {

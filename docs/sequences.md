@@ -2,12 +2,21 @@
 
 ## User workflow
 
-Open **Sequences**, create named steps with a subject, plain-text copy and delay
+Open **Sequences**, create named steps with a subject, formatted copy and delay
 in whole hours, and save. New sequences are paused and saving sends nothing.
 Activate a sequence, then use **Add contacts or leads** on its detail page,
 or select recipients on **Contacts** or **Leads**, choose the active sequence
 and explicitly enroll them. Leads share the same owner-scoped contact identity.
 Enrollment authorizes automatic delivery.
+
+Steps reuse the web composer's rich-text body editor: fonts, emphasis, lists,
+alignment and labeled links. Saving keeps both sanitized HTML and a plain-text
+alternative; older plain-text steps remain supported. Moving or removing steps
+must preserve each remaining editor's identity and unsaved content. Enrollment
+snapshots include formatting, which is retained in the outgoing MIME and tracked
+links. This is an authoring editor, not the immediate-send composer: recipients
+and timing come from enrollment; attachments and calendar insertion are not
+offered in sequence steps.
 
 The first step accepts zero hours and is queued at least one minute after
 enrollment. Later delays must be at least one hour and run from the preceding

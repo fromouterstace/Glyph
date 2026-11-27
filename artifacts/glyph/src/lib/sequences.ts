@@ -11,11 +11,18 @@ export const POLL_MS = 15_000;
 export const MAX_SEQUENCES = 100;
 export const MAX_LIFETIME_ENROLLMENTS = 200;
 
-export type StepDraft = { subject: string; body: string; delayHours: string };
+export type StepDraft = {
+  subject: string;
+  body: string;
+  bodyHtml?: string | null;
+  delayHours: string;
+  editorKey?: string;
+};
 
 export const blankStep = (first: boolean): StepDraft => ({
   subject: '',
   body: '',
+  editorKey: crypto.randomUUID(),
   delayHours: first ? '0' : '48',
 });
 
@@ -23,6 +30,8 @@ export const toDrafts = (steps: SequenceStep[]): StepDraft[] =>
   steps.map((s) => ({
     subject: s.subject,
     body: s.body,
+    ...(s.bodyHtml === undefined ? {} : { bodyHtml: s.bodyHtml }),
+    editorKey: crypto.randomUUID(),
     delayHours: String(s.delayHours),
   }));
 
@@ -48,6 +57,8 @@ export function parseSteps(
       return { steps: null, problem: `Step ${n} needs a body.` };
     if (d.body.length > 20000)
       return { steps: null, problem: `Step ${n} body is too long.` };
+    if ((d.bodyHtml?.length ?? 0) > 50000)
+      return { steps: null, problem: `Step ${n} formatting is too long.` };
     const delay = Number(d.delayHours);
     const min = i === 0 ? 0 : 1;
     if (
@@ -60,7 +71,12 @@ export function parseSteps(
         steps: null,
         problem: `Step ${n} delay must be a whole number of hours from ${min} to 8760.`,
       };
-    steps.push({ subject: d.subject.trim(), body: d.body, delayHours: delay });
+    steps.push({
+      subject: d.subject.trim(),
+      body: d.body,
+      ...(d.bodyHtml === undefined ? {} : { bodyHtml: d.bodyHtml }),
+      delayHours: delay,
+    });
   }
   return { steps, problem: null };
 }

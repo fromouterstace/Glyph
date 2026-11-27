@@ -1120,6 +1120,7 @@ components:
       properties:
         subject: { type: string, minLength: 1, maxLength: 998 }
         body: { type: string, minLength: 1, maxLength: 20000 }
+        bodyHtml: { type: [string, 'null'], maxLength: 50000 }
         delayHours: { type: integer, minimum: 0, maximum: 8760 }
     SequenceInput:
       type: object

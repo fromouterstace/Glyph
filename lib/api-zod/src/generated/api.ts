@@ -42,6 +42,8 @@ export const listSequencesResponseSequencesItemStepsItemSubjectMax = 998;
 
 export const listSequencesResponseSequencesItemStepsItemBodyMax = 20000;
 
+export const listSequencesResponseSequencesItemStepsItemBodyHtmlMax = 50000;
+
 export const listSequencesResponseSequencesItemStepsItemDelayHoursMin = 0;
 export const listSequencesResponseSequencesItemStepsItemDelayHoursMax = 8760;
 
@@ -54,6 +56,7 @@ export const ListSequencesResponse = zod.object({
   "steps": zod.array(zod.object({
   "subject": zod.string().min(1).max(listSequencesResponseSequencesItemStepsItemSubjectMax),
   "body": zod.string().min(1).max(listSequencesResponseSequencesItemStepsItemBodyMax),
+  "bodyHtml": zod.string().max(listSequencesResponseSequencesItemStepsItemBodyHtmlMax).nullish(),
   "delayHours": zod.int().min(listSequencesResponseSequencesItemStepsItemDelayHoursMin).max(listSequencesResponseSequencesItemStepsItemDelayHoursMax)
 })),
   "status": zod.enum(['active', 'paused', 'archived']),
@@ -68,6 +71,8 @@ export const createSequenceBodyStepsItemSubjectMax = 998;
 
 export const createSequenceBodyStepsItemBodyMax = 20000;
 
+export const createSequenceBodyStepsItemBodyHtmlMax = 50000;
+
 export const createSequenceBodyStepsItemDelayHoursMin = 0;
 export const createSequenceBodyStepsItemDelayHoursMax = 8760;
 
@@ -80,6 +85,7 @@ export const CreateSequenceBody = zod.object({
   "steps": zod.array(zod.object({
   "subject": zod.string().min(1).max(createSequenceBodyStepsItemSubjectMax),
   "body": zod.string().min(1).max(createSequenceBodyStepsItemBodyMax),
+  "bodyHtml": zod.string().max(createSequenceBodyStepsItemBodyHtmlMax).nullish(),
   "delayHours": zod.int().min(createSequenceBodyStepsItemDelayHoursMin).max(createSequenceBodyStepsItemDelayHoursMax)
 })).min(1).max(createSequenceBodyStepsMax)
 })
@@ -87,6 +93,8 @@ export const CreateSequenceBody = zod.object({
 export const createSequenceResponseStepsItemSubjectMax = 998;
 
 export const createSequenceResponseStepsItemBodyMax = 20000;
+
+export const createSequenceResponseStepsItemBodyHtmlMax = 50000;
 
 export const createSequenceResponseStepsItemDelayHoursMin = 0;
 export const createSequenceResponseStepsItemDelayHoursMax = 8760;
@@ -99,6 +107,7 @@ export const CreateSequenceResponse = zod.object({
   "steps": zod.array(zod.object({
   "subject": zod.string().min(1).max(createSequenceResponseStepsItemSubjectMax),
   "body": zod.string().min(1).max(createSequenceResponseStepsItemBodyMax),
+  "bodyHtml": zod.string().max(createSequenceResponseStepsItemBodyHtmlMax).nullish(),
   "delayHours": zod.int().min(createSequenceResponseStepsItemDelayHoursMin).max(createSequenceResponseStepsItemDelayHoursMax)
 })),
   "status": zod.enum(['active', 'paused', 'archived']),
@@ -118,6 +127,8 @@ export const getSequenceResponseSequenceStepsItemSubjectMax = 998;
 
 export const getSequenceResponseSequenceStepsItemBodyMax = 20000;
 
+export const getSequenceResponseSequenceStepsItemBodyHtmlMax = 50000;
+
 export const getSequenceResponseSequenceStepsItemDelayHoursMin = 0;
 export const getSequenceResponseSequenceStepsItemDelayHoursMax = 8760;
 
@@ -130,6 +141,7 @@ export const GetSequenceResponse = zod.object({
   "steps": zod.array(zod.object({
   "subject": zod.string().min(1).max(getSequenceResponseSequenceStepsItemSubjectMax),
   "body": zod.string().min(1).max(getSequenceResponseSequenceStepsItemBodyMax),
+  "bodyHtml": zod.string().max(getSequenceResponseSequenceStepsItemBodyHtmlMax).nullish(),
   "delayHours": zod.int().min(getSequenceResponseSequenceStepsItemDelayHoursMin).max(getSequenceResponseSequenceStepsItemDelayHoursMax)
 })),
   "status": zod.enum(['active', 'paused', 'archived']),
@@ -168,6 +180,8 @@ export const updateSequenceBodyStepsItemSubjectMax = 998;
 
 export const updateSequenceBodyStepsItemBodyMax = 20000;
 
+export const updateSequenceBodyStepsItemBodyHtmlMax = 50000;
+
 export const updateSequenceBodyStepsItemDelayHoursMin = 0;
 export const updateSequenceBodyStepsItemDelayHoursMax = 8760;
 
@@ -180,6 +194,7 @@ export const UpdateSequenceBody = zod.object({
   "steps": zod.array(zod.object({
   "subject": zod.string().min(1).max(updateSequenceBodyStepsItemSubjectMax),
   "body": zod.string().min(1).max(updateSequenceBodyStepsItemBodyMax),
+  "bodyHtml": zod.string().max(updateSequenceBodyStepsItemBodyHtmlMax).nullish(),
   "delayHours": zod.int().min(updateSequenceBodyStepsItemDelayHoursMin).max(updateSequenceBodyStepsItemDelayHoursMax)
 })).min(1).max(updateSequenceBodyStepsMax).optional(),
   "status": zod.enum(['active', 'paused', 'archived']).optional()
@@ -188,6 +203,8 @@ export const UpdateSequenceBody = zod.object({
 export const updateSequenceResponseStepsItemSubjectMax = 998;
 
 export const updateSequenceResponseStepsItemBodyMax = 20000;
+
+export const updateSequenceResponseStepsItemBodyHtmlMax = 50000;
 
 export const updateSequenceResponseStepsItemDelayHoursMin = 0;
 export const updateSequenceResponseStepsItemDelayHoursMax = 8760;
@@ -200,6 +217,7 @@ export const UpdateSequenceResponse = zod.object({
   "steps": zod.array(zod.object({
   "subject": zod.string().min(1).max(updateSequenceResponseStepsItemSubjectMax),
   "body": zod.string().min(1).max(updateSequenceResponseStepsItemBodyMax),
+  "bodyHtml": zod.string().max(updateSequenceResponseStepsItemBodyHtmlMax).nullish(),
   "delayHours": zod.int().min(updateSequenceResponseStepsItemDelayHoursMin).max(updateSequenceResponseStepsItemDelayHoursMax)
 })),
   "status": zod.enum(['active', 'paused', 'archived']),

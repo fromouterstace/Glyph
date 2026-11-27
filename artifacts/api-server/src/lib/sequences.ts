@@ -5,9 +5,20 @@ import {
   glyphSequenceEnrollments,
   glyphSequenceAttempts,
   glyphMessages,
-  type SequenceStep,
 } from '@workspace/db';
+import type { SequenceStep } from '@workspace/api-zod';
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
+import { sanitizeEmailHtml } from './email-html';
+
+function formattedSteps(steps: SequenceStep[]): SequenceStep[] {
+  return steps.map((step) => {
+    if (step.bodyHtml == null) return step;
+    const bodyHtml = sanitizeEmailHtml(step.bodyHtml);
+    if (bodyHtml.length > 50000)
+      throw new SequenceError(400, 'The formatted step is too long.');
+    return { ...step, bodyHtml };
+  });
+}
 
 export class SequenceError extends Error {
   constructor(
@@ -86,7 +97,7 @@ export async function createSequence(
         id: randomUUID(),
         ownerId,
         name: input.name.trim(),
-        steps: input.steps,
+        steps: formattedSteps(input.steps),
         status: 'paused',
       })
       .returning();
@@ -108,7 +119,10 @@ export async function updateSequence(
     );
     const [row] = await tx
       .update(glyphSequences)
-      .set(input)
+      .set({
+        ...input,
+        ...(input.steps ? { steps: formattedSteps(input.steps) } : {}),
+      })
       .where(
         and(eq(glyphSequences.id, id), eq(glyphSequences.ownerId, ownerId)),
       )

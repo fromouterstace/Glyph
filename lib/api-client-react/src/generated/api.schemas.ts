@@ -27,6 +27,11 @@ export interface SequenceStep {
      */
   body: string;
   /**
+     * @maxLength 50000
+     * @nullable
+     */
+  bodyHtml?: string | null;
+  /**
      * @minimum 0
      * @maximum 8760
      */

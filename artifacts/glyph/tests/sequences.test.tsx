@@ -4,9 +4,11 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import type { Editor } from '@tiptap/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -41,7 +43,15 @@ import { ContactEnrollBar } from '../src/components/contact-enroll-bar';
 import { SequenceControls } from '../src/components/sequence-controls';
 import { SequenceEnrollments } from '../src/components/sequence-enrollments';
 import SequencesPage from '../src/pages/sequences';
-import { enrollmentActions, parseSteps } from '../src/lib/sequences';
+import { enrollmentActions, parseSteps, toDrafts } from '../src/lib/sequences';
+import { SequenceStepsEditor } from '../src/components/sequence-steps-editor';
+
+const stepEditor = (i: number) =>
+  (
+    within(screen.getByTestId(`input-step-body-${i}`)).getByRole(
+      'textbox',
+    ) as HTMLElement & { editor: Editor }
+  ).editor;
 
 const wrap = (ui: ReactNode) =>
   render(
@@ -156,16 +166,80 @@ it('validates and creates a sequence from the list page', () => {
   fireEvent.change(screen.getByTestId('input-step-subject-0'), {
     target: { value: 'Hello' },
   });
-  fireEvent.change(screen.getByTestId('input-step-body-0'), {
-    target: { value: 'Body' },
+  act(() => {
+    stepEditor(0).commands.setContent('<p>Body</p>');
   });
   fireEvent.click(screen.getByTestId('button-save-sequence'));
   expect(h.create.mock.calls[0][0]).toEqual({
     data: {
       name: 'Intro',
-      steps: [{ subject: 'Hello', body: 'Body', delayHours: 0 }],
+      steps: [
+        {
+          subject: 'Hello',
+          body: 'Body',
+          bodyHtml: '<p>Body</p>',
+          delayHours: 0,
+        },
+      ],
     },
   });
+});
+
+it('preserves rich editor content through step reorder and removal', () => {
+  function Harness() {
+    const [steps, setSteps] = useState(
+      toDrafts([
+        {
+          subject: 'First',
+          body: 'One',
+          bodyHtml: '<p><strong>One</strong></p>',
+          delayHours: 0,
+        },
+        {
+          subject: 'Second',
+          body: 'Two',
+          bodyHtml: '<p><em>Two</em></p>',
+          delayHours: 2,
+        },
+      ]),
+    );
+    return <SequenceStepsEditor steps={steps} onChange={setSteps} />;
+  }
+  wrap(<Harness />);
+  act(() => {
+    stepEditor(0).commands.setContent('<p><strong>Edited one</strong></p>');
+  });
+  fireEvent.click(screen.getByTestId('button-step-down-0'));
+  expect(stepEditor(0).getHTML()).toContain('<em>Two</em>');
+  expect(stepEditor(1).getHTML()).toContain('<strong>Edited one</strong>');
+  act(() => {
+    stepEditor(0).commands.setContent('<p><em>Edited two after moving</em></p>');
+  });
+  expect(stepEditor(0).getHTML()).toContain('<em>Edited two after moving</em>');
+  expect(stepEditor(1).getHTML()).toContain('<strong>Edited one</strong>');
+  fireEvent.click(screen.getByTestId('button-step-remove-0'));
+  expect(stepEditor(0).getHTML()).toContain('<strong>Edited one</strong>');
+});
+
+it('round-trips formatted snapshots without leaking editor keys and supports legacy text', () => {
+  const original = [
+    {
+      subject: 'Hello',
+      body: 'Offer',
+      bodyHtml: '<p><b>Offer</b></p>',
+      delayHours: 0,
+    },
+  ];
+  expect(parseSteps(toDrafts(original)).steps).toEqual(original);
+  expect(
+    parseSteps(toDrafts([{ subject: 'Old', body: '<legacy>', delayHours: 0 }]))
+      .steps,
+  ).toEqual([{ subject: 'Old', body: '<legacy>', delayHours: 0 }]);
+  expect(
+    parseSteps([
+      { subject: 'S', body: 'B', bodyHtml: 'x'.repeat(50001), delayHours: '0' },
+    ]).problem,
+  ).toContain('formatting is too long');
 });
 
 it('rejects invalid step delays and caps steps at twelve', () => {

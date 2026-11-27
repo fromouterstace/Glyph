@@ -41,6 +41,12 @@ must remain in discovery. Production acceptance is separate from isolated tests:
 use the explicitly designated sender/recipient, never silently substitute an
 account, and never run real sends from Preview.
 
+Sequence authoring must reuse the rich email editor and retain sanitized HTML
+plus plain text through save/reload, immutable enrollment snapshots and actual
+outgoing MIME. Keep legacy text-only steps supported. Cover editor identity
+through reorder/removal, HTML limits and sanitization, and tracked labeled links;
+a visible formatting toolbar alone is not evidence of working formatted sends.
+
 Readiness must include every new table, column, CHECK, support key and foreign
 key. Inspect actual Publish statements as well as summary flags: an apparently
 non-destructive summary is not permission to remove an index or an unrelated
