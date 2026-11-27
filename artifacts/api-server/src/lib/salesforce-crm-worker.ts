@@ -10,8 +10,10 @@ import {
   beginCrmScan,
   commitCrmPage,
   failCrmSync,
+  renewCrmLease,
 } from './salesforce-crm-store';
 import { logger } from './logger';
+import { contactEmailedLeads } from './salesforce-lead-status';
 
 /** At most one bounded source page per object/tick; leases survive process loss. */
 export async function runSalesforceCrmBatch(stopped = () => false) {
@@ -39,19 +41,25 @@ export async function runSalesforceCrmBatch(stopped = () => false) {
         throw new SalesforceError('incomplete_crm_scan');
       if (page.nextCursor && state.seenCursors.includes(page.nextCursor))
         throw new SalesforceError('invalid_crm_cursor');
+      if (page.done && state.processed + page.records.length < page.expected)
+        throw new SalesforceError('incomplete_crm_scan');
+      const automationWarning = await reconcileLeadStatus(
+        state,
+        page,
+        before,
+        stopped,
+      );
       const after = await salesforceIdentity();
       if (
         before.organizationId !== after.organizationId ||
         before.userId !== after.userId
       )
         throw new SalesforceError('connection_changed');
-      if (page.done && state.processed + page.records.length < page.expected)
-        throw new SalesforceError('incomplete_crm_scan');
       if (stopped()) {
         await failCrmSync(state, 'interrupted', 60_000);
         break;
       }
-      await commitCrmPage(state, page);
+      await commitCrmPage(state, page, automationWarning);
     } catch (error) {
       const failure = crmSyncError(error);
       await failCrmSync(state, failure.code, failure.retryMs);
@@ -87,4 +95,16 @@ export function startSalesforceCrmWorker() {
     stopped = true;
     clearInterval(timer);
   };
+}
+async function reconcileLeadStatus(
+  state: NonNullable<Awaited<ReturnType<typeof claimCrmSync>>>,
+  page: Awaited<ReturnType<typeof crmSourcePage>>,
+  identity: Awaited<ReturnType<typeof salesforceIdentity>>,
+  stopped: () => boolean,
+) {
+  if (state.objectType !== 'Lead') return null;
+  return contactEmailedLeads(page.records, identity, async () => {
+    if (stopped() || !(await renewCrmLease(state)))
+      throw new SalesforceError('interrupted');
+  });
 }

@@ -35,7 +35,18 @@ const opportunity = (n) => ({
 function provider(integration, path, options) {
   if (integration !== 'salesforce')
     return defaultProvider(integration, path, options);
+  if (options.method === 'PATCH') {
+    expect(mode.startsWith('contacted')).toBe(true);
+    expect(JSON.parse(options.body)).toEqual({ Status: 'Contacted' });
+    if (mode === 'contactedDenied') return json([], 403);
+    source.Lead[0].Status = 'Contacted';
+    return new Response(null, { status: 204 });
+  }
   expect(options.method).toBe('GET');
+  if (path.startsWith('/services/data/v66.0/queryAll?'))
+    return json({ records: [{ WhoId: source.Lead[0].Id }], done: true });
+  if (path.includes('/sobjects/Lead/') && !path.endsWith('/describe'))
+    return json(source.Lead[0]);
   if (path === '/services/oauth2/userinfo') {
     identityReads++;
     return json({
@@ -98,6 +109,15 @@ function sourceRows(object, next) {
   });
 }
 function describe(object) {
+  if (object === 'Task')
+    return json({
+      name: object,
+      label: object,
+      queryable: true,
+      fields: ['WhoId', 'IsClosed', 'IsDeleted', 'TaskSubtype', 'Subject'].map(
+        (name) => ({ name, label: name, type: 'string' }),
+      ),
+    });
   const fields =
     object === 'Account'
       ? ['Id', 'Name']
@@ -108,11 +128,16 @@ function describe(object) {
     name: object,
     label: object,
     queryable: true,
+    updateable: true,
     fields: fields.map((name) => ({
       name,
       label: name,
       type: 'string',
       accessible: !(mode === 'restricted' && name === 'Email'),
+      updateable: true,
+      ...(name === 'Status'
+        ? { picklistValues: [{ value: 'Contacted', active: true }] }
+        : {}),
     })),
   });
 }
@@ -415,7 +440,13 @@ test('database keys and checks reject duplicate source IDs, unknown objects and 
   ).rejects.toMatchObject({ code: '23514' });
 });
 test('expired worker leases fence stale writes before any record or checkpoint is changed', async () => {
-  const { claimCrmSync, beginCrmScan, commitCrmPage, failCrmSync } =
+  const {
+    claimCrmSync,
+    beginCrmScan,
+    commitCrmPage,
+    failCrmSync,
+    renewCrmLease,
+  } =
     await import('../../artifacts/api-server/src/lib/salesforce-crm-store.ts');
   let old = await claimCrmSync('Lead');
   expect(await claimCrmSync('Lead')).toBeNull();
@@ -429,6 +460,8 @@ test('expired worker leases fence stale writes before any record or checkpoint i
   );
   const next = await claimCrmSync('Lead');
   expect(next.leaseToken).not.toBe(old.leaseToken);
+  expect(await renewCrmLease(old)).toBe(false);
+  expect(await renewCrmLease(next)).toBe(true);
   const page = {
     records: [{ salesforceId: id('00Q'), name: 'Stale worker' }],
     expected: 1,
@@ -442,6 +475,27 @@ test('expired worker leases fence stale writes before any record or checkpoint i
   const before = await statuses();
   await failCrmSync(old, 'rate_limited', 86_400_000);
   expect(await statuses()).toEqual(before);
+});
+test('confirmed Contacted updates flow through the real worker, mirror and shared API', async () => {
+  mode = 'contacted';
+  source.Lead = [{ ...lead(1), Status: 'New' }];
+  await run();
+  const page = await list();
+  expect(source.Lead[0].Status).toBe('Contacted');
+  expect(page.items[0].stage).toBe('Contacted');
+  expect(page.sync.phase).toBe('ready');
+  expect(page.sync.error).toBeNull();
+});
+test('a rejected status write keeps imported records readable and surfaces the failure', async () => {
+  mode = 'contactedDenied';
+  source.Lead = [{ ...lead(1), Status: 'New' }];
+  await run();
+  const page = await list();
+  expect(source.Lead[0].Status).toBe('New');
+  expect(page.total).toBe(1);
+  expect(page.items[0].stage).toBe('New');
+  expect(page.sync.phase).toBe('error');
+  expect(page.sync.error).toMatch(/Contacted update/);
 });
 test('a connector identity change fences other object leases and hides previous-principal cache while rescanning', async () => {
   await complete();

@@ -29,6 +29,26 @@ and share the imported Opportunities with all signed-in users.
 “Share with all signed-in users” for synced Opportunities.
 
 **How to apply:** Preserve distinct source IDs and multiple opportunities per
-company, keep Salesforce read-only and preserve existing Glyph records. This
+company and preserve existing Glyph records. Keep Salesforce read-only except
+for the explicitly approved email-to-Contacted status automation below. This
 sharing approval concerns imported Salesforce opportunities, not a blanket change
 to owner-authored Glyph opportunities or private correspondence.
+
+A Salesforce Lead with logged email activity should advance to Contacted in
+both Salesforce and Glyph.
+
+**Why:** The user requested this rule and selected “Update Salesforce and Glyph”
+after being told that Salesforce writes may trigger existing CRM automations.
+
+**How to apply:** Use actual logged email activity, not open/click signals or
+planned emails. Preserve converted and later-stage Leads rather than downgrading
+them; this approval does not authorize other Salesforce field changes.
+
+Do not assume Salesforce Task has a `Type` field; some connected orgs expose
+`TaskSubtype` without it.
+
+**Why:** The real connection rejected a static `Type = 'Email'` filter even
+though email subtype and Enhanced Email activity reads were supported.
+
+**How to apply:** Build email-activity criteria from the actual readable Task
+metadata, not from a generic Task field list.

@@ -9,8 +9,9 @@ imported opportunities. This is independent of opt-in email-activity exports.
 
 - All signed-in users can read the imported directory and status. Anonymous
   requests cannot. Only Glyph administrators can request an early refresh.
-- The native Salesforce connection is used for GET requests only. Sync never
-  creates Salesforce records, changes source fields, sends mail or enrolls anyone.
+- The directory uses the native Salesforce connection. It never creates Salesforce
+  records, sends mail or enrolls anyone. The explicitly approved exception to
+  read-only access is the email-to-Contacted Lead status rule below.
 - Existing Glyph contacts, stages, notes, sequences and private correspondence
   are untouched. They remain available through the **Glyph** source view, with
   their existing read/edit rules. In particular, owner-authored Glyph
@@ -28,6 +29,29 @@ imported opportunities. This is independent of opt-in email-activity exports.
   retain their meaning; no default currency is assumed.
 
 ## Scheduling and recovery
+
+### Logged email advances new Leads to Contacted
+
+Existing and newly logged email activity advances an unconverted new/open Lead
+to the connected org's active `Contacted` status (or `Working - Contacted` when
+that is its API value). Qualified, nurturing, unqualified, converted and unknown
+custom later-stage statuses are never downgraded.
+
+The rule checks closed email Tasks, including archived but not deleted Tasks,
+historical Glyph sent/reply logs, and sent/received Enhanced Email relationships.
+It does not infer contact from pixel loads, clicks, drafts, planned Tasks, or
+matching email addresses. History is paginated and matched by Lead record ID.
+
+Before writing, it renews its fenced worker lease, verifies connector identity,
+rereads the Lead and sends a conditional PATCH containing only `Status`.
+Conflicts and lost responses cause a fresh read rather than a blind write retry.
+Glyph displays the subsequently confirmed Salesforce value. Up to 20 Leads per
+source page are advanced in a pass; remaining eligible Leads are reconsidered on
+subsequent full scans.
+
+Permission, history-access, validation and unconfirmed-write failures are shown
+in the existing sync status without hiding successfully imported records.
+Provider rate limits still hold both source jobs for their cooldown.
 
 The worker starts with the API and checks every 15 seconds. It processes one
 bounded Salesforce page per object per tick, following validated relative query

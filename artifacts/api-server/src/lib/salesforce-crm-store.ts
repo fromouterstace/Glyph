@@ -128,6 +128,7 @@ export async function beginCrmScan(
 export async function commitCrmPage(
   state: CrmCheckpoint,
   page: Awaited<ReturnType<typeof crmSourcePage>>,
+  automationWarning: string | null = null,
 ) {
   return withCrmSyncTransaction(async (tx) => {
     // Lock/check the fence before either records or the cursor can change.
@@ -205,7 +206,11 @@ export async function commitCrmPage(
         cursor: page.nextCursor,
         processed: state.processed + page.records.length,
         expected: page.expected,
-        errorCode: null,
+        errorCode:
+          automationWarning ??
+          (state.errorCode?.startsWith('lead_status_')
+            ? state.errorCode
+            : null),
         leaseToken: null,
         leaseUntil: null,
         seenCursors: page.nextCursor
@@ -253,6 +258,17 @@ export async function failCrmSync(
           : {}),
       })
       .where(held(state));
+  });
+}
+/** Renew only the current worker's live lease; never revive a superseded run. */
+export async function renewCrmLease(state: CrmCheckpoint) {
+  return withCrmSyncTransaction(async (tx) => {
+    const rows = await tx
+      .update(sync)
+      .set({ leaseUntil: new Date(Date.now() + 120_000) })
+      .where(held(state))
+      .returning({ objectType: sync.objectType });
+    return rows.length === 1;
   });
 }
 export async function queueCrmSync() {

@@ -55,6 +55,10 @@ async function salesforceResource(
     }),
     10_000,
   );
+  checkSalesforceResponse(response);
+  return withinDeadline(response.json(), 5000);
+}
+function checkSalesforceResponse(response: Response) {
   if (response.status === 429) {
     const seconds = Number(response.headers.get('retry-after'));
     throw new SalesforceError(
@@ -70,7 +74,38 @@ async function salesforceResource(
         ? 'access_denied'
         : 'request_rejected',
     );
-  return withinDeadline(response.json(), 5000);
+}
+/** Only Status is written, and only if Salesforce still has the inspected version. */
+export async function updateSalesforceLeadStatus(
+  id: string,
+  status: string,
+  modifiedAt: string,
+) {
+  if (
+    !validId(id) ||
+    !id.startsWith('00Q') ||
+    !status.trim() ||
+    status.length > 255
+  )
+    throw new SalesforceError('invalid_lead_update');
+  const modified = new Date(modifiedAt);
+  if (!Number.isFinite(modified.getTime()))
+    throw new SalesforceError('invalid_lead_version');
+  const response = await withinDeadline(
+    connectors.proxy('salesforce', `${base}/sobjects/Lead/${id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'If-Unmodified-Since': modified.toUTCString(),
+      },
+      body: JSON.stringify({ Status: status }),
+    }),
+    10_000,
+  );
+  if (response.status === 412) throw new SalesforceError('lead_changed');
+  checkSalesforceResponse(response);
+  if (response.status !== 204)
+    throw new Error('Salesforce update outcome unknown');
 }
 export async function salesforceRequest(
   path: string,

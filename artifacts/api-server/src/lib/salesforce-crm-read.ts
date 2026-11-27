@@ -6,6 +6,10 @@ import {
 import { withSharedReadTransaction } from './shared-read-database';
 
 const errors: Record<string, string> = {
+  lead_status_permission_required:
+    'Records were imported, but Contacted automation needs a writable Lead Status field and an active Contacted status in Salesforce.',
+  lead_status_update_failed:
+    'Records were imported, but an automatic Contacted update or email-activity check failed. Check Salesforce activity access, validation rules and Lead permissions; automatic sync will retry.',
   access_denied:
     'Salesforce access was denied. An administrator should check the connection and read permissions.',
   rate_limited:
