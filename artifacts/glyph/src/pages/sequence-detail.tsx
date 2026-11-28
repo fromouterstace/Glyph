@@ -21,6 +21,7 @@ import { SequenceAnalytics } from '@/components/sequence-analytics';
 import { SequenceStepsEditor } from '@/components/sequence-steps-editor';
 import { ContactsDirectory } from '@/pages/contacts';
 import { SalesforceSequencePicker } from '@/components/salesforce-sequence-picker';
+import { SalesforceReportSequencePicker } from '@/components/salesforce-report-enrollment';
 import { errorText } from '@/lib/glyph';
 import {
   POLL_MS,
@@ -282,6 +283,7 @@ function SequenceAccess({
       </summary>
       <div className="p-3">
         <SalesforceSequencePicker sequenceId={sequence.id} />
+        <SalesforceReportSequencePicker sequenceId={sequence.id} />
         <ContactsDirectory sequenceId={sequence.id} />
       </div>
     </details>

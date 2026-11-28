@@ -37,7 +37,7 @@ export function salesforceFieldsByEmail(
       )
         throw new SequenceError(
           409,
-          'Selected Salesforce Leads share an email but have different personalized copy. Select one Lead for that address.',
+          'Selected Salesforce records share an email but have different personalized copy. Select one record for that address.',
         );
       result.set(lead.email, fields);
     }

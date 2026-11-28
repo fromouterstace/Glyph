@@ -136,6 +136,7 @@ export async function selectedSalesforceLeads(
   ids: string[],
   organizationId: string,
   extraFieldNames: string[] = [],
+  allowIneligible = false,
 ) {
   // This module is also used independently of HTTP validation.
   if (
@@ -150,14 +151,14 @@ export async function selectedSalesforceLeads(
     organizationId,
     extraFieldNames,
   );
-  const returned = new Set(page.leads.map((lead) => lead.id));
+  const returned = new Set(page.leads.map((lead) => lead.id.slice(0, 15)));
   if (
     returned.size !== ids.length ||
     page.leads.length !== ids.length ||
-    !ids.every((id) => returned.has(id))
+    !ids.every((id) => returned.has(id.slice(0, 15)))
   )
     throw new SalesforceError('selected_lead_missing');
-  if (page.leads.some((lead) => lead.disabledReason))
+  if (!allowIneligible && page.leads.some((lead) => lead.disabledReason))
     throw new SalesforceError('selected_lead_ineligible');
   return page.leads;
 }

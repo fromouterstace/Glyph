@@ -52,3 +52,13 @@ though email subtype and Enhanced Email activity reads were supported.
 
 **How to apply:** Build email-activity criteria from the actual readable Task
 metadata, not from a generic Task field list.
+
+Salesforce reports can supply sequence enrollment recipients from both Leads
+and Contacts.
+
+**Why:** The user requested report-based enrollment and explicitly selected
+“Leads and Contacts.”
+
+**How to apply:** Keep the selection tied to real report members and readable
+source records, preserving opt-outs, ownership, personalized copy and existing
+contact identities. Report selection alone must not authorize automatic sends.

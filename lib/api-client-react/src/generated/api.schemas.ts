@@ -78,6 +78,27 @@ export interface SalesforceVerification {
   verified: boolean;
 }
 
+export type SalesforceReportListReportsItem = {
+  id: string;
+  name: string;
+  folder: string;
+};
+
+export interface SalesforceReportList {
+  organizationId: string;
+  reports: SalesforceReportListReportsItem[];
+  /** @nullable */
+  nextAfter: string | null;
+}
+
+export type SalesforceReportRecipientObjectName = typeof SalesforceReportRecipientObjectName[keyof typeof SalesforceReportRecipientObjectName];
+
+
+export const SalesforceReportRecipientObjectName = {
+  Lead: 'Lead',
+  Contact: 'Contact',
+} as const;
+
 export interface SalesforceLead {
   id: string;
   firstName: string;
@@ -86,6 +107,42 @@ export interface SalesforceLead {
   company: string;
   /** @nullable */
   disabledReason: string | null;
+}
+
+export type SalesforceReportRecipient = SalesforceLead & {
+  objectName: SalesforceReportRecipientObjectName;
+};
+
+export interface SalesforceReportPage {
+  organizationId: string;
+  reportId: string;
+  offset: number;
+  name: string;
+  fingerprint: string;
+  complete: boolean;
+  returnedRecipients: number;
+  recipients: SalesforceReportRecipient[];
+  /** @nullable */
+  nextOffset: number | null;
+}
+
+export interface SalesforceReportEnrollment {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  sequenceId: string;
+  /** @pattern ^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$ */
+  organizationId: string;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     * @items.pattern ^(00Q|003)[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$
+     */
+  recipientIds: string[];
+  /** @pattern ^[a-f0-9]{64}$ */
+  fingerprint: string;
+  permissionConfirmed: true;
 }
 
 export interface SalesforceLeadPage {
@@ -1334,6 +1391,25 @@ export type ListSalesforceRecordsParams = {
   search?: string;
   /** @pattern ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$ */
   after?: string;
+};
+
+export type ListSalesforceReportsParams = {
+  /** @maxLength 100 */
+  search?: string;
+  /** @pattern ^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$ */
+  after?: string;
+};
+
+export type GetSalesforceReportRecipientsParams = {
+  /** @pattern ^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$ */
+  reportId: string;
+  /** @pattern ^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$ */
+  organizationId: string;
+  /**
+   * @minimum 0
+   * @maximum 10000
+   */
+  offset?: number;
 };
 
 export type ListSalesforceLeadsParams = {

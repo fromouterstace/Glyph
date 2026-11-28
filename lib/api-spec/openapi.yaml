@@ -92,6 +92,78 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SalesforceRecordValues' }
+  /glyph/salesforce/reports:
+    get:
+      operationId: listSalesforceReports
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string, maxLength: 100, default: '' }
+        - in: query
+          name: after
+          schema: { type: string, pattern: '^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+      responses:
+        '200':
+          description: Accessible Salesforce reports for Glyph system administrators
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceReportList' }
+        '400': { description: Invalid report search or cursor }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Salesforce reports cannot be safely read }
+        '503': { description: Salesforce reports temporarily unavailable }
+  /glyph/salesforce/reports/recipients:
+    get:
+      operationId: getSalesforceReportRecipients
+      parameters:
+        - in: query
+          name: reportId
+          required: true
+          schema: { type: string, pattern: '^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+        - in: query
+          name: organizationId
+          required: true
+          schema: { type: string, pattern: '^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, maximum: 10000, default: 0 }
+      responses:
+        '200':
+          description: Up to 50 authoritative Lead and Contact recipients from report detail rows
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceReportPage' }
+        '400': { description: Invalid report or page }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Report or Salesforce connection cannot be safely read }
+        '503': { description: Report recipients temporarily unavailable }
+  /glyph/salesforce/reports/{reportId}/enroll:
+    post:
+      operationId: enrollSalesforceReport
+      parameters:
+        - in: path
+          name: reportId
+          required: true
+          schema: { type: string, pattern: '^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SalesforceReportEnrollment' }
+      responses:
+        '200':
+          description: Explicitly selected report recipients imported and enrolled atomically
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesforceEnrollmentResult' }
+        '400': { description: Invalid selection or missing permission confirmation }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Sequence not found in the signed-in account }
+        '409': { description: 'Report changed, recipient ineligible, or enrollment unavailable' }
+        '503': { description: Enrollment temporarily unavailable }
   /glyph/salesforce/leads:
     get:
       operationId: listSalesforceLeads
@@ -1445,6 +1517,58 @@ components:
       required: [verified]
       properties:
         verified: { type: boolean }
+    SalesforceReportList:
+      type: object
+      required: [organizationId, reports, nextAfter]
+      properties:
+        organizationId: { type: string }
+        reports:
+          type: array
+          items:
+            type: object
+            required: [id, name, folder]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              folder: { type: string }
+        nextAfter: { type: [string, 'null'] }
+    SalesforceReportRecipient:
+      allOf:
+        - $ref: '#/components/schemas/SalesforceLead'
+        - type: object
+          required: [objectName]
+          properties:
+            objectName: { type: string, enum: [Lead, Contact] }
+    SalesforceReportPage:
+      type: object
+      required: [organizationId, offset, reportId, name, fingerprint, complete, returnedRecipients, recipients, nextOffset]
+      properties:
+        organizationId: { type: string }
+        reportId: { type: string }
+        offset: { type: integer }
+        name: { type: string }
+        fingerprint: { type: string }
+        complete: { type: boolean }
+        returnedRecipients: { type: integer }
+        recipients:
+          type: array
+          items: { $ref: '#/components/schemas/SalesforceReportRecipient' }
+        nextOffset: { type: [integer, 'null'] }
+    SalesforceReportEnrollment:
+      type: object
+      additionalProperties: false
+      required: [sequenceId, organizationId, recipientIds, fingerprint, permissionConfirmed]
+      properties:
+        sequenceId: { type: string, minLength: 1, maxLength: 200 }
+        organizationId: { type: string, pattern: '^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+        recipientIds:
+          type: array
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items: { type: string, pattern: '^(00Q|003)[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+        fingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
+        permissionConfirmed: { type: boolean, enum: [true] }
     SalesforceLead:
       type: object
       required: [id, firstName, lastName, email, company, disabledReason]

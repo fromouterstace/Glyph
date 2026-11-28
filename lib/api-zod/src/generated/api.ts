@@ -86,6 +86,95 @@ export const ReadSalesforceRecordFieldsResponse = zod.object({
 })
 
 
+export const listSalesforceReportsQuerySearchDefault = ``;
+export const listSalesforceReportsQuerySearchMax = 100;
+
+export const listSalesforceReportsQueryAfterRegExp = new RegExp('^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+
+
+export const ListSalesforceReportsQueryParams = zod.object({
+  "search": zod.coerce.string().max(listSalesforceReportsQuerySearchMax).default(listSalesforceReportsQuerySearchDefault),
+  "after": zod.coerce.string().regex(listSalesforceReportsQueryAfterRegExp).optional()
+})
+
+export const ListSalesforceReportsResponse = zod.object({
+  "organizationId": zod.string(),
+  "reports": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "folder": zod.string()
+})),
+  "nextAfter": zod.string().nullable()
+})
+
+
+export const getSalesforceReportRecipientsQueryReportIdRegExp = new RegExp('^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+export const getSalesforceReportRecipientsQueryOrganizationIdRegExp = new RegExp('^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+export const getSalesforceReportRecipientsQueryOffsetDefault = 0;
+export const getSalesforceReportRecipientsQueryOffsetMin = 0;
+export const getSalesforceReportRecipientsQueryOffsetMax = 10000;
+
+
+
+export const GetSalesforceReportRecipientsQueryParams = zod.object({
+  "reportId": zod.coerce.string().regex(getSalesforceReportRecipientsQueryReportIdRegExp),
+  "organizationId": zod.coerce.string().regex(getSalesforceReportRecipientsQueryOrganizationIdRegExp),
+  "offset": zod.coerce.number().int().min(getSalesforceReportRecipientsQueryOffsetMin).max(getSalesforceReportRecipientsQueryOffsetMax).default(getSalesforceReportRecipientsQueryOffsetDefault)
+})
+
+export const GetSalesforceReportRecipientsResponse = zod.object({
+  "organizationId": zod.string(),
+  "reportId": zod.string(),
+  "offset": zod.int(),
+  "name": zod.string(),
+  "fingerprint": zod.string(),
+  "complete": zod.boolean(),
+  "returnedRecipients": zod.int(),
+  "recipients": zod.array(zod.object({
+  "id": zod.string(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "email": zod.string(),
+  "company": zod.string(),
+  "disabledReason": zod.string().nullable()
+}).and(zod.object({
+  "objectName": zod.enum(['Lead', 'Contact'])
+}))),
+  "nextOffset": zod.int().nullable()
+})
+
+
+export const enrollSalesforceReportPathReportIdRegExp = new RegExp('^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+
+
+export const EnrollSalesforceReportParams = zod.object({
+  "reportId": zod.coerce.string().regex(enrollSalesforceReportPathReportIdRegExp)
+})
+
+export const enrollSalesforceReportBodySequenceIdMax = 200;
+
+export const enrollSalesforceReportBodyOrganizationIdRegExp = new RegExp('^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+export const enrollSalesforceReportBodyRecipientIdsItemRegExp = new RegExp('^(00Q|003)[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+export const enrollSalesforceReportBodyRecipientIdsMax = 50;
+
+export const enrollSalesforceReportBodyFingerprintRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const EnrollSalesforceReportBody = zod.object({
+  "sequenceId": zod.string().min(1).max(enrollSalesforceReportBodySequenceIdMax),
+  "organizationId": zod.string().regex(enrollSalesforceReportBodyOrganizationIdRegExp),
+  "recipientIds": zod.array(zod.string().regex(enrollSalesforceReportBodyRecipientIdsItemRegExp)).min(1).max(enrollSalesforceReportBodyRecipientIdsMax),
+  "fingerprint": zod.string().regex(enrollSalesforceReportBodyFingerprintRegExp),
+  "permissionConfirmed": zod.literal(true)
+})
+
+export const EnrollSalesforceReportResponse = zod.object({
+  "imported": zod.int(),
+  "enrolled": zod.int(),
+  "skipped": zod.int()
+})
+
+
 export const listSalesforceLeadsQuerySearchDefault = ``;
 export const listSalesforceLeadsQuerySearchMax = 100;
 

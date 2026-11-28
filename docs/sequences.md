@@ -92,6 +92,34 @@ without assigning a recipient or scheduling an email.
 Only the assigned variant must resolve at enrollment; the read-only preview
 resolves both variants so the owner can review each before use.
 
+## Enrolling from Salesforce reports
+
+Sequence owners with system-admin access to the shared Salesforce connection can
+open **Add people from a Salesforce report**, search accessible reports, and
+review Lead and Contact detail rows before explicitly enrolling up to 50 people
+per batch. Choosing or running a report never enrolls anyone by itself.
+Preview supports browsing but not automatic enrollment.
+
+Use a tabular, summary or matrix report with detail rows and explicit **Lead ID**
+or **Contact ID** columns. Joined reports and email-only/summary-only rows are
+rejected; Glyph never treats an arbitrary email cell or lookup ID as authority
+to send. Contacts use their Account name for Company personalization, and
+readable source-record fields supply the existing recipient field tokens.
+
+Salesforce may return only part of a report. Glyph displays a partial-results
+warning and only pages the returned recipients; refine the report in Salesforce
+to reach omitted rows. The action enrolls selected people, not the entire report.
+
+Before enrollment Glyph reruns the report, checks its membership fingerprint and
+the selected IDs, pins the connected organization/principal across reads,
+rechecks opt-outs/conversion/email eligibility, and obtains the sequence's
+required personalization fields. Permission confirmation and sequence ownership
+are mandatory. Imports and enrollment commit together, preserving existing Glyph
+contact identities and freezing source-specific copy and balanced A/B assignment.
+Duplicate emails with conflicting copy block the batch. Report execution and
+record reads are GET-only; this flow never changes Salesforce records or report
+filters and does not create ongoing report-triggered enrollment.
+
 ## Scheduling and safety contract
 
 - Only enroll people you have permission to contact. This feature does not prove

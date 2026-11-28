@@ -33,6 +33,7 @@ import {
 } from '../lib/salesforce-lead-enrollment';
 import { SequenceError } from '../lib/sequences';
 import fieldRouter from './glyph-salesforce-fields';
+import reportRouter from './glyph-salesforce-reports';
 
 const router = Router();
 router.use('/glyph/salesforce', async (req, res, next) => {
@@ -234,4 +235,5 @@ router.post('/glyph/salesforce/leads/enroll', async (req, res) => {
   }
 });
 router.use(fieldRouter);
+router.use(reportRouter);
 export default router;

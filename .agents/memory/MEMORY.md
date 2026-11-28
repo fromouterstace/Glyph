@@ -32,3 +32,4 @@
 - [CRM terminology](crm-terminology.md) — keep the user's exact funnel names and distinct marketing aliases; support automatic and manual management.
 - [Shared business records](shared-record-access.md) — five sections and Library contents are globally readable to signed-in users; changes and sending remain owner-only.
 - [Salesforce rules](salesforce-activity.md) — native connection, all-opportunity activity, and full-directory Lead search separate from enrollment limits.
+- [OpenAPI parameter exports](openapi-parameters.md) — Orval path/query parameter names can collide across generated Zod and type barrels.

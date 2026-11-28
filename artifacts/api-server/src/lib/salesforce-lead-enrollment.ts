@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { glyphContacts } from '@workspace/db';
-import type { SalesforceLeadEnrollment } from '@workspace/api-zod';
+import type {
+  SalesforceLeadEnrollment,
+  SequenceStep,
+  SalesforceLead,
+} from '@workspace/api-zod';
 import { withOwnerTransaction } from './owner-database';
 import {
   enrollPreparedSequenceContacts,
@@ -57,14 +61,37 @@ export async function enrollSelectedSalesforceLeads(
     input.organizationId,
     referencedSalesforceFields(initialSequence.steps),
   );
+  return enrollFetchedSalesforceRecipients(
+    ownerId,
+    input.sequenceId,
+    initialSequence.steps,
+    leads,
+    prepared,
+  );
+}
+
+/** Import and enroll atomically, after all authorized provider reads finish. */
+export async function enrollFetchedSalesforceRecipients(
+  ownerId: string,
+  sequenceId: string,
+  initialSteps: SequenceStep[],
+  leads: (SalesforceLead & {
+    salesforceFields?: Record<string, string | null>;
+  })[],
+  prepared: Awaited<ReturnType<typeof prepareSequenceEnrollment>>,
+) {
+  if (
+    !leads.length ||
+    leads.length > 50 ||
+    leads.some((lead) => lead.disabledReason)
+  )
+    throw new SequenceError(409, 'Select 1–50 eligible Salesforce recipients.');
   if (!(await hasSalesforceAdminAccess(ownerId)))
     throw new SalesforceError('administrator_access_changed');
   const unique = [...new Map(leads.map((lead) => [lead.email, lead])).values()];
   return withOwnerTransaction(ownerId, async (tx) => {
-    const sequence = await ownSequence(tx, ownerId, input.sequenceId);
-    if (
-      JSON.stringify(sequence.steps) !== JSON.stringify(initialSequence.steps)
-    )
+    const sequence = await ownSequence(tx, ownerId, sequenceId);
+    if (JSON.stringify(sequence.steps) !== JSON.stringify(initialSteps))
       throw new SequenceError(
         409,
         'Sequence copy changed while Salesforce was read. Refresh and try again.',
@@ -100,7 +127,7 @@ export async function enrollSelectedSalesforceLeads(
     // rolls back imports too. All provider reads have already finished.
     const result = await enrollPreparedSequenceContacts(
       ownerId,
-      input.sequenceId,
+      sequenceId,
       contacts.map((contact) => contact.id),
       prepared,
       fields,

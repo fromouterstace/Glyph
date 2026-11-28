@@ -141,6 +141,14 @@ outgoing MIME. Keep legacy text-only steps supported. Cover editor identity
 through reorder/removal, HTML limits and sanitization, and tracked labeled links;
 a visible formatting toolbar alone is not evidence of working formatted sends.
 
+Salesforce report enrollment must cover Lead and Contact detail rows, record ID
+provenance, grouped/duplicate report rows, explicit partial-results warnings,
+membership fingerprints, source opt-outs and field permissions, organization and
+principal changes, admin/same-origin/Preview restrictions, and atomic imports
+with preserved contact identities and frozen personalized A/B copy. UI cases must
+reset selection and consent when organization, report, offset or fingerprint
+changes, block stale rows and verify successful cache invalidation.
+
 Follow-up threading must be exercised through the real sequence worker with
 mocked owner-bound Gmail metadata and sends. Assert first-send independence,
 subsequent Gmail thread IDs and RFC reply headers, unchanged original subject,
