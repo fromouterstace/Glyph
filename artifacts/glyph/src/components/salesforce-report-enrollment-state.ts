@@ -16,7 +16,7 @@ import {
 } from '@workspace/api-client-react';
 import { validTrackingOrigin } from '@/lib/tracking-origin';
 
-export const REPORT_BATCH_LIMIT = 50;
+export const REPORT_BATCH_LIMIT = 200;
 
 export type ChosenReport = { id: string; name: string; organizationId: string };
 export type ListPage = { search: string; after?: string; trail: string[] };

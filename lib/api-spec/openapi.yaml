@@ -130,7 +130,7 @@ paths:
           schema: { type: integer, minimum: 0, maximum: 10000, default: 0 }
       responses:
         '200':
-          description: Up to 50 authoritative Lead and Contact recipients from report detail rows
+          description: Up to 200 authoritative Lead and Contact recipients from report detail rows
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SalesforceReportPage' }
@@ -1564,7 +1564,7 @@ components:
         recipientIds:
           type: array
           minItems: 1
-          maxItems: 50
+          maxItems: 200
           uniqueItems: true
           items: { type: string, pattern: '^(00Q|003)[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
         fingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }

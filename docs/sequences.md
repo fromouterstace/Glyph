@@ -96,7 +96,7 @@ resolves both variants so the owner can review each before use.
 
 Sequence owners with system-admin access to the shared Salesforce connection can
 open **Add people from a Salesforce report**, search accessible reports, and
-review Lead and Contact detail rows before explicitly enrolling up to 50 people
+review Lead and Contact detail rows before explicitly enrolling up to 200 people
 per batch. Choosing or running a report never enrolls anyone by itself.
 Preview supports browsing but not automatic enrollment.
 
@@ -150,8 +150,9 @@ filters and does not create ongoing report-triggered enrollment.
   but cannot be blindly resumed. Inspect Gmail Sent before manually taking action.
 - Requests to Gmail and MIME preparation do not hold a database transaction open.
 - Automatic pacing is at most one email per minute and 100 attempts per rolling
-  day per owner. There are at most 100 sequences per account, 50 contacts per
-  enrollment request and 200 lifetime enrollments per sequence. Duplicate
+  day per owner. There are at most 100 sequences per account, 200 recipients per
+  report enrollment request (other enrollment pickers retain their 50-contact
+  batch limit) and 200 lifetime enrollments per sequence. Duplicate
   contacts in the same sequence are skipped, not restarted.
 - Copy supports 1–12 steps. Salesforce Leads can use the **Insert field** control
   for readable standard or custom Salesforce fields, with explicit configurable

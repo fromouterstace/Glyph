@@ -155,7 +155,7 @@ export const enrollSalesforceReportBodySequenceIdMax = 200;
 
 export const enrollSalesforceReportBodyOrganizationIdRegExp = new RegExp('^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
 export const enrollSalesforceReportBodyRecipientIdsItemRegExp = new RegExp('^(00Q|003)[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
-export const enrollSalesforceReportBodyRecipientIdsMax = 50;
+export const enrollSalesforceReportBodyRecipientIdsMax = 200;
 
 export const enrollSalesforceReportBodyFingerprintRegExp = new RegExp('^[a-f0-9]{64}$');
 

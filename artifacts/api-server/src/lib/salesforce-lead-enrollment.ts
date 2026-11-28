@@ -82,10 +82,13 @@ export async function enrollFetchedSalesforceRecipients(
 ) {
   if (
     !leads.length ||
-    leads.length > 50 ||
+    leads.length > 200 ||
     leads.some((lead) => lead.disabledReason)
   )
-    throw new SequenceError(409, 'Select 1–50 eligible Salesforce recipients.');
+    throw new SequenceError(
+      409,
+      'Select 1–200 eligible Salesforce recipients.',
+    );
   if (!(await hasSalesforceAdminAccess(ownerId)))
     throw new SalesforceError('administrator_access_changed');
   const unique = [...new Map(leads.map((lead) => [lead.email, lead])).values()];

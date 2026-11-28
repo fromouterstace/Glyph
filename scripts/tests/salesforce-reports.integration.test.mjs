@@ -127,6 +127,29 @@ const counts = async () =>
     )
   ).rows[0];
 
+function fillReport(count) {
+  const lead = leads[0],
+    contact = contacts[0];
+  leads = Array.from({ length: Math.ceil(count / 2) }, (_unused, index) => ({
+    ...lead,
+    Id: id('00Q', index + 1),
+    Email: `report-lead-${index}@example.invalid`,
+  }));
+  contacts = Array.from(
+    { length: Math.floor(count / 2) },
+    (_unused, index) => ({
+      ...contact,
+      Id: id('003', index + 1),
+      Email: `report-contact-${index}@example.invalid`,
+    }),
+  );
+  report = result([
+    ...leads.map((lead) => row(lead.Id, null)),
+    ...contacts.map((contact) => row(null, contact.Id)),
+  ]);
+  return [...leads, ...contacts].map((record) => record.Id);
+}
+
 beforeAll(async () => {
   process.env.GLYPH_ADMIN_EMAILS = mailbox;
   h = await serviceHarness();
@@ -298,23 +321,76 @@ test('existing Glyph contacts retain their identity while report fields personal
 });
 
 test('pages report recipients without claiming all records are on the displayed page', async () => {
-  const original = leads[0];
-  leads = Array.from({ length: 55 }, (_unused, index) => ({
-    ...original,
-    Id: id('00Q', index + 1),
-    Email: `report-${index}@example.invalid`,
-  }));
-  report = result(leads.map((lead) => row(lead.Id, null)));
+  fillReport(225);
   const first = await (await page()).json();
   expect(first.offset).toBe(0);
-  expect(first.recipients).toHaveLength(50);
-  expect(first.returnedRecipients).toBe(55);
-  expect(first.nextOffset).toBe(50);
-  const second = await (await page(50)).json();
-  expect(second.offset).toBe(50);
-  expect(second.recipients).toHaveLength(5);
+  expect(first.recipients).toHaveLength(200);
+  expect(first.returnedRecipients).toBe(225);
+  expect(first.nextOffset).toBe(200);
+  const second = await (await page(200)).json();
+  expect(second.offset).toBe(200);
+  expect(second.recipients).toHaveLength(25);
   expect(second.nextOffset).toBeNull();
   expect(second.fingerprint).toBe(first.fingerprint);
+});
+
+test('enrolls 200 mixed recipients through bounded reads, without bypassing the lifetime cap', async () => {
+  const recipientIds = fillReport(200);
+  const body = { ...payload(), recipientIds };
+  const response = await enroll(body);
+  expect(response.status, await response.clone().text()).toBe(200);
+  expect(await response.json()).toEqual({
+    imported: 200,
+    enrolled: 200,
+    skipped: 0,
+  });
+  expect(await counts()).toEqual({ contacts: 200, enrollments: 200 });
+  const queries = edge.proxy.mock.calls.filter(
+    ([integration, path]) =>
+      integration === 'salesforce' && path.includes('/query?'),
+  );
+  expect(queries).toHaveLength(4);
+  expect(
+    queries.every(([, path]) => decodeURIComponent(path).endsWith('LIMIT 50')),
+  ).toBe(true);
+  const assigned = (
+    await h.sql(
+      "SELECT steps->0->>'experimentVariant' AS variant,count(*)::int AS count FROM glyph_sequence_enrollments GROUP BY variant ORDER BY variant",
+    )
+  ).rows;
+  expect(assigned).toEqual([
+    { variant: 'A', count: 100 },
+    { variant: 'B', count: 100 },
+  ]);
+  expect(await (await enroll(body)).json()).toEqual({
+    imported: 0,
+    enrolled: 0,
+    skipped: 200,
+  });
+  const added = {
+    ...leads[0],
+    Id: id('00Q', 999),
+    Email: 'over-cap@example.invalid',
+  };
+  leads.push(added);
+  report.factMap['T!T'].rows.push(row(added.Id, null));
+  expect(
+    (await enroll({ ...payload(), recipientIds: [added.Id] })).status,
+  ).toBe(409);
+  expect(await counts()).toEqual({ contacts: 200, enrollments: 200 });
+});
+
+test('rejects 201 selections before provider reads and fails a later invalid chunk without partial imports', async () => {
+  const recipientIds = fillReport(201);
+  expect((await enroll({ ...payload(), recipientIds })).status).toBe(400);
+  expect(edge.proxy).not.toHaveBeenCalled();
+  fillReport(200);
+  contacts.at(-1).HasOptedOutOfEmail = true;
+  const validSize = [...leads, ...contacts].map((record) => record.Id);
+  expect((await enroll({ ...payload(), recipientIds: validSize })).status).toBe(
+    409,
+  );
+  expect(await counts()).toEqual({ contacts: 0, enrollments: 0 });
 });
 
 test('Contact company fields resolve from Account and 15-character report IDs bind to authoritative records', async () => {

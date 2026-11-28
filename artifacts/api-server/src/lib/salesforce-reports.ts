@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import type { SalesforceReportEnrollment } from '@workspace/api-zod';
+import type {
+  SalesforceReportEnrollment,
+  SalesforceReportRecipient,
+} from '@workspace/api-zod';
 import { salesforceRequest, SalesforceError } from './salesforce-provider';
 import { withSalesforceRead } from './salesforce-field-metadata';
 import {
@@ -59,30 +62,37 @@ async function reportRecipients(
   allowIneligible = false,
 ) {
   return withSalesforceRead(async () => {
-    const leads = ids.filter((id) => id.startsWith('00Q'));
-    const contacts = ids.filter((id) => id.startsWith('003'));
-    const result = [
-      ...(leads.length
-        ? (
-            await selectedSalesforceLeads(
-              leads,
-              organizationId,
-              fields,
-              allowIneligible,
-            )
-          ).map((lead) => ({ ...lead, objectName: 'Lead' as const }))
-        : []),
-      ...(contacts.length
-        ? (
-            await selectedSalesforceContacts(
-              contacts,
-              organizationId,
-              fields,
-              allowIneligible,
-            )
-          ).map((contact) => ({ ...contact, objectName: 'Contact' as const }))
-        : []),
-    ];
+    const result: (SalesforceReportRecipient & {
+      salesforceFields?: Record<string, string | null>;
+    })[] = [];
+    // Keep individual provider reads bounded while accepting a full 200-person batch.
+    for (let offset = 0; offset < ids.length; offset += 50) {
+      const batch = ids.slice(offset, offset + 50);
+      const leads = batch.filter((id) => id.startsWith('00Q'));
+      const contacts = batch.filter((id) => id.startsWith('003'));
+      result.push(
+        ...(leads.length
+          ? (
+              await selectedSalesforceLeads(
+                leads,
+                organizationId,
+                fields,
+                allowIneligible,
+              )
+            ).map((lead) => ({ ...lead, objectName: 'Lead' as const }))
+          : []),
+        ...(contacts.length
+          ? (
+              await selectedSalesforceContacts(
+                contacts,
+                organizationId,
+                fields,
+                allowIneligible,
+              )
+            ).map((contact) => ({ ...contact, objectName: 'Contact' as const }))
+          : []),
+      );
+    }
     return result;
   }, organizationId);
 }
@@ -101,7 +111,7 @@ export async function salesforceReportPage(
       (offset && offset >= report.recordIds.length)
     )
       throw new SalesforceError('report_page_changed');
-    const ids = report.recordIds.slice(offset, offset + 50);
+    const ids = report.recordIds.slice(offset, offset + 200);
     const recipients = ids.length
       ? await reportRecipients(ids, organizationId, [], true)
       : [];
@@ -114,7 +124,7 @@ export async function salesforceReportPage(
       complete: report.complete,
       returnedRecipients: report.recordIds.length,
       recipients,
-      nextOffset: offset + 50 < report.recordIds.length ? offset + 50 : null,
+      nextOffset: offset + 200 < report.recordIds.length ? offset + 200 : null,
     };
   }, organizationId);
 }
@@ -128,14 +138,14 @@ export async function enrollSalesforceReport(
   if (
     !input.permissionConfirmed ||
     !input.recipientIds.length ||
-    input.recipientIds.length > 50 ||
+    input.recipientIds.length > 200 ||
     input.recipientIds.some((id) => !recipientIdPattern.test(id)) ||
     new Set(input.recipientIds.map((id) => id.slice(0, 15))).size !==
       input.recipientIds.length
   )
     throw new SequenceError(
       400,
-      'Select 1–50 distinct report recipients and confirm permission.',
+      'Select 1–200 distinct report recipients and confirm permission.',
     );
   const sequence = await withOwnerTransaction(ownerId, (tx) =>
     ownSequence(tx, ownerId, input.sequenceId),

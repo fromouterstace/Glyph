@@ -16,7 +16,7 @@ export interface SalesforceReportEnrollment {
   organizationId: string;
   /**
      * @minItems 1
-     * @maxItems 50
+     * @maxItems 200
      * @items.pattern ^(00Q|003)[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$
      */
   recipientIds: string[];

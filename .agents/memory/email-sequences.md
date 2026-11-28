@@ -131,3 +131,12 @@ threads, and accepted retaining the original subject for reliable threading.
 **How to apply:** Apply to future sends, including pending steps in existing
 enrollments. Do not resend or claim to regroup previously delivered messages.
 Keep unrelated recipients and enrollments in separate conversations.
+
+Salesforce report enrollment must allow selecting up to 200 recipients per batch.
+
+**Why:** The user explicitly requested increasing the report selection limit from
+50 to 200.
+
+**How to apply:** Keep the interface and API limits aligned. Fetch source records
+in bounded provider batches, preserving atomic enrollment, eligibility checks,
+and the sequence's separate lifetime enrollment and sending-rate limits.
