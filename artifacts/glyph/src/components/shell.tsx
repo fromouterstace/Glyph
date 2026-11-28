@@ -116,17 +116,9 @@ function AlertWatcher() {
   return null;
 }
 
-type NavEntry = {
-  href: string;
-  label: string;
-  icon: typeof LayoutGrid;
-  publicHref?: string;
-  badge?: boolean;
-  children?: NavEntry[];
-};
-
-const nav: NavEntry[] = [
+const nav = [
   { href: '/app', label: 'Signals', icon: LayoutGrid, publicHref: '/' },
+  { href: '/gmail', label: 'Gmail', icon: Puzzle },
   { href: '/emails', label: 'Emails', icon: Mail },
   { href: '/contacts', label: 'Contacts', icon: Users },
   { href: '/companies', label: 'Companies', icon: Building2 },
@@ -136,117 +128,8 @@ const nav: NavEntry[] = [
   { href: '/library', label: 'Library', icon: Library },
   { href: '/activity', label: 'Activity', icon: Radio, badge: true },
   { href: '/availability', label: 'Availability', icon: CalendarDays },
-  {
-    href: '/settings',
-    label: 'Settings',
-    icon: Settings2,
-    children: [{ href: '/gmail', label: 'Gmail', icon: Puzzle }],
-  },
+  { href: '/settings', label: 'Settings', icon: Settings2 },
 ];
-
-function isNavPathActive(location: string, href: string): boolean {
-  return location === href || (href !== '/app' && location.startsWith(href));
-}
-
-function NavigationLink({
-  item,
-  href,
-  active,
-  current,
-  unreadCount,
-  nested = false,
-}: {
-  item: NavEntry;
-  href: string;
-  active: boolean;
-  current: boolean;
-  unreadCount?: number;
-  nested?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      data-testid={`link-nav-${item.label.toLowerCase()}`}
-      aria-current={current ? 'page' : undefined}
-      className={cn(
-        'group flex items-center gap-3 rounded-sm transition-colors',
-        nested ? 'px-3 py-1.5 text-xs' : 'px-3 py-2 text-sm',
-        active
-          ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-          : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
-      )}
-    >
-      <span
-        className={cn(
-          'h-4 w-[2px] rounded-full transition-colors',
-          active ? 'bg-sidebar-primary' : 'bg-transparent',
-        )}
-      />
-      <item.icon className={nested ? 'size-3.5' : 'size-4'} />
-      {item.label}
-      {item.badge && !!unreadCount && (
-        <span
-          className="ml-auto rounded-sm bg-sidebar-primary px-1.5 font-mono text-[10px] text-sidebar-primary-foreground"
-          data-testid="badge-unread"
-        >
-          {unreadCount}
-        </span>
-      )}
-    </Link>
-  );
-}
-
-function Navigation({
-  location,
-  isSignedIn,
-  unreadCount,
-}: {
-  location: string;
-  isSignedIn: boolean;
-  unreadCount?: number;
-}) {
-  return (
-    <nav className="mt-2 flex flex-col gap-0.5 px-3">
-      {nav.map((item) => {
-        const href =
-          !isSignedIn && item.publicHref ? item.publicHref : item.href;
-        const childActive =
-          item.children?.some((child) =>
-            isNavPathActive(location, child.href),
-          ) ?? false;
-        const active = isNavPathActive(location, href) || childActive;
-        return (
-          <div
-            key={item.href}
-            data-testid={`nav-group-${item.label.toLowerCase()}`}
-          >
-            <NavigationLink
-              item={item}
-              href={href}
-              active={active}
-              current={location === href}
-              unreadCount={unreadCount}
-            />
-            {!!item.children?.length && (
-              <div className="ml-5 flex flex-col border-l border-sidebar-border pl-2">
-                {item.children.map((child) => (
-                  <NavigationLink
-                    key={child.href}
-                    item={child}
-                    href={child.href}
-                    active={isNavPathActive(location, child.href)}
-                    current={location === child.href}
-                    nested
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </nav>
-  );
-}
 
 export function Shell({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
@@ -272,11 +155,43 @@ export function Shell({ children }: { children: ReactNode }) {
           glyph
         </span>
       </Link>
-      <Navigation
-        location={loc}
-        isSignedIn={isSignedIn}
-        unreadCount={ov?.unreadCount}
-      />
+      <nav className="mt-2 flex flex-col gap-0.5 px-3">
+        {nav.map((n) => {
+          const href = !isSignedIn && n.publicHref ? n.publicHref : n.href;
+          const active =
+            loc === href || (n.href !== '/app' && loc.startsWith(n.href));
+          return (
+            <Link
+              key={n.href}
+              href={href}
+              data-testid={`link-nav-${n.label.toLowerCase()}`}
+              className={cn(
+                'group flex items-center gap-3 rounded-sm px-3 py-2 text-sm transition-colors',
+                active
+                  ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
+              )}
+            >
+              <span
+                className={cn(
+                  'h-4 w-[2px] rounded-full transition-colors',
+                  active ? 'bg-sidebar-primary' : 'bg-transparent',
+                )}
+              />
+              <n.icon className="size-4" />
+              {n.label}
+              {n.badge && !!ov?.unreadCount && (
+                <span
+                  className="ml-auto rounded-sm bg-sidebar-primary px-1.5 font-mono text-[10px] text-sidebar-primary-foreground"
+                  data-testid="badge-unread"
+                >
+                  {ov.unreadCount}
+                </span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
       <div className="mt-auto space-y-3 p-4">
         <div className="rounded-sm border border-sidebar-border p-3 text-[11px] leading-relaxed text-sidebar-foreground/60">
           A glyph is a 1x1 pixel. It reports when an image loaded, not when a
