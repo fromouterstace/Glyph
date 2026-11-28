@@ -99,6 +99,39 @@ async function candidateIds(
   return [...new Set(ids)];
 }
 
+async function reconcileNativeMatch(
+  ownerId: string,
+  mailbox: MailboxContext,
+  timing: ReturnType<typeof operationTiming>,
+  message: GlyphMessage,
+  candidate: SentCandidate,
+) {
+  if (!matchesNativeSend(candidate, message, mailbox.email))
+    return { matched: false, confirmed: false };
+  await timing.measure('storage', () =>
+    retainDisplayHtml(ownerId, message, candidate),
+  );
+  if (message.status === 'sent') return { matched: true, confirmed: false };
+
+  const millis = Number(candidate.internalDate);
+  const sentAt = Number.isFinite(millis) ? new Date(millis) : new Date();
+  const confirmed = await confirmSentMessage(message, {
+    gmailId: candidate.id!,
+    sentAt,
+    source: 'Gmail browser — verified in Sent',
+    expectedStatuses: ['draft'],
+    rfcMessageId: candidate.payload?.headers
+      ?.find((header) => header.name.toLowerCase() === 'message-id')
+      ?.value.trim(),
+  });
+  await storeConversationHeaders(
+    ownerId,
+    message.id,
+    candidate.payload?.headers ?? [],
+  );
+  return { matched: true, confirmed };
+}
+
 async function scanNative(
   ownerId: string,
   mailbox: MailboxContext,
@@ -149,34 +182,18 @@ async function scanNative(
     for (const message of pending) {
       if (
         matched.has(message.id) ||
-        (message.status === 'sent' && message.gmailId !== candidate.id) ||
-        !matchesNativeSend(candidate, message, mailbox.email)
+        (message.status === 'sent' && message.gmailId !== candidate.id)
       )
         continue;
-      await timing.measure('storage', () =>
-        retainDisplayHtml(ownerId, message, candidate),
-      );
-      if (message.status === 'sent') {
-        matched.add(message.id);
-        continue;
-      }
-      const millis = Number(candidate.internalDate);
-      const sentAt = Number.isFinite(millis) ? new Date(millis) : new Date();
-      const changed = await confirmSentMessage(message, {
-        gmailId: candidate.id!,
-        sentAt,
-        source: 'Gmail browser — verified in Sent',
-        expectedStatuses: ['draft'],
-        rfcMessageId: candidate.payload?.headers
-          ?.find((header) => header.name.toLowerCase() === 'message-id')
-          ?.value.trim(),
-      });
-      await storeConversationHeaders(
+      const result = await reconcileNativeMatch(
         ownerId,
-        message.id,
-        candidate.payload?.headers ?? [],
+        mailbox,
+        timing,
+        message,
+        candidate,
       );
-      if (changed) confirmed++;
+      if (!result.matched) continue;
+      if (result.confirmed) confirmed++;
       matched.add(message.id);
     }
     if (matched.size === pending.length) break;

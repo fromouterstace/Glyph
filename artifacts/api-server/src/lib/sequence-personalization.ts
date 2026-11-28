@@ -100,6 +100,35 @@ function readFieldValue(key: FieldKey, fields: SequenceFields) {
         : null;
   return raw?.replace(/\r\n?/g, '\n').trim() || null;
 }
+function fallbackValue(
+  fallback: Fallback,
+  alternate: FieldKey | null,
+  fields: SequenceFields,
+) {
+  if ('text' in fallback) return fallback.text.replace(/\r\n?/g, '\n');
+  if (!alternate) return null;
+  const backup = readFieldValue(alternate, fields);
+  return backup ? backup + fallback.suffix : null;
+}
+function safePersonalizationValue(
+  value: string | null,
+  name: string,
+  hasFallback: boolean,
+) {
+  if (!value)
+    throw new PersonalizationError(
+      `Missing ${name}${hasFallback ? ' and its configured fallback' : ''} for a recipient. Supply that field before enrollment.`,
+    );
+  if (
+    /\p{Cc}/u.test(value.replaceAll('\n', '').replaceAll('\t', '')) ||
+    value.includes('{{') ||
+    value.includes('}}')
+  )
+    throw new PersonalizationError(
+      `The ${name} value cannot safely be used in sequence copy.`,
+    );
+  return value;
+}
 function tokenMatches(text: string) {
   const matches = [...text.matchAll(tokenPattern())];
   const remainder = text.replace(tokenPattern(), '');
@@ -128,26 +157,8 @@ function valueFor(
   if (options.validateOnly) return 'X';
   const name = typeof key === 'string' ? key : key.apiName;
   let value = readFieldValue(key, fields);
-  if (!value && fallback) {
-    if ('text' in fallback) value = fallback.text.replace(/\r\n?/g, '\n');
-    else if (alternate) {
-      const backup = readFieldValue(alternate, fields);
-      value = backup ? backup + fallback.suffix : null;
-    }
-  }
-  if (!value)
-    throw new PersonalizationError(
-      `Missing ${name}${fallback ? ' and its configured fallback' : ''} for a recipient. Supply that field before enrollment.`,
-    );
-  if (
-    /\p{Cc}/u.test(value.replaceAll('\n', '').replaceAll('\t', '')) ||
-    value.includes('{{') ||
-    value.includes('}}')
-  )
-    throw new PersonalizationError(
-      `The ${name} value cannot safely be used in sequence copy.`,
-    );
-  return value;
+  if (!value && fallback) value = fallbackValue(fallback, alternate, fields);
+  return safePersonalizationValue(value, name, !!fallback);
 }
 function renderText(
   text: string,

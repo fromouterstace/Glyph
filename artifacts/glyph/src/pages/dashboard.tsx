@@ -37,6 +37,35 @@ import {
 } from '@/lib/dashboard-preferences';
 import { useDashboardPreferences } from '@/hooks/use-dashboard-preferences';
 
+type DashboardPreferencesState = ReturnType<
+  typeof useDashboardPreferences
+>['preferences'];
+
+function isEmptyDashboard(
+  overview: { readOnly: boolean; totalSent: number } | undefined,
+  messagesAreEmpty: boolean,
+) {
+  return Boolean(
+    overview &&
+    !overview.readOnly &&
+    overview.totalSent === 0 &&
+    messagesAreEmpty,
+  );
+}
+
+function visibleSectionsFor(
+  preferences: DashboardPreferencesState,
+  empty: boolean,
+) {
+  return visibleDashboardSections(preferences).filter(
+    (section) => section === 'overview' || !empty,
+  );
+}
+
+function hasBalancedSignalPair(sections: DashboardSection[]) {
+  return sections.includes('daily') && sections.includes('activity');
+}
+
 export default function Dashboard() {
   const { isSignedIn } = useSession();
   const { user } = useUser();
@@ -63,12 +92,10 @@ export default function Dashboard() {
   const conn = useGetConnection();
   const o = ov.data;
   const readOnly = o?.readOnly ?? !isSignedIn;
-  const empty =
-    !!o &&
-    !o.readOnly &&
-    o.totalSent === 0 &&
-    msgs.isSuccess &&
-    msgs.data.items.length === 0;
+  const empty = isEmptyDashboard(
+    o,
+    msgs.isSuccess && msgs.data.items.length === 0,
+  );
 
   const sectionContent: Record<DashboardSection, ReactNode> = {
     overview: <OverviewStats query={ov} metrics={preferences.metrics} />,
@@ -100,11 +127,8 @@ export default function Dashboard() {
       />
     ),
   };
-  const visibleSections = visibleDashboardSections(preferences).filter(
-    (section) => section === 'overview' || !empty,
-  );
-  const balancedPairVisible =
-    visibleSections.includes('daily') && visibleSections.includes('activity');
+  const visibleSections = visibleSectionsFor(preferences, empty);
+  const balancedPairVisible = hasBalancedSignalPair(visibleSections);
 
   return (
     <div className="space-y-8">

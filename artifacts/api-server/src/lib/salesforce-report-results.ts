@@ -36,28 +36,27 @@ const resultSchema = z.object({
   ),
 });
 
-/** Resolve only explicit Lead/Contact ID columns, never email or arbitrary lookup cells. */
-export function parseSalesforceReport(value: unknown, reportId: string) {
-  const result = resultSchema.safeParse(value);
-  if (!result.success) throw new SalesforceError('report_details_unavailable');
-  const data = result.data;
-  if (data.reportMetadata.id.slice(0, 15) !== reportId.slice(0, 15))
-    throw new SalesforceError('report_identity_changed');
-  if (!data.hasDetailRows)
-    throw new SalesforceError('report_requires_detail_rows');
-  const columns = data.reportMetadata.detailColumns
-    .map((name, index) => {
-      const entity =
-        data.reportExtendedMetadata.detailColumnInfo[name]?.entityColumnName;
-      const key = (entity ?? name).toUpperCase().replaceAll('.', '_');
-      return {
-        index,
-        prefix: key === 'LEAD_ID' ? '00Q' : key === 'CONTACT_ID' ? '003' : null,
-      };
-    })
-    .filter((column) => column.prefix);
+type ReportData = z.infer<typeof resultSchema>;
+type RecipientColumn = { index: number; prefix: '00Q' | '003' };
+
+function recipientColumns(data: ReportData): RecipientColumn[] {
+  const columns: RecipientColumn[] = [];
+  data.reportMetadata.detailColumns.forEach((name, index) => {
+    const entity =
+      data.reportExtendedMetadata.detailColumnInfo[name]?.entityColumnName;
+    const key = (entity ?? name).toUpperCase().replaceAll('.', '_');
+    if (key === 'LEAD_ID') columns.push({ index, prefix: '00Q' });
+    else if (key === 'CONTACT_ID') columns.push({ index, prefix: '003' });
+  });
   if (!columns.length)
     throw new SalesforceError('report_requires_recipient_id');
+  return columns;
+}
+
+function reportRecipientIds(
+  data: ReportData,
+  columns: RecipientColumn[],
+): string[] {
   const ids = new Map<string, string>();
   let rows = 0;
   for (const fact of Object.values(data.factMap)) {
@@ -71,22 +70,37 @@ export function parseSalesforceReport(value: unknown, reportId: string) {
         if (
           typeof id !== 'string' ||
           !recipientIdPattern.test(id) ||
-          !id.startsWith(column.prefix!)
+          !id.startsWith(column.prefix)
         )
           throw new SalesforceError('invalid_report_recipient');
         ids.set(id.slice(0, 15), id);
       }
     }
   }
-  const recordIds = [...ids.values()].sort();
-  const fingerprint = createHash('sha256')
+  return [...ids.values()].sort();
+}
+
+function recipientFingerprint(recordIds: string[]) {
+  return createHash('sha256')
     .update(JSON.stringify(recordIds.map((id) => id.slice(0, 15)).sort()))
     .digest('hex');
+}
+
+/** Resolve only explicit Lead/Contact ID columns, never email or arbitrary lookup cells. */
+export function parseSalesforceReport(value: unknown, reportId: string) {
+  const result = resultSchema.safeParse(value);
+  if (!result.success) throw new SalesforceError('report_details_unavailable');
+  const data = result.data;
+  if (data.reportMetadata.id.slice(0, 15) !== reportId.slice(0, 15))
+    throw new SalesforceError('report_identity_changed');
+  if (!data.hasDetailRows)
+    throw new SalesforceError('report_requires_detail_rows');
+  const recordIds = reportRecipientIds(data, recipientColumns(data));
   return {
     reportId: data.reportMetadata.id,
     name: data.reportMetadata.name,
     recordIds,
-    fingerprint,
+    fingerprint: recipientFingerprint(recordIds),
     complete: data.allData && data.hasExceededTabularRowLimit !== true,
   };
 }

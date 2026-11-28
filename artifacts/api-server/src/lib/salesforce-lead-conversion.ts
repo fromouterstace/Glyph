@@ -198,19 +198,12 @@ export async function convertLeadForBookedMeeting(
   await assertIdentity(expected);
   const confirmed = await readLeadConversion(lead.Id);
   if (confirmed.IsConverted) {
-    if (confirmed.ConvertedOpportunityId)
-      return actionFailure
-        ? {
-            status: 'already_converted',
-            opportunityId: confirmed.ConvertedOpportunityId,
-          }
-        : {
-            status: 'converted',
-            opportunityId: confirmed.ConvertedOpportunityId,
-          };
-    if (actionFailure)
+    if (!confirmed.ConvertedOpportunityId)
       throw new SalesforceError('converted_without_opportunity');
-    throw new SalesforceError('converted_without_opportunity');
+    return {
+      status: actionFailure ? 'already_converted' : 'converted',
+      opportunityId: confirmed.ConvertedOpportunityId,
+    };
   }
   if (actionFailure) throw actionFailure;
   throw new SalesforceError('conversion_not_confirmed');
