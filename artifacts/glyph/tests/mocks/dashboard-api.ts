@@ -1,0 +1,54 @@
+export const getGetOverviewQueryKey = () => ['overview'];
+export const getListActivityQueryKey = () => ['activity'];
+
+export const useGetOverview = () => ({
+  data: {
+    readOnly: false,
+    totalSent: 2,
+    totalOpens: 1,
+    totalClicks: 0,
+    openRate: 50,
+    clickRate: 0,
+    unreadCount: 1,
+    daily: [],
+  },
+  isLoading: false,
+  isError: false,
+  refetch: () => {},
+});
+
+export const useListActivity = () => ({
+  data: { items: [] },
+  isLoading: false,
+  isError: false,
+  refetch: () => {},
+});
+
+export const useListMessages = () => ({
+  data: {
+    items: [
+      {
+        id: 'message-a',
+        subject: 'A thoughtful follow-up',
+        recipientName: 'Rae Chen',
+        recipientEmail: 'rae@example.com',
+        status: 'sent',
+        deliverySource: 'gmail',
+        lastActivityAt: null,
+        sentAt: null,
+        createdAt: '2025-01-01T00:00:00.000Z',
+        opens: 0,
+        clicks: 0,
+        replies: 0,
+      },
+    ],
+  },
+  isLoading: false,
+  isError: false,
+  isSuccess: true,
+  refetch: () => {},
+});
+
+export const useGetConnection = () => ({
+  data: { authorized: false, message: 'Connect Gmail to send.' },
+});

@@ -12,6 +12,12 @@ import type {
   Connection,
   Overview,
 } from '@workspace/api-client-react';
+import {
+  DEFAULT_DASHBOARD_PREFERENCES,
+  visibleOverviewMetrics,
+  type DashboardMetric,
+  type DashboardPreferences,
+} from '@/lib/dashboard-preferences';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState, Stat } from '@/components/bits';
 import { ago, errorText, pct } from '@/lib/glyph';
@@ -44,8 +50,79 @@ export function ConnectionWarning({
   );
 }
 
-export function OverviewStats({ query }: { query: QueryView<Overview> }) {
+const overviewMetricColumns: Record<number, string> = {
+  1: 'md:grid-cols-1',
+  2: 'md:grid-cols-2',
+  3: 'md:grid-cols-3',
+  4: 'md:grid-cols-4',
+  5: 'md:grid-cols-5',
+};
+
+function OverviewMetric({
+  metric,
+  overview,
+}: {
+  metric: DashboardMetric;
+  overview: Overview;
+}) {
+  switch (metric) {
+    case 'sent':
+      return (
+        <Stat
+          label="Sent"
+          value={overview.totalSent}
+          hint="confirmed in Gmail"
+        />
+      );
+    case 'pixelLoads':
+      return (
+        <Stat
+          label="Pixel loads"
+          value={overview.totalOpens}
+          hint="measured image requests"
+          delay={40}
+        />
+      );
+    case 'clicks':
+      return (
+        <Stat
+          label="Click signals"
+          value={overview.totalClicks}
+          hint="link redirects"
+          delay={80}
+        />
+      );
+    case 'pixelLoadRate':
+      return (
+        <Stat
+          label="Pixel-load rate"
+          value={pct(overview.openRate)}
+          accent
+          delay={120}
+          hint="of tracked sends"
+        />
+      );
+    case 'trackedLinkRate':
+      return (
+        <Stat
+          label="Tracked-link rate"
+          value={pct(overview.clickRate)}
+          delay={160}
+          hint={`${overview.unreadCount} unread signals`}
+        />
+      );
+  }
+}
+
+export function OverviewStats({
+  query,
+  metrics = DEFAULT_DASHBOARD_PREFERENCES.metrics,
+}: {
+  query: QueryView<Overview>;
+  metrics?: DashboardPreferences['metrics'];
+}) {
   const o = query.data;
+  const visibleMetrics = visibleOverviewMetrics(metrics);
   if (query.isError)
     return (
       <ErrorState
@@ -53,45 +130,30 @@ export function OverviewStats({ query }: { query: QueryView<Overview> }) {
         onRetry={() => query.refetch()}
       />
     );
+  if (visibleMetrics.length === 0)
+    return (
+      <div className="border border-border bg-card p-5 text-sm text-muted-foreground">
+        No overview metrics selected.
+      </div>
+    );
   return (
-    <div className="grid grid-cols-2 border-l border-t border-border bg-card md:grid-cols-5">
-      {query.isLoading || !o ? (
-        Array.from({ length: 5 }).map((_, index) => (
-          <div key={index} className="border-b border-r border-border p-5">
-            <Skeleton className="h-3 w-16" />
-            <Skeleton className="mt-3 h-9 w-20" />
-          </div>
-        ))
-      ) : (
-        <>
-          <Stat label="Sent" value={o.totalSent} hint="confirmed in Gmail" />
-          <Stat
-            label="Pixel loads"
-            value={o.totalOpens}
-            hint="measured image requests"
-            delay={40}
-          />
-          <Stat
-            label="Click signals"
-            value={o.totalClicks}
-            hint="link redirects"
-            delay={80}
-          />
-          <Stat
-            label="Pixel-load rate"
-            value={pct(o.openRate)}
-            accent
-            delay={120}
-            hint="of tracked sends"
-          />
-          <Stat
-            label="Tracked-link rate"
-            value={pct(o.clickRate)}
-            delay={160}
-            hint={`${o.unreadCount} unread signals`}
-          />
-        </>
+    <div
+      className={cn(
+        'grid grid-cols-2 border-l border-t border-border bg-card',
+        overviewMetricColumns[visibleMetrics.length],
       )}
+      data-testid="overview-metrics"
+    >
+      {query.isLoading || !o
+        ? Array.from({ length: visibleMetrics.length }).map((_, index) => (
+            <div key={index} className="border-b border-r border-border p-5">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="mt-3 h-9 w-20" />
+            </div>
+          ))
+        : visibleMetrics.map((metric) => (
+            <OverviewMetric key={metric} metric={metric} overview={o} />
+          ))}
     </div>
   );
 }

@@ -1,10 +1,13 @@
+import { useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
-import { ArrowUpRight, Download } from 'lucide-react';
+import { useUser } from '@clerk/react';
+import { ArrowUpRight, Download, Settings2 } from 'lucide-react';
 import {
   ActivityPreview,
   ConnectionWarning,
   OverviewStats,
 } from '@/components/dashboard-sections';
+import { DashboardPreferencesDialog } from '@/components/dashboard-preferences-dialog';
 import { MessageEngagement } from '@/components/engagement';
 import {
   useGetOverview,
@@ -27,9 +30,23 @@ import {
 } from '@/components/bits';
 import { GMAIL_URL, SyncGmailButton } from '@/components/gmail-sync';
 import { ago, errorText, usePoll, useSession } from '@/lib/glyph';
+import {
+  dashboardSectionLayout,
+  type DashboardSection,
+  visibleDashboardSections,
+} from '@/lib/dashboard-preferences';
+import { useDashboardPreferences } from '@/hooks/use-dashboard-preferences';
 
 export default function Dashboard() {
   const { isSignedIn } = useSession();
+  const { user } = useUser();
+  const userId = isSignedIn ? user?.id : undefined;
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const {
+    preferences,
+    update: changePreferences,
+    reset: resetPreferences,
+  } = useDashboardPreferences(userId);
   const poll = usePoll();
   const activityParams = { limit: 5, offset: 0 };
   const messageParams = { limit: 5, offset: 0 };
@@ -53,78 +70,70 @@ export default function Dashboard() {
     msgs.isSuccess &&
     msgs.data.items.length === 0;
 
+  const sectionContent: Record<DashboardSection, ReactNode> = {
+    overview: <OverviewStats query={ov} metrics={preferences.metrics} />,
+    daily: (
+      <section className="h-full border border-border bg-card p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-display text-lg font-bold">Daily signal</h2>
+          <span className="font-mono text-[10px] uppercase text-muted-foreground">
+            {o?.daily.length ?? 0} days
+          </span>
+        </div>
+        {ov.isLoading ? (
+          <Skeleton className="h-44 w-full" />
+        ) : (
+          <DailyBars daily={o?.daily ?? []} />
+        )}
+      </section>
+    ),
+    activity: <ActivityPreview query={act} />,
+    messages: (
+      <RecentMessages
+        isLoading={msgs.isLoading}
+        isError={msgs.isError}
+        error={msgs.error}
+        items={msgs.data?.items}
+        onRetry={() => {
+          void msgs.refetch();
+        }}
+      />
+    ),
+  };
+  const visibleSections = visibleDashboardSections(preferences).filter(
+    (section) => section === 'overview' || !empty,
+  );
+  const balancedPairVisible =
+    visibleSections.includes('daily') && visibleSections.includes('activity');
+
   return (
     <div className="space-y-8">
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-        <div className="rise max-w-2xl">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-primary">
-              After send
-            </span>
-            {readOnly && <ReadOnlyTag />}
-          </div>
-          <h1 className="font-display mt-2 text-4xl font-extrabold leading-[0.95] md:text-6xl">
-            {isSignedIn ? (
-              'What your emails did next.'
-            ) : (
-              <>
-                See what happened
-                <br />
-                after you hit Send.
-              </>
-            )}
-          </h1>
-          <p className="mt-4 max-w-xl text-sm text-muted-foreground md:text-base">
-            Write in Gmail as usual. The Glyph extension drops a tiny pixel and
-            wraps your links in the draft, then this dashboard turns what comes
-            back into signals you can act on. Honest ones: a signal means an
-            image loaded or a link resolved, never a guaranteed read.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {isSignedIn ? (
-            <>
-              <Link
-                href="/gmail"
-                data-testid="link-install-gmail"
-                className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-transform hover:bg-primary/90 active:scale-[0.98]"
-              >
-                <Download className="size-4" /> Install for Gmail
-              </Link>
-              <a
-                href={GMAIL_URL}
-                target="_blank"
-                rel="noreferrer"
-                data-testid="link-open-gmail-hero"
-                className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-4 py-2.5 text-sm font-medium hover:border-foreground/40"
-              >
-                Open Gmail <ArrowUpRight className="size-4" />
-              </a>
-              <SyncGmailButton className="py-2.5" />
-            </>
-          ) : (
-            <>
-              <Link
-                href="/sign-in"
-                data-testid="link-signin-hero"
-                className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-              >
-                Sign in with Gmail owner
-              </Link>
-              <Link
-                href="/sign-up"
-                data-testid="link-signup-hero"
-                className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-4 py-2.5 text-sm font-medium hover:border-foreground/40"
-              >
-                Create account
-              </Link>
-            </>
-          )}
-        </div>
-      </div>
+      <DashboardHeader
+        isSignedIn={isSignedIn}
+        readOnly={readOnly}
+        onCustomize={() => setCustomizeOpen(true)}
+      />
 
       <ConnectionWarning connection={conn.data} signedIn={isSignedIn} />
-      <OverviewStats query={ov} />
+      <section
+        className="grid grid-cols-1 gap-6 md:grid-cols-12"
+        data-testid="dashboard-sections"
+        data-layout={preferences.layout}
+      >
+        {visibleSections.map((section) => (
+          <div
+            key={section}
+            className={dashboardSectionLayout(
+              section,
+              preferences.layout,
+              balancedPairVisible,
+            )}
+            data-testid={`section-dashboard-${section}`}
+          >
+            {sectionContent[section]}
+          </div>
+        ))}
+      </section>
 
       {empty ? (
         <div className="border border-border bg-card">
@@ -174,57 +183,7 @@ export default function Dashboard() {
             ))}
           </ol>
         </div>
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-          <section className="border border-border bg-card p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold">Daily signal</h2>
-              <span className="font-mono text-[10px] uppercase text-muted-foreground">
-                {o?.daily.length ?? 0} days
-              </span>
-            </div>
-            {ov.isLoading ? (
-              <Skeleton className="h-44 w-full" />
-            ) : (
-              <DailyBars daily={o?.daily ?? []} />
-            )}
-          </section>
-          <ActivityPreview query={act} />
-        </div>
-      )}
-
-      {!empty && (
-        <section className="border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border px-5 py-4">
-            <h2 className="font-display text-lg font-bold">Recent messages</h2>
-            <Link
-              href="/emails"
-              data-testid="link-all-emails"
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-            >
-              All emails <ArrowUpRight className="size-3" />
-            </Link>
-          </div>
-          {msgs.isLoading ? (
-            <div className="space-y-2 p-5">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-9" />
-              ))}
-            </div>
-          ) : msgs.isError ? (
-            <div className="p-5">
-              <ErrorState
-                error={errorText(msgs.error)}
-                onRetry={() => msgs.refetch()}
-              />
-            </div>
-          ) : (
-            <ul className="divide-y divide-border">
-              <RecentMessageRows items={msgs.data?.items} />
-            </ul>
-          )}
-        </section>
-      )}
+      ) : null}
 
       <Caveat>
         <strong>How to read these numbers.</strong> Apple Mail Privacy
@@ -237,7 +196,159 @@ export default function Dashboard() {
         image requests only, never inferred reads from link requests or replies;
         0 does not mean unread. Bounces aren't tracked.
       </Caveat>
+      {isSignedIn && (
+        <DashboardPreferencesDialog
+          open={customizeOpen}
+          preferences={preferences}
+          onOpenChange={setCustomizeOpen}
+          onChange={changePreferences}
+          onReset={resetPreferences}
+        />
+      )}
     </div>
+  );
+}
+
+function DashboardHeader({
+  isSignedIn,
+  readOnly,
+  onCustomize,
+}: {
+  isSignedIn: boolean;
+  readOnly: boolean;
+  onCustomize: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <div className="rise max-w-2xl">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-primary">
+            After send
+          </span>
+          {readOnly && <ReadOnlyTag />}
+        </div>
+        <h1 className="font-display mt-2 text-4xl font-extrabold leading-[0.95] md:text-6xl">
+          {isSignedIn ? (
+            'What your emails did next.'
+          ) : (
+            <>
+              See what happened
+              <br />
+              after you hit Send.
+            </>
+          )}
+        </h1>
+        <p className="mt-4 max-w-xl text-sm text-muted-foreground md:text-base">
+          Write in Gmail as usual. The Glyph extension drops a tiny pixel and
+          wraps your links in the draft, then this dashboard turns what comes
+          back into signals you can act on. Honest ones: a signal means an image
+          loaded or a link resolved, never a guaranteed read.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {isSignedIn && (
+          <button
+            type="button"
+            data-testid="button-customize-dashboard"
+            onClick={onCustomize}
+            aria-haspopup="dialog"
+            className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-4 py-2.5 text-sm font-medium hover:border-foreground/40"
+          >
+            <Settings2 className="size-4" /> Customize
+          </button>
+        )}
+        {isSignedIn ? <SignedInDashboardActions /> : <PublicDashboardActions />}
+      </div>
+    </div>
+  );
+}
+
+function SignedInDashboardActions() {
+  return (
+    <>
+      <Link
+        href="/gmail"
+        data-testid="link-install-gmail"
+        className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-transform hover:bg-primary/90 active:scale-[0.98]"
+      >
+        <Download className="size-4" /> Install for Gmail
+      </Link>
+      <a
+        href={GMAIL_URL}
+        target="_blank"
+        rel="noreferrer"
+        data-testid="link-open-gmail-hero"
+        className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-4 py-2.5 text-sm font-medium hover:border-foreground/40"
+      >
+        Open Gmail <ArrowUpRight className="size-4" />
+      </a>
+      <SyncGmailButton className="py-2.5" />
+    </>
+  );
+}
+
+function PublicDashboardActions() {
+  return (
+    <>
+      <Link
+        href="/sign-in"
+        data-testid="link-signin-hero"
+        className="inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+      >
+        Sign in with Gmail owner
+      </Link>
+      <Link
+        href="/sign-up"
+        data-testid="link-signup-hero"
+        className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-4 py-2.5 text-sm font-medium hover:border-foreground/40"
+      >
+        Create account
+      </Link>
+    </>
+  );
+}
+
+function RecentMessages({
+  isLoading,
+  isError,
+  error,
+  items,
+  onRetry,
+}: {
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+  items?: Message[];
+  onRetry: () => void;
+}) {
+  return (
+    <section className="border border-border bg-card">
+      <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <h2 className="font-display text-lg font-bold">Recent messages</h2>
+        <Link
+          href="/emails"
+          data-testid="link-all-emails"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+        >
+          All emails <ArrowUpRight className="size-3" />
+        </Link>
+      </div>
+      {isLoading ? (
+        <div className="space-y-2 p-5">
+          {[0, 1, 2].map((index) => (
+            <Skeleton key={index} className="h-9" />
+          ))}
+        </div>
+      ) : isError ? (
+        <div className="p-5">
+          <ErrorState error={errorText(error)} onRetry={onRetry} />
+        </div>
+      ) : (
+        <ul className="divide-y divide-border">
+          <RecentMessageRows items={items} />
+        </ul>
+      )}
+    </section>
   );
 }
 
