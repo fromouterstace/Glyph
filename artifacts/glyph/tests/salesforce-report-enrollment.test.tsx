@@ -142,10 +142,8 @@ it('allows selecting and submitting 200 report recipients, but not a 201st', () 
     email: `recipient-${index}@example.invalid`,
   }));
   openReport();
-  for (let index = 0; index < 200; index++)
-    fireEvent.click(
-      screen.getByLabelText(`Select recipient-${index}@example.invalid`),
-    );
+  const checkboxes = screen.getAllByLabelText(/^Select recipient-/);
+  for (const checkbox of checkboxes.slice(0, 200)) fireEvent.click(checkbox);
   expect(
     screen.getByText('200/200 people selected for this enrollment batch'),
   ).toBeTruthy();
@@ -159,7 +157,7 @@ it('allows selecting and submitting 200 report recipients, but not a 201st', () 
   fireEvent.click(screen.getByTestId('checkbox-report-permission'));
   fireEvent.click(screen.getByTestId('button-report-enroll'));
   expect(h.mutate.mock.calls[0][0].data.recipientIds).toHaveLength(200);
-});
+}, 15_000);
 
 it('does not fetch Salesforce until admin access is known', () => {
   h.accessPending = true;

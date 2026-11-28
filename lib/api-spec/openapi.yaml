@@ -101,7 +101,8 @@ paths:
           schema: { type: string, maxLength: 100, default: '' }
         - in: query
           name: after
-          schema: { type: string, pattern: '^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+          schema:
+            { type: string, pattern: '^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
       responses:
         '200':
           description: Accessible Salesforce reports for Glyph system administrators
@@ -120,11 +121,13 @@ paths:
         - in: query
           name: reportId
           required: true
-          schema: { type: string, pattern: '^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+          schema:
+            { type: string, pattern: '^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
         - in: query
           name: organizationId
           required: true
-          schema: { type: string, pattern: '^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+          schema:
+            { type: string, pattern: '^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
         - in: query
           name: offset
           schema: { type: integer, minimum: 0, maximum: 10000, default: 0 }
@@ -137,7 +140,8 @@ paths:
         '400': { description: Invalid report or page }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { description: Report or Salesforce connection cannot be safely read }
+        '409':
+          { description: Report or Salesforce connection cannot be safely read }
         '503': { description: Report recipients temporarily unavailable }
   /glyph/salesforce/reports/{reportId}/enroll:
     post:
@@ -146,7 +150,8 @@ paths:
         - in: path
           name: reportId
           required: true
-          schema: { type: string, pattern: '^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+          schema:
+            { type: string, pattern: '^00O[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
       requestBody:
         required: true
         content:
@@ -157,12 +162,17 @@ paths:
           description: Explicitly selected report recipients imported and enrolled atomically
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SalesforceEnrollmentResult' }
-        '400': { description: Invalid selection or missing permission confirmation }
+              schema:
+                { $ref: '#/components/schemas/SalesforceEnrollmentResult' }
+        '400':
+          { description: Invalid selection or missing permission confirmation }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Sequence not found in the signed-in account }
-        '409': { description: 'Report changed, recipient ineligible, or enrollment unavailable' }
+        '409':
+          {
+            description: 'Report changed, recipient ineligible, or enrollment unavailable',
+          }
         '503': { description: Enrollment temporarily unavailable }
   /glyph/salesforce/leads:
     get:
@@ -1541,7 +1551,18 @@ components:
             objectName: { type: string, enum: [Lead, Contact] }
     SalesforceReportPage:
       type: object
-      required: [organizationId, offset, reportId, name, fingerprint, complete, returnedRecipients, recipients, nextOffset]
+      required:
+        [
+          organizationId,
+          offset,
+          reportId,
+          name,
+          fingerprint,
+          complete,
+          returnedRecipients,
+          recipients,
+          nextOffset,
+        ]
       properties:
         organizationId: { type: string }
         reportId: { type: string }
@@ -1557,16 +1578,28 @@ components:
     SalesforceReportEnrollment:
       type: object
       additionalProperties: false
-      required: [sequenceId, organizationId, recipientIds, fingerprint, permissionConfirmed]
+      required:
+        [
+          sequenceId,
+          organizationId,
+          recipientIds,
+          fingerprint,
+          permissionConfirmed,
+        ]
       properties:
         sequenceId: { type: string, minLength: 1, maxLength: 200 }
-        organizationId: { type: string, pattern: '^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+        organizationId:
+          { type: string, pattern: '^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
         recipientIds:
           type: array
           minItems: 1
           maxItems: 200
           uniqueItems: true
-          items: { type: string, pattern: '^(00Q|003)[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$' }
+          items:
+            {
+              type: string,
+              pattern: '^(00Q|003)[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$',
+            }
         fingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
         permissionConfirmed: { type: boolean, enum: [true] }
     SalesforceLead:

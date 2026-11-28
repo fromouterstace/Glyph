@@ -13,7 +13,7 @@ Treat formatting verification separately from the formatting write command.
 
 **Why:** Prettier 3.9.10 produced a non-idempotent first pass when expanding some formerly single-line fluent response chains. An immediate check still found three files; a second pass stabilized them.
 
-**How to apply:** Require a clean format check, not merely a successful format write. Revisit this caveat after upgrading Prettier rather than assuming an immediate mismatch proves concurrent edits.
+**How to apply:** Require a clean repository-wide format check, not merely a successful format write or scoped source lint. API code generation and its chained typecheck do not verify the edited schema's formatting. Revisit the formatter caveat after upgrading Prettier rather than assuming an immediate mismatch proves concurrent edits.
 
 A Node test that starts another independent `node --test` CLI must remove the inherited `NODE_TEST_CONTEXT` from that child's environment.
 
