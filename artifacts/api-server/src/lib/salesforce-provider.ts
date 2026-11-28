@@ -113,6 +113,15 @@ export async function salesforceRequest(
 ) {
   return providerResult.parse(await salesforceResource(path, body));
 }
+/** Write only through the explicitly approved Salesforce REST action path. */
+export async function salesforceAction(
+  path: string,
+  body: Record<string, unknown>,
+) {
+  if (!/^\/services\/data\/v66\.0\/actions\/standard\/convertLead$/.test(path))
+    throw new SalesforceError('unsupported_salesforce_action');
+  return salesforceResource(path, body);
+}
 /** Read-only metadata access; callers must validate metadata and pin identity. */
 export async function readSalesforceResource(path: string): Promise<unknown> {
   return salesforceResource(path);

@@ -168,6 +168,35 @@ reads identity and Task metadata only; it creates no Salesforce records.
 The published worker polls while its server runs. Current hosting does not guarantee
 execution while asleep; queued eligible events are retained without a 24-hour cutoff.
 
+## Convert a Lead after a meeting is booked
+
+When a recipient confirms a public Calendar booking, Glyph queues a Salesforce
+Lead conversion in the same database transaction as the booking record. The
+meeting remains booked even if Salesforce is temporarily unavailable. A durable
+worker retries provider failures; it runs only for a Glyph administrator's
+booking link and the pinned Salesforce organization/integration user.
+
+Match the booker's normalized email to exactly one Salesforce Lead. No match is
+recorded as `no_match`; multiple Leads with that email are held as `ambiguous`.
+Neither case creates a Salesforce record. An already converted Lead is not
+converted again. For one unconverted Lead, use Salesforce's standard
+`convertLead` action with an active converted Lead status, create an Opportunity,
+and suppress Salesforce notification email. The Opportunity name is the Lead's
+Company (or full name) followed by ` - Meeting`; Salesforce applies the
+organization's default Opportunity stage.
+
+The Lead's Salesforce converted state is the idempotency marker. After uncertain
+provider responses, reconcile the Lead before retrying; never issue a second
+conversion while its state is unknown. Keep guest identity encrypted in the
+durable queue and erase it after a terminal result. Do not convert based on
+opens, clicks, sequence enrollment, planned meetings, or a calendar event that
+was not confirmed through the public booking flow.
+
+Regression coverage mocks the native connector and verifies exact matching,
+ambiguous/no-match handling, converted-Lead replay, lost-response recovery,
+connection changes, and disabled Salesforce email notification. It must never
+convert a real Salesforce Lead during tests.
+
 ## Matching and all linked opportunities
 
 Match the stored message recipient email to an existing Contact or unconverted Lead.

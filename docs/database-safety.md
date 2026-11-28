@@ -126,6 +126,11 @@ Expression defaults, type changes, renames, removals and arbitrary ALTER remain
 blocked. New-table foreign keys may use ON DELETE CASCADE to preserve existing
 relationship semantics; this does not permit DROP CASCADE or data-changing
 statements. The alert delivery expansion does not run DDL or backfill at startup.
+The Salesforce booking-conversion queue is an additive table linked to the
+retained booking offer. It stores guest identity only as encrypted payload,
+claims bounded work with leases, and preserves the Salesforce converted Lead
+state as the remote retry/idempotency boundary. Its schema is versioned and
+checked by the readiness probe; Publish remains the production schema path.
 
 1. **Expand:** design additive structures and backwards-compatible readers.
    Document old/new application compatibility, owner isolation, indexes,

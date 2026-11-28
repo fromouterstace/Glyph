@@ -30,9 +30,24 @@ and share the imported Opportunities with all signed-in users.
 
 **How to apply:** Preserve distinct source IDs and multiple opportunities per
 company and preserve existing Glyph records. Keep Salesforce read-only except
-for the explicitly approved email-to-Contacted status automation below. This
-sharing approval concerns imported Salesforce opportunities, not a blanket change
-to owner-authored Glyph opportunities or private correspondence.
+for the explicitly approved email-to-Contacted status automation and
+meeting-booked Lead conversion below. This sharing approval concerns imported
+Salesforce opportunities, not a blanket change to owner-authored Glyph
+opportunities or private correspondence.
+
+When a public Calendar booking is confirmed, the user approved Salesforce's
+standard conversion for one exact-email unconverted Lead. This creates or links
+the Account and Contact and creates an Opportunity.
+
+**Why:** The user approved this durable CRM side effect after being informed of
+the standard conversion behavior.
+
+**How to apply:** Require a single exact-email Lead match and an authorized
+administrator-owned booking; avoid ambiguous matches. Pin connector identity,
+retain guest identity only in encrypted queued work, reconcile uncertain results
+from Salesforce's converted Lead state, suppress Salesforce notification email,
+and erase encrypted identity at terminal outcomes. Never broaden this exception
+to opens, clicks, or unconfirmed meetings.
 
 A Salesforce Lead with logged email activity should advance to Contacted in
 both Salesforce and Glyph.

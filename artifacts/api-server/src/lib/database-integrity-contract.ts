@@ -26,6 +26,7 @@ import {
   salesforceCrmIndexContracts,
   salesforceCrmPrimaryKeyContracts,
 } from './salesforce-crm-integrity';
+import { calendarSalesforceConversionCheckContracts } from './calendar-salesforce-conversion-integrity';
 
 export type DatabaseCheckContract = {
   name: string;
@@ -70,6 +71,7 @@ function check(
 // pg_get_expr may format the same associative weekday predicate differently
 // across dev/prod catalogs. Only those two reviewed forms are accepted.
 export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
+  ...calendarSalesforceConversionCheckContracts,
   ...salesforceCrmCheckContracts,
   ...sequenceCheckContracts,
   ...slackCheckContracts,
@@ -464,6 +466,11 @@ export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] 
       'glyph_calendar_confirmations',
       ['offer_id'],
     ),
+    primaryKey(
+      'glyph_calendar_salesforce_conversions_pkey',
+      'glyph_calendar_salesforce_conversions',
+      ['offer_id'],
+    ),
     primaryKey('glyph_companies_owner_id_domain_pk', 'glyph_companies', [
       'owner_id',
       'domain',
@@ -566,6 +573,11 @@ export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
     'glyph_calendar_confirmations_status_idx',
     'glyph_calendar_confirmations',
     ['status', 'updated_at'],
+  ),
+  index(
+    'glyph_calendar_salesforce_conversions_due_idx',
+    'glyph_calendar_salesforce_conversions',
+    ['status', 'next_at', 'offer_id'],
   ),
   index(
     'glyph_contacts_owner_email_idx',
@@ -789,6 +801,21 @@ export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
         rolloutStatus: 'active',
         onDelete: 'no action',
         source: 'lib/db/src/schema/glyph-calendar-confirmations.ts',
+      },
+    ),
+    reference(
+      'glyph_calendar_salesforce_conversions_offer_fk',
+      'glyph_calendar_salesforce_conversions',
+      ['offer_id'],
+      'glyph_calendar_booking_offers',
+      ['id'],
+      'A Salesforce conversion belongs to one confirmed booking offer.',
+      'A conversion with an existing offer is accepted.',
+      'A conversion with no offer is rejected.',
+      {
+        rolloutStatus: 'active',
+        onDelete: 'no action',
+        source: 'lib/db/src/schema/glyph-calendar-salesforce-conversions.ts',
       },
     ),
     reference(

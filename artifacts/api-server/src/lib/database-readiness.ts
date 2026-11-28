@@ -45,6 +45,9 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   bo.offered_slots, bo.state, bo.expires_at, bo.booked_start, bo.booked_end,
   bo.guest_email_hash, bo.google_event_id, bo.booked_at, bo.created_at,
   bc.offer_id, bc.status, bc.encrypted_payload, bc.gmail_id, bc.created_at, bc.updated_at,
+  sfc.offer_id, sfc.status, sfc.encrypted_payload, sfc.organization_id, sfc.user_id,
+  sfc.opportunity_id, sfc.error_code, sfc.next_at, sfc.lease_until, sfc.lease_token,
+  sfc.created_at, sfc.updated_at,
   seq.id, seq.owner_id, seq.name, seq.steps, seq.status, seq.created_at,
   en.id, en.owner_id, en.sequence_id, en.contact_email, en.contact_name, en.mailbox_email,
   en.origin, en.steps, en.status, en.next_step, en.next_at, en.claimed_at, en.last_error, en.created_at,
@@ -79,6 +82,7 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_calendar_availability cal ON false
   LEFT JOIN glyph_calendar_booking_offers bo ON false
   LEFT JOIN glyph_calendar_confirmations bc ON false
+  LEFT JOIN glyph_calendar_salesforce_conversions sfc ON false
   LEFT JOIN glyph_sequences seq ON false
   LEFT JOIN glyph_sequence_enrollments en ON false
   LEFT JOIN glyph_sequence_attempts att ON false

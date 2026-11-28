@@ -726,6 +726,28 @@ test('booking confirmation emails address both participants, retain no plaintext
   ).toHaveLength(1);
 });
 
+test('a confirmed booking queues one encrypted Salesforce conversion without exposing guest data', async () => {
+  const booking = await confirmedBooking();
+  const rows = await h.sql(
+    'SELECT status, encrypted_payload FROM glyph_calendar_salesforce_conversions WHERE offer_id=$1',
+    [booking.id],
+  );
+  expect(rows.rows).toHaveLength(1);
+  expect(rows.rows[0].status).toBe('queued');
+  expect(rows.rows[0].encrypted_payload).not.toContain('ada@guest.example');
+  expect(rows.rows[0].encrypted_payload).not.toContain('Ada Guest');
+  const repeated = await h.request(booking.resource, {
+    method: 'POST',
+    body: booking.input,
+  });
+  expect(repeated.status).toBe(201);
+  const duplicate = await h.sql(
+    'SELECT count(*)::int AS count FROM glyph_calendar_salesforce_conversions WHERE offer_id=$1',
+    [booking.id],
+  );
+  expect(duplicate.rows[0].count).toBe(1);
+});
+
 test('uncertain confirmation sends are reconciled by stable message ID instead of blindly retried', async () => {
   const booking = await confirmedBooking();
   mailboxResponse = (_owner, target) =>

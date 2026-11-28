@@ -37,6 +37,8 @@ function assertProbeQuery(text) {
       'd.rfc_message_id',
       'o.expires_at',
       'g.generation',
+      'sfc.offer_id',
+      'sfc.encrypted_payload',
     ])
       assert.ok(text.includes(column), `missing ${column}`);
     return;
@@ -66,6 +68,9 @@ const requiredIntegrityMarkers = [
   'glyph_calendar_booking_token_hash_idx',
   'glyph_calendar_booking_owner_time_idx',
   'glyph_calendar_confirmations_offer_fk',
+  'glyph_calendar_salesforce_conversions_offer_fk',
+  'glyph_calendar_salesforce_conversions_pkey',
+  'glyph_calendar_salesforce_conversions_due_idx',
   'glyph_deliveries_message_fk',
   'glyph_deliveries_event_fk',
   'glyph_events_message_fk',
@@ -150,7 +155,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 46);
+  assert.equal(names.size, 51);
 });
 
 test('fingerprint alternatives are limited to the reviewed booking round-trip pair', () => {
@@ -185,7 +190,7 @@ test('primary-key and index manifests cover all reviewed application tables', as
   );
   assert.deepEqual([...primaryTables].sort(), Object.keys(shape).sort());
   assert.equal(new Set(primaryTables).size, primaryTables.length);
-  assert.equal(databaseIndexContracts.length, 42);
+  assert.equal(databaseIndexContracts.length, 43);
   assert.equal(
     new Set(databaseIndexContracts.map((contract) => contract.name)).size,
     databaseIndexContracts.length,
@@ -205,6 +210,7 @@ test('primary-key and index manifests cover all reviewed application tables', as
 const reviewedReferenceNames = [
   'glyph_crm_records_owner_id_contact_email_glyph_contacts_owner_id_email_fk',
   'glyph_calendar_confirmations_offer_fk',
+  'glyph_calendar_salesforce_conversions_offer_fk',
   'glyph_sequence_attempts_enrollment_fk',
   'glyph_sequence_attempts_message_fk',
   'glyph_sequence_enrollments_contact_fk',

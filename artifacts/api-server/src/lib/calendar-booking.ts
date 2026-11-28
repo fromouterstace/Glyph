@@ -4,6 +4,7 @@ import {
   db,
   glyphCalendarBookingOffers,
   glyphCalendarConfirmations,
+  glyphCalendarSalesforceConversions,
 } from '@workspace/db';
 import { z } from 'zod';
 import {
@@ -471,6 +472,13 @@ export async function bookPublicCalendarTime(token: string, raw: unknown) {
           end: slot.end,
         }),
         confirmationPurpose(row.ownerId, row.id),
+      ),
+    });
+    await tx.insert(glyphCalendarSalesforceConversions).values({
+      offerId: row.id,
+      encryptedPayload: sealGmailSecret(
+        JSON.stringify({ guestName, guestEmail }),
+        `calendar-salesforce-conversion:${row.ownerId}:${row.id}`,
       ),
     });
     return {

@@ -10,6 +10,7 @@ import { startSequenceWorker } from './lib/sequence-worker';
 import { startSlackAlertWorker } from './lib/slack-alert-worker';
 import { startSalesforceWorker } from './lib/salesforce-worker';
 import { startSalesforceCrmWorker } from './lib/salesforce-crm-worker';
+import { startCalendarSalesforceConversionWorker } from './lib/calendar-salesforce-conversions';
 
 const rawPort = process.env['PORT'];
 
@@ -32,6 +33,7 @@ let stopSequences = () => {};
 let stopSlack = () => {};
 let stopSalesforce = () => {};
 let stopSalesforceCrm = () => {};
+let stopCalendarSalesforceConversions = () => {};
 const stopWarnings = observeRuntimeWarnings(logger);
 const { server } = startManagedServer({
   app,
@@ -45,6 +47,7 @@ const { server } = startManagedServer({
     stopSlack();
     stopSalesforce();
     stopSalesforceCrm();
+    stopCalendarSalesforceConversions();
     stopWarnings();
     await pool.end();
   },
@@ -57,4 +60,5 @@ server.once('listening', () => {
   stopSlack = startSlackAlertWorker();
   stopSalesforce = startSalesforceWorker();
   stopSalesforceCrm = startSalesforceCrmWorker();
+  stopCalendarSalesforceConversions = startCalendarSalesforceConversionWorker();
 });
