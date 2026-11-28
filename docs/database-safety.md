@@ -130,7 +130,8 @@ The Salesforce booking-conversion queue is an additive table linked to the
 retained booking offer. It stores guest identity only as encrypted payload,
 claims bounded work with leases, and preserves the Salesforce converted Lead
 state as the remote retry/idempotency boundary. Its schema is versioned and
-checked by the readiness probe; Publish remains the production schema path.
+checked by the readiness probe. Version 26's table and index are applied to
+development; production remains unchanged until Publish.
 
 1. **Expand:** design additive structures and backwards-compatible readers.
    Document old/new application compatibility, owner isolation, indexes,
