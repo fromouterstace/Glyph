@@ -6,7 +6,10 @@ import {
   glyphSequenceAttempts,
   glyphMessages,
 } from '@workspace/db';
-import type { SequenceStep } from '@workspace/api-zod';
+import type {
+  SequenceStep as StoredSequenceStep,
+} from '@workspace/db';
+import type { SequenceStepInput } from '@workspace/api-zod';
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { sanitizeEmailHtml } from './email-html';
 import { withSharedReadTransaction } from './shared-read-database';
@@ -15,14 +18,60 @@ import {
   validateSequencePlaceholders,
 } from './sequence-personalization';
 
-function formattedSteps(steps: SequenceStep[]): SequenceStep[] {
-  return steps.map((step) => {
-    if (step.bodyHtml == null) return step;
-    const bodyHtml = sanitizeEmailHtml(step.bodyHtml);
-    if (bodyHtml.length > 50000)
-      throw new SequenceError(400, 'The formatted step is too long.');
-    return { ...step, bodyHtml };
-  });
+function sanitizedCopy<T extends { bodyHtml?: string | null }>(copy: T): T {
+  if (copy.bodyHtml == null) return copy;
+  const bodyHtml = sanitizeEmailHtml(copy.bodyHtml);
+  if (bodyHtml.length > 50000)
+    throw new SequenceError(400, 'The formatted step is too long.');
+  return { ...copy, bodyHtml };
+}
+
+function sameExperimentCopy(
+  previous: StoredSequenceStep,
+  next: SequenceStepInput,
+) {
+  const copy = { ...previous };
+  delete copy.experimentId;
+  delete copy.experimentVariant;
+  return (
+    previous.delayHours === next.delayHours &&
+    JSON.stringify(sanitizedStep(copy)) === JSON.stringify(sanitizedStep(next))
+  );
+}
+
+function sanitizedStep<T extends SequenceStepInput | StoredSequenceStep>(
+  step: T,
+): T {
+  const primary = sanitizedCopy(step);
+  if (!step.variantB) return primary;
+  return {
+    ...primary,
+    variantB: sanitizedCopy(step.variantB),
+  };
+}
+
+function formattedSteps(
+  steps: SequenceStepInput[],
+  previous: StoredSequenceStep[] = [],
+): StoredSequenceStep[] {
+  const previousTestIndex = previous.findIndex((step) => step.variantB);
+  const nextTestIndex = steps.findIndex((step) => step.variantB);
+  const previousTest =
+    previousTestIndex >= 0 ? previous[previousTestIndex] : undefined;
+  const nextTest = nextTestIndex >= 0 ? steps[nextTestIndex] : undefined;
+  const experimentId =
+    previousTest &&
+    nextTest &&
+    previousTestIndex === nextTestIndex &&
+    sameExperimentCopy(previousTest, nextTest)
+      ? previousTest.experimentId
+      : undefined;
+  return steps.map((step) => ({
+    ...sanitizedStep(step),
+    ...(step.variantB
+      ? { experimentId: experimentId ?? randomUUID() }
+      : {}),
+  }));
 }
 
 export class SequenceError extends Error {
@@ -33,7 +82,12 @@ export class SequenceError extends Error {
     super(message);
   }
 }
-export function validateSequenceCopy(name: string, steps: SequenceStep[]) {
+export function validateSequenceCopy(name: string, steps: SequenceStepInput[]) {
+  if (steps.filter((step) => step.variantB).length > 1)
+    throw new SequenceError(
+      400,
+      'A sequence can test copy on one step at a time.',
+    );
   try {
     validateSequencePlaceholders(steps);
   } catch (error) {
@@ -43,17 +97,28 @@ export function validateSequenceCopy(name: string, steps: SequenceStep[]) {
   }
   if (
     !name.trim() ||
-    steps.some(
-      (s, i) =>
-        !s.subject.trim() ||
-        !s.body.trim() ||
-        /[\r\n]/.test(s.subject) ||
-        (i > 0 && s.delayHours < 1),
-    )
+      steps.some((s, i) => {
+        const validCopy = (copy: {
+          subject: string;
+          body: string;
+          bodyHtml?: string | null;
+        }) =>
+          !!copy.subject.trim() &&
+          !!copy.body.trim() &&
+          !/[\r\n]/.test(copy.subject) &&
+          copy.subject.length <= 998 &&
+          copy.body.length <= 20000 &&
+          (copy.bodyHtml?.length ?? 0) <= 50000;
+        return (
+          !validCopy(s) ||
+          (s.variantB != null && !validCopy(s.variantB)) ||
+          (i > 0 && s.delayHours < 1)
+        );
+      })
   )
     throw new SequenceError(
       400,
-      'Add a name, subject and body for every step. Follow-ups must be at least one hour apart.',
+      'Add a valid subject and body for every variant. Follow-ups must be at least one hour apart.',
     );
 }
 export const publicSequence = (
@@ -94,7 +159,7 @@ export async function listSequences(ownerId: string, shared = false) {
 }
 export async function createSequence(
   ownerId: string,
-  input: { name: string; steps: SequenceStep[] },
+  input: { name: string; steps: SequenceStepInput[] },
 ) {
   validateSequenceCopy(input.name, input.steps);
   return withOwnerTransaction(ownerId, async (tx) => {
@@ -123,7 +188,7 @@ export async function createSequence(
 export async function updateSequence(
   ownerId: string,
   id: string,
-  input: { name?: string; steps?: SequenceStep[]; status?: string },
+  input: { name?: string; steps?: SequenceStepInput[]; status?: string },
 ) {
   return withOwnerTransaction(ownerId, async (tx) => {
     const current = await ownSequence(tx, ownerId, id);
@@ -137,7 +202,9 @@ export async function updateSequence(
       .update(glyphSequences)
       .set({
         ...input,
-        ...(input.steps ? { steps: formattedSteps(input.steps) } : {}),
+        ...(input.steps
+          ? { steps: formattedSteps(input.steps, current.steps) }
+          : {}),
       })
       .where(
         and(eq(glyphSequences.id, id), eq(glyphSequences.ownerId, ownerId)),

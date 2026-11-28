@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { StepDraft } from '@/lib/sequences';
+import type { StepCopyDraft, StepDraft } from '@/lib/sequences';
 import { RichEmailEditor } from '@/components/rich-email-editor';
 import { SalesforceFieldInsert } from '@/components/salesforce-field-insert';
 import { useCaretInput } from '@/hooks/use-caret-input';
@@ -14,22 +14,26 @@ export function SequenceStepSubject({
   disabled,
   caret,
   onChange,
+  testIdSuffix = '',
+  label = 'Subject',
 }: {
   index: number;
-  step: StepDraft;
+  step: StepCopyDraft;
   disabled?: boolean;
   caret: ReturnType<typeof useCaretInput>;
   onChange: (subject: string) => void;
+  testIdSuffix?: string;
+  label?: string;
 }) {
   return (
     <label className="text-xs font-medium">
-      Subject
+      {label}
       <input
         className={field + ' mt-1'}
         value={step.subject}
         maxLength={998}
         disabled={disabled}
-        data-testid={`input-step-subject-${index}`}
+        data-testid={`input-step-subject-${index}${testIdSuffix}`}
         {...caret.track}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -44,12 +48,16 @@ export function SequenceStepBody({
   disabled,
   caret,
   patch,
+  testIdSuffix = '',
+  label = `Step ${index + 1} body`,
 }: {
   index: number;
-  step: StepDraft;
+  step: StepCopyDraft;
   disabled?: boolean;
   caret: ReturnType<typeof useCaretInput>;
-  patch: (p: Partial<StepDraft>) => void;
+  patch: (p: Partial<StepCopyDraft>) => void;
+  testIdSuffix?: string;
+  label?: string;
 }) {
   const [insertion, setInsertion] = useState<InlineInsertion | null>(null);
   const insert = (target: FieldTarget, token: string) => {
@@ -67,13 +75,13 @@ export function SequenceStepBody({
     <div
       className="min-w-0 sm:col-span-2"
       role="group"
-      aria-label={`Step ${index + 1} body`}
-      data-testid={`input-step-body-${index}`}
+      aria-label={label}
+      data-testid={`input-step-body-${index}${testIdSuffix}`}
     >
       <div className="mb-2">
         <SalesforceFieldInsert
           mode="lead"
-          testId={`button-step-insert-field-${index}`}
+          testId={`button-step-insert-field-${index}${testIdSuffix}`}
           disabled={disabled}
           targets={[
             { id: 'subject', label: 'Subject' },
@@ -100,27 +108,120 @@ export function SequenceStepBody({
   );
 }
 
+function SequenceStepCopyFields({
+  index,
+  step,
+  disabled,
+  patch,
+  variant,
+}: {
+  index: number;
+  step: StepCopyDraft;
+  disabled?: boolean;
+  patch: (p: Partial<StepCopyDraft>) => void;
+  variant: 'A' | 'B';
+}) {
+  const caret = useCaretInput();
+  const suffix = variant === 'A' ? '' : '-b';
+  return (
+    <section
+      className="grid gap-2 border-t border-border pt-2 sm:grid-cols-[1fr_9rem]"
+      aria-label={`Variant ${variant} copy`}
+    >
+      <h4 className="font-semibold sm:col-span-2">
+        Variant {variant}{variant === 'A' ? ' · current copy' : ' · test copy'}
+      </h4>
+      <SequenceStepSubject
+        index={index}
+        step={step}
+        disabled={disabled}
+        caret={caret}
+        testIdSuffix={suffix}
+        label={`Variant ${variant} subject`}
+        onChange={(subject) => patch({ subject })}
+      />
+      <SequenceStepBody
+        index={index}
+        step={step}
+        disabled={disabled}
+        caret={caret}
+        testIdSuffix={suffix}
+        label={`Step ${index + 1} variant ${variant} body`}
+        patch={patch}
+      />
+    </section>
+  );
+}
+
 export function SequenceStepFields({
   index: i,
   step: s,
   disabled,
+  canTest,
   patch,
 }: {
   index: number;
   step: StepDraft;
   disabled?: boolean;
+  canTest: boolean;
   patch: (p: Partial<StepDraft>) => void;
 }) {
-  const caret = useCaretInput();
+  const variantB = s.variantB;
   return (
-    <div className="grid gap-2 sm:grid-cols-[1fr_9rem]">
-      <SequenceStepSubject
+    <div className="space-y-3">
+      <label className="flex items-center gap-2 text-xs font-medium">
+        <input
+          type="checkbox"
+          checked={!!variantB}
+          disabled={disabled || !canTest}
+          data-testid={`checkbox-step-ab-${i}`}
+          onChange={(event) =>
+            patch({
+              variantB: event.target.checked
+                ? {
+                    subject: s.subject,
+                    body: s.body,
+                    bodyHtml: s.bodyHtml,
+                    editorKey: crypto.randomUUID(),
+                  }
+                : undefined,
+            })
+          }
+        />
+        Test this step with variant B
+      </label>
+      <p className="text-[11px] text-muted-foreground">
+        Recipients are randomly split 50/50 at enrollment. Their assignment and
+        copy stay fixed; the same delay is used for both variants.
+        {!canTest && ' Only one step can be tested at a time.'}
+      </p>
+      <SequenceStepCopyFields
         index={i}
         step={s}
         disabled={disabled}
-        caret={caret}
-        onChange={(subject) => patch({ subject })}
+        variant="A"
+        patch={(copy) => patch(copy)}
       />
+      {variantB && (
+        <SequenceStepCopyFields
+          key={variantB.editorKey}
+          index={i}
+          step={variantB}
+          disabled={disabled}
+          variant="B"
+          patch={(copy) =>
+            patch({
+              variantB: {
+                ...variantB,
+                ...copy,
+                subject: copy.subject ?? variantB.subject,
+                body: copy.body ?? variantB.body,
+              },
+            })
+          }
+        />
+      )}
+      <div className="grid gap-2 sm:grid-cols-[1fr_9rem]">
       <label className="text-xs font-medium">
         Delay (hours)
         <input
@@ -141,13 +242,7 @@ export function SequenceStepFields({
           ? 'Measured from enrollment. The first send is never sooner than one minute.'
           : 'At least 1 hour, measured from the confirmed send of the previous step.'}
       </p>
-      <SequenceStepBody
-        index={i}
-        step={s}
-        disabled={disabled}
-        caret={caret}
-        patch={patch}
-      />
+      </div>
     </div>
   );
 }

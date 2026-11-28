@@ -107,6 +107,24 @@ export interface SalesforceSequencePreviewInput {
   leadId: string;
 }
 
+export interface SequenceStepCopy {
+  /**
+     * @minLength 1
+     * @maxLength 998
+     */
+  subject: string;
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  /**
+     * @maxLength 50000
+     * @nullable
+     */
+  bodyHtml?: string | null;
+}
+
 export interface SequenceStep {
   /**
      * @minLength 1
@@ -128,6 +146,8 @@ export interface SequenceStep {
      * @maximum 8760
      */
   delayHours: number;
+  variantB?: SequenceStepCopy;
+  readonly experimentId?: string;
 }
 
 export interface SalesforceSequencePreview {
@@ -187,6 +207,30 @@ export interface SlackSettingsState {
   counts: SlackSettingsStateCounts;
 }
 
+export interface SequenceStepInput {
+  /**
+     * @minLength 1
+     * @maxLength 998
+     */
+  subject: string;
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  /**
+     * @maxLength 50000
+     * @nullable
+     */
+  bodyHtml?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 8760
+     */
+  delayHours: number;
+  variantB?: SequenceStepCopy;
+}
+
 export interface SequenceInput {
   /**
      * @minLength 1
@@ -197,7 +241,7 @@ export interface SequenceInput {
      * @minItems 1
      * @maxItems 12
      */
-  steps: SequenceStep[];
+  steps: SequenceStepInput[];
 }
 
 export type SequenceUpdateStatus = typeof SequenceUpdateStatus[keyof typeof SequenceUpdateStatus];
@@ -219,7 +263,7 @@ export interface SequenceUpdate {
      * @minItems 1
      * @maxItems 12
      */
-  steps?: SequenceStep[];
+  steps?: SequenceStepInput[];
   status?: SequenceUpdateStatus;
 }
 
@@ -239,6 +283,38 @@ export interface Sequence {
   steps: SequenceStep[];
   status: SequenceStatus;
   createdAt: string;
+}
+
+export interface SequenceVariantAnalytics {
+  /** @minimum 0 */
+  assigned: number;
+  /** @minimum 0 */
+  sent: number;
+  /** @minimum 0 */
+  replies: number;
+  /** @minimum 0 */
+  messagesWithClicks: number;
+  /** @minimum 0 */
+  pixelLoads: number;
+  /** @minimum 0 */
+  messagesWithPixelLoads: number;
+}
+
+export interface SequenceExperimentAnalytics {
+  /**
+     * @minimum 1
+     * @maximum 12
+     */
+  step: number;
+  experimentId: string;
+  startedAt: string;
+  current: boolean;
+  variantA: SequenceVariantAnalytics;
+  variantB: SequenceVariantAnalytics;
+}
+
+export interface SequenceAnalyticsResponse {
+  experiments: SequenceExperimentAnalytics[];
 }
 
 export type SequenceEnrollmentStatus = typeof SequenceEnrollmentStatus[keyof typeof SequenceEnrollmentStatus];

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'wouter';
 import { ArrowLeft } from 'lucide-react';
 import {
+  getGetSequenceAnalyticsQueryKey,
   getGetSequenceQueryKey,
   getListSequencesQueryKey,
   useGetSequence,
@@ -16,6 +17,7 @@ import {
 } from '@/components/sequence-bits';
 import { SequenceControls } from '@/components/sequence-controls';
 import { SequenceEnrollments } from '@/components/sequence-enrollments';
+import { SequenceAnalytics } from '@/components/sequence-analytics';
 import { SequenceStepsEditor } from '@/components/sequence-steps-editor';
 import { ContactsDirectory } from '@/pages/contacts';
 import { SalesforceSequencePicker } from '@/components/salesforce-sequence-picker';
@@ -109,6 +111,9 @@ function SequenceDetail({ id }: { id: string }) {
               old ? { ...old, sequence: next } : old,
           );
           void qc.invalidateQueries({ queryKey: getListSequencesQueryKey() });
+          void qc.invalidateQueries({
+            queryKey: getGetSequenceAnalyticsQueryKey(id),
+          });
           setDirty(false);
           setMsg({
             ok: true,
@@ -216,6 +221,10 @@ function SequenceDetail({ id }: { id: string }) {
           </div>
         )}
       </section>
+
+      {!sharedReadOnly && (
+        <SequenceAnalytics sequenceId={seq.id} sequence={seq} />
+      )}
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">

@@ -141,6 +141,15 @@ outgoing MIME. Keep legacy text-only steps supported. Cover editor identity
 through reorder/removal, HTML limits and sanitization, and tracked labeled links;
 a visible formatting toolbar alone is not evidence of working formatted sends.
 
+Sequence A/B coverage must verify the one-tested-step limit, versioned copy IDs,
+deterministic 50/50 assignment logic, Salesforce-resolved variant snapshots,
+immutable sends after template edits, owner-only analytics, and aggregation of
+confirmed sends, replies, click signals and approximate pixel loads. Keep provider
+sends mocked; do not add automatic winner selection or rollout. UI tests must
+exercise copy editing and field insertion in both variants, plus the shared delay
+and fixed-assignment explanation. Continue enforcing the 50/100/150/200-line
+test-body budgets.
+
 Readiness must include every new table, column, CHECK, support key and foreign
 key. Inspect actual Publish statements as well as summary flags: an apparently
 non-destructive summary is not permission to remove an index or an unrelated

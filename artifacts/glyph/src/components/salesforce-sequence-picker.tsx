@@ -7,6 +7,7 @@ import {
   useListSalesforceLeads,
   getListSalesforceLeadsQueryKey,
   useEnrollSalesforceLeads,
+  getGetSequenceAnalyticsQueryKey,
   getGetSequenceQueryKey,
   getListContactsQueryKey,
   type SalesforceLead,
@@ -128,6 +129,9 @@ function LeadPicker({
           setSelection({ scope, ids: [], confirmed: false });
           void cache.invalidateQueries({
             queryKey: getGetSequenceQueryKey(sequenceId),
+          });
+          void cache.invalidateQueries({
+            queryKey: getGetSequenceAnalyticsQueryKey(sequenceId),
           });
           void cache.invalidateQueries({ queryKey: getListContactsQueryKey() });
         },

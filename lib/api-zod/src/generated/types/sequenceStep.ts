@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SequenceStepCopy } from './sequenceStepCopy';
 
 export interface SequenceStep {
   /**
@@ -27,4 +28,6 @@ export interface SequenceStep {
      * @maximum 8760
      */
   delayHours: number;
+  variantB?: SequenceStepCopy;
+  readonly experimentId?: string;
 }

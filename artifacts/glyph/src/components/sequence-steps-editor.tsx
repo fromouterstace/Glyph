@@ -13,6 +13,7 @@ export function SequenceStepsEditor({
 }) {
   const patch = (i: number, p: Partial<StepDraft>) =>
     onChange(steps.map((s, j) => (j === i ? { ...s, ...p } : s)));
+  const testStepIndex = steps.findIndex((step) => step.variantB);
   const move = (i: number, by: number) => {
     const next = [...steps];
     const [s] = next.splice(i, 1);
@@ -88,6 +89,7 @@ export function SequenceStepsEditor({
               index={i}
               step={s}
               disabled={disabled}
+              canTest={testStepIndex < 0 || testStepIndex === i}
               patch={(p) => patch(i, p)}
             />
           </li>

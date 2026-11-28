@@ -348,6 +348,23 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Sequence not found }
         '409': { description: Archived sequence cannot be changed }
+  /glyph/sequences/{id}/analytics:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 200 }
+    get:
+      operationId: getSequenceAnalytics
+      responses:
+        '200':
+          description: Owner-only aggregate results for sequence copy experiments
+          content:
+            application/json:
+              schema:
+                { $ref: '#/components/schemas/SequenceAnalyticsResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Sequence not found }
   /glyph/sequences/{id}/enroll:
     post:
       operationId: enrollSequenceContacts
@@ -1522,6 +1539,25 @@ components:
         counts:
           type: object
           additionalProperties: { type: integer }
+    SequenceStepCopy:
+      type: object
+      additionalProperties: false
+      required: [subject, body]
+      properties:
+        subject: { type: string, minLength: 1, maxLength: 998 }
+        body: { type: string, minLength: 1, maxLength: 20000 }
+        bodyHtml: { type: [string, 'null'], maxLength: 50000 }
+    SequenceStepInput:
+      type: object
+      additionalProperties: false
+      required: [subject, body, delayHours]
+      properties:
+        subject: { type: string, minLength: 1, maxLength: 998 }
+        body: { type: string, minLength: 1, maxLength: 20000 }
+        bodyHtml: { type: [string, 'null'], maxLength: 50000 }
+        delayHours: { type: integer, minimum: 0, maximum: 8760 }
+        variantB:
+          { $ref: '#/components/schemas/SequenceStepCopy' }
     SequenceStep:
       type: object
       additionalProperties: false
@@ -1531,6 +1567,9 @@ components:
         body: { type: string, minLength: 1, maxLength: 20000 }
         bodyHtml: { type: [string, 'null'], maxLength: 50000 }
         delayHours: { type: integer, minimum: 0, maximum: 8760 }
+        variantB:
+          { $ref: '#/components/schemas/SequenceStepCopy' }
+        experimentId: { type: string, format: uuid, readOnly: true }
     SequenceInput:
       type: object
       additionalProperties: false
@@ -1542,7 +1581,7 @@ components:
             type: array,
             minItems: 1,
             maxItems: 12,
-            items: { $ref: '#/components/schemas/SequenceStep' },
+            items: { $ref: '#/components/schemas/SequenceStepInput' },
           }
     SequenceUpdate:
       type: object
@@ -1554,7 +1593,7 @@ components:
             type: array,
             minItems: 1,
             maxItems: 12,
-            items: { $ref: '#/components/schemas/SequenceStep' },
+            items: { $ref: '#/components/schemas/SequenceStepInput' },
           }
         status: { type: string, enum: [active, paused, archived] }
     Sequence:
@@ -1568,6 +1607,46 @@ components:
           { type: array, items: { $ref: '#/components/schemas/SequenceStep' } }
         status: { type: string, enum: [active, paused, archived] }
         createdAt: { type: string, format: date-time }
+    SequenceVariantAnalytics:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          assigned,
+          sent,
+          replies,
+          messagesWithClicks,
+          pixelLoads,
+          messagesWithPixelLoads,
+        ]
+      properties:
+        assigned: { type: integer, minimum: 0 }
+        sent: { type: integer, minimum: 0 }
+        replies: { type: integer, minimum: 0 }
+        messagesWithClicks: { type: integer, minimum: 0 }
+        pixelLoads: { type: integer, minimum: 0 }
+        messagesWithPixelLoads: { type: integer, minimum: 0 }
+    SequenceExperimentAnalytics:
+      type: object
+      additionalProperties: false
+      required:
+        [step, experimentId, startedAt, current, variantA, variantB]
+      properties:
+        step: { type: integer, minimum: 1, maximum: 12 }
+        experimentId: { type: string, format: uuid }
+        startedAt: { type: string, format: date-time }
+        current: { type: boolean }
+        variantA: { $ref: '#/components/schemas/SequenceVariantAnalytics' }
+        variantB: { $ref: '#/components/schemas/SequenceVariantAnalytics' }
+    SequenceAnalyticsResponse:
+      type: object
+      additionalProperties: false
+      required: [experiments]
+      properties:
+        experiments:
+          type: array
+          items:
+            { $ref: '#/components/schemas/SequenceExperimentAnalytics' }
     SequenceEnrollment:
       type: object
       required:

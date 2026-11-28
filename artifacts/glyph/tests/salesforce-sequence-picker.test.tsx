@@ -315,7 +315,7 @@ it('clears selection after success and refreshes contacts and sequence history',
       skipped: 0,
     });
   });
-  expect(h.invalidate).toHaveBeenCalledTimes(2);
+  expect(h.invalidate).toHaveBeenCalledTimes(3);
   expect(
     screen.getByText(
       '0/50 Salesforce leads selected for this enrollment batch',

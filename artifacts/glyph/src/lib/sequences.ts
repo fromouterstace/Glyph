@@ -3,6 +3,7 @@ import type {
   SequenceEnrollmentStatus,
   SequenceStatus,
   SequenceStep,
+  SequenceStepInput,
 } from '@workspace/api-client-react';
 
 export const MAX_STEPS = 12;
@@ -11,12 +12,16 @@ export const POLL_MS = 15_000;
 export const MAX_SEQUENCES = 100;
 export const MAX_LIFETIME_ENROLLMENTS = 200;
 
-export type StepDraft = {
+export type StepCopyDraft = {
   subject: string;
   body: string;
   bodyHtml?: string | null;
-  delayHours: string;
   editorKey?: string;
+};
+
+export type StepDraft = StepCopyDraft & {
+  delayHours: string;
+  variantB?: StepCopyDraft;
 };
 
 export const blankStep = (first: boolean): StepDraft => ({
@@ -33,12 +38,20 @@ export const toDrafts = (steps: SequenceStep[]): StepDraft[] =>
     ...(s.bodyHtml === undefined ? {} : { bodyHtml: s.bodyHtml }),
     editorKey: crypto.randomUUID(),
     delayHours: String(s.delayHours),
+    ...(s.variantB
+      ? {
+          variantB: {
+            ...s.variantB,
+            editorKey: crypto.randomUUID(),
+          },
+        }
+      : {}),
   }));
 
 /** Returns the API steps, or a readable problem when the drafts are invalid. */
 export function parseSteps(
   drafts: StepDraft[],
-): { steps: SequenceStep[]; problem: null } | { steps: null; problem: string } {
+): { steps: SequenceStepInput[]; problem: null } | { steps: null; problem: string } {
   if (drafts.length < 1)
     return { steps: null, problem: 'Add at least one step.' };
   if (drafts.length > MAX_STEPS)
@@ -46,7 +59,12 @@ export function parseSteps(
       steps: null,
       problem: `A sequence holds at most ${MAX_STEPS} steps.`,
     };
-  const steps: SequenceStep[] = [];
+  if (drafts.filter((draft) => draft.variantB).length > 1)
+    return {
+      steps: null,
+      problem: 'Test copy on one step at a time.',
+    };
+  const steps: SequenceStepInput[] = [];
   for (const [i, d] of drafts.entries()) {
     const n = i + 1;
     if (!d.subject.trim())
@@ -59,6 +77,34 @@ export function parseSteps(
       return { steps: null, problem: `Step ${n} body is too long.` };
     if ((d.bodyHtml?.length ?? 0) > 50000)
       return { steps: null, problem: `Step ${n} formatting is too long.` };
+    if (d.variantB) {
+      const variant = d.variantB;
+      if (!variant.subject.trim())
+        return {
+          steps: null,
+          problem: `Step ${n}, variant B needs a subject.`,
+        };
+      if (variant.subject.length > 998 || /[\r\n]/.test(variant.subject))
+        return {
+          steps: null,
+          problem: `Step ${n}, variant B subject is invalid or too long.`,
+        };
+      if (!variant.body.trim())
+        return {
+          steps: null,
+          problem: `Step ${n}, variant B needs a body.`,
+        };
+      if (variant.body.length > 20000)
+        return {
+          steps: null,
+          problem: `Step ${n}, variant B body is too long.`,
+        };
+      if ((variant.bodyHtml?.length ?? 0) > 50000)
+        return {
+          steps: null,
+          problem: `Step ${n}, variant B formatting is too long.`,
+        };
+    }
     const delay = Number(d.delayHours);
     const min = i === 0 ? 0 : 1;
     if (
@@ -76,6 +122,17 @@ export function parseSteps(
       body: d.body,
       ...(d.bodyHtml === undefined ? {} : { bodyHtml: d.bodyHtml }),
       delayHours: delay,
+      ...(d.variantB
+        ? {
+            variantB: {
+              subject: d.variantB.subject.trim(),
+              body: d.variantB.body,
+              ...(d.variantB.bodyHtml === undefined
+                ? {}
+                : { bodyHtml: d.variantB.bodyHtml }),
+            },
+          }
+        : {}),
     });
   }
   return { steps, problem: null };

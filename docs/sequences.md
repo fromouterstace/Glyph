@@ -39,6 +39,23 @@ email may still be submitted; submitted messages cannot be recalled.
 History links to the actual stored emails and reports message states, not
 assumed delivery. Gmail accepting a send is not proof of recipient delivery.
 
+## Copy experiments and analytics
+
+An owner can test copy on one step at a time. Variant A is the current copy;
+variant B has its own subject and formatted body, while both share the step's
+delay. At enrollment, each recipient is randomly assigned 50/50 and keeps that
+variant and its rendered Salesforce fields in the immutable enrollment snapshot.
+Small cohorts may not split evenly. Editing the test creates a new experiment
+version for future enrollments; existing assignments and copy are unchanged.
+
+The owner-only results show assigned recipients, Gmail-confirmed sends, reply
+signals, messages with tracked clicks, and pixel-load counts by variant. Rates
+use confirmed sends as the denominator. Clicks and replies are message-level
+signals; pixel loads are approximate and may include privacy proxies or
+scanners. Results are descriptive, not statistical proof, and Glyph never picks
+or rolls out a winner automatically. Salesforce copy preview shows both variants
+without assigning a recipient or scheduling an email.
+
 ## Scheduling and safety contract
 
 - Only enroll people you have permission to contact. This feature does not prove
@@ -88,6 +105,11 @@ assumed delivery. Gmail accepting a send is not proof of recipient delivery.
   fabricated or backfilled. Matched replies remain visible.
 - There is an unavoidable gap between checking Gmail and submitting a send:
   a reply arriving during that gap can race with submission.
+- A/B assignments are cryptographically randomized at enrollment and frozen with
+  the selected copy; retries never reassign or resend. Only owners can read
+  experiment aggregates. Historical copy versions remain separate so edited
+  experiments are not combined. Do not expose resolved copy, recipient identity
+  or message links in analytics responses.
 
 ## Hosting requirement
 
@@ -137,10 +159,12 @@ timing limitation above.
 mocked Gmail writes. It exercises API auth/origin and owner isolation, snapshots,
 duplicate enrollment, pending timing, simultaneous claims, pause/cancel,
 provider uncertainty/rejection, restart recovery, partial scans, real reference
-matching through mocked Gmail transport, older-step replies and database checks.
+matching through mocked Gmail transport, older-step replies, frozen A/B
+assignment, owner-only variant metrics and database checks.
 
 `artifacts/glyph/tests/sequences.test.tsx` covers the live API hook contracts,
-contact IDs, active sequence choices, create validation, controls and history.
+contact IDs, active sequence choices, create validation, variant copy editing,
+field insertion, controls and history.
 Both suites are required by discovery gates and the existing test-size budgets.
 Live acceptance uses the user-designated mailbox pair from local handoff notes;
 never hardcode it into application behavior or substitute a sender.

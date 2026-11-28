@@ -14,6 +14,7 @@ import {
   CreateSequenceResponse,
   GetSequenceParams,
   GetSequenceResponse,
+  GetSequenceAnalyticsResponse,
   ListSequencesResponse,
   UpdateSequenceBody,
   UpdateSequenceResponse,
@@ -33,6 +34,7 @@ import {
   enrollSequenceContacts,
   updateSequenceEnrollment,
 } from '../lib/sequence-enrollment';
+import { sequenceAnalytics } from '../lib/sequence-analytics';
 
 const router = Router();
 // Authoring and emergency pause/cancel must work even after Gmail disconnects.
@@ -109,6 +111,21 @@ router.get(
     res.json(
       GetSequenceResponse.parse(
         await sequenceDetail(owner(req), params.data.id, true),
+      ),
+    );
+  }),
+);
+router.get(
+  '/glyph/sequences/:id/analytics',
+  guarded(async (req, res) => {
+    const params = GetSequenceParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: 'Invalid sequence ID.' });
+      return;
+    }
+    res.json(
+      GetSequenceAnalyticsResponse.parse(
+        await sequenceAnalytics(owner(req), params.data.id),
       ),
     );
   }),

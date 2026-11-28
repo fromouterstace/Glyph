@@ -227,29 +227,39 @@ export function renderSequenceSteps(
   fields: SequenceFields,
   options: RenderOptions = {},
 ): SequenceStep[] {
+  function renderCopy(
+    copy: { subject: string; body: string; bodyHtml?: string | null },
+  ) {
+    const subject = renderText(copy.subject, fields, options);
+    const body = renderText(copy.body, fields, options);
+    const bodyHtml =
+      copy.bodyHtml == null
+        ? copy.bodyHtml
+        : renderHtml(copy.bodyHtml, fields, options);
+    if (
+      !subject.trim() ||
+      /[\r\n]/.test(subject) ||
+      subject.length > 998 ||
+      body.length > 20000 ||
+      (bodyHtml?.length ?? 0) > 50000
+    )
+      throw new PersonalizationError(
+        'Personalized copy exceeds email length limits or contains an invalid subject.',
+      );
+    return {
+      subject,
+      body,
+      ...(bodyHtml === undefined ? {} : { bodyHtml }),
+    };
+  }
   return steps.map((step, index) => {
     try {
-      const subject = renderText(step.subject, fields, options);
-      const body = renderText(step.body, fields, options);
-      const bodyHtml =
-        step.bodyHtml == null
-          ? step.bodyHtml
-          : renderHtml(step.bodyHtml, fields, options);
-      if (
-        !subject.trim() ||
-        /[\r\n]/.test(subject) ||
-        subject.length > 998 ||
-        body.length > 20000 ||
-        (bodyHtml?.length ?? 0) > 50000
-      )
-        throw new PersonalizationError(
-          'Personalized copy exceeds email length limits or contains an invalid subject.',
-        );
+      const primary = renderCopy(step);
+      const variantB = step.variantB ? renderCopy(step.variantB) : undefined;
       return {
         ...step,
-        subject,
-        body,
-        ...(bodyHtml === undefined ? {} : { bodyHtml }),
+        ...primary,
+        ...(variantB ? { variantB } : {}),
       };
     } catch (error) {
       if (error instanceof PersonalizationError)

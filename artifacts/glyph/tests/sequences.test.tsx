@@ -24,6 +24,14 @@ const h = vi.hoisted(() => ({
   enroll: vi.fn(),
   update: vi.fn(),
   updateEnrollment: vi.fn(),
+  analytics: { experiments: [] as Array<{
+    step: number;
+    experimentId: string;
+    startedAt: string;
+    current: boolean;
+    variantA: Record<string, number>;
+    variantB: Record<string, number>;
+  }> },
 }));
 vi.mock('@workspace/api-client-react', async (orig) => ({
   ...(await orig<object>()),
@@ -39,6 +47,12 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
     mutate: h.updateEnrollment,
     isPending: false,
   }),
+  useGetSequenceAnalytics: () => ({
+    data: h.analytics,
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
 }));
 import { ContactEnrollBar } from '../src/components/contact-enroll-bar';
 import { SequenceControls } from '../src/components/sequence-controls';
@@ -46,6 +60,7 @@ import { SequenceEnrollments } from '../src/components/sequence-enrollments';
 import SequencesPage from '../src/pages/sequences';
 import { enrollmentActions, parseSteps, toDrafts } from '../src/lib/sequences';
 import { SequenceStepsEditor } from '../src/components/sequence-steps-editor';
+import { SequenceAnalytics } from '../src/components/sequence-analytics';
 
 const stepEditor = (i: number) =>
   (
@@ -235,6 +250,87 @@ it('preserves rich editor content through step reorder and removal', () => {
   expect(stepEditor(0).getHTML()).toContain('<strong>Edited one</strong>');
 });
 
+it('edits field-insertable variant B while limiting tests to one step', () => {
+  function Harness() {
+    const [steps, setSteps] = useState(
+      toDrafts([
+        { subject: 'First', body: 'One', delayHours: 0 },
+        { subject: 'Second', body: 'Two', delayHours: 2 },
+      ]),
+    );
+    return <SequenceStepsEditor steps={steps} onChange={setSteps} />;
+  }
+  wrap(<Harness />);
+  fireEvent.click(screen.getByTestId('checkbox-step-ab-0'));
+  expect(screen.getByTestId('button-step-insert-field-0-b')).toBeTruthy();
+  fireEvent.change(screen.getByTestId('input-step-subject-0-b'), {
+    target: { value: 'Different opening' },
+  });
+  expect(
+    (screen.getByTestId('input-step-subject-0-b') as HTMLInputElement).value,
+  ).toBe('Different opening');
+  expect(
+    (screen.getByTestId('checkbox-step-ab-1') as HTMLInputElement).disabled,
+  ).toBe(true);
+});
+
+it('shows descriptive owner-only variant analytics with tracking caveats', () => {
+  h.analytics = {
+    experiments: [
+      {
+        step: 1,
+        experimentId: 'experiment-1',
+        startedAt: '2026-01-01T00:00:00.000Z',
+        current: true,
+        variantA: {
+          assigned: 5,
+          sent: 4,
+          replies: 2,
+          messagesWithClicks: 1,
+          pixelLoads: 9,
+          messagesWithPixelLoads: 3,
+        },
+        variantB: {
+          assigned: 5,
+          sent: 4,
+          replies: 1,
+          messagesWithClicks: 2,
+          pixelLoads: 7,
+          messagesWithPixelLoads: 2,
+        },
+      },
+    ],
+  };
+  const sequence = {
+    ...seq('experiment', 'active'),
+    canEdit: true,
+    steps: [
+      {
+        subject: 'A',
+        body: 'Body',
+        delayHours: 0,
+        experimentId: 'experiment-1',
+      },
+    ],
+  };
+  const view = wrap(
+    <SequenceAnalytics sequenceId="experiment" sequence={sequence as never} />,
+  );
+  expect(
+    screen.getByRole('heading', { name: /Current copy test/ }),
+  ).toBeTruthy();
+  expect(screen.getByText(/privacy proxies or scanners/)).toBeTruthy();
+  view.rerender(
+    <QueryClientProvider client={new QueryClient()}>
+      <SequenceAnalytics
+        sequenceId="experiment"
+        sequence={{ ...sequence, canEdit: false } as never}
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByTestId('sequence-analytics')).toBeNull();
+});
+
 it('round-trips formatted snapshots without leaking editor keys and supports legacy text', () => {
   const original = [
     {
@@ -245,6 +341,17 @@ it('round-trips formatted snapshots without leaking editor keys and supports leg
     },
   ];
   expect(parseSteps(toDrafts(original)).steps).toEqual(original);
+  const tested = [
+    {
+      ...original[0],
+      variantB: {
+        subject: 'Alternative',
+        body: 'Another offer',
+        bodyHtml: '<p><em>Another offer</em></p>',
+      },
+    },
+  ];
+  expect(parseSteps(toDrafts(tested)).steps).toEqual(tested);
   expect(
     parseSteps(toDrafts([{ subject: 'Old', body: '<legacy>', delayHours: 0 }]))
       .steps,

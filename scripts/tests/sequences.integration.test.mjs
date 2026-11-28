@@ -13,6 +13,7 @@ let h;
 let owner;
 let runBatch;
 let claim;
+let assignVariant;
 let sendCount = 0;
 let sendMode = 'ok';
 let reply = null;
@@ -35,6 +36,8 @@ beforeAll(async () => {
   edge.now = new Date().getTime();
   ({ runSequenceBatch: runBatch, claimSequenceEnrollment: claim } =
     await import('../../artifacts/api-server/src/lib/sequence-worker.ts'));
+  ({ assignExperimentVariant: assignVariant } =
+    await import('../../artifacts/api-server/src/lib/sequence-enrollment.ts'));
   edge.proxy.mockImplementation((_id, path, options) => {
     if (path.endsWith('/messages/send')) {
       sentMime = Buffer.from(
@@ -115,6 +118,130 @@ async function due(id) {
 const stored = async (id) =>
   (await h.sql('SELECT * FROM glyph_sequence_enrollments WHERE id=$1', [id]))
     .rows[0];
+
+test('copy experiment assignment chooses one frozen variant per enrollment', () => {
+  const step = {
+    subject: 'A subject',
+    body: 'A body',
+    delayHours: 0,
+    experimentId: fixtureId(),
+    variantB: { subject: 'B subject', body: 'B body' },
+  };
+  const variantA = assignVariant([step], () => 'A')[0];
+  const variantB = assignVariant([step], () => 'B')[0];
+  expect(variantA).toMatchObject({
+    subject: 'A subject',
+    experimentId: step.experimentId,
+    experimentVariant: 'A',
+  });
+  expect(variantA).not.toHaveProperty('variantB');
+  expect(variantB).toMatchObject({
+    subject: 'B subject',
+    experimentId: step.experimentId,
+    experimentVariant: 'B',
+  });
+  expect(variantB).not.toHaveProperty('variantB');
+});
+
+test('sequence validation allows copy experiments on only one step', async () => {
+  const response = await request('/sequences', {
+    method: 'POST',
+    body: {
+      name: 'Two tests',
+      steps: [
+        {
+          subject: 'A',
+          body: 'A',
+          delayHours: 0,
+          variantB: { subject: 'B', body: 'B' },
+        },
+        {
+          subject: 'A2',
+          body: 'A2',
+          delayHours: 1,
+          variantB: { subject: 'B2', body: 'B2' },
+        },
+      ],
+    },
+  });
+  expect(response.status).toBe(400);
+});
+
+test('copy tests send frozen variant and expose owner-only signal aggregates', async () => {
+  const { sequence, enrollment } = await setup([
+    {
+      subject: 'Variant A subject',
+      body: 'Variant A body https://example.invalid/a',
+      delayHours: 0,
+      variantB: {
+        subject: 'Variant B subject',
+        body: 'Variant B body https://example.invalid/b',
+      },
+    },
+  ]);
+  const snapshot = (await stored(enrollment.id)).steps;
+  const assigned = snapshot[0].experimentVariant;
+  expect(['A', 'B']).toContain(assigned);
+  expect(snapshot[0].experimentId).toBe(sequence.steps[0].experimentId);
+  expect(snapshot[0].subject).toBe(`Variant ${assigned} subject`);
+  await request(`/sequences/${sequence.id}`, {
+    method: 'PATCH',
+    body: {
+      steps: [
+        {
+          subject: 'Edited subject',
+          body: 'Edited body',
+          delayHours: 0,
+          variantB: { subject: 'New B', body: 'New B body' },
+        },
+      ],
+    },
+  });
+  expect((await stored(enrollment.id)).steps).toEqual(snapshot);
+  await due(enrollment.id);
+  const before = sendCount;
+  await runBatch();
+  expect(sendCount).toBe(before + 1);
+  expect(sentMime).toContain(
+    Buffer.from(snapshot[0].subject).toString('base64'),
+  );
+  const [message] = (
+    await h.sql(
+      `SELECT m.id, m.pixel_token, l.token FROM glyph_sequence_attempts a
+       JOIN glyph_messages m ON m.id=a.message_id
+       JOIN glyph_links l ON l.message_id=m.id WHERE a.enrollment_id=$1`,
+      [enrollment.id],
+    )
+  ).rows;
+  await h.request(`/t/${message.pixel_token}.gif`);
+  await h.request(`/l/${message.token}`, { redirect: 'manual' });
+  await h.sql(
+    "INSERT INTO glyph_events(id,message_id,type,source,fingerprint) VALUES($1,$2,'reply','fixture',$1)",
+    [fixtureId(), message.id],
+  );
+  const response = await request(`/sequences/${sequence.id}/analytics`);
+  expect(response.status).toBe(200);
+  const { experiments } = await response.json();
+  const test = experiments.find(
+    (experiment) => experiment.experimentId === sequence.steps[0].experimentId,
+  );
+  expect(test[assigned === 'A' ? 'variantA' : 'variantB']).toMatchObject({
+    assigned: 1,
+    sent: 1,
+    replies: 1,
+    messagesWithClicks: 1,
+    pixelLoads: 1,
+    messagesWithPixelLoads: 1,
+  });
+  expect(
+    (
+      await h.request(`/sequences/${sequence.id}/analytics`, {
+        user: h.identity(),
+      })
+    ).status,
+  ).toBe(404);
+  edge.now += 61_000;
+});
 
 test('shutdown stops new claims and archiving cancels already-claimed pending work', async () => {
   const before = sendCount;

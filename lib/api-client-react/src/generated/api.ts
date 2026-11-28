@@ -104,6 +104,7 @@ import type {
   SalesforceSubscription,
   SalesforceVerification,
   Sequence,
+  SequenceAnalyticsResponse,
   SequenceEnrollment,
   SequenceInput,
   SequenceUpdate,
@@ -1639,6 +1640,101 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getUpdateSequenceMutationOptions(options), queryClient);
     }
+
+export const getGetSequenceAnalyticsUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sequences/${id}/analytics`
+}
+
+export const getSequenceAnalytics = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<SequenceAnalyticsResponse> => {
+
+  return customFetch<SequenceAnalyticsResponse>(getGetSequenceAnalyticsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSequenceAnalyticsQueryKey = (id: string,) => {
+    return [
+    `/api/glyph/sequences/${id}/analytics`
+    ] as const;
+    }
+
+
+export const getGetSequenceAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof getSequenceAnalytics>>, TError = ErrorType<UnauthorizedResponse | void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSequenceAnalyticsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSequenceAnalytics>>> = ({ signal }) => getSequenceAnalytics(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSequenceAnalytics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSequenceAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof getSequenceAnalytics>>>
+export type GetSequenceAnalyticsQueryError = ErrorType<UnauthorizedResponse | void>
+
+
+export function useGetSequenceAnalytics<TData = Awaited<ReturnType<typeof getSequenceAnalytics>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceAnalytics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSequenceAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof getSequenceAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSequenceAnalytics<TData = Awaited<ReturnType<typeof getSequenceAnalytics>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceAnalytics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSequenceAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof getSequenceAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSequenceAnalytics<TData = Awaited<ReturnType<typeof getSequenceAnalytics>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetSequenceAnalytics<TData = Awaited<ReturnType<typeof getSequenceAnalytics>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSequenceAnalyticsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getEnrollSequenceContactsUrl = (id: string,) => {
 

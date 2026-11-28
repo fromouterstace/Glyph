@@ -101,17 +101,51 @@ export function SalesforceCopyPreview({
               className="space-y-2 border-t border-border pt-2"
             >
               <h4 className="font-semibold">
-                Step {index + 1}: {step.subject}
+                {`Step ${index + 1}`}
+                {step.variantB ? ' · A/B test' : `: ${step.subject}`}
               </h4>
-              {step.bodyHtml ? (
-                <EmailHtmlPreview html={step.bodyHtml} />
-              ) : (
-                <p className="whitespace-pre-wrap">{step.body}</p>
+              <PreviewCopy
+                label={step.variantB ? 'Variant A' : undefined}
+                subject={step.subject}
+                body={step.body}
+                bodyHtml={step.bodyHtml}
+              />
+              {step.variantB && (
+                <PreviewCopy
+                  label="Variant B"
+                  subject={step.variantB.subject}
+                  body={step.variantB.body}
+                  bodyHtml={step.variantB.bodyHtml}
+                />
               )}
             </article>
           ))}
         </div>
       )}
     </section>
+  );
+}
+
+function PreviewCopy({
+  label,
+  subject,
+  body,
+  bodyHtml,
+}: {
+  label?: string;
+  subject: string;
+  body: string;
+  bodyHtml?: string | null;
+}) {
+  return (
+    <div className="space-y-2 border border-border p-3">
+      {label && <h5 className="text-xs font-semibold">{label}</h5>}
+      <p className="text-sm font-semibold">Subject: {subject}</p>
+      {bodyHtml ? (
+        <EmailHtmlPreview html={bodyHtml} />
+      ) : (
+        <p className="whitespace-pre-wrap">{body}</p>
+      )}
+    </div>
   );
 }

@@ -1,6 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { and, count, eq, inArray } from 'drizzle-orm';
-import { glyphContacts, glyphSequenceEnrollments } from '@workspace/db';
+import {
+  glyphContacts,
+  glyphSequenceEnrollments,
+  type SequenceStep as StoredSequenceStep,
+} from '@workspace/db';
+import type { SequenceStep as ApiSequenceStep } from '@workspace/api-zod';
 import { userMailboxEmail } from './gmail';
 import { withOwnerTransaction } from './owner-database';
 import { ownSequence, SequenceError, sequenceDetail } from './sequences';
@@ -10,6 +15,28 @@ import {
   renderSequenceSteps,
   type SequenceFields,
 } from './sequence-personalization';
+
+export function assignExperimentVariant(
+  steps: ApiSequenceStep[],
+  pick: () => 'A' | 'B' = () => (randomInt(2) === 0 ? 'A' : 'B'),
+): StoredSequenceStep[] {
+  return steps.map((step) => {
+    if (!step.variantB) return step;
+    if (!step.experimentId)
+      throw new SequenceError(
+        409,
+        'Save this sequence again to initialize its A/B test.',
+      );
+    const variant = pick();
+    const { variantB, experimentId, ...variantA } = step;
+    return {
+      ...(variant === 'A' ? variantA : variantB),
+      delayHours: step.delayHours,
+      experimentId,
+      experimentVariant: variant,
+    };
+  });
+}
 
 export async function enrollSequenceContacts(
   ownerId: string,
@@ -129,7 +156,9 @@ export async function enrollPreparedSequenceContacts(
             .join(' '),
           mailboxEmail,
           origin: publicOrigin,
-          steps: renderSequenceSteps(sequence.steps, fields),
+          steps: assignExperimentVariant(
+            renderSequenceSteps(sequence.steps, fields),
+          ),
           status: 'active',
           nextAt: new Date(
             Date.now() +

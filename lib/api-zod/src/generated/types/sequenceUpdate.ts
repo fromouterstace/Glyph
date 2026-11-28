@@ -5,7 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { SequenceStep } from './sequenceStep';
+import type { SequenceStepInput } from './sequenceStepInput';
 import type { SequenceUpdateStatus } from './sequenceUpdateStatus';
 
 export interface SequenceUpdate {
@@ -18,6 +18,6 @@ export interface SequenceUpdate {
      * @minItems 1
      * @maxItems 12
      */
-  steps?: SequenceStep[];
+  steps?: SequenceStepInput[];
   status?: SequenceUpdateStatus;
 }
