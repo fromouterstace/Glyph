@@ -24,14 +24,25 @@ const h = vi.hoisted(() => ({
   enroll: vi.fn(),
   update: vi.fn(),
   updateEnrollment: vi.fn(),
-  analytics: { experiments: [] as Array<{
-    step: number;
-    experimentId: string;
-    startedAt: string;
-    current: boolean;
-    variantA: Record<string, number>;
-    variantB: Record<string, number>;
-  }> },
+  analytics: {
+    total: {
+      assigned: 0,
+      sent: 0,
+      replies: 0,
+      messagesWithClicks: 0,
+      pixelLoads: 0,
+      messagesWithPixelLoads: 0,
+    },
+    steps: [],
+    experiments: [] as Array<{
+      step: number;
+      experimentId: string;
+      startedAt: string;
+      current: boolean;
+      variantA: Record<string, number>;
+      variantB: Record<string, number>;
+    }>,
+  },
 }));
 vi.mock('@workspace/api-client-react', async (orig) => ({
   ...(await orig<object>()),
@@ -274,8 +285,17 @@ it('edits field-insertable variant B while limiting tests to one step', () => {
   ).toBe(true);
 });
 
-it('shows descriptive owner-only variant analytics with tracking caveats', () => {
-  h.analytics = {
+function analyticsFixture() {
+  return {
+    total: {
+      assigned: 10,
+      sent: 8,
+      replies: 3,
+      messagesWithClicks: 3,
+      pixelLoads: 16,
+      messagesWithPixelLoads: 5,
+    },
+    steps: [],
     experiments: [
       {
         step: 1,
@@ -301,6 +321,10 @@ it('shows descriptive owner-only variant analytics with tracking caveats', () =>
       },
     ],
   };
+}
+
+it('shows descriptive owner-only variant analytics with tracking caveats', () => {
+  h.analytics = analyticsFixture();
   const sequence = {
     ...seq('experiment', 'active'),
     canEdit: true,

@@ -35,3 +35,4 @@ export const pool = new Pool({ connectionString: databaseUrl });
 export const db = drizzle(pool, { schema });
 
 export * from './schema';
+export type { SequenceSnapshotStep } from './sequence-types';

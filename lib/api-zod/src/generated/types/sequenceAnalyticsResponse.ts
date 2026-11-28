@@ -5,8 +5,12 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SequenceAnalyticsResponseStepsItem } from './sequenceAnalyticsResponseStepsItem';
 import type { SequenceExperimentAnalytics } from './sequenceExperimentAnalytics';
+import type { SequenceVariantAnalytics } from './sequenceVariantAnalytics';
 
 export interface SequenceAnalyticsResponse {
+  total: SequenceVariantAnalytics;
+  steps: SequenceAnalyticsResponseStepsItem[];
   experiments: SequenceExperimentAnalytics[];
 }

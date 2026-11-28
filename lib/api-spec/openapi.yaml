@@ -361,8 +361,7 @@ paths:
           description: Owner-only aggregate results for sequence copy experiments
           content:
             application/json:
-              schema:
-                { $ref: '#/components/schemas/SequenceAnalyticsResponse' }
+              schema: { $ref: '#/components/schemas/SequenceAnalyticsResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Sequence not found }
   /glyph/sequences/{id}/enroll:
@@ -1556,8 +1555,7 @@ components:
         body: { type: string, minLength: 1, maxLength: 20000 }
         bodyHtml: { type: [string, 'null'], maxLength: 50000 }
         delayHours: { type: integer, minimum: 0, maximum: 8760 }
-        variantB:
-          { $ref: '#/components/schemas/SequenceStepCopy' }
+        variantB: { $ref: '#/components/schemas/SequenceStepCopy' }
     SequenceStep:
       type: object
       additionalProperties: false
@@ -1567,8 +1565,7 @@ components:
         body: { type: string, minLength: 1, maxLength: 20000 }
         bodyHtml: { type: [string, 'null'], maxLength: 50000 }
         delayHours: { type: integer, minimum: 0, maximum: 8760 }
-        variantB:
-          { $ref: '#/components/schemas/SequenceStepCopy' }
+        variantB: { $ref: '#/components/schemas/SequenceStepCopy' }
         experimentId: { type: string, format: uuid, readOnly: true }
     SequenceInput:
       type: object
@@ -1629,8 +1626,7 @@ components:
     SequenceExperimentAnalytics:
       type: object
       additionalProperties: false
-      required:
-        [step, experimentId, startedAt, current, variantA, variantB]
+      required: [step, experimentId, startedAt, current, variantA, variantB]
       properties:
         step: { type: integer, minimum: 1, maximum: 12 }
         experimentId: { type: string, format: uuid }
@@ -1641,12 +1637,20 @@ components:
     SequenceAnalyticsResponse:
       type: object
       additionalProperties: false
-      required: [experiments]
+      required: [total, steps, experiments]
       properties:
-        experiments:
+        total: { $ref: '#/components/schemas/SequenceVariantAnalytics' }
+        steps:
           type: array
           items:
-            { $ref: '#/components/schemas/SequenceExperimentAnalytics' }
+            type: object
+            required: [step, metrics]
+            properties:
+              step: { type: integer, minimum: 1, maximum: 12 }
+              metrics: { $ref: '#/components/schemas/SequenceVariantAnalytics' }
+        experiments:
+          type: array
+          items: { $ref: '#/components/schemas/SequenceExperimentAnalytics' }
     SequenceEnrollment:
       type: object
       required:

@@ -517,6 +517,32 @@ export const GetSequenceAnalyticsParams = zod.object({
   "id": zod.coerce.string().min(1).max(getSequenceAnalyticsPathIdMax)
 })
 
+export const getSequenceAnalyticsResponseTotalAssignedMin = 0;
+
+export const getSequenceAnalyticsResponseTotalSentMin = 0;
+
+export const getSequenceAnalyticsResponseTotalRepliesMin = 0;
+
+export const getSequenceAnalyticsResponseTotalMessagesWithClicksMin = 0;
+
+export const getSequenceAnalyticsResponseTotalPixelLoadsMin = 0;
+
+export const getSequenceAnalyticsResponseTotalMessagesWithPixelLoadsMin = 0;
+
+export const getSequenceAnalyticsResponseStepsItemStepMax = 12;
+
+export const getSequenceAnalyticsResponseStepsItemMetricsAssignedMin = 0;
+
+export const getSequenceAnalyticsResponseStepsItemMetricsSentMin = 0;
+
+export const getSequenceAnalyticsResponseStepsItemMetricsRepliesMin = 0;
+
+export const getSequenceAnalyticsResponseStepsItemMetricsMessagesWithClicksMin = 0;
+
+export const getSequenceAnalyticsResponseStepsItemMetricsPixelLoadsMin = 0;
+
+export const getSequenceAnalyticsResponseStepsItemMetricsMessagesWithPixelLoadsMin = 0;
+
 export const getSequenceAnalyticsResponseExperimentsItemStepMax = 12;
 
 export const getSequenceAnalyticsResponseExperimentsItemVariantAAssignedMin = 0;
@@ -546,6 +572,25 @@ export const getSequenceAnalyticsResponseExperimentsItemVariantBMessagesWithPixe
 
 
 export const GetSequenceAnalyticsResponse = zod.object({
+  "total": zod.object({
+  "assigned": zod.int().min(getSequenceAnalyticsResponseTotalAssignedMin),
+  "sent": zod.int().min(getSequenceAnalyticsResponseTotalSentMin),
+  "replies": zod.int().min(getSequenceAnalyticsResponseTotalRepliesMin),
+  "messagesWithClicks": zod.int().min(getSequenceAnalyticsResponseTotalMessagesWithClicksMin),
+  "pixelLoads": zod.int().min(getSequenceAnalyticsResponseTotalPixelLoadsMin),
+  "messagesWithPixelLoads": zod.int().min(getSequenceAnalyticsResponseTotalMessagesWithPixelLoadsMin)
+}),
+  "steps": zod.array(zod.object({
+  "step": zod.int().min(1).max(getSequenceAnalyticsResponseStepsItemStepMax),
+  "metrics": zod.object({
+  "assigned": zod.int().min(getSequenceAnalyticsResponseStepsItemMetricsAssignedMin),
+  "sent": zod.int().min(getSequenceAnalyticsResponseStepsItemMetricsSentMin),
+  "replies": zod.int().min(getSequenceAnalyticsResponseStepsItemMetricsRepliesMin),
+  "messagesWithClicks": zod.int().min(getSequenceAnalyticsResponseStepsItemMetricsMessagesWithClicksMin),
+  "pixelLoads": zod.int().min(getSequenceAnalyticsResponseStepsItemMetricsPixelLoadsMin),
+  "messagesWithPixelLoads": zod.int().min(getSequenceAnalyticsResponseStepsItemMetricsMessagesWithPixelLoadsMin)
+})
+})),
   "experiments": zod.array(zod.object({
   "step": zod.int().min(1).max(getSequenceAnalyticsResponseExperimentsItemStepMax),
   "experimentId": zod.uuid(),

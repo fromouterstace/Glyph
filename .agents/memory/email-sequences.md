@@ -108,3 +108,11 @@ silent failure. Preview data and selections are separate from published data.
 **How to apply:** Keep Salesforce browsing and copy previews usable, visibly
 disable real enrollment in Preview, and link to published Sequences without
 assuming a development sequence ID exists there.
+
+The first A/B experiment compares copy on one step, not whole sequences.
+
+**Why:** The user explicitly selected “One-step copy A/B” when asked which
+experiment type to implement first.
+
+**How to apply:** Keep the initial experiment scope to one step's subject/body;
+do not silently expand this into whole-sequence or send-time experiments.

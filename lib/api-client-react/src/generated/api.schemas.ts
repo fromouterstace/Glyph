@@ -313,7 +313,18 @@ export interface SequenceExperimentAnalytics {
   variantB: SequenceVariantAnalytics;
 }
 
+export type SequenceAnalyticsResponseStepsItem = {
+  /**
+     * @minimum 1
+     * @maximum 12
+     */
+  step: number;
+  metrics: SequenceVariantAnalytics;
+};
+
 export interface SequenceAnalyticsResponse {
+  total: SequenceVariantAnalytics;
+  steps: SequenceAnalyticsResponseStepsItem[];
   experiments: SequenceExperimentAnalytics[];
 }
 

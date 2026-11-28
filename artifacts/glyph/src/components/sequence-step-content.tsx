@@ -129,7 +129,8 @@ function SequenceStepCopyFields({
       aria-label={`Variant ${variant} copy`}
     >
       <h4 className="font-semibold sm:col-span-2">
-        Variant {variant}{variant === 'A' ? ' · current copy' : ' · test copy'}
+        Variant {variant}
+        {variant === 'A' ? ' · current copy' : ' · test copy'}
       </h4>
       <SequenceStepSubject
         index={index}
@@ -222,26 +223,26 @@ export function SequenceStepFields({
         />
       )}
       <div className="grid gap-2 sm:grid-cols-[1fr_9rem]">
-      <label className="text-xs font-medium">
-        Delay (hours)
-        <input
-          className={field + ' mt-1 font-mono'}
-          type="number"
-          min={i === 0 ? 0 : 1}
-          max={8760}
-          step={1}
-          inputMode="numeric"
-          value={s.delayHours}
-          disabled={disabled}
-          data-testid={`input-step-delay-${i}`}
-          onChange={(e) => patch({ delayHours: e.target.value })}
-        />
-      </label>
-      <p className="-mt-1 text-[11px] text-muted-foreground sm:col-span-2">
-        {i === 0
-          ? 'Measured from enrollment. The first send is never sooner than one minute.'
-          : 'At least 1 hour, measured from the confirmed send of the previous step.'}
-      </p>
+        <label className="text-xs font-medium">
+          Delay (hours)
+          <input
+            className={field + ' mt-1 font-mono'}
+            type="number"
+            min={i === 0 ? 0 : 1}
+            max={8760}
+            step={1}
+            inputMode="numeric"
+            value={s.delayHours}
+            disabled={disabled}
+            data-testid={`input-step-delay-${i}`}
+            onChange={(e) => patch({ delayHours: e.target.value })}
+          />
+        </label>
+        <p className="-mt-1 text-[11px] text-muted-foreground sm:col-span-2">
+          {i === 0
+            ? 'Measured from enrollment. The first send is never sooner than one minute.'
+            : 'At least 1 hour, measured from the confirmed send of the previous step.'}
+        </p>
       </div>
     </div>
   );

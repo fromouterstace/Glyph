@@ -21,6 +21,44 @@ const step = (patch = {}) => ({
   ...patch,
 });
 const greeting = '{{Lead.FirstName ?? Lead.Company + " Team"}}';
+test('variant preview resolves both copies, discovers their fields and escapes HTML', () => {
+  const steps = [
+    step({
+      subject: 'A {{Lead.FirstName}}',
+      body: '{{Lead.Company}}',
+      variantB: {
+        subject: 'B {{Lead.Title}}',
+        body: '{{Lead.Custom__c ?? "there"}}',
+        bodyHtml: '<p>{{Lead.Custom__c ?? "there"}}</p>',
+      },
+    }),
+  ];
+  const values = {
+    ...fields,
+    salesforce: {
+      firstname: 'Ada',
+      company: 'Acme',
+      title: 'CTO',
+      custom__c: '<team>',
+    },
+  };
+  assert.deepEqual(
+    referencedSalesforceFields(steps).sort(),
+    ['FirstName', 'Company', 'Title', 'Custom__c'].sort(),
+  );
+  const [rendered] = renderSequenceSteps(steps, values);
+  assert.equal(rendered.subject, 'A Ada');
+  assert.equal(rendered.variantB.subject, 'B CTO');
+  assert.equal(rendered.variantB.bodyHtml, '<p>&lt;team&gt;</p>');
+  assert.throws(
+    () =>
+      validateSequencePlaceholders([
+        step({ variantB: { subject: 'B {{', body: 'Text' } }),
+      ]),
+    PersonalizationError,
+  );
+});
+
 function fallbackCopy(values, expression = greeting) {
   return renderSequenceSteps(
     [

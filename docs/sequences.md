@@ -41,11 +41,16 @@ assumed delivery. Gmail accepting a send is not proof of recipient delivery.
 
 ## Copy experiments and analytics
 
+Owners can view sequence-wide and per-step analytics even without an experiment.
+Totals count confirmed messages across all enrollment snapshots, including older
+versions; per-step rows aggregate by step position. Assigned counts enrollments,
+not messages. An enrollment can contribute one message to each step.
+
 An owner can test copy on one step at a time. Variant A is the current copy;
 variant B has its own subject and formatted body, while both share the step's
 delay. At enrollment, each recipient is randomly assigned 50/50 and keeps that
 variant and its rendered Salesforce fields in the immutable enrollment snapshot.
-Small cohorts may not split evenly. Editing the test creates a new experiment
+Small cohorts may not split evenly. Editing the tested copy, delay or step position creates a new experiment
 version for future enrollments; existing assignments and copy are unchanged.
 
 The owner-only results show assigned recipients, Gmail-confirmed sends, reply
@@ -55,6 +60,8 @@ signals; pixel loads are approximate and may include privacy proxies or
 scanners. Results are descriptive, not statistical proof, and Glyph never picks
 or rolls out a winner automatically. Salesforce copy preview shows both variants
 without assigning a recipient or scheduling an email.
+Only the assigned variant must resolve at enrollment; the read-only preview
+resolves both variants so the owner can review each before use.
 
 ## Scheduling and safety contract
 

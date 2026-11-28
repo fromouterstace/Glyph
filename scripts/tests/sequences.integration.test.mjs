@@ -143,6 +143,43 @@ test('copy experiment assignment chooses one frozen variant per enrollment', () 
   expect(variantB).not.toHaveProperty('variantB');
 });
 
+test('enrollment resolves only the selected copy while preserving assignment metadata', async () => {
+  const { renderSequenceSteps } =
+    await import('../../artifacts/api-server/src/lib/sequence-personalization.ts');
+  const template = [
+    {
+      subject: '{{First name}}',
+      body: 'A message',
+      delayHours: 0,
+      experimentId: fixtureId(),
+      variantB: { subject: '{{Lead.Missing__c}}', body: 'B message' },
+    },
+  ];
+  const fields = {
+    firstName: 'Ada',
+    lastName: '',
+    fullName: 'Ada',
+    company: '',
+    email: 'ada@example.invalid',
+  };
+  const [snapshot] = renderSequenceSteps(
+    assignVariant(template, () => 'A'),
+    fields,
+  );
+  expect(snapshot).toMatchObject({
+    subject: 'Ada',
+    experimentVariant: 'A',
+    experimentId: template[0].experimentId,
+  });
+  expect(snapshot).not.toHaveProperty('variantB');
+  expect(() =>
+    renderSequenceSteps(
+      assignVariant(template, () => 'B'),
+      fields,
+    ),
+  ).toThrow('Missing Missing__c');
+});
+
 test('sequence validation allows copy experiments on only one step', async () => {
   const response = await request('/sequences', {
     method: 'POST',
@@ -165,6 +202,54 @@ test('sequence validation allows copy experiments on only one step', async () =>
     },
   });
   expect(response.status).toBe(400);
+});
+
+test('unchanged JSONB copy preserves experiment version; edited copy starts another', async () => {
+  const steps = [
+    {
+      ...copy[0],
+      variantB: { subject: 'Alternative', body: 'Alternative body' },
+    },
+  ];
+  const { sequence } = await setup(steps);
+  const id = sequence.steps[0].experimentId;
+  const save = (data) =>
+    request(`/sequences/${sequence.id}`, {
+      method: 'PATCH',
+      body: data,
+    });
+  const unchanged = await save({ name: 'Renamed', steps });
+  expect(unchanged.status).toBe(200);
+  expect((await unchanged.json()).steps[0].experimentId).toBe(id);
+  const changed = await save({
+    steps: [
+      { ...steps[0], variantB: { subject: 'Edited B', body: 'Edited B' } },
+    ],
+  });
+  expect((await changed.json()).steps[0].experimentId).not.toBe(id);
+  const disabled = await save({ steps: [copy[0]] });
+  expect((await disabled.json()).steps[0]).not.toHaveProperty('experimentId');
+});
+
+test('analytics includes ordinary sequences and excludes unconfirmed sends', async () => {
+  const { sequence, enrollment } = await setup([copy[0]]);
+  const url = `/sequences/${sequence.id}/analytics`;
+  expect((await h.request(url)).status).toBe(401);
+  const initial = await (await request(url)).json();
+  expect(initial.total).toMatchObject({ assigned: 1, sent: 0, pixelLoads: 0 });
+  expect(initial.steps[0]).toMatchObject({
+    step: 1,
+    metrics: { assigned: 1, sent: 0 },
+  });
+  expect(initial.experiments).toEqual([]);
+  edge.now += 61_000;
+  await due(enrollment.id);
+  sendMode = 'reject';
+  await runBatch();
+  const rejected = await (await request(url)).json();
+  expect(rejected.total.sent).toBe(0);
+  expect(rejected.steps[0].metrics.sent).toBe(0);
+  edge.now += 61_000;
 });
 
 test('copy tests send frozen variant and expose owner-only signal aggregates', async () => {
@@ -219,9 +304,28 @@ test('copy tests send frozen variant and expose owner-only signal aggregates', a
     "INSERT INTO glyph_events(id,message_id,type,source,fingerprint) VALUES($1,$2,'reply','fixture',$1)",
     [fixtureId(), message.id],
   );
+  for (const type of ['open', 'click', 'reply']) {
+    await h.sql(
+      "INSERT INTO glyph_events(id,message_id,type,automated,source,fingerprint) VALUES($1,$2,$3,true,'fixture',$1)",
+      [fixtureId(), message.id, type],
+    );
+  }
+  // Multiple requests/replies count as one message-level signal.
+  await h.sql(
+    "INSERT INTO glyph_events(id,message_id,type,source,fingerprint) VALUES($1,$2,'click','fixture',$1)",
+    [fixtureId(), message.id],
+  );
   const response = await request(`/sequences/${sequence.id}/analytics`);
   expect(response.status).toBe(200);
-  const { experiments } = await response.json();
+  const { experiments, total, steps } = await response.json();
+  expect(total).toMatchObject({
+    assigned: 1,
+    sent: 1,
+    replies: 1,
+    messagesWithClicks: 1,
+    pixelLoads: 2,
+  });
+  expect(steps[0].metrics).toEqual(total);
   const test = experiments.find(
     (experiment) => experiment.experimentId === sequence.steps[0].experimentId,
   );
@@ -230,7 +334,7 @@ test('copy tests send frozen variant and expose owner-only signal aggregates', a
     sent: 1,
     replies: 1,
     messagesWithClicks: 1,
-    pixelLoads: 1,
+    pixelLoads: 2,
     messagesWithPixelLoads: 1,
   });
   expect(

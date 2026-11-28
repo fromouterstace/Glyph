@@ -135,6 +135,7 @@ export * from './salesforceSubscription';
 export * from './salesforceVerification';
 export * from './sequence';
 export * from './sequenceAnalyticsResponse';
+export * from './sequenceAnalyticsResponseStepsItem';
 export * from './sequenceEnrollment';
 export * from './sequenceEnrollmentAttemptsItem';
 export * from './sequenceEnrollmentStatus';

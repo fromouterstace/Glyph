@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { Send, X } from 'lucide-react';
 import {
+  getGetSequenceAnalyticsQueryKey,
   getGetSequenceQueryKey,
   getListSequencesQueryKey,
   useEnrollSequenceContacts,
@@ -50,6 +51,9 @@ export function ContactEnrollBar({
           onClear();
           void qc.invalidateQueries({
             queryKey: getGetSequenceQueryKey(chosen),
+          });
+          void qc.invalidateQueries({
+            queryKey: getGetSequenceAnalyticsQueryKey(chosen),
           });
         },
         onError: (e) =>

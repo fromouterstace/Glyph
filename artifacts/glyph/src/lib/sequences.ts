@@ -48,10 +48,24 @@ export const toDrafts = (steps: SequenceStep[]): StepDraft[] =>
       : {}),
   }));
 
+function copyProblem(copy: StepCopyDraft, label: string): string | null {
+  if (!copy.subject.trim()) return `${label} needs a subject.`;
+  if (copy.subject.length > 998) return `${label} subject is too long.`;
+  if (/[\r\n]/.test(copy.subject))
+    return `${label} subject contains a newline.`;
+  if (!copy.body.trim()) return `${label} needs a body.`;
+  if (copy.body.length > 20000) return `${label} body is too long.`;
+  if ((copy.bodyHtml?.length ?? 0) > 50000)
+    return `${label} formatting is too long.`;
+  return null;
+}
+
 /** Returns the API steps, or a readable problem when the drafts are invalid. */
 export function parseSteps(
   drafts: StepDraft[],
-): { steps: SequenceStepInput[]; problem: null } | { steps: null; problem: string } {
+):
+  | { steps: SequenceStepInput[]; problem: null }
+  | { steps: null; problem: string } {
   if (drafts.length < 1)
     return { steps: null, problem: 'Add at least one step.' };
   if (drafts.length > MAX_STEPS)
@@ -67,43 +81,11 @@ export function parseSteps(
   const steps: SequenceStepInput[] = [];
   for (const [i, d] of drafts.entries()) {
     const n = i + 1;
-    if (!d.subject.trim())
-      return { steps: null, problem: `Step ${n} needs a subject.` };
-    if (d.subject.length > 998)
-      return { steps: null, problem: `Step ${n} subject is too long.` };
-    if (!d.body.trim())
-      return { steps: null, problem: `Step ${n} needs a body.` };
-    if (d.body.length > 20000)
-      return { steps: null, problem: `Step ${n} body is too long.` };
-    if ((d.bodyHtml?.length ?? 0) > 50000)
-      return { steps: null, problem: `Step ${n} formatting is too long.` };
+    const primaryProblem = copyProblem(d, `Step ${n}`);
+    if (primaryProblem) return { steps: null, problem: primaryProblem };
     if (d.variantB) {
-      const variant = d.variantB;
-      if (!variant.subject.trim())
-        return {
-          steps: null,
-          problem: `Step ${n}, variant B needs a subject.`,
-        };
-      if (variant.subject.length > 998 || /[\r\n]/.test(variant.subject))
-        return {
-          steps: null,
-          problem: `Step ${n}, variant B subject is invalid or too long.`,
-        };
-      if (!variant.body.trim())
-        return {
-          steps: null,
-          problem: `Step ${n}, variant B needs a body.`,
-        };
-      if (variant.body.length > 20000)
-        return {
-          steps: null,
-          problem: `Step ${n}, variant B body is too long.`,
-        };
-      if ((variant.bodyHtml?.length ?? 0) > 50000)
-        return {
-          steps: null,
-          problem: `Step ${n}, variant B formatting is too long.`,
-        };
+      const problem = copyProblem(d.variantB, `Step ${n}, variant B`);
+      if (problem) return { steps: null, problem };
     }
     const delay = Number(d.delayHours);
     const min = i === 0 ? 0 : 1;

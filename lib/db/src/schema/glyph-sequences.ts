@@ -15,17 +15,10 @@ import { createInsertSchema } from 'drizzle-zod';
 import { glyphContacts } from './glyph-contacts';
 import { glyphMessages } from './glyph';
 
-export type SequenceStepCopy = {
+export type SequenceStep = {
   subject: string;
   body: string;
-  bodyHtml?: string | null;
-};
-
-export type SequenceStep = SequenceStepCopy & {
   delayHours: number;
-  variantB?: SequenceStepCopy;
-  experimentId?: string;
-  experimentVariant?: 'A' | 'B';
 };
 
 export const glyphSequences = pgTable(

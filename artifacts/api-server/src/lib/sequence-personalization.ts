@@ -227,9 +227,11 @@ export function renderSequenceSteps(
   fields: SequenceFields,
   options: RenderOptions = {},
 ): SequenceStep[] {
-  function renderCopy(
-    copy: { subject: string; body: string; bodyHtml?: string | null },
-  ) {
+  function renderCopy(copy: {
+    subject: string;
+    body: string;
+    bodyHtml?: string | null;
+  }) {
     const subject = renderText(copy.subject, fields, options);
     const body = renderText(copy.body, fields, options);
     const bodyHtml =

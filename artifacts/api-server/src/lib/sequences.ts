@@ -6,9 +6,7 @@ import {
   glyphSequenceAttempts,
   glyphMessages,
 } from '@workspace/db';
-import type {
-  SequenceStep as StoredSequenceStep,
-} from '@workspace/db';
+import type { SequenceSnapshotStep as StoredSequenceStep } from '@workspace/db';
 import type { SequenceStepInput } from '@workspace/api-zod';
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { sanitizeEmailHtml } from './email-html';
@@ -30,13 +28,19 @@ function sameExperimentCopy(
   previous: StoredSequenceStep,
   next: SequenceStepInput,
 ) {
-  const copy = { ...previous };
-  delete copy.experimentId;
-  delete copy.experimentVariant;
-  return (
-    previous.delayHours === next.delayHours &&
-    JSON.stringify(sanitizedStep(copy)) === JSON.stringify(sanitizedStep(next))
-  );
+  // PostgreSQL JSONB changes object-key order. Compare normalized copy, not
+  // serialized request/database objects, or an unchanged save starts a new test.
+  const signature = (step: SequenceStepInput) => {
+    const copy = (
+      value: SequenceStepInput | NonNullable<SequenceStepInput['variantB']>,
+    ) => [value.subject, value.body, sanitizedCopy(value).bodyHtml ?? null];
+    return JSON.stringify([
+      step.delayHours,
+      copy(step),
+      step.variantB ? copy(step.variantB) : null,
+    ]);
+  };
+  return signature(previous) === signature(next);
 }
 
 function sanitizedStep<T extends SequenceStepInput | StoredSequenceStep>(
@@ -68,9 +72,7 @@ function formattedSteps(
       : undefined;
   return steps.map((step) => ({
     ...sanitizedStep(step),
-    ...(step.variantB
-      ? { experimentId: experimentId ?? randomUUID() }
-      : {}),
+    ...(step.variantB ? { experimentId: experimentId ?? randomUUID() } : {}),
   }));
 }
 
@@ -97,24 +99,24 @@ export function validateSequenceCopy(name: string, steps: SequenceStepInput[]) {
   }
   if (
     !name.trim() ||
-      steps.some((s, i) => {
-        const validCopy = (copy: {
-          subject: string;
-          body: string;
-          bodyHtml?: string | null;
-        }) =>
-          !!copy.subject.trim() &&
-          !!copy.body.trim() &&
-          !/[\r\n]/.test(copy.subject) &&
-          copy.subject.length <= 998 &&
-          copy.body.length <= 20000 &&
-          (copy.bodyHtml?.length ?? 0) <= 50000;
-        return (
-          !validCopy(s) ||
-          (s.variantB != null && !validCopy(s.variantB)) ||
-          (i > 0 && s.delayHours < 1)
-        );
-      })
+    steps.some((s, i) => {
+      const validCopy = (copy: {
+        subject: string;
+        body: string;
+        bodyHtml?: string | null;
+      }) =>
+        !!copy.subject.trim() &&
+        !!copy.body.trim() &&
+        !/[\r\n]/.test(copy.subject) &&
+        copy.subject.length <= 998 &&
+        copy.body.length <= 20000 &&
+        (copy.bodyHtml?.length ?? 0) <= 50000;
+      return (
+        !validCopy(s) ||
+        (s.variantB != null && !validCopy(s.variantB)) ||
+        (i > 0 && s.delayHours < 1)
+      );
+    })
   )
     throw new SequenceError(
       400,

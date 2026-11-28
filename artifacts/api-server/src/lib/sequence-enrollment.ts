@@ -3,7 +3,7 @@ import { and, count, eq, inArray } from 'drizzle-orm';
 import {
   glyphContacts,
   glyphSequenceEnrollments,
-  type SequenceStep as StoredSequenceStep,
+  type SequenceSnapshotStep as StoredSequenceStep,
 } from '@workspace/db';
 import type { SequenceStep as ApiSequenceStep } from '@workspace/api-zod';
 import { userMailboxEmail } from './gmail';
@@ -156,8 +156,9 @@ export async function enrollPreparedSequenceContacts(
             .join(' '),
           mailboxEmail,
           origin: publicOrigin,
-          steps: assignExperimentVariant(
-            renderSequenceSteps(sequence.steps, fields),
+          steps: renderSequenceSteps(
+            assignExperimentVariant(sequence.steps),
+            fields,
           ),
           status: 'active',
           nextAt: new Date(
