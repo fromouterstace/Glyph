@@ -255,6 +255,16 @@ export function renderSequenceSteps(
     };
   }
   return steps.map((step, index) => {
+    // Every follow-up keeps the first email's subject. Resolve after A/B
+    // assignment so a first-step variant's actual subject is inherited.
+    if (index > 0)
+      step = {
+        ...step,
+        subject: steps[0].subject,
+        ...(step.variantB
+          ? { variantB: { ...step.variantB, subject: steps[0].subject } }
+          : {}),
+      };
     try {
       const primary = renderCopy(step);
       const variantB = step.variantB ? renderCopy(step.variantB) : undefined;

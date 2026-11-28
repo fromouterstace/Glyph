@@ -116,3 +116,14 @@ experiment type to implement first.
 
 **How to apply:** Keep the initial experiment scope to one step's subject/body;
 do not silently expand this into whole-sequence or send-time experiments.
+
+Sequence follow-ups must thread per enrolled recipient and retain the first
+email's subject, while each email keeps separate engagement tracking.
+
+**Why:** The user explicitly chose “Thread follow-ups per recipient” after
+reporting that messages from the same sequence appeared as separate Gmail
+threads, and accepted retaining the original subject for reliable threading.
+
+**How to apply:** Apply to future sends, including pending steps in existing
+enrollments. Do not resend or claim to regroup previously delivered messages.
+Keep unrelated recipients and enrollments in separate conversations.

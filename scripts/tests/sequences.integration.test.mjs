@@ -18,6 +18,9 @@ let sendCount = 0;
 let sendMode = 'ok';
 let reply = null;
 let sentMime = '';
+let metadataMode = 'ok';
+const sentMessages = new Map();
+const sentRequests = [];
 const copy = [
   {
     subject: 'Sequence introduction',
@@ -40,15 +43,49 @@ beforeAll(async () => {
     await import('../../artifacts/api-server/src/lib/sequence-enrollment.ts'));
   edge.proxy.mockImplementation((_id, path, options) => {
     if (path.endsWith('/messages/send')) {
-      sentMime = Buffer.from(
-        JSON.parse(options.body).raw,
-        'base64url',
-      ).toString();
+      const payload = JSON.parse(options.body);
+      sentMime = Buffer.from(payload.raw, 'base64url').toString();
       sendCount++;
       if (sendMode === 'throw')
         throw new Error('Interrupted provider response');
       if (sendMode === 'reject') return json({}, 400);
-      return json({ id: `sequence-sent-${sendCount}` });
+      const id = `sequence-sent-${sendCount}`;
+      const threadId = payload.threadId ?? `thread-${id}`;
+      sentRequests.push(payload);
+      sentMessages.set(id, {
+        id,
+        threadId,
+        payload: {
+          headers: [
+            {
+              name: 'Message-ID',
+              value: sentMime.match(/Message-ID: ([^\r\n]+)/)[1],
+            },
+            { name: 'From', value: mailbox },
+            { name: 'To', value: sentMime.match(/To: ([^\r\n]+)/)[1] },
+          ],
+        },
+      });
+      return json({ id, threadId });
+    }
+    const metadataId = path.match(/\/messages\/(sequence-sent-\d+)\?/);
+    if (metadataId) {
+      const original = sentMessages.get(metadataId[1]);
+      if (metadataMode === 'unavailable') return json({}, 503);
+      if (metadataMode === 'wrong-id')
+        return json({ ...original, id: 'wrong-id' });
+      if (metadataMode === 'missing-thread')
+        return json({ ...original, threadId: null });
+      if (metadataMode === 'wrong-reference')
+        return json({
+          ...original,
+          payload: {
+            headers: [
+              { name: 'Message-ID', value: '<unrelated@example.invalid>' },
+            ],
+          },
+        });
+      return json(original);
     }
     if (path.includes('/messages?'))
       return json({
@@ -68,6 +105,9 @@ afterEach(async () => {
     [owner],
   );
   sendMode = 'ok';
+  metadataMode = 'ok';
+  sentMessages.clear();
+  sentRequests.length = 0;
   reply = null;
   edge.connections.mockReset().mockResolvedValue(gmailConnections());
 });
@@ -504,7 +544,9 @@ test('enrollment rejects cross-account contacts and previews, deduplicates and s
     method: 'PATCH',
     body: { steps: [{ ...copy[0], body: 'Changed later' }] },
   });
-  expect((await stored(enrollment.id)).steps).toEqual(copy);
+  expect((await stored(enrollment.id)).steps).toEqual(
+    copy.map((step) => ({ ...step, subject: copy[0].subject })),
+  );
   const result = await request(`/sequences/${sequence.id}`);
   const detail = await result.json();
   expect(detail.sequence.steps[0].body).toBe('Changed later');
@@ -542,6 +584,153 @@ test('concurrent workers claim once, send once and wait for the next configured 
       ])
       .then((r) => r.rowCount),
   ).toBe(2);
+});
+
+test('three sequence steps use one verified Gmail thread and distinct tracking identities', async () => {
+  const { enrollment } = await setup([
+    ...copy,
+    { ...copy[1], subject: 'A different legacy third subject' },
+  ]);
+  for (let index = 0; index < 3; index++) {
+    edge.now += 24 * 3_600_000 + 1;
+    await due(enrollment.id);
+    await runBatch();
+  }
+  expect(sentRequests).toHaveLength(3);
+  expect(sentRequests[0]).not.toHaveProperty('threadId');
+  const rootGmail = [...sentMessages.values()][0];
+  const rootReference = rootGmail.payload.headers[0].value;
+  for (const request of sentRequests.slice(1)) {
+    expect(request.threadId).toBe(rootGmail.threadId);
+    const mime = Buffer.from(request.raw, 'base64url').toString();
+    expect(mime).toContain(`In-Reply-To: ${rootReference}`);
+    expect(mime).toContain(`References: ${rootReference}`);
+    expect(mime).toContain(Buffer.from(copy[0].subject).toString('base64'));
+    expect(mime).not.toContain(Buffer.from(copy[1].subject).toString('base64'));
+  }
+  const messages = (
+    await h.sql(
+      `SELECT m.id, m.pixel_token, m.rfc_message_id, t.conversation_id, t.reference_ids
+     FROM glyph_sequence_attempts a JOIN glyph_messages m ON m.id=a.message_id
+     LEFT JOIN glyph_message_threads t ON t.message_id=m.id
+     WHERE a.enrollment_id=$1 ORDER BY a.step`,
+      [enrollment.id],
+    )
+  ).rows;
+  expect(new Set(messages.map((row) => row.pixel_token)).size).toBe(3);
+  expect(new Set(messages.map((row) => row.rfc_message_id)).size).toBe(3);
+  expect(messages[1].conversation_id).toBe(messages[0].id);
+  expect(messages[2].conversation_id).toBe(messages[0].id);
+  expect(messages[1].reference_ids).toEqual([rootReference.slice(1, -1)]);
+});
+
+test('recipients in the same sequence never share Gmail conversation identities', async () => {
+  const { sequence, enrollment } = await setup();
+  const contactId = fixtureId();
+  await h.sql(
+    `INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix)
+     VALUES($1,$2,'Other','Recipient',$3,'example.invalid')`,
+    [contactId, owner, `${contactId}@example.invalid`],
+  );
+  const enrolled = await request(`/sequences/${sequence.id}/enroll`, {
+    method: 'POST',
+    body: { contactIds: [contactId] },
+  });
+  expect(enrolled.status).toBe(200);
+  const other = (
+    await h.sql(
+      'SELECT * FROM glyph_sequence_enrollments WHERE sequence_id=$1 AND id<>$2',
+      [sequence.id, enrollment.id],
+    )
+  ).rows[0];
+  const { dispatchSequenceEnrollment } =
+    await import('../../artifacts/api-server/src/lib/sequence-dispatch.ts');
+  for (const recipient of [enrollment, other]) {
+    for (let step = 0; step < 2; step++) {
+      edge.now += 24 * 3_600_000 + 1;
+      await due(recipient.id);
+      const claimed = await claim(owner, recipient.id, edge.now);
+      expect(claimed).toBeTruthy();
+      await dispatchSequenceEnrollment(claimed);
+    }
+  }
+  expect(sentRequests).toHaveLength(4);
+  const roots = [...sentMessages.values()].filter(
+    (_message, index) => index % 2 === 0,
+  );
+  expect(sentRequests[1].threadId).toBe(roots[0].threadId);
+  expect(sentRequests[3].threadId).toBe(roots[1].threadId);
+  expect(sentRequests[1].threadId).not.toBe(sentRequests[3].threadId);
+  const firstMime = Buffer.from(sentRequests[1].raw, 'base64url').toString();
+  const otherMime = Buffer.from(sentRequests[3].raw, 'base64url').toString();
+  expect(firstMime).toContain(`To: ${enrollment.contact_email}`);
+  expect(otherMime).toContain(`To: ${other.contact_email}`);
+  expect(otherMime).not.toContain(roots[0].payload.headers[0].value);
+});
+
+for (const failure of [
+  'unavailable',
+  'wrong-id',
+  'missing-thread',
+  'wrong-reference',
+]) {
+  test(`unverified original Gmail metadata holds follow-up without sending: ${failure}`, async () => {
+    const { enrollment } = await setup();
+    edge.now += 61_000;
+    await due(enrollment.id);
+    await runBatch();
+    const before = sendCount;
+    metadataMode = failure;
+    edge.now += 24 * 3_600_000 + 1;
+    await runBatch();
+    expect(sendCount).toBe(before);
+    expect((await stored(enrollment.id)).status).toBe('needs_attention');
+    metadataMode = 'ok';
+    edge.now += 61_000;
+    await runBatch();
+    expect(sendCount).toBe(before);
+  });
+}
+
+test('pending legacy follow-ups keep the first actual sent subject without rewriting their body', async () => {
+  const { enrollment } = await setup();
+  edge.now += 61_000;
+  await due(enrollment.id);
+  await runBatch();
+  const legacy = (await stored(enrollment.id)).steps;
+  legacy[1] = {
+    ...legacy[1],
+    subject: 'Previously configured independent subject',
+    body: 'Keep this previously authorized body',
+  };
+  await h.sql(
+    'UPDATE glyph_sequence_enrollments SET steps=$2::jsonb WHERE id=$1',
+    [enrollment.id, JSON.stringify(legacy)],
+  );
+  edge.now += 24 * 3_600_000 + 1;
+  await runBatch();
+  expect(sentRequests).toHaveLength(2);
+  const mime = Buffer.from(sentRequests[1].raw, 'base64url').toString();
+  expect(mime).toContain(Buffer.from(copy[0].subject).toString('base64'));
+  expect(mime).not.toContain(Buffer.from(legacy[1].subject).toString('base64'));
+  expect(mime).toContain(Buffer.from(legacy[1].body).toString('base64'));
+  expect((await stored(enrollment.id)).steps).toEqual(legacy);
+});
+
+test('follow-ups cannot thread through an incomplete enrollment history', async () => {
+  const { enrollment } = await setup();
+  await h.sql('UPDATE glyph_sequence_enrollments SET next_step=1 WHERE id=$1', [
+    enrollment.id,
+  ]);
+  edge.now += 61_000;
+  await due(enrollment.id);
+  const before = sendCount;
+  await runBatch();
+  expect(sendCount).toBe(before);
+  expect((await stored(enrollment.id)).status).toBe('needs_attention');
+  expect((await stored(enrollment.id)).last_error).toContain(
+    'history is incomplete',
+  );
 });
 
 test('each sequence step records its own pixel and link activity', async () => {

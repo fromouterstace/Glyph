@@ -141,6 +141,14 @@ outgoing MIME. Keep legacy text-only steps supported. Cover editor identity
 through reorder/removal, HTML limits and sanitization, and tracked labeled links;
 a visible formatting toolbar alone is not evidence of working formatted sends.
 
+Follow-up threading must be exercised through the real sequence worker with
+mocked owner-bound Gmail metadata and sends. Assert first-send independence,
+subsequent Gmail thread IDs and RFC reply headers, unchanged original subject,
+distinct tracking per step, recipient/enrollment isolation, and held work on
+missing/mismatched original metadata or incomplete attempt history. Preserve
+reply-stop, concurrency and no-retry cases. Already-delivered email must never
+be resent as a threading repair.
+
 Sequence A/B coverage must verify the one-tested-step limit, versioned copy IDs,
 deterministic 50/50 assignment logic, Salesforce-resolved variant snapshots,
 immutable sends after template edits, owner-only analytics, and aggregation of

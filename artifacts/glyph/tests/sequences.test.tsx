@@ -285,6 +285,32 @@ it('edits field-insertable variant B while limiting tests to one step', () => {
   ).toBe(true);
 });
 
+it('follow-up editors reuse the original subject and save body-only variants', () => {
+  const steps = toDrafts([
+    { subject: 'Original {{First name}}', body: 'One', delayHours: 0 },
+    {
+      subject: '',
+      body: 'Follow-up',
+      delayHours: 2,
+      variantB: { subject: '', body: 'Alternative follow-up' },
+    },
+  ]);
+  wrap(<SequenceStepsEditor steps={steps} onChange={vi.fn()} />);
+  expect(screen.queryByTestId('input-step-subject-1')).toBeNull();
+  expect(screen.queryByTestId('input-step-subject-1-b')).toBeNull();
+  expect(
+    screen.getByTestId('text-step-thread-subject-1').textContent,
+  ).toContain('first sequence email subject');
+  expect(screen.getByTestId('button-step-insert-field-1-b')).toBeTruthy();
+  const parsed = parseSteps(steps);
+  expect(parsed.problem).toBeNull();
+  expect(parsed.steps?.[1].subject).toBe('Original {{First name}}');
+  expect(parsed.steps?.[1].variantB).toMatchObject({
+    subject: 'Original {{First name}}',
+    body: 'Alternative follow-up',
+  });
+});
+
 function analyticsFixture() {
   return {
     total: {

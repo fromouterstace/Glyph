@@ -102,13 +102,18 @@ export function SalesforceCopyPreview({
             >
               <h4 className="font-semibold">
                 {`Step ${index + 1}`}
-                {step.variantB ? ' · A/B test' : `: ${step.subject}`}
+                {step.variantB
+                  ? ' · A/B test'
+                  : index > 0
+                    ? ' · threaded follow-up'
+                    : `: ${step.subject}`}
               </h4>
               <PreviewCopy
                 label={step.variantB ? 'Variant A' : undefined}
                 subject={step.subject}
                 body={step.body}
                 bodyHtml={step.bodyHtml}
+                followUp={index > 0}
               />
               {step.variantB && (
                 <PreviewCopy
@@ -116,6 +121,7 @@ export function SalesforceCopyPreview({
                   subject={step.variantB.subject}
                   body={step.variantB.body}
                   bodyHtml={step.variantB.bodyHtml}
+                  followUp={index > 0}
                 />
               )}
             </article>
@@ -131,16 +137,21 @@ function PreviewCopy({
   subject,
   body,
   bodyHtml,
+  followUp,
 }: {
   label?: string;
   subject: string;
   body: string;
   bodyHtml?: string | null;
+  followUp?: boolean;
 }) {
   return (
     <div className="space-y-2 border border-border p-3">
       {label && <h5 className="text-xs font-semibold">{label}</h5>}
-      <p className="text-sm font-semibold">Subject: {subject}</p>
+      <p className="text-sm font-semibold">
+        Subject:{' '}
+        {followUp ? 'Same as the first email’s assigned subject' : subject}
+      </p>
       {bodyHtml ? (
         <EmailHtmlPreview html={bodyHtml} />
       ) : (

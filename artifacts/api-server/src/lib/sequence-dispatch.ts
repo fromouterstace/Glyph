@@ -7,9 +7,11 @@ import {
   glyphSequenceEnrollments,
   glyphSettings,
   glyphEvents,
+  glyphMessageThreads,
   type GlyphMessage,
   type SequenceEnrollment,
 } from '@workspace/db';
+import { messageIds } from './reply-matching';
 import { withOwnerTransaction } from './owner-database';
 import { userMailboxEmail, newToken } from './gmail';
 import { sequenceReplies } from './sequence-replies';
@@ -22,7 +24,7 @@ import { ownSequence } from './sequences';
 async function enrollmentMessages(enrollment: SequenceEnrollment) {
   return withOwnerTransaction(enrollment.ownerId, (tx) =>
     tx
-      .select({ message: glyphMessages })
+      .select({ message: glyphMessages, step: glyphSequenceAttempts.step })
       .from(glyphSequenceAttempts)
       .innerJoin(
         glyphMessages,
@@ -33,7 +35,8 @@ async function enrollmentMessages(enrollment: SequenceEnrollment) {
           eq(glyphSequenceAttempts.ownerId, enrollment.ownerId),
           eq(glyphSequenceAttempts.enrollmentId, enrollment.id),
         ),
-      ),
+      )
+      .orderBy(glyphSequenceAttempts.step),
   );
 }
 export async function finishEnrollment(
@@ -70,7 +73,10 @@ export async function finishEnrollment(
       );
   });
 }
-async function createStepMessage(enrollment: SequenceEnrollment) {
+async function createStepMessage(
+  enrollment: SequenceEnrollment,
+  originals: GlyphMessage[],
+) {
   const { ownerId, sequenceId, nextStep } = enrollment;
   return withOwnerTransaction(ownerId, async (tx) => {
     const sequence = await ownSequence(tx, ownerId, sequenceId);
@@ -89,9 +95,14 @@ async function createStepMessage(enrollment: SequenceEnrollment) {
       .for('update');
     if (!current) return undefined;
     // Optional HTML extends the existing JSON step format; legacy rows omit it.
-    const step: import('@workspace/api-zod').SequenceStep | undefined =
+    const savedStep: import('@workspace/api-zod').SequenceStep | undefined =
       current.steps[nextStep];
-    if (!step) throw new Error('Missing sequence step');
+    if (!savedStep) throw new Error('Missing sequence step');
+    const root = originals[0];
+    const step = {
+      ...savedStep,
+      subject: root?.subject ?? savedStep.subject,
+    };
     // Old enrollments predate merge-field rendering. Never send literal tokens
     // or guess at missing Salesforce data for an existing recipient snapshot.
     renderSequenceSteps(
@@ -126,6 +137,24 @@ async function createStepMessage(enrollment: SequenceEnrollment) {
         deliverySource: 'web',
       })
       .returning();
+    if (root) {
+      const references = messageIds(root.rfcMessageId);
+      if (references.length !== 1)
+        throw new Error('The first sequence email has no safe reply reference');
+      const [thread] = await tx
+        .select()
+        .from(glyphMessageThreads)
+        .where(eq(glyphMessageThreads.messageId, root.id));
+      // Reply to this enrollment's first email, including for pre-upgrade
+      // enrollments whose intervening messages were sent as separate threads.
+      // prepareWebSend verifies the root's Gmail metadata before any submission.
+      await tx.insert(glyphMessageThreads).values({
+        messageId: id,
+        conversationId: thread?.conversationId ?? root.id,
+        referenceIds: references,
+        senderEmail: current.mailboxEmail,
+      });
+    }
     await tx.insert(glyphSequenceAttempts).values({
       id: randomUUID(),
       ownerId,
@@ -164,6 +193,17 @@ export async function dispatchSequenceEnrollment(
     return;
   }
   const previous = await enrollmentMessages(enrollment);
+  if (
+    previous.length !== enrollment.nextStep ||
+    previous.some(({ step }, index) => step !== index)
+  ) {
+    await finishEnrollment(
+      enrollment,
+      'needs_attention',
+      'Sequence history is incomplete. No follow-up was sent; review prior steps before continuing.',
+    );
+    return;
+  }
   if (previous.some(({ message }) => message.status !== 'sent')) {
     await finishEnrollment(
       enrollment,
@@ -193,7 +233,7 @@ export async function dispatchSequenceEnrollment(
     return;
   }
   const base = await ownedTrackingOrigin(enrollment);
-  const message = await createStepMessage(enrollment);
+  const message = await createStepMessage(enrollment, originals);
   if (!message) {
     await finishEnrollment(
       enrollment,

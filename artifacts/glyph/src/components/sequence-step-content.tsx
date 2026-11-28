@@ -25,6 +25,16 @@ export function SequenceStepSubject({
   testIdSuffix?: string;
   label?: string;
 }) {
+  if (index > 0)
+    return (
+      <p
+        className="text-xs text-muted-foreground sm:col-span-2"
+        data-testid={`text-step-thread-subject-${index}${testIdSuffix}`}
+      >
+        Subject: uses this recipient’s first sequence email subject, including
+        its assigned A/B variant. This follow-up stays in that conversation.
+      </p>
+    );
   return (
     <label className="text-xs font-medium">
       {label}
@@ -83,10 +93,14 @@ export function SequenceStepBody({
           mode="lead"
           testId={`button-step-insert-field-${index}${testIdSuffix}`}
           disabled={disabled}
-          targets={[
-            { id: 'subject', label: 'Subject' },
-            { id: 'body', label: 'Body' },
-          ]}
+          targets={
+            index === 0
+              ? [
+                  { id: 'subject', label: 'Subject' },
+                  { id: 'body', label: 'Body' },
+                ]
+              : [{ id: 'body', label: 'Body' }]
+          }
           onInsert={insert}
         />
       </div>

@@ -21,6 +21,26 @@ const step = (patch = {}) => ({
   ...patch,
 });
 const greeting = '{{Lead.FirstName ?? Lead.Company + " Team"}}';
+test('threaded follow-ups inherit the selected first subject and do not resolve unused subjects', () => {
+  const templates = [
+    step({ subject: 'Hello {{First name}}', body: 'First' }),
+    step({ subject: '{{Lead.Unused__c}}', body: 'Follow-up' }),
+    step({
+      subject: 'Ignored legacy subject',
+      body: 'Third',
+      variantB: { subject: '{{Lead.Unused_B__c}}', body: 'Third B' },
+    }),
+  ];
+  const rendered = renderSequenceSteps(templates, fields);
+  assert.deepEqual(
+    rendered.map((copy) => copy.subject),
+    ['Hello Ada', 'Hello Ada', 'Hello Ada'],
+  );
+  assert.equal(rendered[2].variantB.subject, 'Hello Ada');
+  assert.deepEqual(referencedSalesforceFields(templates), []);
+  assert.equal(templates[1].subject, '{{Lead.Unused__c}}');
+});
+
 test('variant preview resolves both copies, discovers their fields and escapes HTML', () => {
   const steps = [
     step({

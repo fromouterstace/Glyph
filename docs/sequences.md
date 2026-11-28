@@ -27,10 +27,13 @@ offered in sequence steps.
 The first step accepts zero hours and is queued at least one minute after
 enrollment. Later delays must be at least one hour and run from the preceding
 **confirmed** send, not from enrollment or a missed schedule. A delayed server
-does not send several overdue steps at once. Each step has its own subject and
-message identity; subjects never establish reply relationships.
+does not send several overdue steps at once. Each step has its own message
+identity and tracking. Follow-ups retain the subject of that recipient's first
+confirmed sequence email and reply to it using verified Gmail metadata and
+standard `In-Reply-To` / `References` headers. Recipients never share a sequence
+thread; subjects alone never establish reply relationships.
 
-Copy and delays are snapshotted per enrollment. Editing a sequence changes new
+Body copy and delays are snapshotted per enrollment. Editing a sequence changes new
 enrollments only. Pause a sequence to hold its queue; pause, resume or cancel an
 individual enrollment on its detail page. Archive is permanent and cancels
 pending enrollments without deleting their histories. An already-processing
@@ -38,6 +41,18 @@ email may still be submitted; submitted messages cannot be recalled.
 
 History links to the actual stored emails and reports message states, not
 assumed delivery. Gmail accepting a send is not proof of recipient delivery.
+
+### Threaded follow-ups
+
+Future follow-ups, including pending steps in older enrollments, reply to the
+enrollment's first confirmed email and retain its actual sent subject. Legacy
+per-step subjects are not used for these future sends. Already-delivered emails
+are not rewritten, resent or retroactively regrouped in recipient inboxes.
+Missing or inconsistent enrollment history, unavailable Gmail thread metadata,
+or a changed original message reference blocks sending rather than falling back
+to a new thread. Uncertain sends still require review and are never retried
+automatically. Subject A/B testing applies to the first step; follow-up copy
+experiments compare bodies while retaining each recipient's original subject.
 
 ## Copy experiments and analytics
 
@@ -47,8 +62,9 @@ versions; per-step rows aggregate by step position. Assigned counts enrollments,
 not messages. An enrollment can contribute one message to each step.
 
 An owner can test copy on one step at a time. Variant A is the current copy;
-variant B has its own subject and formatted body, while both share the step's
-delay. At enrollment, each recipient is randomly assigned 50/50 and keeps that
+variant B has its own formatted body and, on the first step, its own subject.
+Follow-up variants share the recipient's original subject. Both variants share
+the step's delay. At enrollment, each recipient is randomly assigned 50/50 and keeps that
 variant and its rendered Salesforce fields in the immutable enrollment snapshot.
 Small cohorts may not split evenly. Editing the tested copy, delay or step position creates a new experiment
 version for future enrollments; existing assignments and copy are unchanged.
@@ -117,6 +133,11 @@ resolves both variants so the owner can review each before use.
   experiment aggregates. Historical copy versions remain separate so edited
   experiments are not combined. Do not expose resolved copy, recipient identity
   or message links in analytics responses.
+- Thread metadata is stored atomically with each follow-up's draft and attempt.
+  Before submission the original's Gmail message ID, thread ID and RFC Message-ID
+  are checked through the owner's transport. No metadata lookup or provider send
+  holds a database transaction open. Pixel tokens and link tokens remain distinct
+  per message even within a shared conversation.
 
 ## Hosting requirement
 

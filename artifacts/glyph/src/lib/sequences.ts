@@ -79,7 +79,17 @@ export function parseSteps(
       problem: 'Test copy on one step at a time.',
     };
   const steps: SequenceStepInput[] = [];
-  for (const [i, d] of drafts.entries()) {
+  for (const [i, draft] of drafts.entries()) {
+    const d =
+      i === 0
+        ? draft
+        : {
+            ...draft,
+            subject: drafts[0].subject,
+            ...(draft.variantB
+              ? { variantB: { ...draft.variantB, subject: drafts[0].subject } }
+              : {}),
+          };
     const n = i + 1;
     const primaryProblem = copyProblem(d, `Step ${n}`);
     if (primaryProblem) return { steps: null, problem: primaryProblem };

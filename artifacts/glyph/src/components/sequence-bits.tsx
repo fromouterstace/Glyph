@@ -24,6 +24,11 @@ export function AutomationNotice() {
       <li>Sends require a connected Gmail account with send permission.</li>
       <li>A reply to any step stops every later step for that person.</li>
       <li>
+        Follow-ups reply to each recipient’s first sequence email and keep its
+        subject. Each recipient has a separate conversation; already-delivered
+        emails are not regrouped.
+      </li>
+      <li>
         New emails track pixel loads, link requests and matched replies per
         step. These signals do not prove a person read the email. Open a sent
         step in enrollment history to view its activity.
