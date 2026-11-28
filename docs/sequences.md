@@ -61,13 +61,26 @@ Totals count confirmed messages across all enrollment snapshots, including older
 versions; per-step rows aggregate by step position. Assigned counts enrollments,
 not messages. An enrollment can contribute one message to each step.
 
-An owner can test copy on one step at a time. Variant A is the current copy;
+An owner can test A/B copy across the entire sequence. Variant A is the current copy;
 variant B has its own formatted body and, on the first step, its own subject.
 Follow-up variants share the recipient's original subject. Both variants share
-the step's delay. At enrollment, each recipient is randomly assigned 50/50 and keeps that
-variant and its rendered Salesforce fields in the immutable enrollment snapshot.
-Small cohorts may not split evenly. Editing the tested copy, delay or step position creates a new experiment
-version for future enrollments; existing assignments and copy are unchanged.
+the step's delay. At enrollment, each recipient receives one A/B assignment and
+keeps it and its rendered Salesforce fields throughout every step in an immutable
+snapshot. The less-populated variant is assigned next, with a cryptographic
+random choice only when counts are equal. Counts include actual enrollments in
+the same sequence experiment version, including paused, cancelled and completed
+ones. The sequence row lock serializes assignments across batches and server
+instances; duplicate/skipped recipients and failed transactions do not consume
+a position. Starting from balanced counts, populations differ by at most one.
+Historical imbalances are corrected through new enrollments, never reassignment.
+
+Enabling A/B creates editable B copy on every step, initially copied from A.
+Legacy templates with B on only one step default other B copies to their A copy
+when saved; already-enrolled step-only experiments remain unchanged.
+Editing any step's copy or delay, adding/removing/reordering steps, or changing
+the test's structure starts one new experiment version shared by all steps for
+new enrollments. An unchanged save keeps its version. Existing assignments
+and copy never change.
 
 The owner-only results show assigned recipients, Gmail-confirmed sends, reply
 signals, messages with tracked clicks, and pixel-load counts by variant. Rates
@@ -128,7 +141,8 @@ resolves both variants so the owner can review each before use.
   fabricated or backfilled. Matched replies remain visible.
 - There is an unavoidable gap between checking Gmail and submitting a send:
   a reply arriving during that gap can race with submission.
-- A/B assignments are cryptographically randomized at enrollment and frozen with
+- A/B assignments are balanced transactionally at enrollment (random ties), once
+  for the entire sequence, and frozen with
   the selected copy; retries never reassign or resend. Only owners can read
   experiment aggregates. Historical copy versions remain separate so edited
   experiments are not combined. Do not expose resolved copy, recipient identity

@@ -138,6 +138,7 @@ export * from './sequenceAnalyticsResponse';
 export * from './sequenceAnalyticsResponseStepsItem';
 export * from './sequenceEnrollment';
 export * from './sequenceEnrollmentAttemptsItem';
+export * from './sequenceEnrollmentExperimentVariant';
 export * from './sequenceEnrollmentStatus';
 export * from './sequenceExperimentAnalytics';
 export * from './sequenceInput';

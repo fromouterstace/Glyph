@@ -261,7 +261,7 @@ it('preserves rich editor content through step reorder and removal', () => {
   expect(stepEditor(0).getHTML()).toContain('<strong>Edited one</strong>');
 });
 
-it('edits field-insertable variant B while limiting tests to one step', () => {
+it('enables and edits variant B on every step, including newly added steps', () => {
   function Harness() {
     const [steps, setSteps] = useState(
       toDrafts([
@@ -272,7 +272,7 @@ it('edits field-insertable variant B while limiting tests to one step', () => {
     return <SequenceStepsEditor steps={steps} onChange={setSteps} />;
   }
   wrap(<Harness />);
-  fireEvent.click(screen.getByTestId('checkbox-step-ab-0'));
+  fireEvent.click(screen.getByTestId('checkbox-sequence-ab'));
   expect(screen.getByTestId('button-step-insert-field-0-b')).toBeTruthy();
   fireEvent.change(screen.getByTestId('input-step-subject-0-b'), {
     target: { value: 'Different opening' },
@@ -280,9 +280,13 @@ it('edits field-insertable variant B while limiting tests to one step', () => {
   expect(
     (screen.getByTestId('input-step-subject-0-b') as HTMLInputElement).value,
   ).toBe('Different opening');
-  expect(
-    (screen.getByTestId('checkbox-step-ab-1') as HTMLInputElement).disabled,
-  ).toBe(true);
+  expect(screen.getByTestId('button-step-insert-field-1-b')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('button-add-step'));
+  expect(screen.getByTestId('button-step-insert-field-2-b')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('checkbox-sequence-ab'));
+  expect(screen.queryByTestId('button-step-insert-field-0-b')).toBeNull();
+  expect(screen.queryByTestId('button-step-insert-field-1-b')).toBeNull();
+  expect(screen.queryByTestId('button-step-insert-field-2-b')).toBeNull();
 });
 
 it('follow-up editors reuse the original subject and save body-only variants', () => {
@@ -469,6 +473,7 @@ it('limits enrollment controls by status and links sent attempts', () => {
           sequenceId: 's',
           contactEmail: 'a@example.test',
           contactName: 'Ada',
+          experimentVariant: 'B',
           status: 'paused',
           nextStep: 1,
           stepCount: 2,
@@ -481,6 +486,9 @@ it('limits enrollment controls by status and links sent attempts', () => {
   );
   expect(screen.getByTestId('link-attempt-e1-0').getAttribute('href')).toBe(
     '/emails/m1',
+  );
+  expect(screen.getByTestId('text-enrollment-variant-e1').textContent).toBe(
+    'Variant B · all steps',
   );
   expect(screen.getByTestId('text-enrollment-error-e1').textContent).toBe(
     'Gmail disconnected',

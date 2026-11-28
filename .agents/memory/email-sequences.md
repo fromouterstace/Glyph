@@ -109,13 +109,17 @@ silent failure. Preview data and selections are separate from published data.
 disable real enrollment in Preview, and link to published Sequences without
 assuming a development sequence ID exists there.
 
-The first A/B experiment compares copy on one step, not whole sequences.
+Sequence A/B tests assign each newly enrolled person one variant across all steps.
+Every step should have editable A and B copy. Balance new assignments rather than
+independently flipping a coin for each enrollee.
 
-**Why:** The user explicitly selected “One-step copy A/B” when asked which
-experiment type to implement first.
+**Why:** After seeing two enrollees both receive A, the user expanded the initial
+single-step scope: “each step should have a variant with step one assignments
+of a or b getting the a or b variant throughout the entire sequence.”
 
-**How to apply:** Keep the initial experiment scope to one step's subject/body;
-do not silently expand this into whole-sequence or send-time experiments.
+**How to apply:** Freeze one sequence-wide assignment and resolved copy at
+enrollment. Preserve earlier enrollments rather than silently changing their
+authorized emails. Keep experimental versions separate when sequence copy changes.
 
 Sequence follow-ups must thread per enrolled recipient and retain the first
 email's subject, while each email keeps separate engagement tracking.

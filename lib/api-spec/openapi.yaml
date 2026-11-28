@@ -1689,6 +1689,11 @@ components:
         stepCount: { type: integer }
         nextAt: { type: string, format: date-time }
         lastError: { type: [string, 'null'] }
+        experimentVariant:
+          type: [string, 'null']
+          enum: [A, B, null]
+          readOnly: true
+          description: Frozen sequence-wide assignment, or null for untested or legacy step-only enrollments.
         attempts:
           type: array
           items:

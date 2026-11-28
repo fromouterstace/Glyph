@@ -72,7 +72,9 @@ function assignmentStats(
         step: index + 1,
         experimentId: step.experimentId,
         startedAt: enrollment.createdAt,
-        current: currentSteps[index]?.experimentId === step.experimentId,
+        current: currentSteps.some(
+          (current) => current.experimentId === step.experimentId,
+        ),
         variantA: emptyVariant(),
         variantB: emptyVariant(),
       };

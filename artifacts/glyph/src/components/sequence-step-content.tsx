@@ -172,44 +172,22 @@ export function SequenceStepFields({
   index: i,
   step: s,
   disabled,
-  canTest,
   patch,
 }: {
   index: number;
   step: StepDraft;
   disabled?: boolean;
-  canTest: boolean;
   patch: (p: Partial<StepDraft>) => void;
 }) {
   const variantB = s.variantB;
   return (
     <div className="space-y-3">
-      <label className="flex items-center gap-2 text-xs font-medium">
-        <input
-          type="checkbox"
-          checked={!!variantB}
-          disabled={disabled || !canTest}
-          data-testid={`checkbox-step-ab-${i}`}
-          onChange={(event) =>
-            patch({
-              variantB: event.target.checked
-                ? {
-                    subject: s.subject,
-                    body: s.body,
-                    bodyHtml: s.bodyHtml,
-                    editorKey: crypto.randomUUID(),
-                  }
-                : undefined,
-            })
-          }
-        />
-        Test this step with variant B
-      </label>
-      <p className="text-[11px] text-muted-foreground">
-        Recipients are randomly split 50/50 at enrollment. Their assignment and
-        copy stay fixed; the same delay is used for both variants.
-        {!canTest && ' Only one step can be tested at a time.'}
-      </p>
+      {variantB && (
+        <p className="text-[11px] text-muted-foreground">
+          This person’s sequence-wide assignment selects A or B here. Both
+          variants share this step’s delay.
+        </p>
+      )}
       <SequenceStepCopyFields
         index={i}
         step={s}

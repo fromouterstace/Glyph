@@ -58,22 +58,60 @@ function formattedSteps(
   steps: SequenceStepInput[],
   previous: StoredSequenceStep[] = [],
 ): StoredSequenceStep[] {
-  const previousTestIndex = previous.findIndex((step) => step.variantB);
-  const nextTestIndex = steps.findIndex((step) => step.variantB);
-  const previousTest =
-    previousTestIndex >= 0 ? previous[previousTestIndex] : undefined;
-  const nextTest = nextTestIndex >= 0 ? steps[nextTestIndex] : undefined;
-  const experimentId =
-    previousTest &&
-    nextTest &&
-    previousTestIndex === nextTestIndex &&
-    sameExperimentCopy(previousTest, nextTest)
-      ? previousTest.experimentId
-      : undefined;
-  return steps.map((step) => ({
-    ...sanitizedStep(step),
-    ...(step.variantB ? { experimentId: experimentId ?? randomUUID() } : {}),
+  const testing = steps.some((step) => step.variantB);
+  const normalized = steps.map((input, index) => {
+    const step = sanitizedStep(input);
+    const variantB = step.variantB ?? {
+      subject: step.subject,
+      body: step.body,
+      bodyHtml: step.bodyHtml,
+    };
+    return {
+      ...step,
+      subject: index === 0 ? step.subject : steps[0].subject,
+      ...(testing
+        ? {
+            variantB: {
+              ...variantB,
+              subject:
+                index === 0
+                  ? variantB.subject
+                  : (steps[0].variantB?.subject ?? steps[0].subject),
+            },
+          }
+        : {}),
+    };
+  });
+  const previousId = previous[0]?.experimentId;
+  const unchanged =
+    previousId &&
+    previous.length === normalized.length &&
+    previous.every(
+      (step, index) =>
+        step.experimentId === previousId &&
+        sameExperimentCopy(step, normalized[index]),
+    );
+  const experimentId = testing
+    ? unchanged
+      ? previousId
+      : randomUUID()
+    : undefined;
+  return normalized.map((step) => ({
+    ...step,
+    ...(experimentId ? { experimentId } : {}),
   }));
+}
+
+function sequenceVariant(steps: StoredSequenceStep[]) {
+  const first = steps[0];
+  return first?.experimentId &&
+    steps.every(
+      (step) =>
+        step.experimentId === first.experimentId &&
+        step.experimentVariant === first.experimentVariant,
+    )
+    ? (first.experimentVariant ?? null)
+    : null;
 }
 
 export class SequenceError extends Error {
@@ -85,11 +123,6 @@ export class SequenceError extends Error {
   }
 }
 export function validateSequenceCopy(name: string, steps: SequenceStepInput[]) {
-  if (steps.filter((step) => step.variantB).length > 1)
-    throw new SequenceError(
-      400,
-      'A sequence can test copy on one step at a time.',
-    );
   try {
     validateSequencePlaceholders(steps);
   } catch (error) {
@@ -295,6 +328,7 @@ export async function sequenceDetail(
         stepCount: e.steps.length,
         nextAt: e.nextAt.toISOString(),
         lastError: canEdit ? e.lastError : null,
+        experimentVariant: canEdit ? sequenceVariant(e.steps) : null,
         attempts: attempts
           .filter((a) => a.enrollmentId === e.id)
           .sort((a, b) => a.step - b.step)

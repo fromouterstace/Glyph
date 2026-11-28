@@ -220,7 +220,7 @@ test('enrollment resolves only the selected copy while preserving assignment met
   ).toThrow('Missing Missing__c');
 });
 
-test('sequence validation allows copy experiments on only one step', async () => {
+test('sequence validation supports one shared experiment across every step', async () => {
   const response = await request('/sequences', {
     method: 'POST',
     body: {
@@ -241,7 +241,222 @@ test('sequence validation allows copy experiments on only one step', async () =>
       ],
     },
   });
-  expect(response.status).toBe(400);
+  expect(response.status).toBe(201);
+  const sequence = await response.json();
+  expect(sequence.steps[0].experimentId).toBeTruthy();
+  expect(sequence.steps[1].experimentId).toBe(sequence.steps[0].experimentId);
+});
+
+const fullExperiment = [
+  {
+    ...copy[0],
+    body: 'A introduction',
+    variantB: { subject: 'B introduction', body: 'B introduction' },
+  },
+  {
+    ...copy[1],
+    body: 'A follow-up',
+    variantB: { subject: 'Ignored B follow-up', body: 'B follow-up' },
+  },
+];
+async function addExperimentContact() {
+  const id = fixtureId();
+  await h.sql(
+    `INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix)
+     VALUES($1,$2,'Sequence','Recipient',$3,'example.invalid')`,
+    [id, owner, `${id}@example.invalid`],
+  );
+  return id;
+}
+
+test('a recipient is assigned once and uses the same variant even on legacy shared-copy steps', () => {
+  expect(
+    assignVariant(copy, () => {
+      throw new Error('Untested sequences must not allocate a variant');
+    }),
+  ).toEqual(copy);
+  expect(() => assignVariant([fullExperiment[0]])).toThrow(
+    'initialize its A/B test',
+  );
+  for (const variant of ['A', 'B']) {
+    let picks = 0;
+    const id = fixtureId();
+    const steps = fullExperiment.map((step) => ({ ...step, experimentId: id }));
+    const assigned = assignVariant([...steps, copy[1]], () => {
+      picks++;
+      return variant;
+    });
+    expect(picks).toBe(1);
+    expect(assigned.map((step) => step.experimentVariant)).toEqual([
+      variant,
+      variant,
+      variant,
+    ]);
+    expect(assigned.map((step) => step.experimentId)).toEqual([id, id, id]);
+    expect(assigned[0].body).toBe(`${variant} introduction`);
+    expect(assigned[1].body).toBe(`${variant} follow-up`);
+    expect(assigned[2].body).toBe(copy[1].body);
+    expect(assigned.every((step) => !step.variantB)).toBe(true);
+  }
+});
+
+test('separate and concurrent enrollments remain balanced and duplicate requests do not consume assignments', async () => {
+  const { sequence, enrollment, contactId } = await setup(fullExperiment);
+  const first = (await stored(enrollment.id)).steps[0].experimentVariant;
+  const secondId = await addExperimentContact();
+  const enroll = (contactIds) =>
+    request(`/sequences/${sequence.id}/enroll`, {
+      method: 'POST',
+      body: { contactIds },
+    });
+  expect((await enroll([secondId])).status).toBe(200);
+  const load = async () =>
+    (
+      await h.sql(
+        'SELECT steps FROM glyph_sequence_enrollments WHERE sequence_id=$1 ORDER BY created_at,id',
+        [sequence.id],
+      )
+    ).rows;
+  const pair = await load();
+  expect(pair).toHaveLength(2);
+  expect(
+    pair.filter((row) => row.steps[0].experimentVariant === first),
+  ).toHaveLength(1);
+  const additional = await Promise.all(
+    Array.from({ length: 6 }, addExperimentContact),
+  );
+  const responses = await Promise.all(
+    additional.map((id) => enroll([contactId, id])),
+  );
+  for (const response of responses) {
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ enrolled: 1, skipped: 1 });
+  }
+  expect(await (await enroll([contactId, secondId])).json()).toEqual({
+    enrolled: 0,
+    skipped: 2,
+  });
+  const batch = await Promise.all(
+    Array.from({ length: 2 }, addExperimentContact),
+  );
+  expect(await (await enroll([...batch, contactId])).json()).toEqual({
+    enrolled: 2,
+    skipped: 1,
+  });
+  const all = await load();
+  expect(all).toHaveLength(10);
+  expect(
+    all.filter((row) => row.steps[0].experimentVariant === 'A'),
+  ).toHaveLength(5);
+  expect(
+    all.filter((row) => row.steps[0].experimentVariant === 'B'),
+  ).toHaveLength(5);
+  for (const row of all)
+    expect(row.steps[1].experimentVariant).toBe(row.steps[0].experimentVariant);
+  const detail = await (await request(`/sequences/${sequence.id}`)).json();
+  expect(
+    detail.enrollments.find((e) => e.id === enrollment.id).experimentVariant,
+  ).toBe(first);
+  const analytics = await (
+    await request(`/sequences/${sequence.id}/analytics`)
+  ).json();
+  expect(analytics.experiments).toHaveLength(2);
+  for (const experiment of analytics.experiments) {
+    expect(experiment.variantA.assigned).toBe(5);
+    expect(experiment.variantB.assigned).toBe(5);
+    expect(experiment.current).toBe(true);
+  }
+});
+
+test('failed personalization rolls back enrollment without consuming the balancing position', async () => {
+  const steps = fullExperiment.map((step) => ({
+    ...step,
+    body: '{{First name}}',
+    variantB: { ...step.variantB, body: '{{First name}}' },
+  }));
+  const { sequence, enrollment } = await setup(steps);
+  const first = (await stored(enrollment.id)).steps[0].experimentVariant;
+  const missing = await addExperimentContact();
+  await h.sql(
+    "UPDATE glyph_contacts SET first_name='',last_name='' WHERE id=$1",
+    [missing],
+  );
+  const valid = await addExperimentContact();
+  const enroll = (ids) =>
+    request(`/sequences/${sequence.id}/enroll`, {
+      method: 'POST',
+      body: { contactIds: ids },
+    });
+  expect((await enroll([valid, missing])).status).toBe(409);
+  expect((await enroll([valid])).status).toBe(200);
+  const rows = (
+    await h.sql(
+      'SELECT steps FROM glyph_sequence_enrollments WHERE sequence_id=$1',
+      [sequence.id],
+    )
+  ).rows;
+  expect(rows).toHaveLength(2);
+  expect(
+    rows.filter((row) => row.steps[0].experimentVariant === first),
+  ).toHaveLength(1);
+});
+
+test('editing any step versions the entire experiment while preserving enrolled snapshots', async () => {
+  const { sequence, enrollment } = await setup(fullExperiment);
+  const snapshot = (await stored(enrollment.id)).steps;
+  const save = (steps) =>
+    request(`/sequences/${sequence.id}`, {
+      method: 'PATCH',
+      body: { steps },
+    });
+  const unchanged = await (await save(fullExperiment)).json();
+  expect(unchanged.steps[0].experimentId).toBe(sequence.steps[0].experimentId);
+  const changedCopy = fullExperiment.map((step, index) =>
+    index === 1
+      ? { ...step, variantB: { ...step.variantB, body: 'Changed B follow-up' } }
+      : step,
+  );
+  const changed = await (await save(changedCopy)).json();
+  expect(changed.steps[0].experimentId).not.toBe(
+    sequence.steps[0].experimentId,
+  );
+  expect(changed.steps[1].experimentId).toBe(changed.steps[0].experimentId);
+  expect((await stored(enrollment.id)).steps).toEqual(snapshot);
+  const reorderedResponse = await save(
+    [...changedCopy].reverse().map((step) => ({
+      ...step,
+      delayHours: 1,
+    })),
+  );
+  expect(reorderedResponse.status).toBe(200);
+  const reordered = await reorderedResponse.json();
+  expect(reordered.steps[0].experimentId).not.toBe(
+    changed.steps[0].experimentId,
+  );
+  const fewer = await (await save([changedCopy[0]])).json();
+  expect(fewer.steps[0].experimentId).not.toBe(reordered.steps[0].experimentId);
+});
+
+test('worker sends the frozen whole-sequence variant and keeps its subject and thread', async () => {
+  const { enrollment } = await setup(fullExperiment);
+  const snapshot = (await stored(enrollment.id)).steps;
+  for (let index = 0; index < 2; index++) {
+    edge.now += 24 * 3_600_000 + 1;
+    await due(enrollment.id);
+    await runBatch();
+    expect(sentMime).toContain(
+      Buffer.from(snapshot[index].body).toString('base64'),
+    );
+    expect(snapshot[index].body).toBe(
+      `${snapshot[0].experimentVariant} ${index === 0 ? 'introduction' : 'follow-up'}`,
+    );
+    expect(sentMime).toContain(
+      Buffer.from(snapshot[0].subject).toString('base64'),
+    );
+  }
+  expect(sentRequests).toHaveLength(2);
+  expect(sentRequests[1].threadId).toBe([...sentMessages.values()][0].threadId);
+  expect((await stored(enrollment.id)).status).toBe('completed');
 });
 
 test('unchanged JSONB copy preserves experiment version; edited copy starts another', async () => {

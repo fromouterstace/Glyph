@@ -149,8 +149,10 @@ missing/mismatched original metadata or incomplete attempt history. Preserve
 reply-stop, concurrency and no-retry cases. Already-delivered email must never
 be resent as a threading repair.
 
-Sequence A/B coverage must verify the one-tested-step limit, versioned copy IDs,
-deterministic 50/50 assignment logic, Salesforce-resolved variant snapshots,
+Sequence A/B coverage must verify whole-sequence variant consistency, shared
+versioned copy IDs that rotate when any step changes, balanced allocation across
+batches and concurrent enrollment calls, skips/failures not consuming allocations,
+legacy snapshot preservation, Salesforce-resolved variant snapshots,
 immutable sends after template edits, owner-only analytics, and aggregation of
 confirmed sends, replies, click signals and approximate pixel loads. Keep provider
 sends mocked; do not add automatic winner selection or rollout. UI tests must

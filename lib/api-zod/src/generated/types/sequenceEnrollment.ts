@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SequenceEnrollmentAttemptsItem } from './sequenceEnrollmentAttemptsItem';
+import type { SequenceEnrollmentExperimentVariant } from './sequenceEnrollmentExperimentVariant';
 import type { SequenceEnrollmentStatus } from './sequenceEnrollmentStatus';
 
 export interface SequenceEnrollment {
@@ -19,5 +20,10 @@ export interface SequenceEnrollment {
   nextAt: Date;
   /** @nullable */
   lastError: string | null;
+  /**
+     * Frozen sequence-wide assignment, or null for untested or legacy step-only enrollments.
+     * @nullable
+     */
+  readonly experimentVariant?: SequenceEnrollmentExperimentVariant;
   attempts: SequenceEnrollmentAttemptsItem[];
 }

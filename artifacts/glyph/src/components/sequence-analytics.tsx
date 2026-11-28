@@ -106,7 +106,9 @@ export function SequenceAnalytics({
       <div>
         <h2 className="font-display text-xl font-bold">Sequence analytics</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Recipients are randomly assigned 50/50 at enrollment. Sent means Gmail
+          New recipients are balanced between A and B at enrollment within each
+          sequence test version, keeping their variant for every step. Previous
+          enrollments keep their original assignments. Sent means Gmail
           confirmed the send, not delivery. Replies and click counts are
           message-level signals; pixel loads are approximate and can include
           privacy proxies or scanners. Results are descriptive only—Glyph does
@@ -153,7 +155,7 @@ export function SequenceAnalytics({
           <p className="text-sm text-muted-foreground">
             {sequence.steps.some((step) => step.experimentId)
               ? 'This test will appear here after the first enrollment.'
-              : 'Enable variant B on one step to compare copy for new enrollments.'}
+              : 'Enable A/B test entire sequence to compare copy for new enrollments.'}
           </p>
         )}
       {query.data?.experiments.map((experiment, index) => (

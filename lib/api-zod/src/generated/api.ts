@@ -417,6 +417,7 @@ export const GetSequenceResponse = zod.object({
   "stepCount": zod.int(),
   "nextAt": zod.coerce.date(),
   "lastError": zod.string().nullable(),
+  "experimentVariant": zod.union([zod.literal('A'),zod.literal('B'),zod.literal(null)]).nullish().describe('Frozen sequence-wide assignment, or null for untested or legacy step-only enrollments.'),
   "attempts": zod.array(zod.object({
   "step": zod.int(),
   "messageId": zod.string(),
@@ -662,6 +663,7 @@ export const UpdateSequenceEnrollmentResponse = zod.object({
   "stepCount": zod.int(),
   "nextAt": zod.coerce.date(),
   "lastError": zod.string().nullable(),
+  "experimentVariant": zod.union([zod.literal('A'),zod.literal('B'),zod.literal(null)]).nullish().describe('Frozen sequence-wide assignment, or null for untested or legacy step-only enrollments.'),
   "attempts": zod.array(zod.object({
   "step": zod.int(),
   "messageId": zod.string(),

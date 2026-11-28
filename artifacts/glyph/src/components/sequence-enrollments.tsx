@@ -61,6 +61,14 @@ function Row({
           <div className="truncate font-mono text-[11px] text-muted-foreground">
             {e.contactEmail}
           </div>
+          {e.experimentVariant && (
+            <p
+              className="text-xs text-muted-foreground"
+              data-testid={`text-enrollment-variant-${e.id}`}
+            >
+              Variant {e.experimentVariant} · all steps
+            </p>
+          )}
         </div>
       </div>
       <div>

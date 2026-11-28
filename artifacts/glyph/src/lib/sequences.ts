@@ -31,8 +31,18 @@ export const blankStep = (first: boolean): StepDraft => ({
   delayHours: first ? '0' : '48',
 });
 
-export const toDrafts = (steps: SequenceStep[]): StepDraft[] =>
-  steps.map((s) => ({
+export const withVariantB = (step: StepDraft): StepDraft => ({
+  ...step,
+  variantB: step.variantB ?? {
+    subject: step.subject,
+    body: step.body,
+    bodyHtml: step.bodyHtml,
+    editorKey: crypto.randomUUID(),
+  },
+});
+
+export const toDrafts = (steps: SequenceStep[]): StepDraft[] => {
+  const drafts = steps.map((s) => ({
     subject: s.subject,
     body: s.body,
     ...(s.bodyHtml === undefined ? {} : { bodyHtml: s.bodyHtml }),
@@ -47,6 +57,8 @@ export const toDrafts = (steps: SequenceStep[]): StepDraft[] =>
         }
       : {}),
   }));
+  return steps.some((s) => s.variantB) ? drafts.map(withVariantB) : drafts;
+};
 
 function copyProblem(copy: StepCopyDraft, label: string): string | null {
   if (!copy.subject.trim()) return `${label} needs a subject.`;
@@ -72,11 +84,6 @@ export function parseSteps(
     return {
       steps: null,
       problem: `A sequence holds at most ${MAX_STEPS} steps.`,
-    };
-  if (drafts.filter((draft) => draft.variantB).length > 1)
-    return {
-      steps: null,
-      problem: 'Test copy on one step at a time.',
     };
   const steps: SequenceStepInput[] = [];
   for (const [i, draft] of drafts.entries()) {

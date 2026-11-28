@@ -1,5 +1,10 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { MAX_STEPS, blankStep, type StepDraft } from '@/lib/sequences';
+import {
+  MAX_STEPS,
+  blankStep,
+  withVariantB,
+  type StepDraft,
+} from '@/lib/sequences';
 import { SequenceStepFields } from '@/components/sequence-step-content';
 
 export function SequenceStepsEditor({
@@ -13,7 +18,7 @@ export function SequenceStepsEditor({
 }) {
   const patch = (i: number, p: Partial<StepDraft>) =>
     onChange(steps.map((s, j) => (j === i ? { ...s, ...p } : s)));
-  const testStepIndex = steps.findIndex((step) => step.variantB);
+  const testing = steps.some((step) => step.variantB);
   const move = (i: number, by: number) => {
     const next = [...steps];
     const [s] = next.splice(i, 1);
@@ -22,6 +27,29 @@ export function SequenceStepsEditor({
   };
   return (
     <div className="space-y-3">
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          data-testid="checkbox-sequence-ab"
+          checked={testing}
+          disabled={disabled}
+          onChange={(event) =>
+            onChange(
+              steps.map((step) => {
+                if (event.target.checked) return withVariantB(step);
+                return { ...step, variantB: undefined };
+              }),
+            )
+          }
+        />
+        A/B test entire sequence
+      </label>
+      <p className="text-xs text-muted-foreground">
+        New enrollments are balanced between A and B within this test version.
+        Each person keeps that variant for every step. Existing enrollments keep
+        their saved copy; saving changed copy starts a new version. Follow-ups
+        keep that person’s first email subject.
+      </p>
       <div className="border border-border bg-secondary/40 p-3 text-xs space-y-1">
         <p className="font-semibold">Personalize subjects and message bodies</p>
         <p>
@@ -89,7 +117,6 @@ export function SequenceStepsEditor({
               index={i}
               step={s}
               disabled={disabled}
-              canTest={testStepIndex < 0 || testStepIndex === i}
               patch={(p) => patch(i, p)}
             />
           </li>
@@ -99,7 +126,10 @@ export function SequenceStepsEditor({
         type="button"
         data-testid="button-add-step"
         disabled={disabled || steps.length >= MAX_STEPS}
-        onClick={() => onChange([...steps, blankStep(false)])}
+        onClick={() => {
+          const step = blankStep(false);
+          onChange([...steps, testing ? withVariantB(step) : step]);
+        }}
         className="inline-flex items-center gap-1.5 rounded-sm border border-dashed border-border px-3 py-1.5 text-xs font-medium hover:border-primary hover:text-primary disabled:opacity-40"
       >
         <Plus className="size-3.5" /> Add step

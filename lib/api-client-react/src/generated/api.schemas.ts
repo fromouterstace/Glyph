@@ -341,6 +341,18 @@ export const SequenceEnrollmentStatus = {
   needs_attention: 'needs_attention',
 } as const;
 
+/**
+ * Frozen sequence-wide assignment, or null for untested or legacy step-only enrollments.
+ * @nullable
+ */
+export type SequenceEnrollmentExperimentVariant = typeof SequenceEnrollmentExperimentVariant[keyof typeof SequenceEnrollmentExperimentVariant] | null;
+
+
+export const SequenceEnrollmentExperimentVariant = {
+  A: 'A',
+  B: 'B',
+} as const;
+
 export type SequenceEnrollmentAttemptsItem = {
   step: number;
   messageId: string;
@@ -358,6 +370,11 @@ export interface SequenceEnrollment {
   nextAt: string;
   /** @nullable */
   lastError: string | null;
+  /**
+     * Frozen sequence-wide assignment, or null for untested or legacy step-only enrollments.
+     * @nullable
+     */
+  readonly experimentVariant?: SequenceEnrollmentExperimentVariant;
   attempts: SequenceEnrollmentAttemptsItem[];
 }
 
