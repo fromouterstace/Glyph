@@ -20,3 +20,15 @@ third-party job listing could not establish whether its opening was still curren
 **How to apply:** Include bounded official-site fallback, retain uncertainty for
 legacy and third-party evidence, and never infer internal adoption or buying
 intent from a company's own product advertising.
+
+Require category-specific evidence, not just an exact quotation. The user
+approved tighter filtering of weak readiness signals: generic competitor
+comparisons, routine job duties and existing regional coverage are not named
+competitor detections or launch events.
+
+**Why:** Live findings quoted real pages but still categorized generic marketing
+comparisons and ongoing China/Asia responsibilities as readiness events.
+
+**How to apply:** Apply stricter eligibility to new output and existing displayed
+history without deleting retained evidence. Prefer fewer findings to recasting
+rejected candidates under another category.

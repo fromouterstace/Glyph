@@ -48,6 +48,20 @@ const monitor = (owner, enabled) =>
   });
 const evidenceText =
   'Company.com announces the launch of a new product for ecommerce teams.';
+function storedReadinessSignal(category, quote, path) {
+  return {
+    category,
+    quote,
+    summary: quote,
+    sourceUrl: `https://company.com/${path}`,
+    sourceTitle: 'Saved public page',
+    confidence: 'medium',
+    observedAt: '2026-11-29T00:00:00Z',
+    verification: 'page_verified',
+    sourceKind: 'official',
+    verifiedAt: '2026-11-29T00:00:00Z',
+  };
+}
 function provider() {
   edge.proxy.mockImplementation(async (connector, path, init) => {
     expect(connector).toBe('firecrawl');
@@ -461,4 +475,58 @@ test('search snippets alone cannot produce page-verified findings', async () => 
     'research_no_verified_pages',
   );
   expect(ai.create).not.toHaveBeenCalled();
+});
+
+test('current and historical reads filter weak saved events without deleting source history', async () => {
+  const owner = h.identity(),
+    viewer = h.identity();
+  await company(owner);
+  await enqueue(owner);
+  const { claimCompanyResearch, finishCompanyResearch } =
+    await import('../../artifacts/api-server/src/lib/company-research-worker');
+  const job = await claimCompanyResearch();
+  const saved = [
+    storedReadinessSignal(
+      'hiring',
+      'Company.com is hiring a performance marketing manager.',
+      'careers',
+    ),
+    storedReadinessSignal(
+      'launch',
+      'Company.com announced Atlas for ecommerce teams on November 20, 2026.',
+      'news',
+    ),
+    storedReadinessSignal(
+      'competitor',
+      'They give you a prompt box. Render gives you an agent that makes your ads.',
+      'comparison',
+    ),
+    storedReadinessSignal(
+      'launch',
+      'Direct product testing standards for tax calculation accuracy as the Company launches new features or expands into new jurisdictions.',
+      'jobs/tax',
+    ),
+    storedReadinessSignal(
+      'launch',
+      'This role will be based in China, primarily supporting the China and greater Asia Technology community that we serve.',
+      'jobs/china',
+    ),
+  ];
+  await finishCompanyResearch(job, saved);
+  for (const user of [owner, viewer]) {
+    const result = await (await request(user)).json();
+    expect(result.status).toBe('completed');
+    expect(result.signals.map((s) => s.category)).toEqual(['hiring', 'launch']);
+    expect(result.history).toHaveLength(1);
+    expect(result.history[0].signals.map((s) => s.category)).toEqual([
+      'hiring',
+      'launch',
+    ]);
+    expect(result.notice).toContain('without deleting stored history');
+  }
+  const retained = await h.sql(
+    'SELECT signals FROM glyph_company_research WHERE id = $1',
+    [job.id],
+  );
+  expect(retained.rows[0].signals).toEqual(saved);
 });

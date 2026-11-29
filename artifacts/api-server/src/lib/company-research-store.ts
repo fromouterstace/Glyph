@@ -7,7 +7,11 @@ import {
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { withSharedReadTransaction } from './shared-read-database';
 import { companyDetail } from './companies';
-import { ResearchError, researchNotice } from './company-research-policy';
+import {
+  ResearchError,
+  researchNotice,
+  isReadinessSignal,
+} from './company-research-policy';
 import { GetCompanyResearchResponse } from '@workspace/api-zod';
 
 export async function researchCompany(
@@ -72,7 +76,7 @@ function presentResearch(
   latest: typeof jobs.$inferSelect | undefined,
   successful: (typeof jobs.$inferSelect)[],
 ) {
-  return GetCompanyResearchResponse.parse({
+  const response = GetCompanyResearchResponse.parse({
     canEdit,
     enabled,
     status: latest?.status ?? 'idle',
@@ -85,6 +89,14 @@ function presentResearch(
     })),
     notice: researchNotice,
   });
+  return {
+    ...response,
+    signals: response.signals.filter(isReadinessSignal),
+    history: response.history.map((snapshot) => ({
+      ...snapshot,
+      signals: snapshot.signals.filter(isReadinessSignal),
+    })),
+  };
 }
 
 export async function lockResearchOwner(tx: OwnerTransaction, ownerId: string) {

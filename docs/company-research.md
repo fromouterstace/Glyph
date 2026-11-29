@@ -73,6 +73,25 @@ customers' projects are not corporate launches; Kickstarter campaign routes and
 its campaign-focused homepage are excluded from corporate evidence.
 Retrieving a page does not certify every claim or establish buying intent.
 
+### Readiness-category filtering
+
+Competitor findings must name a tracked vendor in the quoted text, not merely
+compare the company to unnamed alternatives. The ordinary verb "make" does not
+identify Make.com; Profound requires explicit AI/search/vendor context.
+Launch findings require explicit announcement or completed launch/market-entry
+language in the quote. Routine job responsibilities, conditional expansion
+language, existing regional coverage and capability slogans are not events.
+These conservative checks supplement the model's semantic instructions; they
+are not a complete factual entailment proof.
+
+Filtering happens after structural and quote validation, before storing new
+model output. It also applies to current and historical API views so previously
+saved weak candidates stop appearing. Underlying job rows, source quotations,
+completion timestamps and monitoring settings are not rewritten or deleted.
+Valid hiring and other supported categories remain visible. Zero eligible
+findings is a successful research outcome, not a reason to invent or relabel
+unsupported candidates.
+
 Operational logging uses fixed classifications, never raw provider bodies,
 prompts, credentials, URLs or exception payloads.
 

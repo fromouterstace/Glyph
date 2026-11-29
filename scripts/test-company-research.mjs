@@ -4,6 +4,7 @@ import {
   publicEvidenceUrl,
   researchSignals,
   ResearchError,
+  isReadinessSignal,
 } from '../artifacts/api-server/src/lib/company-research-policy.ts';
 
 const text = 'The company is hiring a performance marketing manager in London.';
@@ -36,6 +37,104 @@ test('research only publishes a supported exact quotation and retained attributi
   assert.equal(result.quote, text);
   assert.equal(result.observedAt, '2026-11-29T00:00:00Z');
   assert.deepEqual(researchSignals({ signals: [] }, evidence), []);
+});
+
+test('tracked competitor evidence must name a vendor instead of generic positioning', () => {
+  for (const vendor of [
+    'AdAmigo.ai',
+    'AdCreative.ai',
+    'Arcads',
+    'Creatify',
+    'Madgicx',
+    'Zeely',
+    'Peec',
+    'Scrunch',
+    'Athena HQ',
+    'Gumloop',
+    'Lindy',
+    'Make.com',
+    'n8n',
+    'Relevance AI',
+    'Zapier',
+    'Profound AI search',
+  ]) {
+    assert.equal(
+      isReadinessSignal({
+        category: 'competitor',
+        quote: `Our public page mentions ${vendor} as a tool.`,
+      }),
+      true,
+      vendor,
+    );
+  }
+  for (const quote of [
+    'They give you a prompt box. Render gives you an agent that makes your ads.',
+    'We make creative campaigns with other AI ad tools.',
+    'The campaign had a profound effect on our business.',
+    'Profound is a word in this dictionary excerpt.',
+  ])
+    assert.equal(
+      isReadinessSignal({ category: 'competitor', quote }),
+      false,
+      quote,
+    );
+});
+
+test('launches require event evidence rather than generic duties or existing regional coverage', () => {
+  for (const quote of [
+    'Direct product testing standards for tax calculation accuracy as the Company launches new features or expands into new jurisdictions.',
+    'This role will be based in China, primarily supporting the China and greater Asia Technology community that we serve.',
+    "Render isn't just an ad maker anymore. It runs all of your marketing.",
+    'You will support products we launched and expand them as needed.',
+  ])
+    assert.equal(
+      isReadinessSignal({ category: 'launch', quote }),
+      false,
+      quote,
+    );
+  for (const quote of [
+    'Company.com announced Atlas for ecommerce teams on November 20, 2026.',
+    'The company expanded into Germany with its Berlin store opening.',
+    'Company.com announces the launch of a new product for ecommerce teams.',
+  ])
+    assert.equal(isReadinessSignal({ category: 'launch', quote }), true, quote);
+  assert.equal(isReadinessSignal({ category: 'hiring', quote: text }), true);
+});
+
+test('weak candidates are omitted without hiding valid findings or bypassing quote validation', () => {
+  const comparison =
+    'They give you a prompt box. Render gives you an agent that makes your ads.';
+  const duties =
+    'This role supports the existing China and greater Asia creator community.';
+  const candidates = [
+    signal,
+    { ...signal, category: 'competitor', quote: comparison },
+    { ...signal, category: 'launch', quote: duties },
+  ];
+  const sources = [
+    { ...evidence[0], text: [text, comparison, duties].join(' ') },
+  ];
+  assert.deepEqual(
+    researchSignals({ signals: candidates }, sources).map((s) => s.category),
+    ['hiring'],
+  );
+  assert.throws(
+    () =>
+      researchSignals(
+        {
+          signals: [
+            {
+              ...signal,
+              category: 'competitor',
+              quote:
+                'A fabricated unnamed comparison that is not in this page.',
+            },
+          ],
+        },
+        sources,
+      ),
+    /unsupported_research_evidence/,
+  );
 });
 test('research rejects invented references, unsupported quotes, duplicates and private metrics', () => {
   for (const change of [
