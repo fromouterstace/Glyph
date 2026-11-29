@@ -9,6 +9,20 @@ Use Claude inside Glyph to classify and summarize source evidence. Live research
 
 **How to apply:** Keep acquisition and analysis separate; persist evidence links, observation times, and confidence. Treat CAC or campaign-performance changes as unknown unless authorized ad data supports them. Do not send confidential sales case studies to the model without explicit approval.
 
+The user requested replacing Firecrawl with Anthropic-backed research and adding
+Anthropic SDR. They selected the entire sales, marketing and small-business
+plugin skill library, not just SDR-related skills. New companies should be
+researched automatically and receive a personalized three-email draft; a human
+must approve before emails can be sent.
+
+**Why:** The user explicitly selected the entire library when asked to choose the
+integration scope.
+
+**How to apply:** Preserve this full scope when planning and implementing the
+integration. Automatic research and drafting are not authorization to send.
+These are requested product requirements, not a claim that the replacement or
+SDR functionality has already been implemented.
+
 Search snippets are discovery aids, not page verification. Require fetched-page
 quotation support before calling new evidence page-verified; this still does not
 certify every claim. Treat unconfirmed hiring as uncertain and keep marketplace
