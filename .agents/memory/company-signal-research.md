@@ -23,6 +23,16 @@ integration. Automatic research and drafting are not authorization to send.
 These are requested product requirements, not a claim that the replacement or
 SDR functionality has already been implemented.
 
+Use Claude and Apollo for the planned research replacement: Apollo for authorized
+company enrichment and Claude for evidence analysis and drafting.
+
+**Why:** The user explicitly requested Claude and Apollo for researching.
+
+**How to apply:** Verify Apollo authorization and actual read access before
+claiming it is connected. Attribute enrichment to Apollo; it is not equivalent
+to an independently fetched-page quotation. Preserve the distinction between
+Anthropic SDK/API access and any separately configured MCP connection.
+
 Search snippets are discovery aids, not page verification. Require fetched-page
 quotation support before calling new evidence page-verified; this still does not
 certify every claim. Treat unconfirmed hiring as uncertain and keep marketplace
