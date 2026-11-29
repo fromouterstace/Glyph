@@ -128,7 +128,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
     body = (
       <EmptyState
         title="Company not found"
-        body="No business contacts use this domain. Public mailbox providers are not grouped as companies."
+        body="No company record exists for this domain. Public mailbox providers are not grouped as companies."
       />
     );
   else if (q.isError || !q.data)
@@ -248,10 +248,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
               })}
             </ul>
           ) : (
-            <EmptyState
-              title="No contacts on this page"
-              body="Try the previous page."
-            />
+            <NoContacts total={d.totalContacts} />
           )}
           <OffsetPager
             scope="contacts"
@@ -277,5 +274,21 @@ export function CompanyLoader({ domain }: { domain: string }) {
       </Link>
       {body}
     </div>
+  );
+}
+
+function NoContacts({ total }: { total: number }) {
+  if (total === 0)
+    return (
+      <EmptyState
+        title="No contacts yet"
+        body="This company exists but has no stored contacts. That is expected for companies added directly; it does not mean the company is missing."
+      />
+    );
+  return (
+    <EmptyState
+      title="No contacts on this page"
+      body="Try the previous page."
+    />
   );
 }

@@ -992,6 +992,38 @@ export const UpdateCrmRecordResponse = zod.object({
 })
 
 
+export const createCompanyBodyDomainMin = 3;
+export const createCompanyBodyDomainMax = 253;
+
+export const createCompanyBodyNameMax = 200;
+
+
+
+export const CreateCompanyBody = zod.object({
+  "domain": zod.string().min(createCompanyBodyDomainMin).max(createCompanyBodyDomainMax),
+  "name": zod.string().min(1).max(createCompanyBodyNameMax)
+})
+
+export const createCompanyResponseSocialLinksItemUrlMax = 500;
+
+
+
+export const CreateCompanyResponse = zod.object({
+  "canEdit": zod.boolean().optional(),
+  "domain": zod.string(),
+  "name": zod.string(),
+  "website": zod.string(),
+  "websiteSuggested": zod.boolean(),
+  "socialLinks": zod.array(zod.object({
+  "platform": zod.enum(['linkedin', 'x', 'facebook', 'instagram', 'youtube']),
+  "url": zod.string().min(1).max(createCompanyResponseSocialLinksItemUrlMax)
+})),
+  "contactCount": zod.int(),
+  "lastCommunicationAt": zod.coerce.date().nullable(),
+  "daysSinceLastCommunication": zod.int().nullable()
+})
+
+
 export const listCompaniesQueryOffsetDefault = 0;
 export const listCompaniesQueryOffsetMin = 0;
 export const listCompaniesQueryOffsetMax = 1000000;
@@ -2321,7 +2353,11 @@ export const GetCompanyResearchResponse = zod.object({
   "sourceUrl": zod.string(),
   "sourceTitle": zod.string(),
   "quote": zod.string(),
-  "observedAt": zod.string()
+  "observedAt": zod.string(),
+  "verification": zod.enum(['page_verified']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verifiedAt": zod.string().optional(),
+  "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 })),
   "history": zod.array(zod.object({
   "completedAt": zod.string(),
@@ -2332,7 +2368,11 @@ export const GetCompanyResearchResponse = zod.object({
   "sourceUrl": zod.string(),
   "sourceTitle": zod.string(),
   "quote": zod.string(),
-  "observedAt": zod.string()
+  "observedAt": zod.string(),
+  "verification": zod.enum(['page_verified']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verifiedAt": zod.string().optional(),
+  "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 }))
 })),
   "notice": zod.string()
@@ -2371,7 +2411,11 @@ export const RequestCompanyResearchResponse = zod.object({
   "sourceUrl": zod.string(),
   "sourceTitle": zod.string(),
   "quote": zod.string(),
-  "observedAt": zod.string()
+  "observedAt": zod.string(),
+  "verification": zod.enum(['page_verified']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verifiedAt": zod.string().optional(),
+  "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 })),
   "history": zod.array(zod.object({
   "completedAt": zod.string(),
@@ -2382,7 +2426,11 @@ export const RequestCompanyResearchResponse = zod.object({
   "sourceUrl": zod.string(),
   "sourceTitle": zod.string(),
   "quote": zod.string(),
-  "observedAt": zod.string()
+  "observedAt": zod.string(),
+  "verification": zod.enum(['page_verified']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verifiedAt": zod.string().optional(),
+  "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 }))
 })),
   "notice": zod.string()
@@ -2421,7 +2469,11 @@ export const UpdateCompanyMonitoringResponse = zod.object({
   "sourceUrl": zod.string(),
   "sourceTitle": zod.string(),
   "quote": zod.string(),
-  "observedAt": zod.string()
+  "observedAt": zod.string(),
+  "verification": zod.enum(['page_verified']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verifiedAt": zod.string().optional(),
+  "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 })),
   "history": zod.array(zod.object({
   "completedAt": zod.string(),
@@ -2432,7 +2484,11 @@ export const UpdateCompanyMonitoringResponse = zod.object({
   "sourceUrl": zod.string(),
   "sourceTitle": zod.string(),
   "quote": zod.string(),
-  "observedAt": zod.string()
+  "observedAt": zod.string(),
+  "verification": zod.enum(['page_verified']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verifiedAt": zod.string().optional(),
+  "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 }))
 })),
   "notice": zod.string()

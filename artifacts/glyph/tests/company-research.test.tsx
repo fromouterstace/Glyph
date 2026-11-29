@@ -192,6 +192,64 @@ describe('research panel', () => {
   });
 });
 
+function setProvenance() {
+  set({
+    signals: [
+      sig,
+      {
+        ...sig,
+        verification: 'page_verified',
+        sourceKind: 'third_party',
+        verifiedAt: '2025-03-03T10:00:00Z',
+        hiringStatus: 'unconfirmed',
+      },
+      {
+        ...sig,
+        verification: 'page_verified',
+        sourceKind: 'official',
+        hiringStatus: 'official_listing',
+      },
+    ],
+    history: [{ completedAt: '2025-02-01T00:00:00Z', signals: [sig] }],
+  });
+}
+
+describe('research provenance', () => {
+  it('labels legacy signals as search-text-only and separates page retrieval from source kind', () => {
+    setProvenance();
+    render(ui());
+    expect(screen.getByTestId('text-verification-0').textContent).toContain(
+      'not page verified',
+    );
+    expect(screen.queryByTestId('text-source-kind-0')).toBeNull();
+    expect(screen.getByTestId('text-source-kind-1').textContent).toBe(
+      'Third-party source',
+    );
+    expect(screen.getByTestId('text-hiring-status-1').textContent).toContain(
+      'not confirmed',
+    );
+    expect(screen.getByTestId('text-source-kind-2').textContent).toBe(
+      'Official company source',
+    );
+    expect(screen.getByTestId('text-hiring-status-2').textContent).toContain(
+      'official careers page',
+    );
+    expect(screen.getByTestId('text-confidence-0').textContent).toContain(
+      'model confidence',
+    );
+    expect(screen.getByTestId('text-research-caveat').textContent).toContain(
+      'not a certification',
+    );
+    fireEvent.click(screen.getByTestId('button-toggle-history'));
+    expect(screen.getByTestId('history-0').textContent).toContain(
+      'not re-verified',
+    );
+    expect(screen.getByTestId('text-verification-h0-0').textContent).toContain(
+      'Search text only',
+    );
+  });
+});
+
 describe('safeHref', () => {
   it('allows https only without credentials', () => {
     expect(safeHref('https://harbor.example/a')).toBe(

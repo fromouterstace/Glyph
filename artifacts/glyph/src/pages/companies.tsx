@@ -15,6 +15,7 @@ import {
 } from '@/components/company-profile';
 import { errorText, usePoll, useSession } from '@/lib/glyph';
 import { useDirectorySearch } from '@/hooks/use-directory-search';
+import { CreateCompany } from '@/components/company-create';
 import { DirectoryPagination } from '@/components/directory-pagination';
 import {
   DirectorySortSelect,
@@ -98,6 +99,7 @@ export default function CompaniesPage() {
           </span>
         }
       />
+      <CreateCompany />
       <CompanyCaveat />
       <div className="border border-border bg-card">
         <div className="flex flex-col gap-2 border-b border-border px-3 py-2.5 sm:flex-row sm:items-center">
@@ -209,7 +211,7 @@ function CompaniesEmpty({
       body={
         search
           ? `No company matches "${search}".`
-          : 'Companies appear once you have contacts at business domains. Public mailbox providers such as Gmail or Outlook are not grouped.'
+          : 'Companies appear once you have contacts at business domains, or when you add one above. Public mailbox providers such as Gmail or Outlook are not grouped.'
       }
       action={
         search ? (

@@ -11,7 +11,7 @@ import {
 const LIMIT = 50;
 
 function domains(ownerId: string, shared = false) {
-  return sql`WITH domains AS (
+  return sql`WITH contact_domains AS (
     SELECT lower(c.email_suffix) AS domain, count(*)::int AS contact_count
     FROM glyph_contacts c WHERE ${shared ? sql`true` : sql`c.owner_id = ${ownerId}`}
       AND length(c.email_suffix) <= 253
@@ -26,6 +26,23 @@ function domains(ownerId: string, shared = false) {
         WHERE lower(c.email_suffix) = p.host OR lower(c.email_suffix) LIKE '%.' || p.host
       )
     GROUP BY lower(c.email_suffix)
+  ), domains AS (
+    SELECT domain, sum(contact_count)::int AS contact_count FROM (
+      SELECT domain, contact_count FROM contact_domains
+      UNION ALL
+      SELECT domain, 0 FROM glyph_companies
+      WHERE ${shared ? sql`true` : sql`owner_id = ${ownerId}`}
+    ) candidates
+    WHERE length(domain) <= 253 AND domain ~ ${DOMAIN_PATTERN.source}
+      AND domain !~ '^[0-9]+([.][0-9]+)+$'
+      AND NOT EXISTS (
+        SELECT 1 FROM unnest(ARRAY[${sql.join(
+          PUBLIC_MAILBOX_DOMAINS.map((host) => sql`${host}`),
+          sql`, `,
+        )}]::text[]) p(host)
+        WHERE domain = p.host OR domain LIKE '%.' || p.host
+      )
+    GROUP BY domain
   ), profiles AS (
     SELECT d.domain, d.contact_count,
       coalesce(p.name, d.domain) AS name,
@@ -202,6 +219,46 @@ export async function saveCompany(
   return withOwnerTransaction(ownerId, (database) =>
     writeCompany(database, ownerId, domain, profile),
   );
+}
+
+export async function createCompany(
+  ownerId: string,
+  domain: string,
+  name: string,
+) {
+  return withOwnerTransaction(ownerId, async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext(${'companies:' + ownerId}))`,
+    );
+    const [{ count }] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(glyphCompanies)
+      .where(eq(glyphCompanies.ownerId, ownerId));
+    if (count >= 500)
+      return {
+        status: 429,
+        error: 'Save at most 500 company profiles per account.',
+      } as const;
+    const rows = await tx
+      .insert(glyphCompanies)
+      .values({
+        ownerId,
+        domain,
+        name,
+        website: '',
+      })
+      .onConflictDoNothing()
+      .returning({ domain: glyphCompanies.domain });
+    if (!rows.length)
+      return {
+        status: 409,
+        error: 'This company is already saved for your account.',
+      } as const;
+    return {
+      status: 201,
+      company: await readCompanySummary(tx, ownerId, domain),
+    } as const;
+  });
 }
 
 async function writeCompany(

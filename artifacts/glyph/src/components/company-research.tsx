@@ -107,6 +107,59 @@ function SourceLink({ s, id }: { s: CompanyResearchSignal; id: string }) {
   );
 }
 
+const TAG = 'rounded-sm border px-1.5 py-0.5';
+
+/** Legacy signals (no verification field) stay labeled as search text only. */
+export function Provenance({
+  s,
+  id,
+}: {
+  s: CompanyResearchSignal;
+  id: string;
+}) {
+  if (s.verification !== 'page_verified')
+    return (
+      <span
+        className={`${TAG} border-dashed border-border text-muted-foreground`}
+        data-testid={`text-verification-${id}`}
+      >
+        Search text only, not page verified
+      </span>
+    );
+  const official = s.sourceKind === 'official';
+  return (
+    <>
+      <span
+        className={`${TAG} border-primary/30 text-primary`}
+        data-testid={`text-verification-${id}`}
+      >
+        Page retrieved{s.verifiedAt ? ` ${stamp(s.verifiedAt)}` : ''}
+      </span>
+      <span
+        className={`${TAG} border-border text-muted-foreground`}
+        data-testid={`text-source-kind-${id}`}
+      >
+        {official ? 'Official company source' : 'Third-party source'}
+      </span>
+    </>
+  );
+}
+
+function HiringTag({ s, id }: { s: CompanyResearchSignal; id: string }) {
+  if (s.category !== 'hiring') return null;
+  const listed = s.hiringStatus === 'official_listing';
+  return (
+    <span
+      className={`${TAG} border-border text-muted-foreground`}
+      data-testid={`text-hiring-status-${id}`}
+    >
+      {listed
+        ? 'Listed on official careers page when retrieved; may since be filled'
+        : 'Opening not confirmed as current'}
+    </span>
+  );
+}
+
 function SignalItem({ s, id }: { s: CompanyResearchSignal; id: string }) {
   return (
     <li className="space-y-1.5 px-4 py-3" data-testid={`signal-${id}`}>
@@ -116,8 +169,10 @@ function SignalItem({ s, id }: { s: CompanyResearchSignal; id: string }) {
           className={`rounded-sm border px-1.5 py-0.5 ${CONF[s.confidence]}`}
           data-testid={`text-confidence-${id}`}
         >
-          {s.confidence} confidence
+          {s.confidence} model confidence
         </span>
+        <Provenance s={s} id={id} />
+        <HiringTag s={s} id={id} />
         <span className="text-muted-foreground">
           observed {stamp(s.observedAt)}
         </span>
@@ -249,7 +304,7 @@ function SignalList({ r, busy }: { r: CompanyResearch; busy: boolean }) {
         data-testid="research-empty"
       >
         {busy
-          ? 'Research is in progress. Findings appear here when sources are verified.'
+          ? 'Research is in progress. Findings appear here once their sources are retrieved.'
           : 'No sourced signals yet. Nothing is shown without a public source.'}
       </p>
     );
@@ -280,7 +335,8 @@ function History({ r }: { r: CompanyResearch }) {
           {r.history.map((h, hi) => (
             <li key={h.completedAt} data-testid={`history-${hi}`}>
               <div className="px-4 pt-2 font-mono text-[10px] text-muted-foreground">
-                Completed {stamp(h.completedAt)} · {h.signals.length} signals
+                Completed {stamp(h.completedAt)} · {h.signals.length} signals ·
+                past snapshot, not re-verified
               </div>
               <ul>
                 {h.signals.map((s, i) => (
@@ -355,6 +411,11 @@ function Caveat({ notice }: { notice?: string }) {
         Social access, tech stack, and private campaign performance may be
         unavailable. A mention of a competitor is not proof they use it.
         Internal case studies are excluded.
+      </p>
+      <p>
+        Confidence is the model's own rating, not a certification that a claim
+        is true. Page retrieved means Glyph fetched the cited page; it does not
+        mean the statement was independently fact-checked.
       </p>
     </div>
   );

@@ -128,7 +128,10 @@ const responseMessage = async (id: string, ownerId: string) => {
 
 async function checkWriteMailbox(req: Request, ownerId: string) {
   // Company research has separate explicit consent and never touches a mailbox.
-  if (/^\/companies\/[^/]+\/research(?:\/monitoring)?\/?$/.test(req.path))
+  if (
+    (req.method === 'POST' && /^\/companies\/?$/.test(req.path)) ||
+    /^\/companies\/[^/]+\/research(?:\/monitoring)?\/?$/.test(req.path)
+  )
     return true;
   if (req.method !== 'POST' || !/^\/native\/sync\/?$/.test(req.path))
     return safeMailboxOwnership(ownerId);

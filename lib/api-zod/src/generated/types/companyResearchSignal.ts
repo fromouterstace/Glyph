@@ -7,6 +7,9 @@
  */
 import type { CompanyResearchSignalCategory } from './companyResearchSignalCategory';
 import type { CompanyResearchSignalConfidence } from './companyResearchSignalConfidence';
+import type { CompanyResearchSignalHiringStatus } from './companyResearchSignalHiringStatus';
+import type { CompanyResearchSignalSourceKind } from './companyResearchSignalSourceKind';
+import type { CompanyResearchSignalVerification } from './companyResearchSignalVerification';
 
 export interface CompanyResearchSignal {
   category: CompanyResearchSignalCategory;
@@ -17,4 +20,8 @@ export interface CompanyResearchSignal {
   sourceTitle: string;
   quote: string;
   observedAt: string;
+  verification?: CompanyResearchSignalVerification;
+  sourceKind?: CompanyResearchSignalSourceKind;
+  verifiedAt?: string;
+  hiringStatus?: CompanyResearchSignalHiringStatus;
 }

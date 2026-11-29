@@ -41,7 +41,8 @@ It does not share owner-authored Glyph opportunities or private correspondence.
 Contact and lead records retain their original IDs and ownership; equal email
 addresses across accounts do not merge records or activity. Booking evidence is
 keyed by both owner and email hash. Companies group the shared contacts by exact
-business domain, excluding public mailbox domains as before. A viewer's own
+business domain and include explicitly saved profiles without contacts, excluding
+public mailbox domains as before. A viewer's own
 company profile is preferred; otherwise a deterministic existing profile is
 shown read-only, or the domain supplies the fallback. Writes still update only
 the viewer's own profile.

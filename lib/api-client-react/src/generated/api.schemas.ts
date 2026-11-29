@@ -5,6 +5,19 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface CompanyCreateInput {
+  /**
+     * @minLength 3
+     * @maxLength 253
+     */
+  domain: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+}
+
 export interface CompanyResearchConsent {
   confirmed: true;
 }
@@ -34,6 +47,29 @@ export const CompanyResearchSignalConfidence = {
   high: 'high',
 } as const;
 
+export type CompanyResearchSignalVerification = typeof CompanyResearchSignalVerification[keyof typeof CompanyResearchSignalVerification];
+
+
+export const CompanyResearchSignalVerification = {
+  page_verified: 'page_verified',
+} as const;
+
+export type CompanyResearchSignalSourceKind = typeof CompanyResearchSignalSourceKind[keyof typeof CompanyResearchSignalSourceKind];
+
+
+export const CompanyResearchSignalSourceKind = {
+  official: 'official',
+  third_party: 'third_party',
+} as const;
+
+export type CompanyResearchSignalHiringStatus = typeof CompanyResearchSignalHiringStatus[keyof typeof CompanyResearchSignalHiringStatus];
+
+
+export const CompanyResearchSignalHiringStatus = {
+  official_listing: 'official_listing',
+  unconfirmed: 'unconfirmed',
+} as const;
+
 export interface CompanyResearchSignal {
   category: CompanyResearchSignalCategory;
   /** @maxLength 600 */
@@ -43,6 +79,10 @@ export interface CompanyResearchSignal {
   sourceTitle: string;
   quote: string;
   observedAt: string;
+  verification?: CompanyResearchSignalVerification;
+  sourceKind?: CompanyResearchSignalSourceKind;
+  verifiedAt?: string;
+  hiringStatus?: CompanyResearchSignalHiringStatus;
 }
 
 export interface CompanyResearchSnapshot {

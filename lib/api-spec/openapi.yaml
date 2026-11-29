@@ -675,6 +675,24 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Contact not found }
   /glyph/companies:
+    post:
+      operationId: createCompany
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyCreateInput' }
+      responses:
+        '201':
+          description: Company created without adding contacts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Company' }
+        '400': { description: Invalid business domain or name }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Owner write rejected }
+        '409': { description: Company already saved for this owner }
+        '429': { description: Company profile limit reached }
     get:
       operationId: listCompanies
       parameters:
@@ -1499,6 +1517,13 @@ components:
             properties:
               error: { type: string }
   schemas:
+    CompanyCreateInput:
+      type: object
+      additionalProperties: false
+      required: [domain, name]
+      properties:
+        domain: { type: string, minLength: 3, maxLength: 253 }
+        name: { type: string, minLength: 1, maxLength: 200 }
     CompanyResearchConsent:
       type: object
       additionalProperties: false
@@ -1543,6 +1568,16 @@ components:
         sourceTitle: { type: string }
         quote: { type: string }
         observedAt: { type: string }
+        verification:
+          type: string
+          enum: [page_verified]
+        sourceKind:
+          type: string
+          enum: [official, third_party]
+        verifiedAt: { type: string }
+        hiringStatus:
+          type: string
+          enum: [official_listing, unconfirmed]
     CompanyResearchSnapshot:
       type: object
       required: [completedAt, signals]

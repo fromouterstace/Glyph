@@ -32,6 +32,7 @@ export const composerSuites = {
     'artifacts/glyph/tests/companies-list.test.tsx',
     'artifacts/glyph/tests/company-profile.test.tsx',
     'artifacts/glyph/tests/company-detail.test.tsx',
+    'artifacts/glyph/tests/company-create.test.tsx',
     'artifacts/glyph/tests/company-research.test.tsx',
     'artifacts/glyph/tests/company-validation.test.tsx',
     'artifacts/glyph/tests/message-reply.test.tsx',

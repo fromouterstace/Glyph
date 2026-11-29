@@ -8,3 +8,15 @@ Use Claude inside Glyph to classify and summarize source evidence. Live research
 **Why:** The user selected Claude inside Glyph over the Frevana queue path. Frevana's supplied readiness note says there is no documented public Agent-run endpoint, while company signals need auditable, current evidence.
 
 **How to apply:** Keep acquisition and analysis separate; persist evidence links, observation times, and confidence. Treat CAC or campaign-performance changes as unknown unless authorized ad data supports them. Do not send confidential sales case studies to the model without explicit approval.
+
+Search snippets are discovery aids, not page verification. Require fetched-page
+quotation support before calling new evidence page-verified; this still does not
+certify every claim. Treat unconfirmed hiring as uncertain and keep marketplace
+creators' activity separate from the platform company's own activity.
+
+**Why:** Live research missed an accessible official homepage, while a real
+third-party job listing could not establish whether its opening was still current.
+
+**How to apply:** Include bounded official-site fallback, retain uncertainty for
+legacy and third-party evidence, and never infer internal adoption or buying
+intent from a company's own product advertising.

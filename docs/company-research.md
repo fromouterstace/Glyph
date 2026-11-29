@@ -38,8 +38,14 @@ application and production Publish diff/recovery review are separate operations.
 ## Evidence and limitations
 
 Initial categories are launches, hiring, creative demand, competitor mentions,
-AI/workflow evaluation and disclosed technology. Retrieval is limited to eight
-public search results per job. This is not comprehensive social monitoring,
+AI/workflow evaluation and disclosed technology. Search provides up to eight
+candidate URLs, not evidence text. The official homepage, jobs subdomain and
+careers path are fallbacks even when search returns nothing. At most six pages
+are retrieved through Firecrawl within a 90-second source-stage budget, with
+15-second request limits and bounded response bodies. Discovered official careers
+links take priority; Greenhouse/Lever pages are official only when linked from
+the company's own page. Retrieval failures never become fabricated findings.
+This is not comprehensive social monitoring,
 an authenticated social feed, full technology-stack detection, or private
 advertising analytics. A source mentioning a competitor does not prove adoption
 or dissatisfaction. No public clue establishes budget, decision authority or
@@ -58,6 +64,15 @@ The UI labels findings as hypotheses, shows confidence and observation times
 (not invented publication dates), and links to original sources in new tabs.
 The latest ten successful checks are displayed; stored job history is retained.
 There is no automatic physical purge or external export of research history.
+New findings require exact quotations from fetched page text and carry retrieval,
+source-kind and observation metadata. Search snippets alone are rejected.
+Closed job pages are excluded; third-party and undated openings are not certified
+as current. An official listing is an observation, not a guarantee of availability.
+Legacy history without page verification remains visibly unverified. Platform
+customers' projects are not corporate launches; Kickstarter campaign routes and
+its campaign-focused homepage are excluded from corporate evidence.
+Retrieving a page does not certify every claim or establish buying intent.
+
 Operational logging uses fixed classifications, never raw provider bodies,
 prompts, credentials, URLs or exception payloads.
 

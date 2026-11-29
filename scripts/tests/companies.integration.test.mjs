@@ -42,6 +42,74 @@ const profile = {
   ],
 };
 
+test('standalone companies persist without contacts and stay shared-read owner-write', async () => {
+  const owner = h.identity(),
+    viewer = h.identity();
+  edge.connections.mockResolvedValue([]);
+  const create = await h.request('/companies', {
+    user: owner,
+    method: 'POST',
+    body: { domain: 'tryrender.ai', name: 'Render', ownerId: viewer },
+  });
+  expect(create.status).toBe(400);
+  const result = await h.request('/companies', {
+    user: owner,
+    method: 'POST',
+    body: { domain: 'tryrender.ai', name: 'Render' },
+  });
+  expect(result.status).toBe(201);
+  expect(await result.json()).toMatchObject({
+    domain: 'tryrender.ai',
+    name: 'Render',
+    contactCount: 0,
+    canEdit: true,
+    websiteSuggested: true,
+  });
+  expect(
+    (await h.sql('SELECT count(*)::int AS count FROM glyph_contacts')).rows[0]
+      .count,
+  ).toBe(0);
+  const shared = await h.request('/companies/tryrender.ai', { user: viewer });
+  expect((await shared.json()).company.canEdit).toBe(false);
+  const duplicate = await h.request('/companies', {
+    user: owner,
+    method: 'POST',
+    body: { domain: 'tryrender.ai', name: 'Must not overwrite' },
+  });
+  expect(duplicate.status).toBe(409);
+  expect(
+    (await (await h.request('/companies/tryrender.ai', { user: owner })).json())
+      .company.name,
+  ).toBe('Render');
+});
+
+test('company creation rejects anonymous, cross-origin and public-mailbox identities', async () => {
+  const owner = h.identity();
+  const body = { domain: 'kickstarter.com', name: 'Kickstarter' };
+  expect((await h.request('/companies', { method: 'POST', body })).status).toBe(
+    401,
+  );
+  expect(
+    (
+      await h.request('/companies', {
+        user: owner,
+        method: 'POST',
+        body,
+        headers: { origin: 'https://evil.example' },
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await h.request('/companies', {
+        user: owner,
+        method: 'POST',
+        body: { domain: 'gmail.com', name: 'Invalid' },
+      })
+    ).status,
+  ).toBe(400);
+});
+
 test('shared reads enforce database read-only mode and clear viewer context', async () => {
   const { withSharedReadTransaction } =
     await import('../../artifacts/api-server/src/lib/shared-read-database.ts');

@@ -654,8 +654,9 @@ without an explicitly designed and authorized processing boundary.
 ## Companies and social profiles
 
 Company views follow [the Companies contract](companies.md): derive exact
-business-domain groups from the owner's contacts, exclude recognized public
-mailbox providers, label suggested websites, and never invent company identities
+business-domain groups from shared contacts and explicitly saved owner-bound
+profiles, exclude recognized public mailbox providers, label suggested websites,
+and never invent company identities
 or social profiles. Last-contact dates use stored communication, not engagement.
 Social links open the saved external profile in a new tab; no feed is embedded.
 Links are manually supplied and are not independently verified. No automatic

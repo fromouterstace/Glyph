@@ -9,12 +9,39 @@ import {
   UpdateCompanyParams,
   UpdateCompanyBody,
   UpdateCompanyResponse,
+  CreateCompanyBody,
+  CreateCompanyResponse,
 } from '@workspace/api-zod';
-import { listCompanies, companyDetail, saveCompany } from '../lib/companies';
-import { companyProfile } from '../lib/company-policy';
+import {
+  listCompanies,
+  companyDetail,
+  saveCompany,
+  createCompany,
+} from '../lib/companies';
+import { companyProfile, businessDomain } from '../lib/company-policy';
 
 // Nested inside glyphRouter: authenticated, owner-derived, same-origin writes.
 const router = Router();
+router.post('/glyph/companies', async (req, res): Promise<void> => {
+  const body = CreateCompanyBody.strict().safeParse(req.body);
+  const domain = body.success && businessDomain(body.data.domain);
+  if (!body.success || !domain || !body.data.name.trim()) {
+    res
+      .status(400)
+      .json({ error: 'Enter a business domain and company name.' });
+    return;
+  }
+  const result = await createCompany(
+    getAuth(req).userId!,
+    domain,
+    body.data.name.trim(),
+  );
+  if (result.status !== 201) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.status(201).json(CreateCompanyResponse.parse(result.company));
+});
 router.get('/glyph/companies', async (req, res): Promise<void> => {
   const parsed = ListCompaniesQueryParams.safeParse(req.query);
   if (!parsed.success) {

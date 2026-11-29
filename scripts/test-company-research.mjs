@@ -8,7 +8,16 @@ import {
 
 const text = 'The company is hiring a performance marketing manager in London.';
 const evidence = [
-  { id: 'e1', url: 'https://company.com/careers', title: 'Careers', text },
+  {
+    id: 'e1',
+    url: 'https://company.com/careers',
+    title: 'Careers',
+    text,
+    verification: 'page_verified',
+    sourceKind: 'official',
+    verifiedAt: '2026-11-29T00:00:00Z',
+    hiringStatus: 'official_listing',
+  },
 ];
 const signal = {
   category: 'hiring',
@@ -78,4 +87,51 @@ test('research permission errors retain only the safe status and explanation', (
   );
   assert.equal(error.status, 403);
   assert.equal(error.message, 'Only the company owner can request research.');
+});
+
+test('snippet-only evidence and unsupported current hiring never receive page verification', () => {
+  assert.throws(
+    () =>
+      researchSignals({ signals: [signal] }, [
+        {
+          ...evidence[0],
+          verification: undefined,
+        },
+      ]),
+    /unsupported_unverified_page/,
+  );
+  assert.throws(
+    () =>
+      researchSignals(
+        { signals: [{ ...signal, summary: 'Company is currently hiring.' }] },
+        [
+          {
+            ...evidence[0],
+            sourceKind: 'third_party',
+            hiringStatus: 'unconfirmed',
+          },
+        ],
+      ),
+    /unsupported_current_hiring/,
+  );
+  const [result] = researchSignals(
+    {
+      signals: [
+        {
+          ...signal,
+          summary:
+            'A listing describes this role; current status is unconfirmed.',
+        },
+      ],
+    },
+    [
+      {
+        ...evidence[0],
+        sourceKind: 'third_party',
+        hiringStatus: 'unconfirmed',
+      },
+    ],
+  );
+  assert.equal(result.hiringStatus, 'unconfirmed');
+  assert.equal(result.verification, 'page_verified');
 });

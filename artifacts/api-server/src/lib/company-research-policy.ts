@@ -13,7 +13,11 @@ export const evidenceSchema = z.object({
   id: z.string().max(20),
   url: z.string().max(2048),
   title: z.string().max(300),
-  text: z.string().max(6000),
+  text: z.string().max(12000),
+  verification: z.literal('page_verified').optional(),
+  sourceKind: z.enum(['official', 'third_party']).optional(),
+  verifiedAt: z.string().optional(),
+  hiringStatus: z.enum(['official_listing', 'unconfirmed']).optional(),
 });
 export type ResearchEvidence = z.infer<typeof evidenceSchema>;
 export const modelSignalSchema = z
@@ -66,6 +70,9 @@ export function researchSignals(
     const url = source && publicEvidenceUrl(source.url);
     if (!source || !url || !source.text.includes(signal.quote))
       throw new Error('unsupported_research_evidence');
+    if (source.verification !== 'page_verified')
+      throw new Error('unsupported_unverified_page');
+    validateHiring(signal, source);
     // A source mention is never proof of adoption or a private metric.
     if (/\b(?:CAC|ROAS|CPI|ad spend|conversion rate)\b/i.test(signal.summary))
       throw new Error('unsupported_private_metric');
@@ -80,12 +87,32 @@ export function researchSignals(
       sourceTitle: source.title,
       quote: signal.quote,
       observedAt,
+      verification: source.verification,
+      sourceKind: source.sourceKind ?? 'third_party',
+      verifiedAt: source.verifiedAt ?? observedAt,
+      ...(signal.category === 'hiring'
+        ? { hiringStatus: source.hiringStatus ?? 'unconfirmed' }
+        : {}),
     };
   });
 }
 
+function validateHiring(
+  signal: z.infer<typeof modelSignalSchema>,
+  source: ResearchEvidence,
+) {
+  if (
+    signal.category === 'hiring' &&
+    source.hiringStatus !== 'official_listing' &&
+    /\b(?:currently hiring|is hiring|are hiring|open position|open role|actively seeking)\b/i.test(
+      signal.summary,
+    )
+  )
+    throw new Error('unsupported_current_hiring');
+}
+
 export const researchNotice =
-  'Public evidence analyzed by Claude; findings are hypotheses, not verified buying intent. Observation dates are not publication dates. Social access, competitor adoption, full technology stacks and private campaign metrics may be unavailable. No Salesforce updates or emails are sent. Last 10 successful checks are shown; stored history is retained.';
+  'New findings quote retrieved pages, not just search snippets. Page retrieval verifies attribution, not every claim or buying intent. Official listings can change; undated and third-party hiring remains unconfirmed. Legacy findings are not page-verified. Observation dates are not publication dates. Social access, competitor adoption, full technology stacks and private campaign metrics may be unavailable. No Salesforce updates or emails are sent. Last 10 successful checks are shown; stored history is retained.';
 
 export class ResearchError extends Error {
   constructor(
