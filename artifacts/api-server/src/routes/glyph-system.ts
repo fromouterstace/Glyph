@@ -87,7 +87,7 @@ router.post('/glyph/system/mcp-rib/check', async (req, res): Promise<void> => {
     return;
   }
   const status = await checkMcpRibConnection(
-    process.env.YOUR_PERSONAL_MCRIB_TOKEN,
+    process.env.VALID_MCRIB_CONNECTOR_TOKEN,
     (input, init) => globalThis.fetch(input, init),
   );
   res.json(McpRibConnectionStatusSchema.parse(status));
