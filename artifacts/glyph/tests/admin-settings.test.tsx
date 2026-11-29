@@ -7,7 +7,6 @@ const h = vi.hoisted(() => ({
   userId: 'user-a',
   admin: true,
   access: vi.fn(),
-  mcpMutate: vi.fn(),
 }));
 vi.mock('@clerk/react', () => ({
   useUser: () => ({ user: { id: h.userId } }),
@@ -21,13 +20,6 @@ vi.mock('@workspace/api-client-react', () => ({
     h.access(options);
     return { data: { isSystemAdmin: h.admin } };
   },
-  useCheckMcpRibConnection: () => ({
-    data: undefined,
-    isPending: false,
-    isError: false,
-    error: undefined,
-    mutate: h.mcpMutate,
-  }),
 }));
 afterEach(() => {
   cleanup();
@@ -40,7 +32,6 @@ afterEach(() => {
 it('puts the authorized admin destination inside Settings', () => {
   render(<AdminSettings />);
   expect(screen.getByRole('heading', { name: 'Administration' })).toBeTruthy();
-  expect(screen.getByTestId('mcp-rib-connection')).toBeTruthy();
   expect(
     screen
       .getByRole('link', { name: 'Open admin dashboard' })
@@ -58,7 +49,6 @@ it('does not show privileged navigation for non-admins or signed-out accounts', 
   h.admin = false;
   const view = render(<AdminSettings />);
   expect(screen.queryByRole('link')).toBeNull();
-  expect(screen.queryByTestId('mcp-rib-connection')).toBeNull();
   h.admin = true;
   h.signedIn = false;
   view.rerender(<AdminSettings />);

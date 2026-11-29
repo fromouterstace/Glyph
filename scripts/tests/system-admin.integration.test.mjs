@@ -148,23 +148,3 @@ test('session observation rejects cross-origin writes and anonymous requests', a
   });
   expect(crossOrigin.status).toBe(403);
 });
-
-test('MCP-Rib health check is sign-in, admin, and same-origin protected', async () => {
-  const anonymous = await h.request('/system/mcp-rib/check', {
-    method: 'POST',
-  });
-  expect(anonymous.status).toBe(401);
-
-  const regular = await h.request('/system/mcp-rib/check', {
-    user: 'regular_user',
-    method: 'POST',
-  });
-  expect(regular.status).toBe(403);
-
-  const crossOrigin = await h.request('/system/mcp-rib/check', {
-    user: 'system_admin',
-    method: 'POST',
-    headers: { origin: 'https://attacker.example' },
-  });
-  expect(crossOrigin.status).toBe(403);
-});

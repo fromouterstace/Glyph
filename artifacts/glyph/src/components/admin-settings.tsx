@@ -6,7 +6,6 @@ import {
   useGetSystemAccess,
 } from '@workspace/api-client-react';
 import { useSession } from '@/lib/glyph';
-import { McpRibConnection } from '@/components/mcp-rib-connection';
 
 export function AdminSettings() {
   const { isSignedIn } = useSession();
@@ -33,7 +32,6 @@ export function AdminSettings() {
         View aggregate system activity and health. Private account content
         remains owner-restricted.
       </p>
-      <McpRibConnection />
       <Link
         href="/settings/admin"
         data-testid="link-settings-admin"

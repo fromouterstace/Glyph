@@ -938,36 +938,6 @@ export interface SystemAccess {
   isSystemAdmin: boolean;
 }
 
-export interface McpRibTool {
-  /**
-     * @minLength 1
-     * @maxLength 100
-     */
-  name: string;
-  /** @maxLength 300 */
-  description: string;
-}
-
-export type McpRibConnectionStatusStatus = typeof McpRibConnectionStatusStatus[keyof typeof McpRibConnectionStatusStatus];
-
-
-export const McpRibConnectionStatusStatus = {
-  connected: 'connected',
-  unauthorized: 'unauthorized',
-  unreachable: 'unreachable',
-  invalid_response: 'invalid_response',
-  misconfigured: 'misconfigured',
-} as const;
-
-export interface McpRibConnectionStatus {
-  status: McpRibConnectionStatusStatus;
-  checkedAt: string;
-  /** @maxItems 50 */
-  tools: McpRibTool[];
-  /** @maxLength 240 */
-  bridgeStatus: string;
-}
-
 export interface SystemSummary {
   /** @minimum 0 */
   usersTotal: number;
