@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 
 export const maintainedDocuments = [
+  'docs/anthropic-sdr.md',
   'README.md',
   'replit.md',
   'docs/index.md',

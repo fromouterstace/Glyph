@@ -78,6 +78,7 @@ export const CALENDAR_FEATURE_CHUNKS = [
   'public-calendar-booking',
 ];
 export const APP_FEATURE_CHUNKS = [
+  'anthropic-sdr',
   ...CONTACT_FEATURE_CHUNKS,
   ...CALENDAR_FEATURE_CHUNKS,
   'dashboard',

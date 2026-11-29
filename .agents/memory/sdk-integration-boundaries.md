@@ -31,3 +31,14 @@ identical SQL and column types.
 
 **How to apply:** Align the shared dependency context across the API, database and
 tooling rather than weakening SQL types with casts or suppressing errors.
+
+Validate both managed Anthropic configuration values before constructing its SDK,
+including in workers processing previously queued jobs.
+
+**Why:** The user has both personal and managed credentials. Passing an undefined
+managed key can let the SDK use its default personal-key environment variable,
+silently changing the intended credential/billing route.
+
+**How to apply:** Missing managed configuration must fail closed, never select the
+personal route implicitly. Cover removal of configuration after enqueue as well
+as missing configuration on new requests.

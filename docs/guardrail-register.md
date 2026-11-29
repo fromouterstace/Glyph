@@ -1,5 +1,11 @@
 # Guardrail register and change checklist
 
+Anthropic SDR's [draft-only contract](anthropic-sdr.md) requires pinned complete
+sources, private owner-scoped run reads, confirmed AI usage, idempotent enqueue,
+bounded workers and no external action tools. Catalog/policy unit tests and SDR
+integration tests cover these boundaries; they do not certify model truthfulness
+or prove production schema/grant activation.
+
 This register maps maintained rules to checked-in enforcement. It is not a
 security certification, a new authorization, or a claim about current production.
 Use [safeguard status](safety-status.md) for evidence boundaries and

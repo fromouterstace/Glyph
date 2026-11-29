@@ -5,6 +5,90 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type SdrSkillPlugin = typeof SdrSkillPlugin[keyof typeof SdrSkillPlugin];
+
+
+export const SdrSkillPlugin = {
+  sales: 'sales',
+  marketing: 'marketing',
+  'small-business': 'small-business',
+} as const;
+
+export type SdrSkillMode = typeof SdrSkillMode[keyof typeof SdrSkillMode];
+
+
+export const SdrSkillMode = {
+  draft_only: 'draft_only',
+} as const;
+
+export interface SdrSkill {
+  id: string;
+  plugin: SdrSkillPlugin;
+  name: string;
+  description: string;
+  path: string;
+  revision: string;
+  mode: SdrSkillMode;
+  sourceUrl: string;
+}
+
+export interface SdrCatalog {
+  skills: SdrSkill[];
+  notice: string;
+  revision: string;
+}
+
+export interface SdrRunInput {
+  /**
+     * @minLength 3
+     * @maxLength 100
+     */
+  skillId: string;
+  /**
+     * @minLength 10
+     * @maxLength 12000
+     */
+  prompt: string;
+  confirmed: boolean;
+  requestKey: string;
+  /** @maxLength 253 */
+  companyDomain?: string;
+}
+
+export type SdrRunStatus = typeof SdrRunStatus[keyof typeof SdrRunStatus];
+
+
+export const SdrRunStatus = {
+  queued: 'queued',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export type SdrRunMode = typeof SdrRunMode[keyof typeof SdrRunMode];
+
+
+export const SdrRunMode = {
+  draft_only: 'draft_only',
+} as const;
+
+export interface SdrRun {
+  id: string;
+  skillId: string;
+  revision: string;
+  prompt: string;
+  /** @nullable */
+  companyDomain: string | null;
+  status: SdrRunStatus;
+  /** @nullable */
+  result: string | null;
+  /** @nullable */
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+  mode: SdrRunMode;
+}
+
 export interface CompanyCreateInput {
   /**
      * @minLength 3

@@ -42,6 +42,7 @@ const SequenceDetailPage = lazy(() => import('@/pages/sequence-detail'));
 const LeadsPage = lazy(() => import('@/pages/leads'));
 const OpportunitiesPage = lazy(() => import('@/pages/opportunities'));
 const LibraryPage = lazy(() => import('@/pages/library'));
+const AnthropicSdrPage = lazy(() => import('@/pages/anthropic-sdr'));
 const PublicCalendarBookingPage = lazy(
   () => import('@/pages/public-calendar-booking'),
 );
@@ -276,6 +277,7 @@ const CompanyDetailRoute = wrap(CompanyDetailPage);
 const LeadsRoute = wrap(LeadsPage);
 const OpportunitiesRoute = wrap(OpportunitiesPage);
 const LibraryRoute = wrap(LibraryPage);
+const AnthropicSdrRoute = wrap(AnthropicSdrPage);
 const SequencesRoute = wrap(SequencesPage);
 const SequenceDetailRoute = wrap(SequenceDetailPage);
 
@@ -334,6 +336,7 @@ function ClerkProviderWithRoutes() {
               <Route path="/sequences" component={SequencesRoute} />
               <Route path="/sequences/:id" component={SequenceDetailRoute} />
               <Route path="/library" component={LibraryRoute} />
+              <Route path="/anthropic-sdr" component={AnthropicSdrRoute} />
               <Route path="/activity" component={ActivityRoute} />
               <Route path="/settings/admin" component={SystemRoute} />
               <Route path="/settings" component={SettingsRoute} />

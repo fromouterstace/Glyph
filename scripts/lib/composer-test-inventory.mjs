@@ -13,6 +13,7 @@ export const composerSuites = {
     'artifacts/glyph/tests/crm.test.tsx',
     'artifacts/glyph/tests/salesforce-crm.test.tsx',
     'artifacts/glyph/tests/shell-nav.test.tsx',
+    'artifacts/glyph/tests/anthropic-sdr.test.tsx',
     'artifacts/glyph/tests/slack-settings.test.tsx',
     'artifacts/glyph/tests/salesforce-settings.test.tsx',
     'artifacts/glyph/tests/salesforce-sequence-picker.test.tsx',
@@ -58,6 +59,7 @@ export const composerSuites = {
     'artifacts/glyph/tests/composer-delivery.test.tsx',
   ],
   integration: [
+    'scripts/tests/anthropic-sdr.integration.test.mjs',
     'scripts/tests/gmail-connector-sdk.integration.test.mjs',
     'scripts/tests/crm.integration.test.mjs',
     'scripts/tests/slack-alerts.integration.test.mjs',

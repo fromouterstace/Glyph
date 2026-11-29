@@ -1,6 +1,7 @@
 # Glyph documentation map
 
 Company readiness research: [public evidence and Claude analysis](company-research.md).
+Anthropic SDR: [complete skill library and draft-only execution](anthropic-sdr.md).
 
 ## Authority and change control
 

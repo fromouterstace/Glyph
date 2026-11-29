@@ -11,6 +11,68 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /glyph/sdr/skills:
+    get:
+      operationId: listSdrSkills
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200':
+          description: Complete pinned Anthropic skill catalog
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SdrCatalog' }
+  /glyph/sdr/runs:
+    get:
+      operationId: listSdrRuns
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { description: Skill-run storage is unavailable }
+        '200':
+          description: Latest fifty runs belonging only to the signed-in owner
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SdrRun' }
+    post:
+      operationId: createSdrRun
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SdrRunInput' }
+      responses:
+        '400': { description: 'Invalid skill or context, or consent missing' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Request key already used with different inputs }
+        '429': { description: Daily or pending-run limit reached }
+        '503': { description: AI or skill-run storage is unavailable }
+        '202':
+          description: Draft-only skill run saved and queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SdrRun' }
+  /glyph/sdr/runs/{id}:
+    get:
+      operationId: getSdrRun
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        '400': { description: Invalid run identifier }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Run not found for this owner }
+        '503': { description: Skill-run storage is unavailable }
+        '200':
+          description: Private saved run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SdrRun' }
   /glyph/salesforce/objects:
     get:
       operationId: listSalesforceObjects
@@ -1517,6 +1579,65 @@ components:
             properties:
               error: { type: string }
   schemas:
+    SdrSkill:
+      type: object
+      required: [id, plugin, name, description, path, revision, mode, sourceUrl]
+      properties:
+        id: { type: string }
+        plugin: { type: string, enum: [sales, marketing, small-business] }
+        name: { type: string }
+        description: { type: string }
+        path: { type: string }
+        revision: { type: string }
+        mode: { type: string, enum: [draft_only] }
+        sourceUrl: { type: string }
+    SdrCatalog:
+      type: object
+      required: [skills, notice, revision]
+      properties:
+        skills:
+          type: array
+          items: { $ref: '#/components/schemas/SdrSkill' }
+        notice: { type: string }
+        revision: { type: string }
+    SdrRunInput:
+      type: object
+      additionalProperties: false
+      required: [skillId, prompt, confirmed, requestKey]
+      properties:
+        skillId: { type: string, minLength: 3, maxLength: 100 }
+        prompt: { type: string, minLength: 10, maxLength: 12000 }
+        confirmed: { type: boolean }
+        requestKey: { type: string, format: uuid }
+        companyDomain: { type: string, maxLength: 253 }
+    SdrRun:
+      type: object
+      required:
+        [
+          id,
+          skillId,
+          revision,
+          prompt,
+          companyDomain,
+          status,
+          result,
+          error,
+          createdAt,
+          updatedAt,
+          mode,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        skillId: { type: string }
+        revision: { type: string }
+        prompt: { type: string }
+        companyDomain: { type: ['string', 'null'] }
+        status: { type: string, enum: [queued, running, completed, failed] }
+        result: { type: ['string', 'null'] }
+        error: { type: ['string', 'null'] }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+        mode: { type: string, enum: [draft_only] }
     CompanyCreateInput:
       type: object
       additionalProperties: false

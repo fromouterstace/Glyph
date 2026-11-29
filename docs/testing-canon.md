@@ -1,5 +1,12 @@
 # Glyph testing canon and regression gates
 
+Anthropic SDR adds required catalog-integrity/policy unit tests, private-run
+service tests and workspace UI tests. Release smoke inventories include its
+protected route, lazy chunk and denied anonymous/forged-identity API reads.
+The skill-run policy has required-source coverage; tests use isolated database
+fixtures and an inert mocked Anthropic SDK, never paid calls. See the
+[skill workspace contract](anthropic-sdr.md).
+
 Company readiness research follows the [research contract](company-research.md):
 required policy, isolated service and UI suites cover consent, safe evidence,
 shared-read/owner-write boundaries, queue leases, budgets and opt-out. Live source

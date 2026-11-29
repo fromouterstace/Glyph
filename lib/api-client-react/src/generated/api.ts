@@ -112,6 +112,9 @@ import type {
   SalesforceSettingsState,
   SalesforceSubscription,
   SalesforceVerification,
+  SdrCatalog,
+  SdrRun,
+  SdrRunInput,
   Sequence,
   SequenceAnalyticsResponse,
   SequenceEnrollment,
@@ -154,6 +157,373 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListSdrSkillsUrl = () => {
+
+
+
+
+  return `/api/glyph/sdr/skills`
+}
+
+export const listSdrSkills = async ( options?: Parameters<typeof customFetch>[1]): Promise<SdrCatalog> => {
+
+  return customFetch<SdrCatalog>(getListSdrSkillsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSdrSkillsQueryKey = () => {
+    return [
+    `/api/glyph/sdr/skills`
+    ] as const;
+    }
+
+
+export const getListSdrSkillsQueryOptions = <TData = Awaited<ReturnType<typeof listSdrSkills>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrSkills>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSdrSkillsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSdrSkills>>> = ({ signal }) => listSdrSkills({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSdrSkills>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSdrSkillsQueryResult = NonNullable<Awaited<ReturnType<typeof listSdrSkills>>>
+export type ListSdrSkillsQueryError = ErrorType<UnauthorizedResponse>
+
+
+export function useListSdrSkills<TData = Awaited<ReturnType<typeof listSdrSkills>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrSkills>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSdrSkills>>,
+          TError,
+          Awaited<ReturnType<typeof listSdrSkills>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSdrSkills<TData = Awaited<ReturnType<typeof listSdrSkills>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrSkills>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSdrSkills>>,
+          TError,
+          Awaited<ReturnType<typeof listSdrSkills>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSdrSkills<TData = Awaited<ReturnType<typeof listSdrSkills>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrSkills>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListSdrSkills<TData = Awaited<ReturnType<typeof listSdrSkills>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrSkills>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSdrSkillsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListSdrRunsUrl = () => {
+
+
+
+
+  return `/api/glyph/sdr/runs`
+}
+
+export const listSdrRuns = async ( options?: Parameters<typeof customFetch>[1]): Promise<SdrRun[]> => {
+
+  return customFetch<SdrRun[]>(getListSdrRunsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSdrRunsQueryKey = () => {
+    return [
+    `/api/glyph/sdr/runs`
+    ] as const;
+    }
+
+
+export const getListSdrRunsQueryOptions = <TData = Awaited<ReturnType<typeof listSdrRuns>>, TError = ErrorType<UnauthorizedResponse | void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSdrRunsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSdrRuns>>> = ({ signal }) => listSdrRuns({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSdrRuns>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSdrRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listSdrRuns>>>
+export type ListSdrRunsQueryError = ErrorType<UnauthorizedResponse | void>
+
+
+export function useListSdrRuns<TData = Awaited<ReturnType<typeof listSdrRuns>>, TError = ErrorType<UnauthorizedResponse | void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrRuns>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSdrRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listSdrRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSdrRuns<TData = Awaited<ReturnType<typeof listSdrRuns>>, TError = ErrorType<UnauthorizedResponse | void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrRuns>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSdrRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listSdrRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSdrRuns<TData = Awaited<ReturnType<typeof listSdrRuns>>, TError = ErrorType<UnauthorizedResponse | void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListSdrRuns<TData = Awaited<ReturnType<typeof listSdrRuns>>, TError = ErrorType<UnauthorizedResponse | void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSdrRunsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateSdrRunUrl = () => {
+
+
+
+
+  return `/api/glyph/sdr/runs`
+}
+
+export const createSdrRun = async (sdrRunInput: SdrRunInput, options?: Parameters<typeof customFetch>[1]): Promise<SdrRun> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SdrRun>(getCreateSdrRunUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sdrRunInput)
+  }
+);}
+
+
+
+
+
+export const getCreateSdrRunMutationKey = () => ['createSdrRun'] as const;
+
+export const getCreateSdrRunMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSdrRun>>, TError,CreateSdrRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSdrRun>>, TError,CreateSdrRunMutationVariables, TContext> => {
+
+const mutationKey = getCreateSdrRunMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSdrRun>>, CreateSdrRunMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSdrRun(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSdrRunMutationResult = NonNullable<Awaited<ReturnType<typeof createSdrRun>>>
+    export type CreateSdrRunMutationBody = BodyType<SdrRunInput>
+    export type CreateSdrRunMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type CreateSdrRunMutationVariables = {data: BodyType<SdrRunInput>}
+
+    export const useCreateSdrRun = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSdrRun>>, TError,CreateSdrRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSdrRun>>,
+        TError,
+        CreateSdrRunMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSdrRunMutationOptions(options), queryClient);
+    }
+
+export const getGetSdrRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sdr/runs/${id}`
+}
+
+export const getSdrRun = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<SdrRun> => {
+
+  return customFetch<SdrRun>(getGetSdrRunUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSdrRunQueryKey = (id: string,) => {
+    return [
+    `/api/glyph/sdr/runs/${id}`
+    ] as const;
+    }
+
+
+export const getGetSdrRunQueryOptions = <TData = Awaited<ReturnType<typeof getSdrRun>>, TError = ErrorType<void | UnauthorizedResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrRun>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSdrRunQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSdrRun>>> = ({ signal }) => getSdrRun(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSdrRun>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSdrRunQueryResult = NonNullable<Awaited<ReturnType<typeof getSdrRun>>>
+export type GetSdrRunQueryError = ErrorType<void | UnauthorizedResponse>
+
+
+export function useGetSdrRun<TData = Awaited<ReturnType<typeof getSdrRun>>, TError = ErrorType<void | UnauthorizedResponse>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrRun>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSdrRun>>,
+          TError,
+          Awaited<ReturnType<typeof getSdrRun>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSdrRun<TData = Awaited<ReturnType<typeof getSdrRun>>, TError = ErrorType<void | UnauthorizedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrRun>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSdrRun>>,
+          TError,
+          Awaited<ReturnType<typeof getSdrRun>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSdrRun<TData = Awaited<ReturnType<typeof getSdrRun>>, TError = ErrorType<void | UnauthorizedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrRun>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetSdrRun<TData = Awaited<ReturnType<typeof getSdrRun>>, TError = ErrorType<void | UnauthorizedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrRun>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSdrRunQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListSalesforceObjectsUrl = () => {
 

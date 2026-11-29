@@ -1,4 +1,5 @@
 export const criticalModules = [
+  'skill-run-policy',
   'company-research-policy',
   'sequence-personalization',
   'crm-lead-csv',
@@ -32,6 +33,7 @@ export const criticalModules = [
 // Discovery is a separate invariant from coverage percentages: absent tests
 // must not silently reduce the suite that produces a green report.
 export const requiredUnitSuites = [
+  'test-anthropic-skills.mjs',
   'test-company-research.mjs',
   'test-suite-declarations.mjs',
   'test-object-storage-auth.mjs',

@@ -14,6 +14,7 @@ import {
 } from './document-security.mjs';
 
 export const pages = [
+  '/anthropic-sdr',
   '/',
   '/app',
   '/email',
@@ -40,6 +41,9 @@ export const pages = [
 ];
 export const sensitivePublicPaths = ['/.env', '/.git/config', '/package.json'];
 const protectedReads = [
+  '/sdr/skills',
+  '/sdr/runs',
+  '/sdr/runs/00000000-0000-4000-8000-000000000000',
   '/overview',
   '/messages',
   '/activity',
@@ -85,6 +89,7 @@ function spoofedCredentials() {
 async function checkSpoofedIdentity(read) {
   for (const headers of spoofedCredentials()) {
     for (const path of [
+      '/sdr/runs',
       '/messages',
       '/settings',
       '/contacts',

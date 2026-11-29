@@ -8,6 +8,90 @@
 import * as zod from 'zod';
 
 
+export const ListSdrSkillsResponse = zod.object({
+  "skills": zod.array(zod.object({
+  "id": zod.string(),
+  "plugin": zod.enum(['sales', 'marketing', 'small-business']),
+  "name": zod.string(),
+  "description": zod.string(),
+  "path": zod.string(),
+  "revision": zod.string(),
+  "mode": zod.enum(['draft_only']),
+  "sourceUrl": zod.string()
+})),
+  "notice": zod.string(),
+  "revision": zod.string()
+})
+
+
+export const ListSdrRunsResponseItem = zod.object({
+  "id": zod.uuid(),
+  "skillId": zod.string(),
+  "revision": zod.string(),
+  "prompt": zod.string(),
+  "companyDomain": zod.string().nullable(),
+  "status": zod.enum(['queued', 'running', 'completed', 'failed']),
+  "result": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "mode": zod.enum(['draft_only'])
+})
+export const ListSdrRunsResponse = zod.array(ListSdrRunsResponseItem)
+
+
+export const createSdrRunBodySkillIdMin = 3;
+export const createSdrRunBodySkillIdMax = 100;
+
+export const createSdrRunBodyPromptMin = 10;
+export const createSdrRunBodyPromptMax = 12000;
+
+export const createSdrRunBodyCompanyDomainMax = 253;
+
+
+
+export const CreateSdrRunBody = zod.object({
+  "skillId": zod.string().min(createSdrRunBodySkillIdMin).max(createSdrRunBodySkillIdMax),
+  "prompt": zod.string().min(createSdrRunBodyPromptMin).max(createSdrRunBodyPromptMax),
+  "confirmed": zod.boolean(),
+  "requestKey": zod.uuid(),
+  "companyDomain": zod.string().max(createSdrRunBodyCompanyDomainMax).optional()
+})
+
+export const CreateSdrRunResponse = zod.object({
+  "id": zod.uuid(),
+  "skillId": zod.string(),
+  "revision": zod.string(),
+  "prompt": zod.string(),
+  "companyDomain": zod.string().nullable(),
+  "status": zod.enum(['queued', 'running', 'completed', 'failed']),
+  "result": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "mode": zod.enum(['draft_only'])
+})
+
+
+export const GetSdrRunParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const GetSdrRunResponse = zod.object({
+  "id": zod.uuid(),
+  "skillId": zod.string(),
+  "revision": zod.string(),
+  "prompt": zod.string(),
+  "companyDomain": zod.string().nullable(),
+  "status": zod.enum(['queued', 'running', 'completed', 'failed']),
+  "result": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "mode": zod.enum(['draft_only'])
+})
+
+
 export const ListSalesforceObjectsResponse = zod.object({
   "organizationId": zod.string(),
   "objects": zod.array(zod.object({

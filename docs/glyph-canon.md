@@ -1,5 +1,12 @@
 # Glyph product, engineering, and safety canon
 
+Anthropic SDR follows the [skill-workspace contract](anthropic-sdr.md):
+the entire pinned plugin library is available in supplied-data draft/analysis
+mode, not as permission to operate every upstream connector. Runs and their
+inputs/results stay owner-private even when they reference shared public company
+findings. No skill instruction, model output or connector description grants
+permission to send, post, pay, book or write business records.
+
 Use the [documentation map](index.md) to locate maintained contracts and
 [safeguard status](safety-status.md) to distinguish policy from proven enforcement.
 Use the [guardrail register](guardrail-register.md) to identify affected contracts,
