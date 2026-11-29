@@ -7,12 +7,63 @@ import {
   chmod,
   rm,
   access,
+  mkdir,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
+import { composerSuites } from './lib/composer-test-inventory.mjs';
+import { requiredUnitSuites } from './lib/test-policy.mjs';
+
+async function discoveryWorkspace(t) {
+  const root = await mkdtemp(join(tmpdir(), 'glyph-suite-review-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(
+    join(root, 'package.json'),
+    await readFile(new URL('../package.json', import.meta.url)),
+  );
+  for (const file of [
+    'check-composer-tests.mjs',
+    'run-unit-tests.mjs',
+    'package.json',
+    'lib/composer-test-inventory.mjs',
+    'lib/test-policy.mjs',
+    'lib/coverage-inventory.mjs',
+  ]) {
+    const target = join(root, 'scripts', file);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, await readFile(new URL(file, import.meta.url)));
+  }
+  for (const file of [
+    ...Object.values(composerSuites).flat(),
+    ...requiredUnitSuites.map((file) => `scripts/${file}`),
+  ]) {
+    const target = join(root, file);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, '');
+  }
+  const runner = join(root, 'pnpm');
+  await writeFile(
+    runner,
+    `#!${process.execPath}
+const suites = ${JSON.stringify(composerSuites)};
+const layer = process.argv.includes('@workspace/glyph') ? 'ui' : 'integration';
+process.stdout.write(JSON.stringify(suites[layer].map(file => ({file}))));
+`,
+  );
+  await chmod(runner, 0o755);
+  return root;
+}
+
+function runDiscoveryFixture(root, script = 'check-composer-tests.mjs') {
+  return spawnSync(process.execPath, [join(root, 'scripts', script)], {
+    env: { ...process.env, PATH: `${root}:${process.env.PATH}` },
+    encoding: 'utf8',
+    timeout: 5_000,
+  });
+}
 
 function runLint(filename, input) {
   return spawnSync(
@@ -49,6 +100,9 @@ test('the exact complexity ceiling is 12 across product, extension, sandbox and 
   const source = [
     `export function accepted(x) { ${branches(11)} return -1; }`,
     `export function rejected(x) { ${branches(12)} return -1; }`,
+    `export function modifiedSwitch(x) { switch(x) {
+      ${Array.from({ length: 14 }, (_, n) => `case ${n}: return ${n};`).join(' ')}
+      default: return -1; } }`,
   ].join('\n');
   for (const filePath of [
     'artifacts/api-server/src/lib/mime-message.ts',
@@ -61,8 +115,9 @@ test('the exact complexity ceiling is 12 across product, extension, sandbox and 
     const input =
       filePath.endsWith('.js') || filePath.endsWith('.mjs')
         ? source
-        : source.replaceAll('(x)', '(x: number)');
+        : source.replace(/function (\w+)\(x\)/g, 'function $1(x: number)');
     const [result] = await eslint.lintText(input, { filePath });
+    assert.equal(result.fatalErrorCount, 0, JSON.stringify(result.messages));
     const findings = result.messages.filter(
       ({ ruleId }) => ruleId === 'complexity',
     );
@@ -407,6 +462,63 @@ test('the composer discovery CLI fails when a configured runner omits its suites
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Required composer ui suites missing/);
 });
+
+test('the real discovery CLI accepts a fully reviewed isolated workspace', async (t) => {
+  const root = await discoveryWorkspace(t);
+  const result = runDiscoveryFixture(root);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /All maintained UI\/service suites/);
+});
+
+for (const [file, reason] of [
+  [
+    'artifacts/glyph/tests/unreviewed.test.tsx',
+    /Unreviewed ui regression suites/,
+  ],
+  [
+    'scripts/tests/unreviewed.integration.test.mjs',
+    /Unreviewed integration regression suites/,
+  ],
+  [
+    'scripts/unreviewed.contract.test.mjs',
+    /Dedicated suites need a reviewed runner/,
+  ],
+]) {
+  test(`the real discovery CLI rejects unreviewed filesystem suite ${file}`, async (t) => {
+    const root = await discoveryWorkspace(t);
+    await writeFile(join(root, file), '');
+    const result = runDiscoveryFixture(root);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, reason);
+  });
+}
+
+test('the real unit CLI rejects an unreviewed suite before launching tests', async (t) => {
+  const root = await discoveryWorkspace(t);
+  await writeFile(join(root, 'scripts/test-unreviewed.mjs'), '');
+  const result = runDiscoveryFixture(root, 'run-unit-tests.mjs');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /need regression inventory review/);
+});
+
+for (const [runner, removed] of [
+  ['check', 'check:gates'],
+  ['check:all', 'check:runtime'],
+]) {
+  test(`the real discovery preflight rejects a removed ${removed} stage`, async (t) => {
+    const root = await discoveryWorkspace(t);
+    const path = join(root, 'package.json');
+    const manifest = JSON.parse(await readFile(path, 'utf8'));
+    manifest.scripts[runner] = manifest.scripts[runner]
+      .split(' && ')
+      .filter((command) => command !== `pnpm ${removed}`)
+      .join(' && ');
+    await writeFile(path, JSON.stringify(manifest));
+    const result = runDiscoveryFixture(root);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /required gate/);
+  });
+}
 
 test('the fast gate propagates a composer inventory failure before running tests', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'glyph-composer-preflight-'));

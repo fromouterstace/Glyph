@@ -1,21 +1,43 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import {
   assertComposerInventory,
   assertRunnerInventory,
+  assertReviewedSuiteInventory,
+  assertDedicatedSuiteInventory,
 } from './lib/composer-test-inventory.mjs';
+import { assertQualityChainInventory } from './lib/test-policy.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 try {
+  assertQualityChainInventory(
+    JSON.parse(
+      await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+    ).scripts,
+  );
   assertRunnerInventory(
     JSON.parse(
       await readFile(new URL('./package.json', import.meta.url), 'utf8'),
     ).scripts,
   );
-  for (const [layer, workspace, config] of [
-    ['ui', '@workspace/glyph', 'vitest.config.ts'],
-    ['integration', '@workspace/scripts', 'vitest.integration.config.mts'],
+  assertDedicatedSuiteInventory(await readdir(new URL('.', import.meta.url)));
+  for (const [layer, workspace, config, directory, suffix] of [
+    [
+      'ui',
+      '@workspace/glyph',
+      'vitest.config.ts',
+      'artifacts/glyph/tests',
+      '.test.tsx',
+    ],
+    [
+      'integration',
+      '@workspace/scripts',
+      'vitest.integration.config.mts',
+      'scripts/tests',
+      '.integration.test.mjs',
+    ],
   ]) {
     const result = spawnSync(
       'pnpm',
@@ -42,9 +64,16 @@ try {
         `${layer} composer discovery failed: ${result.error?.message ?? result.stderr}`,
       );
     assertComposerInventory(layer, JSON.parse(result.stdout), root);
+    const files = await readdir(resolve(root, directory), { recursive: true });
+    assertReviewedSuiteInventory(
+      layer,
+      files
+        .filter((file) => file.endsWith(suffix))
+        .map((file) => `${directory}/${file.replaceAll('\\', '/')}`),
+    );
   }
   console.log(
-    'Required auth, Gmail, tracking, composer and security suites are discovered; dedicated runners retain their critical boundaries.',
+    'All maintained UI/service suites are reviewed and discovered; dedicated runners retain their critical boundaries.',
   );
 } catch (error) {
   console.error(error.message);

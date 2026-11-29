@@ -31,6 +31,7 @@ export const criticalModules = [
 // Discovery is a separate invariant from coverage percentages: absent tests
 // must not silently reduce the suite that produces a green report.
 export const requiredUnitSuites = [
+  'test-suite-declarations.mjs',
   'test-object-storage-auth.mjs',
   'test-sequence-personalization.mjs',
   'test-crm-lead-csv.mjs',
@@ -87,10 +88,51 @@ export const requiredUnitSuites = [
   'test-web-replies.mjs',
 ];
 
+export const requiredQualityChains = {
+  check: [
+    'check:database',
+    'check:docs',
+    'check:structure',
+    'lint',
+    'format:check',
+    'typecheck',
+    'check:composer',
+    'check:extension',
+    'test',
+    'check:gates',
+  ],
+  'check:all': ['check', 'check:integration', 'check:runtime'],
+};
+
+export function assertQualityChainInventory(scripts) {
+  for (const [runner, required] of Object.entries(requiredQualityChains)) {
+    const stages = (scripts[runner] ?? '').split(/\s*&&\s*/).map((stage) => {
+      const match = stage.trim().match(/^pnpm (?:run )?([\w:-]+)$/);
+      if (!match)
+        throw new Error(
+          `${runner} must use fail-closed pnpm stages joined by &&`,
+        );
+      return match[1];
+    });
+    let position = -1;
+    for (const stage of required) {
+      const next = stages.indexOf(stage, position + 1);
+      if (next <= position)
+        throw new Error(`${runner} omits or reorders required gate: ${stage}`);
+      position = next;
+    }
+  }
+}
+
 export function assertUnitInventory(files) {
   const missing = requiredUnitSuites.filter((name) => !files.includes(name));
   if (missing.length)
     throw new Error(`Required unit suites missing: ${missing.join(', ')}`);
+  const unreviewed = files.filter((name) => !requiredUnitSuites.includes(name));
+  if (unreviewed.length)
+    throw new Error(
+      `Unit suites need regression inventory review: ${unreviewed.join(', ')}`,
+    );
 }
 
 export function unitFiles(names) {

@@ -127,6 +127,15 @@ async function checkPublicBooking(read) {
   result.done();
 }
 
+function assertHealthResponse(result, status) {
+  assert.match(
+    result.response.headers.get('content-type') ?? '',
+    /^application\/json(?:;|$)/i,
+  );
+  assert.deepEqual(JSON.parse(result.body.toString()), { status });
+  assert.equal(result.response.headers.get('cache-control'), 'no-store');
+}
+
 export async function runSmoke({
   base,
   fetchImpl = fetch,
@@ -170,13 +179,11 @@ export async function runSmoke({
     };
   };
   const readiness = await read('/api/readyz', 200);
-  assert.deepEqual(JSON.parse(readiness.body.toString()), { status: 'ready' });
-  assert.equal(readiness.response.headers.get('cache-control'), 'no-store');
+  assertHealthResponse(readiness, 'ready');
   readiness.done();
   if (requireWebHealth) {
     const webHealth = await read('/healthz', 200);
-    assert.deepEqual(JSON.parse(webHealth.body.toString()), { status: 'ok' });
-    assert.equal(webHealth.response.headers.get('cache-control'), 'no-store');
+    assertHealthResponse(webHealth, 'ok');
     webHealth.done();
   }
   const shell = await checkSmokePages(read, origin, fetchImpl);

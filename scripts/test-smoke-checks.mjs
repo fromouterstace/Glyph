@@ -406,6 +406,36 @@ function fixture(overrides = new Map(), calls = [], published = false) {
   };
 }
 
+for (const [path, status] of [
+  ['/api/readyz', 'ready'],
+  ['/healthz', 'ok'],
+]) {
+  test(`${path} cannot pass smoke with JSON bytes labeled as HTML`, async () => {
+    const fetchImpl = fixture(
+      new Map([
+        [
+          path,
+          () =>
+            new Response(JSON.stringify({ status }), {
+              headers: {
+                'content-type': 'text/html',
+                'cache-control': 'no-store',
+              },
+            }),
+        ],
+      ]),
+    );
+    await assert.rejects(
+      runSmoke({
+        base: 'http://127.0.0.1:1234',
+        fetchImpl,
+        requireWebHealth: true,
+      }),
+      (error) => error.code === 'ERR_ASSERTION' && error.actual === 'text/html',
+    );
+  });
+}
+
 test('release smoke requires genuine uncached web-health JSON rather than a SPA fallback', async () => {
   const good = () =>
     Response.json(

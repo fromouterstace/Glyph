@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import {
+  assertRequiredTestTitles,
+  registeredTestTitles,
+} from './lib/suite-declarations.mjs';
 
 async function source(path) {
   return readFile(new URL(path, import.meta.url), 'utf8');
@@ -8,9 +12,10 @@ async function source(path) {
 
 test('critical booking integration cases cannot disappear from the required suite', async () => {
   const integration = await source('./tests/gmail-oauth.integration.test.mjs');
-  for (const title of [
+  const required = [
     'public GET never creates an event',
     'booking confirmation emails address both participants',
+    'a confirmed booking queues one encrypted Salesforce conversion',
     'uncertain confirmation sends are reconciled',
     'a changed organizer mailbox cannot send',
     'confirmation storage rejects invented sent states',
@@ -23,8 +28,18 @@ test('critical booking integration cases cannot disappear from the required suit
     'Google booking quota failures keep the offer retryable',
     'expired booking links cannot reveal open times',
     'an uncertain Google 409 is reconciled',
-  ])
-    assert.ok(integration.includes(`test('${title}`), `Missing: ${title}`);
+  ];
+  const titles = registeredTestTitles(integration);
+  assertRequiredTestTitles(titles, required);
+  for (const omitted of required)
+    assert.throws(
+      () =>
+        assertRequiredTestTitles(
+          titles.filter((title) => !title.startsWith(omitted)),
+          required,
+        ),
+      (error) => error.message.includes(omitted),
+    );
 });
 
 test('durable booking confirmations start with the managed API server', async () => {

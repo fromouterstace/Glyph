@@ -5,6 +5,9 @@ import { resolve } from 'node:path';
 // silently pass after one of them is deleted or excluded from discovery.
 export const composerSuites = {
   ui: [
+    'artifacts/glyph/tests/dashboard-customization.test.tsx',
+    'artifacts/glyph/tests/dashboard-preferences.test.tsx',
+    'artifacts/glyph/tests/overview-stats-customization.test.tsx',
     'artifacts/glyph/tests/lead-file-read.test.tsx',
     'artifacts/glyph/tests/lead-import.test.tsx',
     'artifacts/glyph/tests/crm.test.tsx',
@@ -61,6 +64,8 @@ export const composerSuites = {
     'scripts/tests/salesforce-reports.integration.test.mjs',
     'scripts/tests/salesforce-crm.integration.test.mjs',
     'scripts/tests/salesforce-lead-status.integration.test.mjs',
+    'scripts/tests/salesforce-lead-conversion.integration.test.mjs',
+    'scripts/tests/calendar-salesforce-conversions.integration.test.mjs',
     'scripts/tests/salesforce-fields.integration.test.mjs',
     'scripts/tests/sequences.integration.test.mjs',
     'scripts/tests/proxy-keepalive.integration.test.mjs',
@@ -116,6 +121,7 @@ export const requiredRunners = {
   'test:services': ['vitest.integration.config.mts'],
   'test:tracking-http': ['test-tracking-http.mjs'],
   'test:runtime': ['runtime-check.mjs'],
+  'test:gates': ['quality-gates.integration.test.mjs'],
   'test:gmail-extension': [
     'test-gmail-extension.mjs',
     'test-gmail-background.mjs',
@@ -148,5 +154,31 @@ export function assertComposerInventory(layer, discovered, root) {
     missing.length,
     0,
     `Required composer ${layer} suites missing from discovery:\n${missing.join('\n')}`,
+  );
+}
+
+/** New files need review as well as discovery; deletion is caught above. */
+export function assertReviewedSuiteInventory(layer, files) {
+  assert.ok(composerSuites[layer], `Unknown test layer: ${layer}`);
+  const reviewed = new Set(composerSuites[layer]);
+  const missing = files.filter((file) => !reviewed.has(file));
+  assert.equal(
+    missing.length,
+    0,
+    `Unreviewed ${layer} regression suites must be pinned:\n${missing.join('\n')}`,
+  );
+}
+
+export function assertDedicatedSuiteInventory(files) {
+  const reviewed = new Set(Object.values(requiredRunners).flat());
+  const missing = files.filter(
+    (file) =>
+      /\.(?:contract|integration|e2e)\.test\.mjs$/.test(file) &&
+      !reviewed.has(file),
+  );
+  assert.equal(
+    missing.length,
+    0,
+    `Dedicated suites need a reviewed runner: ${missing.join(', ')}`,
   );
 }

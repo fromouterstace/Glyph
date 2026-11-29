@@ -22,6 +22,30 @@ Dedicated-runner omission checks also retain the database integrity,
 publish-repair and source-structure contracts. A discovered test is not evidence
 that its behavior passed; the relevant runner must still execute it.
 
+Review inventory is bidirectional: every maintained UI/service test file must
+be pinned, and every pinned suite must be discovered by its configured runner.
+Conventionally named new unit suites also need inventory review before the
+unit CLI can run. Root contract/integration/end-to-end suite files must belong
+to a reviewed dedicated runner; the gate-test runner is itself required.
+Add new suites to the appropriate registry together with their tests, not
+after the first green run. New directories/formats need explicit review.
+
+The discovery preflight and an independent unit check both require the ordered
+fast/complete quality stages. Removing stages, ignoring a failure with OR,
+sequencing with semicolons or running gates in a pipeline/background must fail.
+Real CLI fixtures exercise filesystem and root-command omissions in disposable
+workspaces; fixtures never create tests in application directories.
+
+The [November 29 regression audit](regression-protection-audit-2026-11-29.md)
+records the feature/risk map, closed false-green gaps and remaining evidence
+limits. Keep static critical booking cases as actual direct registrations:
+comments, quoted code or dormant functions cannot satisfy case inventory.
+
+Fresh runtime document checks must require successful HTML with no redirects
+and a bounded fetch, not just correct security headers on an error response.
+Readiness and web-health smoke require JSON MIME in addition to exact JSON
+bodies and cache policy. Negative controls retain these independent assertions.
+
 Slack and Salesforce controls distinguish pending administrator checks,
 failed permission lookups, successful non-admin responses and Preview-only
 restrictions. Their component tests reject actions with stale cached admin

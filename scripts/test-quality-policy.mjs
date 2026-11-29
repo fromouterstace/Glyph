@@ -1,7 +1,69 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { unitFiles } from './lib/test-policy.mjs';
+import {
+  unitFiles,
+  assertQualityChainInventory,
+  requiredQualityChains,
+} from './lib/test-policy.mjs';
+import { readFileSync } from 'node:fs';
 import { resolveTrackingOrigin } from '../artifacts/api-server/src/lib/tracking-origin.ts';
+
+test('every quality/release stage remains mandatory and ordered', () => {
+  const { scripts } = JSON.parse(
+    readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+  );
+  assert.doesNotThrow(() => assertQualityChainInventory(scripts));
+  for (const [runner, stages] of Object.entries(requiredQualityChains)) {
+    for (const omitted of stages)
+      assert.throws(
+        () =>
+          assertQualityChainInventory({
+            ...scripts,
+            [runner]: stages
+              .filter((stage) => stage !== omitted)
+              .map((stage) => `pnpm ${stage}`)
+              .join(' && '),
+          }),
+        /required gate/,
+      );
+    assert.throws(
+      () =>
+        assertQualityChainInventory({
+          ...scripts,
+          [runner]: [...stages]
+            .reverse()
+            .map((stage) => `pnpm ${stage}`)
+            .join(' && '),
+        }),
+      /required gate/,
+    );
+  }
+});
+
+test('quality/release commands cannot swallow gate failures or run stages in parallel', () => {
+  const { scripts } = JSON.parse(
+    readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+  );
+  for (const separator of [' || ', '; ', ' | ', ' & '])
+    assert.throws(
+      () =>
+        assertQualityChainInventory({
+          ...scripts,
+          'check:all': requiredQualityChains['check:all']
+            .map((stage) => `pnpm ${stage}`)
+            .join(separator),
+        }),
+      /fail-closed/,
+    );
+  assert.throws(
+    () =>
+      assertQualityChainInventory({
+        ...scripts,
+        check: `${scripts.check} || true`,
+      }),
+    /fail-closed/,
+  );
+});
 
 test('new conventionally named unit tests are automatically included', () => {
   assert.deepEqual(unitFiles(['test-new-bug.mjs', 'new-rule.test.mjs']), [

@@ -33,6 +33,17 @@ Protect critical test-suite discovery separately from source coverage.
 
 **How to apply:** Require the actual configured runners to discover the critical suites, with negative controls for omission and gate propagation. Keep this inventory distinct from executing the suites; passing discovery alone is not behavioral evidence.
 
+Protect discovery inventories against drift in both directions, and do not use
+plain source-string presence as proof that a critical test is registered.
+
+**Why:** Newly added dashboard/conversion suites ran without deletion protection,
+and a booking-case string check could be satisfied by commented or dormant code.
+
+**How to apply:** Reconcile actual test files with reviewed inventories as well
+as reviewed files with runner discovery. Parse supported static registrations
+for critical-case checks and fail explicitly when unsupported declaration styles
+need review. Registration checks still do not prove execution or behavior.
+
 When sharing Vitest hoisted mocks from a helper, declare the hoisted binding first and export it separately.
 
 **Why:** Vitest 5 rejected an inline exported `vi.hoisted` variable before discovering any tests. A separate declaration and named export preserves mock hoisting across helper imports.
