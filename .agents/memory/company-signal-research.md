@@ -3,6 +3,14 @@ name: Company signal research
 description: Architecture choice and evidence rules for company readiness research in Glyph.
 ---
 
+The user specified that Anthropic SDR should call on all available skills when
+asked, while focusing on the most pertinent skills when drafting outreach.
+
+**Why:** The user asked; a single library selection must not confine a request.
+
+**How to apply:** Treat the chosen starting skill as a hint, route across the full
+library, and prioritize relevant guidance rather than applying unrelated workflows.
+
 Use Claude inside Glyph to classify and summarize source evidence. Live research inputs must come from separately approved sources; a language model is not a source of current company facts.
 
 **Why:** The user selected Claude inside Glyph over the Frevana queue path. Frevana's supplied readiness note says there is no documented public Agent-run endpoint, while company signals need auditable, current evidence.

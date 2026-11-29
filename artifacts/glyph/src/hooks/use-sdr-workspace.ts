@@ -34,7 +34,7 @@ function useSdrQueries() {
 /** Composer state lives here, independent of polled query data. */
 function useSdrDraft() {
   const [draft, setDraft] = useState<Draft>({
-    skillId: '',
+    skillId: 'sales:account-research',
     prompt: '',
     domain: '',
   });

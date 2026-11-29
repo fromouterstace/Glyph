@@ -13,6 +13,67 @@ import {
   skillResultText,
   skillSystemInstructions,
 } from '../artifacts/api-server/src/lib/skill-run-policy.ts';
+import {
+  loadSelectedSkills,
+  parseSkillSelection,
+  skillRoutingInstructions,
+} from '../artifacts/api-server/src/lib/skill-routing.ts';
+
+test('skill routing validates catalog IDs and rejects malformed or unbounded selections', () => {
+  const ids = ['sales:account-research', 'marketing:email-sequence'];
+  assert.deepEqual(parseSkillSelection(JSON.stringify({ skillIds: ids })), ids);
+  for (const value of [
+    'not JSON',
+    'null',
+    '{}',
+    '{"skillIds":[]}',
+    JSON.stringify({ skillIds: ['sales:missing'] }),
+    JSON.stringify({ skillIds: [ids[0], ids[0]] }),
+    JSON.stringify({ skillIds: skillCatalog.slice(0, 7).map((s) => s.id) }),
+    JSON.stringify({ skillIds: [ids[0]], send_email: true }),
+    '{"skillIds":[null]}',
+  ])
+    assert.throws(() => parseSkillSelection(value), /selection was invalid/);
+  assert.match(skillRoutingInstructions, /ENTIRE supplied catalog/);
+  assert.match(skillRoutingInstructions, /For outreach drafts prioritize/);
+  assert.match(skillRoutingInstructions, /NO tools/);
+});
+
+test('multi-skill context loads actual pinned workflows with deduplicated resources', () => {
+  const ids = [
+    'sales:account-research',
+    'sales:draft-outreach',
+    'marketing:email-sequence',
+  ];
+  const loaded = loadSelectedSkills(ids);
+  assert.deepEqual(
+    loaded.skills.map((s) => s.id),
+    ids,
+  );
+  assert.equal(
+    new Set(loaded.resources.map((r) => r.path)).size,
+    loaded.resources.length,
+  );
+  for (const id of ids) {
+    const path = skillCatalog.find((s) => s.id === id).path;
+    assert.ok(
+      loaded.resources.some((r) => r.path === path && r.content.length > 0),
+    );
+  }
+  assert.throws(() => loadSelectedSkills(['../secrets']), /invalid/);
+  assert.throws(
+    () =>
+      loadSelectedSkills([
+        'small-business:crm-autopilot',
+        'small-business:growth-pulse',
+        'small-business:marketing-monday',
+        'small-business:smb-router',
+        'small-business:month-end-prep',
+        'small-business:ticket-deflector',
+      ]),
+    /context is too large/,
+  );
+});
 
 test('complete pinned catalog contains all 88 namespaced skills and loads every local resource', () => {
   verifySkillBundle();

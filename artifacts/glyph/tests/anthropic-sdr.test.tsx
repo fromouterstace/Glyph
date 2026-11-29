@@ -143,6 +143,20 @@ it('shows the server notice, filters by plugin and search, and links sources saf
   expect(link.getAttribute('target')).toBe('_blank');
   expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   expect(h.runsOpts?.query.refetchInterval).toBe(5000);
+  expect(screen.getByText(/Claude considers all 88 skills/)).toBeTruthy();
+});
+
+it('starts with account research so a user can enter a task without manually choosing a skill', () => {
+  h.skills.data = {
+    ...(h.skills.data as object),
+    skills: [
+      ...skills,
+      { ...skills[0], id: 'sales:account-research', name: 'account research' },
+    ],
+  };
+  mount();
+  expect(screen.getByTestId('input-prompt')).toBeTruthy();
+  expect(screen.getByText('Starting point: account research')).toBeTruthy();
 });
 
 it('requires consent and valid length, omits blank domain, and never offers Send', () => {

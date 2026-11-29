@@ -1,5 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { loadSkill, skillRevision } from './anthropic-skills';
+import { loadSkill, skillCatalog, skillRevision } from './anthropic-skills';
+import {
+  loadSelectedSkills,
+  parseSkillSelection,
+  skillRoutingInstructions,
+} from './skill-routing';
 import {
   skillResultText,
   skillSystemInstructions,
@@ -43,6 +48,31 @@ export async function executeSkillRun(job: SkillRunRow) {
     timeout: 60_000,
     maxRetries: 0,
   });
+  const routing = await client.messages.create(
+    {
+      model: 'claude-sonnet-5-5',
+      max_tokens: 1024,
+      system: skillRoutingInstructions,
+      messages: [
+        {
+          role: 'user',
+          content: JSON.stringify({
+            startingSkill: job.skillId,
+            task: job.prompt,
+            company,
+            catalog: skillCatalog.map(({ id, description }) => ({
+              id,
+              description,
+            })),
+          }),
+        },
+      ],
+    },
+    { timeout: 20_000 },
+  );
+  const selected = loadSelectedSkills(
+    parseSkillSelection(skillResultText(routing)),
+  );
   const response = await client.messages.create({
     model: 'claude-sonnet-5-5',
     max_tokens: 8192,
@@ -51,7 +81,8 @@ export async function executeSkillRun(job: SkillRunRow) {
       {
         role: 'user',
         content: JSON.stringify({
-          workflow: loaded.resources,
+          workflow: selected.resources,
+          selectedSkills: selected.skills.map(({ id }) => id),
           task: job.prompt,
           company,
           capabilities: {
@@ -63,5 +94,14 @@ export async function executeSkillRun(job: SkillRunRow) {
       },
     ],
   });
-  return skillResultText(response);
+  const text = skillResultText(response);
+  return skillResultText({
+    stop_reason: 'end_turn',
+    content: [
+      {
+        type: 'text',
+        text: `${text}\n\nSkill instructions loaded: ${selected.skills.map(({ id }) => id).join(', ')}`,
+      },
+    ],
+  });
 }

@@ -30,14 +30,28 @@ beforeEach(async () => {
     'TRUNCATE glyph_skill_runs, glyph_company_research, glyph_company_monitoring, glyph_contacts, glyph_companies CASCADE',
   );
   ai.create.mockReset();
-  ai.create.mockResolvedValue({
-    stop_reason: 'end_turn',
-    content: [
-      {
-        type: 'text',
-        text: 'Draft / analysis — no actions performed. Ask the user for missing context.',
-      },
-    ],
+  ai.create.mockImplementation(async (request) => {
+    if (request.system.startsWith('You select pinned skills')) {
+      const payload = JSON.parse(request.messages[0].content);
+      return {
+        stop_reason: 'end_turn',
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({ skillIds: [payload.startingSkill] }),
+          },
+        ],
+      };
+    }
+    return {
+      stop_reason: 'end_turn',
+      content: [
+        {
+          type: 'text',
+          text: 'Draft / analysis — no actions performed. Ask the user for missing context.',
+        },
+      ],
+    };
   });
   edge.proxy.mockClear();
 });
@@ -173,7 +187,7 @@ test('worker runs actual selected instructions without tools, persists output, a
   ).json();
   expect(saved.status).toBe('completed');
   expect(saved.result).toContain('no actions performed');
-  const call = ai.create.mock.calls[0][0];
+  const call = ai.create.mock.calls[1][0];
   expect(call).not.toHaveProperty('tools');
   expect(call.system).toContain('NO tools');
   const payload = JSON.parse(call.messages[0].content);
@@ -187,6 +201,78 @@ test('worker runs actual selected instructions without tools, persists output, a
   expect(edge.proxy).not.toHaveBeenCalled();
 });
 
+test('outreach routing considers all 88 skills and combines pertinent workflows beyond the starting skill', async () => {
+  const owner = h.identity();
+  const selected = [
+    'sales:account-research',
+    'sales:draft-outreach',
+    'marketing:email-sequence',
+  ];
+  ai.create.mockResolvedValueOnce({
+    stop_reason: 'end_turn',
+    content: [{ type: 'text', text: JSON.stringify({ skillIds: selected }) }],
+  });
+  const run = await (
+    await enqueue(
+      owner,
+      input({
+        skillId: 'small-business:pay-the-bills',
+        prompt:
+          'Draft a personalized three email outreach sequence using research and relevant marketing skills.',
+      }),
+    )
+  ).json();
+  await worker.runSkillBatch();
+  expect(ai.create).toHaveBeenCalledTimes(2);
+  const [routing, drafting] = ai.create.mock.calls.map(([request]) => request);
+  const routingInput = JSON.parse(routing.messages[0].content);
+  expect(routingInput.catalog).toHaveLength(88);
+  expect(
+    new Set(routingInput.catalog.map((s) => s.id.split(':')[0])).size,
+  ).toBe(3);
+  expect(routingInput.startingSkill).toBe('small-business:pay-the-bills');
+  const draftInput = JSON.parse(drafting.messages[0].content);
+  expect(draftInput.selectedSkills).toEqual(selected);
+  for (const id of selected) {
+    const [plugin, name] = id.split(':');
+    expect(
+      draftInput.workflow.some(
+        (file) => file.path === `${plugin}/skills/${name}/SKILL.md`,
+      ),
+    ).toBe(true);
+  }
+  expect(
+    draftInput.workflow.some((f) => f.path.includes('/pay-the-bills/')),
+  ).toBe(false);
+  expect(routing).not.toHaveProperty('tools');
+  expect(drafting).not.toHaveProperty('tools');
+  const saved = await (
+    await h.request(`/sdr/runs/${run.id}`, { user: owner })
+  ).json();
+  expect(saved.status).toBe('completed');
+  expect(saved.result).toContain(
+    `Skill instructions loaded: ${selected.join(', ')}`,
+  );
+  expect(edge.proxy).not.toHaveBeenCalled();
+});
+
+test('invented routed skill IDs fail before drafting instead of falling back or executing actions', async () => {
+  const owner = h.identity();
+  ai.create.mockResolvedValueOnce({
+    stop_reason: 'end_turn',
+    content: [{ type: 'text', text: '{"skillIds":["sales:invented"]}' }],
+  });
+  const run = await (await enqueue(owner)).json();
+  await worker.runSkillBatch();
+  const saved = await (
+    await h.request(`/sdr/runs/${run.id}`, { user: owner })
+  ).json();
+  expect(saved.status).toBe('failed');
+  expect(saved.result).toBeNull();
+  expect(ai.create).toHaveBeenCalledTimes(1);
+  expect(edge.proxy).not.toHaveBeenCalled();
+});
+
 test('optional company context contains only saved public findings, not contacts or mailbox data', async () => {
   const owner = h.identity();
   await h.sql(
@@ -195,7 +281,7 @@ test('optional company context contains only saved public findings, not contacts
   );
   await enqueue(owner, input({ companyDomain: 'fixture.invalid' }));
   await worker.runSkillBatch();
-  const payload = JSON.parse(ai.create.mock.calls[0][0].messages[0].content);
+  const payload = JSON.parse(ai.create.mock.calls[1][0].messages[0].content);
   expect(payload.company.name).toBe('Fixture');
   expect(payload.company.signals).toEqual([]);
   expect(payload.company).not.toHaveProperty('contacts');

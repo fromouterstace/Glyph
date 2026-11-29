@@ -135,7 +135,9 @@ export function SkillCard({ skill }: { skill: SdrSkill }) {
       data-testid="panel-selected-skill"
     >
       <div className="flex flex-wrap items-baseline gap-2">
-        <h2 className="font-display text-lg font-bold">{skill.name}</h2>
+        <h2 className="font-display text-lg font-bold">
+          Starting point: {skill.name}
+        </h2>
         <span className="font-mono text-[10px] text-muted-foreground">
           {skill.plugin}/{skill.id} · {skill.mode}
         </span>

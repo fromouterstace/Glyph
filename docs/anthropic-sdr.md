@@ -7,8 +7,17 @@ Names are plugin-qualified, so similarly named skills do not collide.
 
 ## What runs
 
-The workspace loads the selected skill's actual instructions, its local resources,
-and referenced pinned Markdown resources. All 269 upstream files, including
+Each request first presents Claude with all 88 catalog descriptions. It chooses
+one to six pertinent skills, treating the UI selection as a starting hint rather
+than a restriction. Outreach routing prioritizes research, buyer understanding,
+personalization, email copy and sequences; other tasks can select from any plugin.
+Unknown, duplicate, oversized or malformed selections fail explicitly rather than
+silently falling back to a single skill. Both selection and drafting use AI credits.
+The result lists the exact skill instructions loaded.
+
+The workspace loads those skills' actual instructions, their local resources,
+and referenced pinned Markdown resources, deduplicated and bounded to 300,000
+characters per request. All 269 upstream files, including
 licenses and connector descriptions, are retained verbatim in the server bundle.
 SHA-256 hashes, the reviewed revision, skill counts and local Markdown links are
 checked offline. An upstream update requires explicit source and policy review;

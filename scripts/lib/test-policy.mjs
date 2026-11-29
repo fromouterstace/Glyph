@@ -1,4 +1,5 @@
 export const criticalModules = [
+  'skill-routing',
   'skill-run-policy',
   'company-research-policy',
   'sequence-personalization',

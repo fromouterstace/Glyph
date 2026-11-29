@@ -43,9 +43,14 @@ function LibraryNotice({ notice }: { notice: string | undefined }) {
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        Every skill runs in supplied-data draft mode. Skills that expect live
-        integrations or professional advice (legal, tax, finance) work only from
-        the context you provide and do not replace a qualified review.
+        Claude considers all 88 skills for each request and loads up to six
+        relevant workflows. Outreach prioritizes research, buyer fit,
+        personalization and email sequences. Your selected skill is a starting
+        point, not a restriction; the result lists the instructions loaded.
+        Selection and drafting both use AI credits. Every skill runs in
+        supplied-data draft mode. Skills that expect live integrations or
+        professional advice (legal, tax, finance) work only from the context you
+        provide and do not replace a qualified review.
       </p>
     </>
   );
