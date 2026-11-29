@@ -11,12 +11,14 @@ import {
 import {
   GetSystemAccessResponse,
   GetSystemSummaryResponse,
+  CheckMcpRibConnectionResponse as McpRibConnectionStatusSchema,
 } from '@workspace/api-zod';
 import {
   isSameTrustedOrigin,
   getTrustedRequestOrigin,
 } from '../middlewares/clerkProxyMiddleware';
 import { isSystemAdmin } from '../lib/system-admin';
+import { checkMcpRibConnection } from '../lib/mcp-rib';
 
 const router = Router();
 const sessionFingerprint = (sessionId: string) =>
@@ -63,6 +65,32 @@ router.get('/glyph/system/access', async (req, res): Promise<void> => {
       isSystemAdmin: await adminCheck(userId),
     }),
   );
+});
+
+router.post('/glyph/system/mcp-rib/check', async (req, res): Promise<void> => {
+  res.set('Cache-Control', 'private, no-store');
+  const { userId, sessionId } = getAuth(req);
+  if (!userId) {
+    res.status(401).json({ error: 'Sign in to continue.' });
+    return;
+  }
+  if (!isSameTrustedOrigin(req.get('origin'), getTrustedRequestOrigin(req))) {
+    res
+      .status(403)
+      .json({ error: 'A same-origin browser request is required.' });
+    return;
+  }
+  if (!(await adminCheck(userId))) {
+    if (sessionId)
+      await recordSessionEvent(userId, sessionId, 'admin_access_denied');
+    res.status(403).json({ error: 'System access is restricted.' });
+    return;
+  }
+  const status = await checkMcpRibConnection(
+    process.env.YOUR_PERSONAL_MCRIB_TOKEN,
+    (input, init) => globalThis.fetch(input, init),
+  );
+  res.json(McpRibConnectionStatusSchema.parse(status));
 });
 
 router.post('/glyph/system/session', async (req, res): Promise<void> => {

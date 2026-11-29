@@ -1262,6 +1262,27 @@ export const RecordSystemSessionResponse = zod.object({
 })
 
 
+export const checkMcpRibConnectionResponseToolsItemNameMax = 100;
+
+export const checkMcpRibConnectionResponseToolsItemDescriptionMax = 300;
+
+export const checkMcpRibConnectionResponseToolsMax = 50;
+
+export const checkMcpRibConnectionResponseBridgeStatusMax = 240;
+
+
+
+export const CheckMcpRibConnectionResponse = zod.object({
+  "status": zod.enum(['connected', 'unauthorized', 'unreachable', 'invalid_response', 'misconfigured']),
+  "checkedAt": zod.coerce.date(),
+  "tools": zod.array(zod.object({
+  "name": zod.string().min(1).max(checkMcpRibConnectionResponseToolsItemNameMax),
+  "description": zod.string().max(checkMcpRibConnectionResponseToolsItemDescriptionMax)
+})).max(checkMcpRibConnectionResponseToolsMax),
+  "bridgeStatus": zod.string().max(checkMcpRibConnectionResponseBridgeStatusMax)
+})
+
+
 export const getSystemSummaryResponseUsersTotalMin = 0;
 
 export const getSystemSummaryResponseLoginSessionsTotalMin = 0;

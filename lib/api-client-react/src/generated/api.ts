@@ -77,6 +77,7 @@ import type {
   ListSalesforceRecordsParams,
   ListSalesforceReportsParams,
   ListSequences200,
+  McpRibConnectionStatus,
   Message,
   MessageDetail,
   MessageInput,
@@ -3627,6 +3628,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getRecordSystemSessionMutationOptions(options), queryClient);
+    }
+
+export const getCheckMcpRibConnectionUrl = () => {
+
+
+
+
+  return `/api/glyph/system/mcp-rib/check`
+}
+
+export const checkMcpRibConnection = async ( options?: Parameters<typeof customFetch>[1]): Promise<McpRibConnectionStatus> => {
+
+  return customFetch<McpRibConnectionStatus>(getCheckMcpRibConnectionUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckMcpRibConnectionMutationKey = () => ['checkMcpRibConnection'] as const;
+
+export const getCheckMcpRibConnectionMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkMcpRibConnection>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkMcpRibConnection>>, TError,void, TContext> => {
+
+const mutationKey = getCheckMcpRibConnectionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkMcpRibConnection>>, void> = () => {
+
+
+          return  checkMcpRibConnection(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckMcpRibConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof checkMcpRibConnection>>>
+
+    export type CheckMcpRibConnectionMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+    export const useCheckMcpRibConnection = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkMcpRibConnection>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkMcpRibConnection>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCheckMcpRibConnectionMutationOptions(options), queryClient);
     }
 
 export const getGetSystemSummaryUrl = () => {

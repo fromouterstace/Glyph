@@ -825,6 +825,17 @@ paths:
               schema: { $ref: '#/components/schemas/ActionResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /glyph/system/mcp-rib/check:
+    post:
+      operationId: checkMcpRibConnection
+      responses:
+        '200':
+          description: Sanitized MCP-Rib health and tool discovery result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/McpRibConnectionStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /glyph/system/summary:
     get:
       operationId: getSystemSummary
@@ -2303,6 +2314,32 @@ components:
       required: [isSystemAdmin]
       properties:
         isSystemAdmin: { type: boolean }
+    McpRibTool:
+      type: object
+      required: [name, description]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 300 }
+    McpRibConnectionStatus:
+      type: object
+      required: [status, checkedAt, tools, bridgeStatus]
+      properties:
+        status:
+          type: string
+          enum:
+            [
+              connected,
+              unauthorized,
+              unreachable,
+              invalid_response,
+              misconfigured,
+            ]
+        checkedAt: { type: string, format: date-time }
+        tools:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/McpRibTool' }
+        bridgeStatus: { type: string, maxLength: 240 }
     SystemSummary:
       type: object
       required:
