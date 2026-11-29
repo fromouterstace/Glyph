@@ -21,6 +21,7 @@ import {
   sinceLabel,
   toPayload,
 } from '@/components/company-profile';
+import { CompanyResearchPanel } from '@/components/company-research';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { errorText, stamp, usePoll, useSession } from '@/lib/glyph';
@@ -97,6 +98,7 @@ function useCompanyEditor(domain: string) {
     locked,
     status,
     loading,
+    accountLocked,
   };
 }
 
@@ -112,6 +114,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
     locked,
     status,
     loading,
+    accountLocked,
   } = useCompanyEditor(domain);
   let body: ReactNode;
   if (loading)
@@ -202,6 +205,10 @@ export function CompanyLoader({ domain }: { domain: string }) {
             />
           )}
           <CompanyCaveat />
+          <CompanyResearchPanel
+            domain={c.domain}
+            accountLocked={accountLocked}
+          />
         </div>
         <section className="border border-border bg-card self-start">
           <h2 className="flex items-baseline justify-between border-b border-border px-4 py-2.5">

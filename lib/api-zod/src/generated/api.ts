@@ -2293,3 +2293,149 @@ export const DeleteAttachmentParams = zod.object({
 export const DeleteAttachmentResponse = zod.void()
 
 
+export const getCompanyResearchPathDomainMin = 3;
+export const getCompanyResearchPathDomainMax = 253;
+
+
+
+export const GetCompanyResearchParams = zod.object({
+  "domain": zod.coerce.string().min(getCompanyResearchPathDomainMin).max(getCompanyResearchPathDomainMax)
+})
+
+export const getCompanyResearchResponseSignalsItemSummaryMax = 600;
+
+export const getCompanyResearchResponseHistoryItemSignalsItemSummaryMax = 600;
+
+
+
+export const GetCompanyResearchResponse = zod.object({
+  "canEdit": zod.boolean(),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['idle', 'queued', 'running', 'completed', 'failed']),
+  "updatedAt": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "signals": zod.array(zod.object({
+  "category": zod.enum(['launch', 'hiring', 'creative_demand', 'competitor', 'ai_evaluation', 'technology']),
+  "summary": zod.string().max(getCompanyResearchResponseSignalsItemSummaryMax),
+  "confidence": zod.enum(['low', 'medium', 'high']),
+  "sourceUrl": zod.string(),
+  "sourceTitle": zod.string(),
+  "quote": zod.string(),
+  "observedAt": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "completedAt": zod.string(),
+  "signals": zod.array(zod.object({
+  "category": zod.enum(['launch', 'hiring', 'creative_demand', 'competitor', 'ai_evaluation', 'technology']),
+  "summary": zod.string().max(getCompanyResearchResponseHistoryItemSignalsItemSummaryMax),
+  "confidence": zod.enum(['low', 'medium', 'high']),
+  "sourceUrl": zod.string(),
+  "sourceTitle": zod.string(),
+  "quote": zod.string(),
+  "observedAt": zod.string()
+}))
+})),
+  "notice": zod.string()
+})
+
+
+export const requestCompanyResearchPathDomainMin = 3;
+export const requestCompanyResearchPathDomainMax = 253;
+
+
+
+export const RequestCompanyResearchParams = zod.object({
+  "domain": zod.coerce.string().min(requestCompanyResearchPathDomainMin).max(requestCompanyResearchPathDomainMax)
+})
+
+export const RequestCompanyResearchBody = zod.object({
+  "confirmed": zod.literal(true)
+})
+
+export const requestCompanyResearchResponseSignalsItemSummaryMax = 600;
+
+export const requestCompanyResearchResponseHistoryItemSignalsItemSummaryMax = 600;
+
+
+
+export const RequestCompanyResearchResponse = zod.object({
+  "canEdit": zod.boolean(),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['idle', 'queued', 'running', 'completed', 'failed']),
+  "updatedAt": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "signals": zod.array(zod.object({
+  "category": zod.enum(['launch', 'hiring', 'creative_demand', 'competitor', 'ai_evaluation', 'technology']),
+  "summary": zod.string().max(requestCompanyResearchResponseSignalsItemSummaryMax),
+  "confidence": zod.enum(['low', 'medium', 'high']),
+  "sourceUrl": zod.string(),
+  "sourceTitle": zod.string(),
+  "quote": zod.string(),
+  "observedAt": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "completedAt": zod.string(),
+  "signals": zod.array(zod.object({
+  "category": zod.enum(['launch', 'hiring', 'creative_demand', 'competitor', 'ai_evaluation', 'technology']),
+  "summary": zod.string().max(requestCompanyResearchResponseHistoryItemSignalsItemSummaryMax),
+  "confidence": zod.enum(['low', 'medium', 'high']),
+  "sourceUrl": zod.string(),
+  "sourceTitle": zod.string(),
+  "quote": zod.string(),
+  "observedAt": zod.string()
+}))
+})),
+  "notice": zod.string()
+})
+
+
+export const updateCompanyMonitoringPathDomainMin = 3;
+export const updateCompanyMonitoringPathDomainMax = 253;
+
+
+
+export const UpdateCompanyMonitoringParams = zod.object({
+  "domain": zod.coerce.string().min(updateCompanyMonitoringPathDomainMin).max(updateCompanyMonitoringPathDomainMax)
+})
+
+export const UpdateCompanyMonitoringBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const updateCompanyMonitoringResponseSignalsItemSummaryMax = 600;
+
+export const updateCompanyMonitoringResponseHistoryItemSignalsItemSummaryMax = 600;
+
+
+
+export const UpdateCompanyMonitoringResponse = zod.object({
+  "canEdit": zod.boolean(),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['idle', 'queued', 'running', 'completed', 'failed']),
+  "updatedAt": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "signals": zod.array(zod.object({
+  "category": zod.enum(['launch', 'hiring', 'creative_demand', 'competitor', 'ai_evaluation', 'technology']),
+  "summary": zod.string().max(updateCompanyMonitoringResponseSignalsItemSummaryMax),
+  "confidence": zod.enum(['low', 'medium', 'high']),
+  "sourceUrl": zod.string(),
+  "sourceTitle": zod.string(),
+  "quote": zod.string(),
+  "observedAt": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "completedAt": zod.string(),
+  "signals": zod.array(zod.object({
+  "category": zod.enum(['launch', 'hiring', 'creative_demand', 'competitor', 'ai_evaluation', 'technology']),
+  "summary": zod.string().max(updateCompanyMonitoringResponseHistoryItemSignalsItemSummaryMax),
+  "confidence": zod.enum(['low', 'medium', 'high']),
+  "sourceUrl": zod.string(),
+  "sourceTitle": zod.string(),
+  "quote": zod.string(),
+  "observedAt": zod.string()
+}))
+})),
+  "notice": zod.string()
+})
+
+

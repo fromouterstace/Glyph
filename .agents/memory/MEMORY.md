@@ -35,3 +35,4 @@
 - [Salesforce rules](salesforce-activity.md) — native connection, all-opportunity activity, and full-directory Lead search separate from enrollment limits.
 - [OpenAPI parameter exports](openapi-parameters.md) — Orval path/query parameter names can collide across generated Zod and type barrels.
 - [Company signal research](company-signal-research.md) — use Claude inside Glyph for evidence analysis; obtain live signal data from separately approved sources.
+- [SDK integration boundaries](sdk-integration-boundaries.md) — verify connector routes live, bind provider mocks to actual SDK resolution, and align shared ORM peer contexts.

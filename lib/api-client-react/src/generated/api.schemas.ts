@@ -5,6 +5,75 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface CompanyResearchConsent {
+  confirmed: true;
+}
+
+export interface CompanyMonitoringInput {
+  enabled: boolean;
+}
+
+export type CompanyResearchSignalCategory = typeof CompanyResearchSignalCategory[keyof typeof CompanyResearchSignalCategory];
+
+
+export const CompanyResearchSignalCategory = {
+  launch: 'launch',
+  hiring: 'hiring',
+  creative_demand: 'creative_demand',
+  competitor: 'competitor',
+  ai_evaluation: 'ai_evaluation',
+  technology: 'technology',
+} as const;
+
+export type CompanyResearchSignalConfidence = typeof CompanyResearchSignalConfidence[keyof typeof CompanyResearchSignalConfidence];
+
+
+export const CompanyResearchSignalConfidence = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const;
+
+export interface CompanyResearchSignal {
+  category: CompanyResearchSignalCategory;
+  /** @maxLength 600 */
+  summary: string;
+  confidence: CompanyResearchSignalConfidence;
+  sourceUrl: string;
+  sourceTitle: string;
+  quote: string;
+  observedAt: string;
+}
+
+export interface CompanyResearchSnapshot {
+  completedAt: string;
+  signals: CompanyResearchSignal[];
+}
+
+export type CompanyResearchStatus = typeof CompanyResearchStatus[keyof typeof CompanyResearchStatus];
+
+
+export const CompanyResearchStatus = {
+  idle: 'idle',
+  queued: 'queued',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export interface CompanyResearch {
+  canEdit: boolean;
+  enabled: boolean;
+  status: CompanyResearchStatus;
+  /** @nullable */
+  updatedAt: string | null;
+  /** @nullable */
+  error: string | null;
+  signals: CompanyResearchSignal[];
+  history: CompanyResearchSnapshot[];
+  notice: string;
+}
+
 export interface SalesforceObject {
   name: string;
   label: string;

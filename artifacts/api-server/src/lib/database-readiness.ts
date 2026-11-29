@@ -66,7 +66,12 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   sfcrms.object_type, sfcrms.organization_id, sfcrms.user_id, sfcrms.run_id, sfcrms.cursor,
   sfcrms.fields, sfcrms.omitted_fields, sfcrms.seen_cursors, sfcrms.processed, sfcrms.expected,
   sfcrms.last_success_at, sfcrms.next_at, sfcrms.lease_until, sfcrms.lease_token, sfcrms.error_code
+  , cm.owner_id, cm.domain, cm.enabled, cm.next_at,
+  cr.id, cr.owner_id, cr.domain, cr.status, cr.signals, cr.error, cr.attempts,
+  cr.lease_token, cr.lease_until, cr.next_at, cr.created_at, cr.updated_at, cr.completed_at
   FROM glyph_messages m LEFT JOIN glyph_events e ON false
+  LEFT JOIN glyph_company_monitoring cm ON false
+  LEFT JOIN glyph_company_research cr ON false
   LEFT JOIN glyph_links l ON false LEFT JOIN glyph_system_events s ON false
   LEFT JOIN glyph_gmail_connections g ON false
   LEFT JOIN glyph_gmail_oauth_states o ON false

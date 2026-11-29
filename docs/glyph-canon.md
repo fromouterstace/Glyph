@@ -7,6 +7,13 @@ tests, authority boundaries and release stop conditions before a change.
 
 ## CRM terminology and evidence
 
+Company readiness research follows the [company research contract](company-research.md).
+Use approved public evidence retrieval separately from Claude analysis. Require
+explicit owner consent for paid checks and recurring monitoring; never submit
+private correspondence or confidential case studies. Findings are evidence-linked
+hypotheses, not verified intent, competitor adoption or private campaign metrics.
+Research does not authorize Salesforce writes, enrollment or sending.
+
 The [CRM contract](crm.md) preserves the user's exact Leads and Opportunities
 terms, including the distinct marketing aliases. Automatic email/booking
 classification must disclose signal ambiguity and never infer meeting attendance,

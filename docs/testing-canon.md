@@ -1,5 +1,10 @@
 # Glyph testing canon and regression gates
 
+Company readiness research follows the [research contract](company-research.md):
+required policy, isolated service and UI suites cover consent, safe evidence,
+shared-read/owner-write boundaries, queue leases, budgets and opt-out. Live source
+and Claude availability must be checked separately from mocked regression tests.
+
 ## Whole-app route and feature inventory
 
 `regression-inventory.contract.test.mjs` parses the real frontend JSX routes

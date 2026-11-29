@@ -445,6 +445,12 @@ function primaryKey(
 
 export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] =
   [
+    primaryKey(
+      'glyph_company_monitoring_owner_id_domain_pk',
+      'glyph_company_monitoring',
+      ['owner_id', 'domain'],
+    ),
+    primaryKey('glyph_company_research_pkey', 'glyph_company_research', ['id']),
     ...sequencePrimaryKeyContracts,
     ...slackPrimaryKeyContracts,
     ...crmPrimaryKeyContracts,
@@ -539,6 +545,19 @@ function index(
 // Names are diagnostic labels only. Readiness matches the index's table,
 // ordered key columns, access method, uniqueness and predicate semantics.
 export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
+  index('glyph_company_monitoring_due_idx', 'glyph_company_monitoring', [
+    'enabled',
+    'next_at',
+  ]),
+  index('glyph_company_research_due_idx', 'glyph_company_research', [
+    'status',
+    'next_at',
+  ]),
+  index('glyph_company_research_owner_idx', 'glyph_company_research', [
+    'owner_id',
+    'domain',
+    'created_at',
+  ]),
   ...sequenceIndexContracts,
   ...slackIndexContracts,
   ...salesforceIndexContracts,

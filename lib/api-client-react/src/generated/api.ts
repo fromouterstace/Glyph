@@ -41,8 +41,11 @@ import type {
   CalendarSlotsInput,
   Company,
   CompanyDetail,
+  CompanyMonitoringInput,
   CompanyPage,
   CompanyProfileInput,
+  CompanyResearch,
+  CompanyResearchConsent,
   CompleteGmailAuthorizationParams,
   Connection,
   ContactDetail,
@@ -6964,5 +6967,266 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDeleteAttachmentMutationOptions(options), queryClient);
+    }
+
+export const getGetCompanyResearchUrl = (domain: string,) => {
+
+
+
+
+  return `/api/glyph/companies/${domain}/research`
+}
+
+export const getCompanyResearch = async (domain: string, options?: Parameters<typeof customFetch>[1]): Promise<CompanyResearch> => {
+
+  return customFetch<CompanyResearch>(getGetCompanyResearchUrl(domain),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCompanyResearchQueryKey = (domain: string,) => {
+    return [
+    `/api/glyph/companies/${domain}/research`
+    ] as const;
+    }
+
+
+export const getGetCompanyResearchQueryOptions = <TData = Awaited<ReturnType<typeof getCompanyResearch>>, TError = ErrorType<void>>(domain: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompanyResearch>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCompanyResearchQueryKey(domain);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompanyResearch>>> = ({ signal }) => getCompanyResearch(domain, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: domain !== null && domain !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompanyResearch>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCompanyResearchQueryResult = NonNullable<Awaited<ReturnType<typeof getCompanyResearch>>>
+export type GetCompanyResearchQueryError = ErrorType<void>
+
+
+export function useGetCompanyResearch<TData = Awaited<ReturnType<typeof getCompanyResearch>>, TError = ErrorType<void>>(
+ domain: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompanyResearch>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCompanyResearch>>,
+          TError,
+          Awaited<ReturnType<typeof getCompanyResearch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCompanyResearch<TData = Awaited<ReturnType<typeof getCompanyResearch>>, TError = ErrorType<void>>(
+ domain: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompanyResearch>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCompanyResearch>>,
+          TError,
+          Awaited<ReturnType<typeof getCompanyResearch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCompanyResearch<TData = Awaited<ReturnType<typeof getCompanyResearch>>, TError = ErrorType<void>>(
+ domain: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompanyResearch>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetCompanyResearch<TData = Awaited<ReturnType<typeof getCompanyResearch>>, TError = ErrorType<void>>(
+ domain: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompanyResearch>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCompanyResearchQueryOptions(domain,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRequestCompanyResearchUrl = (domain: string,) => {
+
+
+
+
+  return `/api/glyph/companies/${domain}/research`
+}
+
+export const requestCompanyResearch = async (domain: string,
+    companyResearchConsent: CompanyResearchConsent, options?: Parameters<typeof customFetch>[1]): Promise<CompanyResearch> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CompanyResearch>(getRequestCompanyResearchUrl(domain),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(companyResearchConsent)
+  }
+);}
+
+
+
+
+
+export const getRequestCompanyResearchMutationKey = () => ['requestCompanyResearch'] as const;
+
+export const getRequestCompanyResearchMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestCompanyResearch>>, TError,RequestCompanyResearchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestCompanyResearch>>, TError,RequestCompanyResearchMutationVariables, TContext> => {
+
+const mutationKey = getRequestCompanyResearchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestCompanyResearch>>, RequestCompanyResearchMutationVariables> = (props) => {
+          const {domain,data} = props ?? {};
+
+          return  requestCompanyResearch(domain,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestCompanyResearchMutationResult = NonNullable<Awaited<ReturnType<typeof requestCompanyResearch>>>
+    export type RequestCompanyResearchMutationBody = BodyType<CompanyResearchConsent>
+    export type RequestCompanyResearchMutationError = ErrorType<void>
+    export type RequestCompanyResearchMutationVariables = {domain: string;data: BodyType<CompanyResearchConsent>}
+
+    export const useRequestCompanyResearch = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestCompanyResearch>>, TError,RequestCompanyResearchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestCompanyResearch>>,
+        TError,
+        RequestCompanyResearchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestCompanyResearchMutationOptions(options), queryClient);
+    }
+
+export const getUpdateCompanyMonitoringUrl = (domain: string,) => {
+
+
+
+
+  return `/api/glyph/companies/${domain}/research/monitoring`
+}
+
+export const updateCompanyMonitoring = async (domain: string,
+    companyMonitoringInput: CompanyMonitoringInput, options?: Parameters<typeof customFetch>[1]): Promise<CompanyResearch> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CompanyResearch>(getUpdateCompanyMonitoringUrl(domain),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(companyMonitoringInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCompanyMonitoringMutationKey = () => ['updateCompanyMonitoring'] as const;
+
+export const getUpdateCompanyMonitoringMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyMonitoring>>, TError,UpdateCompanyMonitoringMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCompanyMonitoring>>, TError,UpdateCompanyMonitoringMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCompanyMonitoringMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCompanyMonitoring>>, UpdateCompanyMonitoringMutationVariables> = (props) => {
+          const {domain,data} = props ?? {};
+
+          return  updateCompanyMonitoring(domain,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCompanyMonitoringMutationResult = NonNullable<Awaited<ReturnType<typeof updateCompanyMonitoring>>>
+    export type UpdateCompanyMonitoringMutationBody = BodyType<CompanyMonitoringInput>
+    export type UpdateCompanyMonitoringMutationError = ErrorType<void>
+    export type UpdateCompanyMonitoringMutationVariables = {domain: string;data: BodyType<CompanyMonitoringInput>}
+
+    export const useUpdateCompanyMonitoring = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyMonitoring>>, TError,UpdateCompanyMonitoringMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCompanyMonitoring>>,
+        TError,
+        UpdateCompanyMonitoringMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCompanyMonitoringMutationOptions(options), queryClient);
     }
 

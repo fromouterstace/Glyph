@@ -1416,6 +1416,68 @@ paths:
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '204': { description: Deleted an unreferenced owned attachment }
+  /glyph/companies/{domain}/research:
+    parameters:
+      - {
+          name: domain,
+          in: path,
+          required: true,
+          schema: { type: string, minLength: 3, maxLength: 253 },
+        }
+    get:
+      operationId: getCompanyResearch
+      responses:
+        '200':
+          description: Latest persisted company research
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyResearch' }
+        '401': { description: Sign-in required }
+        '404': { description: Company not found }
+    post:
+      operationId: requestCompanyResearch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyResearchConsent' }
+      responses:
+        '202':
+          description: Research queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyResearch' }
+        '400': { description: Invalid request }
+        '401': { description: Sign-in required }
+        '403': { description: Owner permission required }
+        '404': { description: Company not found }
+        '429': { description: Research budget or cooldown reached }
+  /glyph/companies/{domain}/research/monitoring:
+    parameters:
+      - {
+          name: domain,
+          in: path,
+          required: true,
+          schema: { type: string, minLength: 3, maxLength: 253 },
+        }
+    patch:
+      operationId: updateCompanyMonitoring
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyMonitoringInput' }
+      responses:
+        '200':
+          description: Monitoring preference saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyResearch' }
+        '400': { description: Invalid request }
+        '401': { description: Sign-in required }
+        '403': { description: Owner permission required }
+        '404': { description: Company not found }
+        '429': { description: Monitoring limit reached }
 components:
   responses:
     Unauthorized:
@@ -1437,6 +1499,76 @@ components:
             properties:
               error: { type: string }
   schemas:
+    CompanyResearchConsent:
+      type: object
+      additionalProperties: false
+      required: [confirmed]
+      properties:
+        confirmed: { type: boolean, enum: [true] }
+    CompanyMonitoringInput:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    CompanyResearchSignal:
+      type: object
+      required:
+        [
+          category,
+          summary,
+          confidence,
+          sourceUrl,
+          sourceTitle,
+          quote,
+          observedAt,
+        ]
+      properties:
+        category:
+          {
+            type: string,
+            enum:
+              [
+                launch,
+                hiring,
+                creative_demand,
+                competitor,
+                ai_evaluation,
+                technology,
+              ],
+          }
+        summary: { type: string, maxLength: 600 }
+        confidence: { type: string, enum: [low, medium, high] }
+        sourceUrl: { type: string }
+        sourceTitle: { type: string }
+        quote: { type: string }
+        observedAt: { type: string }
+    CompanyResearchSnapshot:
+      type: object
+      required: [completedAt, signals]
+      properties:
+        completedAt: { type: string }
+        signals:
+          type: array
+          items: { $ref: '#/components/schemas/CompanyResearchSignal' }
+    CompanyResearch:
+      type: object
+      required:
+        [canEdit, enabled, status, updatedAt, error, signals, history, notice]
+      properties:
+        canEdit: { type: boolean }
+        enabled: { type: boolean }
+        status:
+          { type: string, enum: [idle, queued, running, completed, failed] }
+        updatedAt: { type: [string, 'null'] }
+        error: { type: [string, 'null'] }
+        signals:
+          type: array
+          items: { $ref: '#/components/schemas/CompanyResearchSignal' }
+        history:
+          type: array
+          items: { $ref: '#/components/schemas/CompanyResearchSnapshot' }
+        notice: { type: string }
     SalesforceObject:
       type: object
       required: [name, label]

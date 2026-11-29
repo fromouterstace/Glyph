@@ -24,6 +24,11 @@ Use [safeguard status](safety-status.md) for evidence boundaries and
 
 ## Required change questions
 
+Company research adds two external read/analysis providers and a consented worker.
+The [company research contract](company-research.md) defines the source, privacy,
+cost, ownership, retry and evidence boundaries. Missing source evidence, malformed
+model output or lost company ownership must not publish unsupported findings.
+
 CRM lead intake follows the [CRM contract](crm.md). Preserve
 [CSV validation tests](../scripts/test-crm-lead-csv.mjs),
 [owner/transaction and duplicate tests](../scripts/tests/crm.integration.test.mjs),
