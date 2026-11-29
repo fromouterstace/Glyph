@@ -24,6 +24,28 @@ const calendarEvents = new Map();
 const calendarEventRequests = [];
 let tokenHook;
 
+async function oauthTokenResponse(init) {
+  const body = new URLSearchParams(init.body);
+  const refresh = body.get('grant_type') === 'refresh_token';
+  const owner = refresh ? body.get('refresh_token').slice(8) : body.get('code');
+  if (tokenHook) await tokenHook(owner);
+  if (refresh && refreshStatus !== 200) return json({}, refreshStatus);
+  return json({
+    access_token: `access:${owner}`,
+    refresh_token: `refresh:${owner}`,
+    token_type: 'Bearer',
+    expires_in: 3600,
+    scope: scopes.join(' '),
+  });
+}
+
+function calendarEventLookup(owner, target, init) {
+  calendarEventRequests.push({ owner, target, method: init.method });
+  const eventId = target.split('/events/')[1];
+  const event = calendarEvents.get(eventId);
+  return event ? json(event) : json({ error: 'not found' }, 404);
+}
+
 beforeAll(async () => {
   vi.stubEnv('GOOGLE_GMAIL_CLIENT_ID', 'fixture-client');
   vi.stubEnv('GOOGLE_GMAIL_CLIENT_SECRET', 'fixture-client-secret');
@@ -46,20 +68,7 @@ beforeAll(async () => {
       calls.push({ target, init });
       if (target.endsWith('/revoke')) return json({}, revokeStatus);
       if (target.endsWith('/token')) {
-        const body = new URLSearchParams(init.body);
-        const refresh = body.get('grant_type') === 'refresh_token';
-        const owner = refresh
-          ? body.get('refresh_token').slice(8)
-          : body.get('code');
-        if (tokenHook) await tokenHook(owner);
-        if (refresh && refreshStatus !== 200) return json({}, refreshStatus);
-        return json({
-          access_token: `access:${owner}`,
-          refresh_token: `refresh:${owner}`,
-          token_type: 'Bearer',
-          expires_in: 3600,
-          scope: scopes.join(' '),
-        });
+        return oauthTokenResponse(init);
       }
       const token = new Headers(init.headers).get('Authorization');
       const owner = token?.slice('Bearer access:'.length);
@@ -80,10 +89,7 @@ beforeAll(async () => {
         return calendarEventResponse(owner, target, init, event);
       }
       if (target.includes('/events/')) {
-        calendarEventRequests.push({ owner, target, method: init.method });
-        const eventId = target.split('/events/')[1];
-        const event = calendarEvents.get(eventId);
-        return event ? json(event) : json({ error: 'not found' }, 404);
+        return calendarEventLookup(owner, target, init);
       }
       return mailboxResponse(owner, target, init);
     });

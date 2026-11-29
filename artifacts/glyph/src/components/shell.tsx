@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import {
   useListActivity,
+  type Activity,
   useGetSettings,
   useGetOverview,
   getListActivityQueryKey,
@@ -84,12 +85,6 @@ function AlertWatcher() {
       reply: settings.notifyReplies ?? true,
       sent: false,
     };
-    const labels = {
-      open: 'Pixel-load signal',
-      click: 'Tracked-link signal',
-      reply: 'Reply received',
-      sent: 'Sent',
-    };
     for (const a of fresh) {
       if (
         a.automated ||
@@ -97,23 +92,35 @@ function AlertWatcher() {
       )
         continue;
       if (!enabled[a.type]) continue;
-      const label = labels[a.type];
-      const title = `${label}${a.automated ? ' (likely automated)' : ''}`;
-      const description = `${a.recipientName || a.recipientEmail} · ${a.subject}`;
-      toast({ title, description });
-      if (
-        typeof Notification !== 'undefined' &&
-        Notification.permission === 'granted'
-      ) {
-        try {
-          new Notification(`Glyph: ${title}`, { body: description });
-        } catch {
-          /* ignore */
-        }
-      }
+      notifyActivity(a, toast);
     }
   }, [activity, settings, toast]);
   return null;
+}
+
+function notifyActivity(
+  a: Activity,
+  toast: ReturnType<typeof useToast>['toast'],
+) {
+  const labels = {
+    open: 'Pixel-load signal',
+    click: 'Tracked-link signal',
+    reply: 'Reply received',
+    sent: 'Sent',
+  };
+  const title = `${labels[a.type]}${a.automated ? ' (likely automated)' : ''}`;
+  const description = `${a.recipientName || a.recipientEmail} · ${a.subject}`;
+  toast({ title, description });
+  if (
+    typeof Notification !== 'undefined' &&
+    Notification.permission === 'granted'
+  ) {
+    try {
+      new Notification(`Glyph: ${title}`, { body: description });
+    } catch {
+      /* Native notifications are optional; in-app toast already appeared. */
+    }
+  }
 }
 
 const nav = [
@@ -131,7 +138,7 @@ const nav = [
   { href: '/settings', label: 'Settings', icon: Settings2 },
 ];
 
-export function Shell({ children }: { children: ReactNode }) {
+function useShellSession() {
   const [loc] = useLocation();
   const { isSignedIn } = useSession();
   const { signOut } = useClerk();
@@ -142,7 +149,22 @@ export function Shell({ children }: { children: ReactNode }) {
     query: { refetchInterval: poll, queryKey: getGetOverviewQueryKey() },
   });
   const readOnly = ov?.readOnly ?? !isSignedIn;
+  const userEmail = user?.primaryEmailAddress?.emailAddress ?? 'Signed in';
+  return {
+    loc,
+    isSignedIn,
+    signOut,
+    toast,
+    ov,
+    readOnly,
+    userEmail,
+    userId: user?.id,
+  };
+}
 
+export function Shell({ children }: { children: ReactNode }) {
+  const { loc, isSignedIn, signOut, toast, ov, readOnly, userEmail, userId } =
+    useShellSession();
   const side = (
     <div className="flex h-full flex-col">
       <Link
@@ -204,7 +226,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 className="truncate text-xs font-medium text-sidebar-accent-foreground"
                 data-testid="text-user-email"
               >
-                {user?.primaryEmailAddress?.emailAddress ?? 'Signed in'}
+                {userEmail}
               </div>
               <div className="font-mono text-[10px] text-sidebar-foreground/50">
                 {readOnly ? 'read-only' : 'live session'}
@@ -243,7 +265,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="grain min-h-[100dvh] bg-background">
       {isSignedIn && <SystemSessionRecorder />}
-      {isSignedIn && <AlertWatcher key={user?.id} />}
+      {isSignedIn && <AlertWatcher key={userId} />}
       <LabelImportController />
       <aside className="fixed inset-y-0 left-0 hidden w-60 bg-sidebar md:block">
         {side}

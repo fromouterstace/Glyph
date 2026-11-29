@@ -187,7 +187,7 @@ function useLastSyncError() {
   return last?.status === 'error' ? last.error : null;
 }
 
-export function LabelImportPanel() {
+function useLabelImportPanel() {
   const authorization = useGetGmailAuthorization({
     query: { refetchOnMount: 'always', refetchInterval: AUTO_IMPORT_MS },
   });
@@ -212,7 +212,11 @@ export function LabelImportPanel() {
   const retry = () => {
     if (!running) sync.mutate(undefined, { onSuccess: refresh });
   };
+  return { status, running, s, problem, syncing, retry };
+}
 
+export function LabelImportPanel() {
+  const { status, running, s, problem, syncing, retry } = useLabelImportPanel();
   return (
     <div
       data-testid="panel-label-import"

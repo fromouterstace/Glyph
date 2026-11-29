@@ -92,13 +92,7 @@ function SfEmpty({
 
 const isBusy = (phase?: string) => phase === 'queued' || phase === 'syncing';
 
-export function SalesforceDirectory({
-  section,
-  sourceSwitch,
-}: {
-  section: CrmSection;
-  sourceSwitch: ReactNode;
-}) {
+function useSalesforceDirectory(section: CrmSection) {
   const { input, search, offset, setOffset, onSearch } = useDirectorySearch();
   const [stage, setStage] = useState('');
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -122,7 +116,45 @@ export function SalesforceDirectory({
     stage && !stages.includes(stage) ? [stage, ...stages] : stages;
   const filtered = !!(search || stage);
   const syncing = isBusy(data?.sync.phase);
+  return {
+    input,
+    search,
+    offset,
+    setOffset,
+    onSearch,
+    stage,
+    setStage,
+    setPickedId,
+    q,
+    data,
+    current,
+    stageOptions,
+    filtered,
+    syncing,
+  };
+}
 
+export function SalesforceDirectory({
+  section,
+  sourceSwitch,
+}: {
+  section: CrmSection;
+  sourceSwitch: ReactNode;
+}) {
+  const {
+    input,
+    setOffset,
+    onSearch,
+    stage,
+    setStage,
+    setPickedId,
+    q,
+    data,
+    current,
+    stageOptions,
+    filtered,
+    syncing,
+  } = useSalesforceDirectory(section);
   let body;
   if (q.isLoading) {
     body = <DirectoryLoadingSkeleton />;

@@ -115,13 +115,10 @@ export function ComposeDialog(props: ComposeDialogProps) {
   );
 }
 
-function ComposeSession({
-  open,
+function useComposeSession({
   onOpenChange,
   message,
   onSaved,
-  senderName,
-  senderLoaded,
 }: ComposeDialogProps & { senderName: string; senderLoaded: boolean }) {
   const { toast } = useToast();
   const invalidate = useInvalidateAll();
@@ -259,7 +256,79 @@ function ComposeSession({
       invalidate();
     }
   }
+  return {
+    context,
+    form,
+    setForm,
+    set,
+    recipients,
+    changeRecipients,
+    confirm,
+    setConfirm,
+    err,
+    files,
+    changeFiles,
+    setUploading,
+    setErr,
+    fieldPending,
+    setFieldPending,
+    calendarOpen,
+    setCalendarOpen,
+    calendarInsertion,
+    setCalendarInsertion,
+    fields,
+    deliveryIssue,
+    recheckSettings,
+    mutating,
+    uploading,
+    valid,
+    busy,
+    create,
+    update,
+    send,
+    saveOnly,
+    saveThenConfirm,
+    doSend,
+  };
+}
 
+function ComposeSession(
+  props: ComposeDialogProps & { senderName: string; senderLoaded: boolean },
+) {
+  const { open, onOpenChange, senderName, senderLoaded } = props;
+  const {
+    context,
+    form,
+    setForm,
+    set,
+    recipients,
+    changeRecipients,
+    confirm,
+    setConfirm,
+    err,
+    files,
+    changeFiles,
+    setUploading,
+    setErr,
+    setFieldPending,
+    calendarOpen,
+    setCalendarOpen,
+    calendarInsertion,
+    setCalendarInsertion,
+    fields,
+    deliveryIssue,
+    recheckSettings,
+    mutating,
+    uploading,
+    valid,
+    busy,
+    create,
+    update,
+    send,
+    saveOnly,
+    saveThenConfirm,
+    doSend,
+  } = useComposeSession(props);
   return (
     <>
       <Dialog
@@ -440,22 +509,11 @@ function ComposeSession({
             <AlertDialogDescription asChild>
               <div className="space-y-3 text-sm">
                 <ComposerDeliveryWarning issue={deliveryIssue} />
-                <div className="grid grid-cols-[70px_1fr] gap-y-1.5 border border-border bg-background p-3 font-mono text-xs text-foreground">
-                  <RecipientReview value={recipients} />
-                  <span className="text-muted-foreground">SUBJECT</span>
-                  <span data-testid="text-confirm-subject">{form.subject}</span>
-                  <span className="text-muted-foreground">FILES</span>
-                  <span>
-                    {files.length
-                      ? files.map((file) => file.name).join(', ')
-                      : 'None'}
-                  </span>
-                  <span className="text-muted-foreground">GLYPH</span>
-                  <span>
-                    {form.trackOpens ? 'pixel tracking' : 'no pixel'} ·{' '}
-                    {form.trackClicks ? 'links tracked' : 'links untouched'}
-                  </span>
-                </div>
+                <ComposeReview
+                  form={form}
+                  files={files}
+                  recipients={recipients}
+                />
                 <Caveat>
                   This really sends. Signals that follow are hints, not read
                   receipts.
@@ -487,6 +545,33 @@ function ComposeSession({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+function ComposeReview({
+  form,
+  files,
+  recipients,
+}: {
+  form: MessageInput;
+  files: Attachment[];
+  recipients: RecipientText;
+}) {
+  return (
+    <div className="grid grid-cols-[70px_1fr] gap-y-1.5 border border-border bg-background p-3 font-mono text-xs text-foreground">
+      <RecipientReview value={recipients} />
+      <span className="text-muted-foreground">SUBJECT</span>
+      <span data-testid="text-confirm-subject">{form.subject}</span>
+      <span className="text-muted-foreground">FILES</span>
+      <span>
+        {files.length ? files.map((file) => file.name).join(', ') : 'None'}
+      </span>
+      <span className="text-muted-foreground">GLYPH</span>
+      <span>
+        {form.trackOpens ? 'pixel tracking' : 'no pixel'} ·{' '}
+        {form.trackClicks ? 'links tracked' : 'links untouched'}
+      </span>
+    </div>
   );
 }
 

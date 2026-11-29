@@ -314,23 +314,7 @@ export async function completeGmailAuthorization(
     );
   const grant = parsed.data;
   const scopes = new Set(grant.scope?.split(' ') ?? []);
-  if (
-    !grant.refresh_token ||
-    [
-      ...gmailScopes,
-      ...(state.purpose === 'gmail' ? [] : [calendarFreeBusyScope]),
-      ...(state.purpose === 'calendar_booking'
-        ? [calendarEventsOwnedScope]
-        : []),
-    ].some((scope) => !scopes.has(scope))
-  )
-    throw new GmailAuthorizationError(
-      state.purpose !== 'gmail'
-        ? state.purpose === 'calendar_booking'
-          ? 'Approve Gmail access, Calendar free/busy, and permission to create Calendar invitations.'
-          : 'Approve Gmail reading, Gmail sending and Calendar free/busy access with offline access.'
-        : 'Approve Gmail reading and sending with offline access.',
-    );
+  assertGrantedScopes(grant.refresh_token, scopes, state.purpose);
   const email = await approvedMailbox(ownerId, grant.access_token);
   await saveConnection(
     ownerId,
@@ -344,6 +328,28 @@ export async function completeGmailAuthorization(
     hashOAuthValue(input.state),
   );
   return { connected: true, purpose: state.purpose };
+}
+
+function assertGrantedScopes(
+  refreshToken: string | undefined,
+  scopes: Set<string>,
+  purpose: 'gmail' | 'calendar' | 'calendar_booking',
+) {
+  if (
+    !refreshToken ||
+    [
+      ...gmailScopes,
+      ...(purpose === 'gmail' ? [] : [calendarFreeBusyScope]),
+      ...(purpose === 'calendar_booking' ? [calendarEventsOwnedScope] : []),
+    ].some((scope) => !scopes.has(scope))
+  )
+    throw new GmailAuthorizationError(
+      purpose !== 'gmail'
+        ? purpose === 'calendar_booking'
+          ? 'Approve Gmail access, Calendar free/busy, and permission to create Calendar invitations.'
+          : 'Approve Gmail reading, Gmail sending and Calendar free/busy access with offline access.'
+        : 'Approve Gmail reading and sending with offline access.',
+    );
 }
 
 export async function calendarAuthorizationStatus(ownerId: string) {

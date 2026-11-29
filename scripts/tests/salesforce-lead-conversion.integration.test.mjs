@@ -40,26 +40,7 @@ function provider(_connector, path, init = {}) {
           : identity.organizationId,
       user_id: identity.userId,
     });
-  if (path.includes('/query?')) {
-    const query = new URL(`https://salesforce.invalid${path}`).searchParams.get(
-      'q',
-    );
-    if (query.includes('FROM Lead WHERE Email')) {
-      if (mode === 'noMatch') return json({ records: [], done: true });
-      if (mode === 'ambiguous')
-        return json({
-          records: [lead, { ...lead, Id: '00Q000000000002AAA' }],
-          done: true,
-        });
-      return json({ records: [state], done: true });
-    }
-    if (query.includes('FROM LeadStatus'))
-      return json({
-        records: [{ MasterLabel: 'Qualified', IsConverted: true }],
-        done: true,
-      });
-    throw new Error(`Unexpected SOQL: ${query}`);
-  }
+  if (path.includes('/query?')) return conversionQuery(path);
   if (path === '/services/data/v66.0/sobjects/Lead/describe')
     return json({
       name: 'Lead',
@@ -107,6 +88,27 @@ function provider(_connector, path, init = {}) {
     return json([{ isSuccess: true, errors: [] }]);
   }
   throw new Error(`Unexpected Salesforce path: ${path}`);
+}
+
+function conversionQuery(path) {
+  const query = new URL(`https://salesforce.invalid${path}`).searchParams.get(
+    'q',
+  );
+  if (query.includes('FROM Lead WHERE Email')) {
+    if (mode === 'noMatch') return json({ records: [], done: true });
+    if (mode === 'ambiguous')
+      return json({
+        records: [lead, { ...lead, Id: '00Q000000000002AAA' }],
+        done: true,
+      });
+    return json({ records: [state], done: true });
+  }
+  if (query.includes('FROM LeadStatus'))
+    return json({
+      records: [{ MasterLabel: 'Qualified', IsConverted: true }],
+      done: true,
+    });
+  throw new Error(`Unexpected SOQL: ${query}`);
 }
 
 beforeEach(() => {

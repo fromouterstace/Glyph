@@ -78,6 +78,8 @@ it('does not display the previous contact while the next contact is loading', as
   act(() => window.history.pushState(null, '', '/contacts/c2'));
   expect(screen.getByTestId('state-loading')).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Contact c1' })).toBeNull();
+  // Request preparation may await authorization before invoking fetch.
+  await waitFor(() => expect(typeof resolve).toBe('function'));
   await act(async () =>
     resolve(
       new Response(JSON.stringify(profile('c2')), {

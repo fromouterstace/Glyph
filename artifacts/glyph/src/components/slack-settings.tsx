@@ -13,6 +13,26 @@ import {
 } from '@workspace/api-client-react';
 import { useSession, errorText } from '@/lib/glyph';
 
+function slackEditorAccess(
+  isSignedIn: boolean | undefined,
+  access: {
+    data?: { isSystemAdmin: boolean };
+    isPending: boolean;
+    isError: boolean;
+  },
+  state: { data?: SlackSettingsState },
+) {
+  return {
+    visible:
+      isSignedIn &&
+      (!!access.data?.isSystemAdmin ||
+        !!state.data?.configured ||
+        access.isPending ||
+        access.isError),
+    admin: !access.isPending && !access.isError && !!access.data?.isSystemAdmin,
+  };
+}
+
 function useSlackEditor() {
   const { isSignedIn } = useSession();
   const { user } = useUser();
@@ -50,13 +70,7 @@ function useSlackEditor() {
     resetConnection();
   }, [user?.id, resetUpdate, resetConnection]);
   return {
-    visible:
-      isSignedIn &&
-      (!!access.data?.isSystemAdmin ||
-        !!state.data?.configured ||
-        access.isPending ||
-        access.isError),
-    admin: !access.isPending && !access.isError && !!access.data?.isSystemAdmin,
+    ...slackEditorAccess(isSignedIn, access, state),
     access,
     state,
     update,
@@ -111,43 +125,67 @@ export function SlackSettings() {
           forwarding.
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={slackToggleDisabled(data, busy, admin)}
-          onClick={() => update.mutate({ data: { enabled: !data?.enabled } })}
-          className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
-          data-testid="button-slack-enable"
-          aria-describedby="slack-access-notice"
-        >
-          {update.isPending
-            ? 'Saving…'
-            : data?.enabled
-              ? 'Disable my Slack alerts'
-              : 'Enable for my activity'}
-        </button>
-        <button
-          type="button"
-          disabled={busy || !data || !admin}
-          onClick={() => connection.mutate()}
-          className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
-          data-testid="button-slack-test"
-          aria-describedby="slack-access-notice"
-        >
-          {connection.isPending ? 'Sending test…' : 'Send connection test'}
-        </button>
-        {state.isError && (
-          <button
-            type="button"
-            onClick={() => {
-              void state.refetch();
-            }}
-          >
-            Retry loading
-          </button>
-        )}
-      </div>
+      <SlackControls
+        editor={{ state, update, connection }}
+        data={data}
+        busy={busy}
+        admin={admin}
+      />
     </section>
+  );
+}
+
+function SlackControls({
+  editor: { state, update, connection },
+  data,
+  busy,
+  admin,
+}: {
+  editor: Pick<
+    ReturnType<typeof useSlackEditor>,
+    'state' | 'update' | 'connection'
+  >;
+  data: SlackSettingsState | undefined;
+  busy: boolean;
+  admin: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button
+        type="button"
+        disabled={slackToggleDisabled(data, busy, admin)}
+        onClick={() => update.mutate({ data: { enabled: !data?.enabled } })}
+        className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
+        data-testid="button-slack-enable"
+        aria-describedby="slack-access-notice"
+      >
+        {update.isPending
+          ? 'Saving…'
+          : data?.enabled
+            ? 'Disable my Slack alerts'
+            : 'Enable for my activity'}
+      </button>
+      <button
+        type="button"
+        disabled={busy || !data || !admin}
+        onClick={() => connection.mutate()}
+        className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
+        data-testid="button-slack-test"
+        aria-describedby="slack-access-notice"
+      >
+        {connection.isPending ? 'Sending test…' : 'Send connection test'}
+      </button>
+      {state.isError && (
+        <button
+          type="button"
+          onClick={() => {
+            void state.refetch();
+          }}
+        >
+          Retry loading
+        </button>
+      )}
+    </div>
   );
 }
 function SlackDeliveryStatus({ data }: { data: SlackSettingsState }) {

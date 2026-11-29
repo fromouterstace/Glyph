@@ -127,8 +127,7 @@ export function CalendarAvailabilityPage() {
   );
 }
 
-export function CalendarPanel({
-  manage = false,
+function useCalendarPanel({
   onInsert,
 }: {
   manage?: boolean;
@@ -255,6 +254,38 @@ export function CalendarPanel({
       );
     }
   };
+  return {
+    status,
+    data,
+    defaultDuration,
+    message,
+    setMessage,
+    inserted,
+    startDate,
+    setStartDate,
+    days,
+    setDays,
+    duration,
+    setDuration,
+    slots,
+    selected,
+    searching,
+    connecting,
+    bookingAuthorization,
+    connect,
+    enableBooking,
+    search,
+    choose,
+    share,
+  };
+}
+
+export function CalendarPanel(props: {
+  manage?: boolean;
+  onInsert?: (insertion: CalendarBookingInsertion) => void;
+}) {
+  const controller = useCalendarPanel(props);
+  const { status, data } = controller;
   if (status.isLoading)
     return (
       <p role="status" className="p-5 text-sm">
@@ -268,6 +299,45 @@ export function CalendarPanel({
       </p>
     );
   if (!data) return null;
+  return (
+    <CalendarPanelContent {...props} controller={{ ...controller, data }} />
+  );
+}
+
+function CalendarPanelContent({
+  manage = false,
+  onInsert,
+  controller,
+}: {
+  manage?: boolean;
+  onInsert?: (insertion: CalendarBookingInsertion) => void;
+  controller: ReturnType<typeof useCalendarPanel> & {
+    data: CalendarAvailability;
+  };
+}) {
+  const {
+    data,
+    defaultDuration,
+    message,
+    setMessage,
+    inserted,
+    startDate,
+    setStartDate,
+    days,
+    setDays,
+    duration,
+    setDuration,
+    slots,
+    selected,
+    searching,
+    connecting,
+    bookingAuthorization,
+    connect,
+    enableBooking,
+    search,
+    choose,
+    share,
+  } = controller;
   return (
     <section className="space-y-5 border border-border bg-card p-5">
       <CalendarConnection
@@ -358,13 +428,7 @@ export function CalendarPanel({
                   ) : (
                     <Copy className="size-3.5" />
                   )}
-                  {onInsert
-                    ? data.bookingConnected
-                      ? 'Insert booking links'
-                      : 'Enable booking links first'
-                    : data.bookingConnected
-                      ? 'Copy booking links'
-                      : 'Copy suggestions'}
+                  {slotActionLabel(!!onInsert, data.bookingConnected)}
                 </button>
               )}
             </div>
@@ -426,13 +490,7 @@ function CalendarConnection({
       <div>
         <h2 className="font-semibold">Google Calendar</h2>
         <p className="text-xs text-muted-foreground">
-          {data.calendarConnected
-            ? data.bookingConnected
-              ? `Calendar booking is enabled${data.email ? ` · ${data.email}` : ''}. Invites are sent only after a recipient confirms.`
-              : `Free/busy permission approved${data.email ? ` · ${data.email}` : ''}.`
-            : data.connected
-              ? 'Reconnect to approve Calendar free/busy access.'
-              : 'Connect your Google account to check for conflicts.'}
+          {calendarConnectionDescription(data)}
         </p>
         {data.calendarConnected && !data.bookingConnected && (
           <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-muted-foreground">
@@ -468,4 +526,22 @@ function CalendarConnection({
       )}
     </div>
   );
+}
+
+function slotActionLabel(inserting: boolean, booking: boolean) {
+  if (inserting)
+    return booking ? 'Insert booking links' : 'Enable booking links first';
+  return booking ? 'Copy booking links' : 'Copy suggestions';
+}
+
+function calendarConnectionDescription(data: CalendarAvailability) {
+  if (data.calendarConnected) {
+    const email = data.email ? ` · ${data.email}` : '';
+    return data.bookingConnected
+      ? `Calendar booking is enabled${email}. Invites are sent only after a recipient confirms.`
+      : `Free/busy permission approved${email}.`;
+  }
+  return data.connected
+    ? 'Reconnect to approve Calendar free/busy access.'
+    : 'Connect your Google account to check for conflicts.';
 }

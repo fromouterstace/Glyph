@@ -145,20 +145,7 @@ export function SalesforceDetail({
           k={r.objectType === 'Lead' ? 'Company' : 'Account'}
           v={r.company ?? 'None'}
         />
-        {r.objectType === 'Opportunity' && (
-          <>
-            <Field
-              k="Amount"
-              v={formatAmount(r.amount, r.currency) ?? 'None'}
-              id="text-sf-detail-amount"
-            />
-            <Field k="Currency" v={r.currency ?? 'Not synced'} />
-            <Field
-              k="Close date"
-              v={formatCalendarDay(r.closeDate) ?? 'None'}
-            />
-          </>
-        )}
+        {r.objectType === 'Opportunity' && <OpportunityFields r={r} />}
         {r.objectType === 'Lead' && (
           <>
             <Field k="Converted" v={yesNo(r.converted)} />
@@ -185,5 +172,19 @@ export function SalesforceDetail({
         , which checks consent and eligibility first.
       </p>
     </section>
+  );
+}
+
+function OpportunityFields({ r }: { r: SalesforceCrmRecord }) {
+  return (
+    <>
+      <Field
+        k="Amount"
+        v={formatAmount(r.amount, r.currency) ?? 'None'}
+        id="text-sf-detail-amount"
+      />
+      <Field k="Currency" v={r.currency ?? 'Not synced'} />
+      <Field k="Close date" v={formatCalendarDay(r.closeDate) ?? 'None'} />
+    </>
   );
 }

@@ -24,11 +24,7 @@ const TONE: Record<SalesforceCrmSyncStatus['phase'], string> = {
   error: 'bg-destructive',
 };
 
-export function SalesforceSyncStatus({
-  sync,
-}: {
-  sync: SalesforceCrmSyncStatus;
-}) {
+function useSalesforceSyncStatus(sync: SalesforceCrmSyncStatus) {
   const qc = useQueryClient();
   const access = useGetSystemAccess({
     query: {
@@ -54,7 +50,16 @@ export function SalesforceSyncStatus({
       : null;
   const last = ago(sync.lastSuccessAt);
   const next = ago(sync.nextSyncAt);
+  return { access, isAdmin, request, busy, pct, last, next };
+}
 
+export function SalesforceSyncStatus({
+  sync,
+}: {
+  sync: SalesforceCrmSyncStatus;
+}) {
+  const { isAdmin, request, busy, pct, last, next } =
+    useSalesforceSyncStatus(sync);
   return (
     <div
       className="space-y-2 border-b border-border bg-secondary/40 px-4 py-3"

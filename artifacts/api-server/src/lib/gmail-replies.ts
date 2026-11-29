@@ -161,36 +161,10 @@ async function scanReplies(
     if (!originals.length) return result;
     // Older native records used a temporary local ID before reply detection
     // existed. Recover the real RFC Message-ID without reading email bodies.
-    const unresolved = originals.filter((m) =>
-      m.rfcMessageId.endsWith('@glyph.native'),
-    );
-    if (unresolved.length > 50) result.replyCheckPartial = true;
-    for (const original of unresolved.slice(0, 50)) {
-      if (!original.gmailId) {
-        result.replyCheckPartial = true;
-        continue;
-      }
-      const sent = await readHeader(original.gmailId);
-      if (!sent) {
-        result.replyCheckPartial = true;
-        return result;
-      }
-      const id = headerValue(sent.payload?.headers ?? [], 'message-id');
-      if (messageIds(id).length !== 1) {
-        result.replyCheckPartial = true;
-        continue;
-      }
-      await db
-        .update(glyphMessages)
-        .set({ rfcMessageId: id })
-        .where(
-          and(
-            eq(glyphMessages.id, original.id),
-            eq(glyphMessages.ownerId, ownerId),
-          ),
-        );
-      original.rfcMessageId = id;
-    }
+    if (
+      !(await recoverNativeReferences(ownerId, originals, readHeader, result))
+    )
+      return result;
     // Inspect headers only. Transport is Gmail; matching is provider-neutral.
     // Bounded, explicitly disclosed scan: newest 100 received messages / 30 days.
     // Partial scans are reported, never presented as "no replies exist".
@@ -241,13 +215,55 @@ async function scanReplies(
     }
     if (pageToken) result.replyCheckPartial = true;
   } catch (error) {
-    result.replyCheckError =
-      error instanceof Error
-        ? error.message
-        : 'Reply detection failed. Retry sync.';
+    result.replyCheckError = replyScanError(error);
     result.replyCheckPartial = true;
   }
   return result;
+}
+
+function replyScanError(error: unknown) {
+  return error instanceof Error
+    ? error.message
+    : 'Reply detection failed. Retry sync.';
+}
+
+async function recoverNativeReferences(
+  ownerId: string,
+  originals: (typeof glyphMessages.$inferSelect)[],
+  readHeader: (id: string) => Promise<ReplyCandidate | null | undefined>,
+  result: ReplySyncResult,
+) {
+  const unresolved = originals.filter((m) =>
+    m.rfcMessageId.endsWith('@glyph.native'),
+  );
+  if (unresolved.length > 50) result.replyCheckPartial = true;
+  for (const original of unresolved.slice(0, 50)) {
+    if (!original.gmailId) {
+      result.replyCheckPartial = true;
+      continue;
+    }
+    const sent = await readHeader(original.gmailId);
+    if (!sent) {
+      result.replyCheckPartial = true;
+      return false;
+    }
+    const id = headerValue(sent.payload?.headers ?? [], 'message-id');
+    if (messageIds(id).length !== 1) {
+      result.replyCheckPartial = true;
+      continue;
+    }
+    await db
+      .update(glyphMessages)
+      .set({ rfcMessageId: id })
+      .where(
+        and(
+          eq(glyphMessages.id, original.id),
+          eq(glyphMessages.ownerId, ownerId),
+        ),
+      );
+    original.rfcMessageId = id;
+  }
+  return true;
 }
 
 export async function recordReplies(

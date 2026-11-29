@@ -318,6 +318,26 @@ function fixture(t, options = {}) {
   });
   const calls = [];
   const original = dom.window.document.getElementById('body0').innerHTML;
+  async function preparedResponse(message) {
+    if (options.beforeResponse) await options.beforeResponse(dom.window);
+    if (options.fail) return { ok: false, error: 'Connection unavailable' };
+    return {
+      ok: true,
+      data: {
+        messageId: 'native-1',
+        markerUrl: `${PUBLISHED_GLYPH_ORIGIN}/gmail?glyph=unique`,
+        pixelUrl: message.data.trackOpens
+          ? `${PUBLISHED_GLYPH_ORIGIN}/api/glyph/t/unique.gif`
+          : null,
+        links: message.data.trackClicks
+          ? message.data.urls.map((url, i) => ({
+              url,
+              trackingUrl: `${PUBLISHED_GLYPH_ORIGIN}/api/glyph/l/token${i}`,
+            }))
+          : [],
+      },
+    };
+  }
   dom.window.chrome = {
     runtime: {
       id: 'glyph-test-extension',
@@ -340,25 +360,7 @@ function fixture(t, options = {}) {
             },
           };
         if (message.action === 'prepare') {
-          if (options.beforeResponse) await options.beforeResponse(dom.window);
-          if (options.fail)
-            return { ok: false, error: 'Connection unavailable' };
-          return {
-            ok: true,
-            data: {
-              messageId: 'native-1',
-              markerUrl: `${PUBLISHED_GLYPH_ORIGIN}/gmail?glyph=unique`,
-              pixelUrl: message.data.trackOpens
-                ? `${PUBLISHED_GLYPH_ORIGIN}/api/glyph/t/unique.gif`
-                : null,
-              links: message.data.trackClicks
-                ? message.data.urls.map((url, i) => ({
-                    url,
-                    trackingUrl: `${PUBLISHED_GLYPH_ORIGIN}/api/glyph/l/token${i}`,
-                  }))
-                : [],
-            },
-          };
+          return preparedResponse(message);
         }
         throw new Error('Unexpected extension action');
       },

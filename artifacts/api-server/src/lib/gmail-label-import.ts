@@ -141,22 +141,11 @@ async function importPage(
     .from(glyphLabelImports)
     .where(eq(glyphLabelImports.ownerId, ownerId));
   if (isCoolingDown(old, mailbox.identity)) return labelImportStatus(ownerId);
-  const labels = await timing.measure('provider', () =>
-    gmailJson<{ labels?: { id: string; name: string }[] }>(
-      ownerId,
-      mailbox,
-      '/labels',
-    ),
-  );
-  const matches = (labels.labels ?? []).filter(
-    (l) => l.name.toLowerCase() === 'glyph',
-  );
-  if (matches.length > 1)
-    throw new Error('More than one Glyph label was returned.');
-  await prepareLabelScan(ownerId, mailbox, old, matches.length > 0);
-  if (!matches.length) return labelImportStatus(ownerId);
+  const label = await findGlyphLabel(ownerId, mailbox, timing);
+  await prepareLabelScan(ownerId, mailbox, old, !!label);
+  if (!label) return labelImportStatus(ownerId);
   const params = new URLSearchParams({
-    labelIds: matches[0].id,
+    labelIds: label.id,
     maxResults: String(pageSize),
     q: '-in:drafts',
   });
@@ -172,14 +161,13 @@ async function importPage(
   // that would silently skip the omitted messages.
   if ((page.messages?.length ?? 0) > pageSize)
     throw new Error('Gmail label import exceeded the requested page size.');
-  const ids = (page.messages ?? []).map((row) => row.id);
-  const imported = await importedIds(ownerId, ids);
-  for (const row of page.messages ?? []) {
-    const key = `${ownerId}:${mailbox.identity}:${row.id}`;
-    if (imported.has(row.id) && (completed.get(key) ?? 0) > Date.now())
-      continue;
-    await importOne(ownerId, mailbox, row.id, matches[0].id, timing);
-  }
+  await importLabelPageMessages(
+    ownerId,
+    mailbox,
+    page.messages ?? [],
+    label.id,
+    timing,
+  );
   await db
     .update(glyphLabelImports)
     .set({
@@ -194,6 +182,43 @@ async function importPage(
       ),
     );
   return labelImportStatus(ownerId);
+}
+
+async function findGlyphLabel(
+  ownerId: string,
+  mailbox: MailboxContext,
+  timing: ReturnType<typeof operationTiming>,
+) {
+  const labels = await timing.measure('provider', () =>
+    gmailJson<{ labels?: { id: string; name: string }[] }>(
+      ownerId,
+      mailbox,
+      '/labels',
+    ),
+  );
+  const matches = (labels.labels ?? []).filter(
+    (label) => label.name.toLowerCase() === 'glyph',
+  );
+  if (matches.length > 1)
+    throw new Error('More than one Glyph label was returned.');
+  return matches[0];
+}
+
+async function importLabelPageMessages(
+  ownerId: string,
+  mailbox: MailboxContext,
+  rows: { id: string }[],
+  labelId: string,
+  timing: ReturnType<typeof operationTiming>,
+) {
+  const ids = rows.map((row) => row.id);
+  const imported = await importedIds(ownerId, ids);
+  for (const row of rows) {
+    const key = `${ownerId}:${mailbox.identity}:${row.id}`;
+    if (imported.has(row.id) && (completed.get(key) ?? 0) > Date.now())
+      continue;
+    await importOne(ownerId, mailbox, row.id, labelId, timing);
+  }
 }
 
 export async function syncLabelImport(ownerId: string) {

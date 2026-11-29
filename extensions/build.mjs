@@ -24,6 +24,21 @@ function pngChunk(type, data) {
   result.writeUInt32BE(crc32(Buffer.concat([name, data])), result.length - 4);
   return result;
 }
+function iconColor(size, x, y) {
+  const accent = x > size * 0.58 && y > size * 0.58;
+  const border =
+    x >= size * 0.18 &&
+    x < size * 0.76 &&
+    y >= size * 0.18 &&
+    y < size * 0.76 &&
+    (x < size * 0.24 || x > size * 0.7 || y < size * 0.24 || y > size * 0.7);
+  return accent
+    ? [217, 64, 32, 255]
+    : border
+      ? [247, 245, 238, 255]
+      : [23, 46, 50, 255];
+}
+
 function icon(size) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
@@ -33,21 +48,7 @@ function icon(size) {
   const pixels = Buffer.alloc(size * (1 + size * 4));
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
-      const accent = x > size * 0.58 && y > size * 0.58;
-      const border =
-        x >= size * 0.18 &&
-        x < size * 0.76 &&
-        y >= size * 0.18 &&
-        y < size * 0.76 &&
-        (x < size * 0.24 ||
-          x > size * 0.7 ||
-          y < size * 0.24 ||
-          y > size * 0.7);
-      const color = accent
-        ? [217, 64, 32, 255]
-        : border
-          ? [247, 245, 238, 255]
-          : [23, 46, 50, 255];
+      const color = iconColor(size, x, y);
       pixels.set(color, y * (1 + size * 4) + 1 + x * 4);
     }
   return Buffer.concat([

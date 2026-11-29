@@ -17,6 +17,17 @@ export class GmailRateLimitError extends Error {
   }
 }
 
+function retryDeadline(response: ReadResponse, failures: number, now: number) {
+  const header = response.headers.get('retry-after')?.trim();
+  const seconds =
+    header && /^\d+(?:\.\d+)?$/.test(header) ? Number(header) : NaN;
+  const date = header ? Date.parse(header) : NaN;
+  const requested = Number.isFinite(seconds) ? now + seconds * 1000 : date;
+  const fallback =
+    now + Math.min(900_000, 60_000 * 2 ** Math.min(failures - 1, 4));
+  return Number.isFinite(requested) && requested > now ? requested : fallback;
+}
+
 export function createGmailReadGate({
   now = Date.now,
   sleep = sleepFor,
@@ -62,19 +73,7 @@ export function createGmailReadGate({
         const response = await request();
         if (response.status === 429) {
           failures++;
-          const header = response.headers.get('retry-after')?.trim();
-          const seconds =
-            header && /^\d+(?:\.\d+)?$/.test(header) ? Number(header) : NaN;
-          const date = header ? Date.parse(header) : NaN;
-          const requested = Number.isFinite(seconds)
-            ? now() + seconds * 1000
-            : date;
-          const fallback =
-            now() + Math.min(900_000, 60_000 * 2 ** Math.min(failures - 1, 4));
-          blockedUntil =
-            Number.isFinite(requested) && requested > now()
-              ? requested
-              : fallback;
+          blockedUntil = retryDeadline(response, failures, now());
           throw new GmailRateLimitError(blockedUntil, now());
         }
         if (response.status >= 200 && response.status < 300) failures = 0;

@@ -36,11 +36,7 @@ function provider(integration, path, options) {
   if (integration !== 'salesforce')
     return defaultProvider(integration, path, options);
   if (options.method === 'PATCH') {
-    expect(mode.startsWith('contacted')).toBe(true);
-    expect(JSON.parse(options.body)).toEqual({ Status: 'Contacted' });
-    if (mode === 'contactedDenied') return json([], 403);
-    source.Lead[0].Status = 'Contacted';
-    return new Response(null, { status: 204 });
+    return contactedLeadPatch(options);
   }
   expect(options.method).toBe('GET');
   if (path.startsWith('/services/data/v66.0/queryAll?'))
@@ -48,14 +44,7 @@ function provider(integration, path, options) {
   if (path.includes('/sobjects/Lead/') && !path.endsWith('/describe'))
     return json(source.Lead[0]);
   if (path === '/services/oauth2/userinfo') {
-    identityReads++;
-    return json({
-      organization_id: id(
-        '00D',
-        mode === 'flip' && identityReads % 2 === 0 ? 2 : 1,
-      ),
-      user_id: id('005'),
-    });
+    return crmIdentity();
   }
   if (path.endsWith('/describe')) {
     return describe(path.split('/').at(-2));
@@ -69,6 +58,26 @@ function provider(integration, path, options) {
   }
   throw new Error(`Unexpected Salesforce path ${path}`);
 }
+
+function crmIdentity() {
+  identityReads++;
+  return json({
+    organization_id: id(
+      '00D',
+      mode === 'flip' && identityReads % 2 === 0 ? 2 : 1,
+    ),
+    user_id: id('005'),
+  });
+}
+
+function contactedLeadPatch(options) {
+  expect(mode.startsWith('contacted')).toBe(true);
+  expect(JSON.parse(options.body)).toEqual({ Status: 'Contacted' });
+  if (mode === 'contactedDenied') return json([], 403);
+  source.Lead[0].Status = 'Contacted';
+  return new Response(null, { status: 204 });
+}
+
 function queryPage(path) {
   const next = path === cursor || path === opportunityCursor;
   const object = next

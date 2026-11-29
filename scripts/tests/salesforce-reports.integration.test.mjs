@@ -42,64 +42,70 @@ function provider(integration, path, options) {
     throw new Error('Report enrollment must never write Salesforce');
   if (mode === 'offline') return json({}, 503);
   if (path === '/services/oauth2/userinfo') {
-    identities++;
-    return json({
-      organization_id:
-        mode === 'org-change' && identities > 1 ? id('00D', 2) : org,
-      user_id:
-        mode === 'user-change' && identities > 1 ? id('005', 2) : id('005'),
-    });
+    return reportIdentity();
   }
   if (path.includes('/analytics/reports/'))
     return mode === 'denied' ? json({}, 403) : json(report);
-  if (path.endsWith('/describe')) {
-    const object = path.split('/').at(-2);
-    const names =
-      object === 'Account'
-        ? ['Id', 'Name']
-        : [
-            'Id',
-            'FirstName',
-            'LastName',
-            'Email',
-            'Company',
-            'IsConverted',
-            'HasOptedOutOfEmail',
-            'AccountId',
-            ...(mode === 'field-denied' && object === 'Contact'
-              ? []
-              : ['Title']),
-          ];
-    return json({
-      name: object,
-      label: object,
-      queryable: true,
-      fields: names.map((name) => ({ name, label: name, type: 'string' })),
-    });
-  }
-  if (path.includes('/query?')) {
-    const soql = new URL(path, 'https://fixture.invalid').searchParams.get('q');
-    if (soql.includes(' FROM Report '))
-      return json({
-        done: true,
-        records: [
-          {
-            Id: reportId,
-            Name: 'Selected sales prospects',
-            FolderName: 'Sales',
-          },
-        ],
-      });
-    const source = soql.includes(' FROM Contact ') ? contacts : leads;
-    if (mode === 'revoked') admin = false;
-    const records = source.filter(
-      (record) =>
-        soql.includes(`'${record.Id}'`) ||
-        soql.includes(`'${record.Id.slice(0, 15)}'`),
-    );
-    return json({ records, done: mode !== 'partial-query' });
-  }
+  if (path.endsWith('/describe')) return reportObjectDescribe(path);
+  if (path.includes('/query?')) return reportSourceQuery(path);
   throw new Error('Unexpected Salesforce report request');
+}
+
+function reportIdentity() {
+  identities++;
+  return json({
+    organization_id:
+      mode === 'org-change' && identities > 1 ? id('00D', 2) : org,
+    user_id:
+      mode === 'user-change' && identities > 1 ? id('005', 2) : id('005'),
+  });
+}
+
+function reportObjectDescribe(path) {
+  const object = path.split('/').at(-2);
+  const names =
+    object === 'Account'
+      ? ['Id', 'Name']
+      : [
+          'Id',
+          'FirstName',
+          'LastName',
+          'Email',
+          'Company',
+          'IsConverted',
+          'HasOptedOutOfEmail',
+          'AccountId',
+          ...(mode === 'field-denied' && object === 'Contact' ? [] : ['Title']),
+        ];
+  return json({
+    name: object,
+    label: object,
+    queryable: true,
+    fields: names.map((name) => ({ name, label: name, type: 'string' })),
+  });
+}
+
+function reportSourceQuery(path) {
+  const soql = new URL(path, 'https://fixture.invalid').searchParams.get('q');
+  if (soql.includes(' FROM Report '))
+    return json({
+      done: true,
+      records: [
+        {
+          Id: reportId,
+          Name: 'Selected sales prospects',
+          FolderName: 'Sales',
+        },
+      ],
+    });
+  const source = soql.includes(' FROM Contact ') ? contacts : leads;
+  if (mode === 'revoked') admin = false;
+  const records = source.filter(
+    (record) =>
+      soql.includes(`'${record.Id}'`) ||
+      soql.includes(`'${record.Id.slice(0, 15)}'`),
+  );
+  return json({ records, done: mode !== 'partial-query' });
 }
 const request = (path, options = {}) =>
   h.request(path, { user: 'system_admin', ...options });

@@ -193,6 +193,16 @@ export async function dispatchSequenceEnrollment(
     return;
   }
   const previous = await enrollmentMessages(enrollment);
+  if (!(await confirmSequenceHistory(enrollment, previous))) return;
+  const originals = previous.map(({ message }) => message);
+  if (!(await confirmNoSequenceReply(enrollment, originals))) return;
+  await sendSequenceStep(enrollment, originals, from);
+}
+
+async function confirmSequenceHistory(
+  enrollment: SequenceEnrollment,
+  previous: Awaited<ReturnType<typeof enrollmentMessages>>,
+) {
   if (
     previous.length !== enrollment.nextStep ||
     previous.some(({ step }, index) => step !== index)
@@ -202,7 +212,7 @@ export async function dispatchSequenceEnrollment(
       'needs_attention',
       'Sequence history is incomplete. No follow-up was sent; review prior steps before continuing.',
     );
-    return;
+    return false;
   }
   if (previous.some(({ message }) => message.status !== 'sent')) {
     await finishEnrollment(
@@ -210,17 +220,23 @@ export async function dispatchSequenceEnrollment(
       'needs_attention',
       'A prior send is not confirmed. Review Gmail Sent; automatic retries are disabled.',
     );
-    return;
+    return false;
   }
-  const originals = previous.map(({ message }) => message);
+  return true;
+}
+
+async function confirmNoSequenceReply(
+  enrollment: SequenceEnrollment,
+  originals: GlyphMessage[],
+) {
   if (await hasRecordedReply(enrollment, originals)) {
     await finishEnrollment(enrollment, 'replied');
-    return;
+    return false;
   }
   const replies = await sequenceReplies(enrollment, originals);
   if (replies.replied) {
     await finishEnrollment(enrollment, 'replied');
-    return;
+    return false;
   }
   if (!replies.complete) {
     await finishEnrollment(
@@ -230,8 +246,16 @@ export async function dispatchSequenceEnrollment(
       enrollment.nextStep,
       300_000,
     );
-    return;
+    return false;
   }
+  return true;
+}
+
+async function sendSequenceStep(
+  enrollment: SequenceEnrollment,
+  originals: GlyphMessage[],
+  from: string,
+) {
   const base = await ownedTrackingOrigin(enrollment);
   const message = await createStepMessage(enrollment, originals);
   if (!message) {

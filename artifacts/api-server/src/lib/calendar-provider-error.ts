@@ -29,19 +29,23 @@ export class CalendarProviderError extends GmailAuthorizationError {
 }
 
 /** Read only machine reasons. Never reflect Google's body, token or account data. */
-export async function calendarProviderFailure(
-  response: Response,
-  operation: 'availability' | 'booking' = 'availability',
-) {
+async function calendarFailureReasons(response: Response) {
   const parsed = googleFailure.safeParse(
     await response.json().catch(() => null),
   );
-  const reasons = parsed.success
+  return parsed.success
     ? [
         ...(parsed.data.error.errors ?? []).map((error) => error.reason),
         ...(parsed.data.error.details ?? []).map((detail) => detail.reason),
       ].filter((reason): reason is string => !!reason)
     : [];
+}
+
+export async function calendarProviderFailure(
+  response: Response,
+  operation: 'availability' | 'booking' = 'availability',
+) {
+  const reasons = await calendarFailureReasons(response);
   const knownReasons = new Set([
     'accessNotConfigured',
     'SERVICE_DISABLED',

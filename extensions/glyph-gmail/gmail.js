@@ -449,55 +449,7 @@
     state.busy = true;
     state.button.disabled = true;
     try {
-      setStatus(state, 'Preparing glyph…');
-      let ctx;
-      try {
-        ctx = await request('context');
-      } catch (error) {
-        if (refreshing) throw error;
-        connectionFailed(state, error);
-        return;
-      }
-      if (refreshing) {
-        checkDraft(state);
-        if (!state.attached) return;
-      }
-      const before = snapshot(state);
-      const response = await request('prepare', preparationData(state, ctx));
-      if (!acceptPreparation(state, before, refreshing)) return;
-      if (refreshing) restore(state);
-      rewriteLinks(state, response.links);
-      const footer = document.createElement('div');
-      footer.className = 'glyph-native-footer';
-      footer.style.cssText =
-        'margin-top:20px;font:11px Arial,sans-serif;color:#777';
-      const marker = document.createElement('a');
-      marker.href = response.markerUrl;
-      marker.textContent = 'Sent with Glyph';
-      marker.style.color = '#777';
-      footer.append(
-        marker,
-        document.createTextNode(' · Engagement tracking enabled'),
-      );
-      if (response.pixelUrl) {
-        const img = document.createElement('img');
-        img.src = response.pixelUrl;
-        img.width = 1;
-        img.height = 1;
-        img.alt = '';
-        img.style.cssText = 'border:0;width:1px;height:1px';
-        footer.append(img);
-      }
-      state.body.append(footer);
-      state.footer = footer.cloneNode(true);
-      // Inform Gmail that the draft changed; do not replace its editor contents,
-      // dispatch a Send click, or intercept any keyboard shortcuts.
-      state.body.dispatchEvent(new Event('input', { bubbles: true }));
-      state.attached = true;
-      state.snapshot = snapshot(state);
-      state.identity = JSON.stringify(identity(state));
-      state.button.textContent = 'Remove glyph';
-      setStatus(state, 'Glyph ready · shared message signals · use Gmail Send');
+      await prepareAndAttach(state, refreshing);
     } catch (error) {
       if (refreshing && !state.attached) return;
       if (refreshing && error.name !== 'GlyphExtensionUnavailable')
@@ -511,6 +463,58 @@
       state.busy = false;
       state.button.disabled = !!state.disconnected;
     }
+  }
+
+  async function prepareAndAttach(state, refreshing) {
+    setStatus(state, 'Preparing glyph…');
+    let ctx;
+    try {
+      ctx = await request('context');
+    } catch (error) {
+      if (refreshing) throw error;
+      connectionFailed(state, error);
+      return;
+    }
+    if (refreshing) {
+      checkDraft(state);
+      if (!state.attached) return;
+    }
+    const before = snapshot(state);
+    const response = await request('prepare', preparationData(state, ctx));
+    if (!acceptPreparation(state, before, refreshing)) return;
+    if (refreshing) restore(state);
+    rewriteLinks(state, response.links);
+    const footer = document.createElement('div');
+    footer.className = 'glyph-native-footer';
+    footer.style.cssText =
+      'margin-top:20px;font:11px Arial,sans-serif;color:#777';
+    const marker = document.createElement('a');
+    marker.href = response.markerUrl;
+    marker.textContent = 'Sent with Glyph';
+    marker.style.color = '#777';
+    footer.append(
+      marker,
+      document.createTextNode(' · Engagement tracking enabled'),
+    );
+    if (response.pixelUrl) {
+      const img = document.createElement('img');
+      img.src = response.pixelUrl;
+      img.width = 1;
+      img.height = 1;
+      img.alt = '';
+      img.style.cssText = 'border:0;width:1px;height:1px';
+      footer.append(img);
+    }
+    state.body.append(footer);
+    state.footer = footer.cloneNode(true);
+    // Inform Gmail that the draft changed; do not replace its editor contents,
+    // dispatch a Send click, or intercept any keyboard shortcuts.
+    state.body.dispatchEvent(new Event('input', { bubbles: true }));
+    state.attached = true;
+    state.snapshot = snapshot(state);
+    state.identity = JSON.stringify(identity(state));
+    state.button.textContent = 'Remove glyph';
+    setStatus(state, 'Glyph ready · shared message signals · use Gmail Send');
   }
   const editorSelector =
     '[contenteditable="true"][role="textbox"], [contenteditable="true"][g_editable="true"]';
@@ -578,12 +582,7 @@
     // action cell. Use the full action cell so tracking is not squeezed among
     // Send, formatting, attachments and trash.
     const parent = send?.closest('.btC') || send?.parentElement;
-    const safeParent =
-      parent &&
-      !body.contains(parent) &&
-      !parent.contains(body) &&
-      !parent.closest('[contenteditable="true"], [g_editable="true"]') &&
-      !['TABLE', 'TBODY', 'THEAD', 'TFOOT', 'TR'].includes(parent.tagName);
+    const safeParent = safeToolbarParent(parent, body);
     if (safeParent) {
       if (
         toolbar.parentElement !== parent ||
@@ -596,6 +595,15 @@
       // if Gmail mounts its Send controls later.
       if (toolbar.parentElement !== root) root.append(toolbar);
     }
+  }
+  function safeToolbarParent(parent, body) {
+    return (
+      parent &&
+      !body.contains(parent) &&
+      !parent.contains(body) &&
+      !parent.closest('[contenteditable="true"], [g_editable="true"]') &&
+      !['TABLE', 'TBODY', 'THEAD', 'TFOOT', 'TR'].includes(parent.tagName)
+    );
   }
   function attach(body, root) {
     const handlers = [];

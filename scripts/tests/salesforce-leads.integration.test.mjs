@@ -36,32 +36,32 @@ function provider(integration, path, options) {
       user_id: id('005'),
     });
   }
-  if (path.includes('/query?')) {
-    const query = new URL(path, 'https://fixture.invalid').searchParams.get(
-      'q',
-    );
-    queries.push(query);
-    if (mode === 'revoked') admin = false;
-    let selected = rows;
-    if (query.includes('Id IN'))
-      selected = rows.filter((row) => query.includes(`'${row.Id}'`));
-    const cursor = query.match(/Id > '(00Q[a-zA-Z0-9]+)'/)?.[1];
-    if (cursor) selected = selected.filter((row) => row.Id > cursor);
-    const search = query.match(/Name LIKE '%((?:\\.|[^'\\])*)%'/)?.[1];
-    if (search !== undefined) {
-      const term = search.replace(/\\(.)/g, '$1').toLowerCase();
-      selected = selected.filter((row) =>
-        `${row.FirstName ?? ''} ${row.LastName ?? ''} ${row.Email ?? ''} ${row.Company ?? ''}`
-          .toLowerCase()
-          .includes(term),
-      );
-    }
-    return json({
-      records: selected.slice(0, query.includes('LIMIT 26') ? 26 : 50),
-      done: mode !== 'partial',
-    });
-  }
+  if (path.includes('/query?')) return leadQuery(path);
   throw new Error('Unexpected Salesforce read');
+}
+
+function leadQuery(path) {
+  const query = new URL(path, 'https://fixture.invalid').searchParams.get('q');
+  queries.push(query);
+  if (mode === 'revoked') admin = false;
+  let selected = rows;
+  if (query.includes('Id IN'))
+    selected = rows.filter((row) => query.includes(`'${row.Id}'`));
+  const cursor = query.match(/Id > '(00Q[a-zA-Z0-9]+)'/)?.[1];
+  if (cursor) selected = selected.filter((row) => row.Id > cursor);
+  const search = query.match(/Name LIKE '%((?:\\.|[^'\\])*)%'/)?.[1];
+  if (search !== undefined) {
+    const term = search.replace(/\\(.)/g, '$1').toLowerCase();
+    selected = selected.filter((row) =>
+      `${row.FirstName ?? ''} ${row.LastName ?? ''} ${row.Email ?? ''} ${row.Company ?? ''}`
+        .toLowerCase()
+        .includes(term),
+    );
+  }
+  return json({
+    records: selected.slice(0, query.includes('LIMIT 26') ? 26 : 50),
+    done: mode !== 'partial',
+  });
 }
 const request = (path, options = {}) =>
   h.request(path, { user: 'system_admin', ...options });

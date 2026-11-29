@@ -31,6 +31,7 @@ export const criticalModules = [
 // Discovery is a separate invariant from coverage percentages: absent tests
 // must not silently reduce the suite that produces a green report.
 export const requiredUnitSuites = [
+  'test-object-storage-auth.mjs',
   'test-sequence-personalization.mjs',
   'test-crm-lead-csv.mjs',
   'test-crm-policy.mjs',

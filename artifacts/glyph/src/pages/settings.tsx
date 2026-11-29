@@ -31,6 +31,8 @@ export default function SettingsPage() {
     save,
     set,
   } = useSettingsEditor();
+  const saveDisabled = locked || !dirty || urlBad || upd.isPending;
+  const saveLabel = settingsSaveLabel(upd.isPending, dirty);
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -160,17 +162,21 @@ export default function SettingsPage() {
           <div className="flex justify-end">
             <button
               data-testid="button-save-settings"
-              disabled={locked || !dirty || urlBad || upd.isPending}
+              disabled={saveDisabled}
               onClick={save}
               className="rounded-sm bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-transform hover:bg-primary/90 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
             >
-              {upd.isPending ? 'Saving...' : dirty ? 'Save changes' : 'Saved'}
+              {saveLabel}
             </button>
           </div>
         </>
       )}
     </div>
   );
+}
+
+function settingsSaveLabel(pending: boolean, dirty: boolean) {
+  return pending ? 'Saving...' : dirty ? 'Save changes' : 'Saved';
 }
 
 function EmailConsentToggle({

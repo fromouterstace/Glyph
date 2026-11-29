@@ -95,40 +95,42 @@ function provider(integration, path, options) {
       fields: metadata(),
     });
   }
-  if (path.includes('/query?')) {
-    const q = new URL(path, 'https://fixture.invalid').searchParams.get('q');
-    queries.push(q);
-    if (mode === 'denied') return json({}, 403);
-    const isAccount = q.includes(' FROM Account ');
-    let records = isAccount
-      ? [{ ...lead(), Id: id('001'), Name: 'Chosen account' }]
-      : [lead(), lead(2)];
-    if (mode === 'blank-first') records[0].FirstName = null;
-    if (mode === 'null-name') records[0].Name = 'null';
-    if (mode === 'null-email')
-      Object.assign(records[0], { Name: null, Email: null });
-    if (q.includes('Id IN'))
-      records = records.filter((record) => q.includes(`'${record.Id}'`));
-    const exact = q.match(/Id = '([^']+)'/)?.[1];
-    if (exact) records = records.filter((record) => record.Id === exact);
-    const after = q.match(/Id > '([^']+)'/)?.[1];
-    if (after) records = records.filter((record) => record.Id > after);
-    const fields = q
-      .match(/^SELECT (.+?) FROM/)[1]
-      .split(',')
-      .map((name) => name.trim());
-    return json({
-      done: true,
-      records: records.map((record) =>
-        Object.fromEntries(
-          fields
-            .filter((name) => mode !== 'omitted' || name !== 'Title')
-            .map((name) => [name, record[name] ?? null]),
-        ),
-      ),
-    });
-  }
+  if (path.includes('/query?')) return fieldQuery(path);
   throw new Error('Unexpected Salesforce fixture read');
+}
+
+function fieldQuery(path) {
+  const q = new URL(path, 'https://fixture.invalid').searchParams.get('q');
+  queries.push(q);
+  if (mode === 'denied') return json({}, 403);
+  const isAccount = q.includes(' FROM Account ');
+  let records = isAccount
+    ? [{ ...lead(), Id: id('001'), Name: 'Chosen account' }]
+    : [lead(), lead(2)];
+  if (mode === 'blank-first') records[0].FirstName = null;
+  if (mode === 'null-name') records[0].Name = 'null';
+  if (mode === 'null-email')
+    Object.assign(records[0], { Name: null, Email: null });
+  if (q.includes('Id IN'))
+    records = records.filter((record) => q.includes(`'${record.Id}'`));
+  const exact = q.match(/Id = '([^']+)'/)?.[1];
+  if (exact) records = records.filter((record) => record.Id === exact);
+  const after = q.match(/Id > '([^']+)'/)?.[1];
+  if (after) records = records.filter((record) => record.Id > after);
+  const fields = q
+    .match(/^SELECT (.+?) FROM/)[1]
+    .split(',')
+    .map((name) => name.trim());
+  return json({
+    done: true,
+    records: records.map((record) =>
+      Object.fromEntries(
+        fields
+          .filter((name) => mode !== 'omitted' || name !== 'Title')
+          .map((name) => [name, record[name] ?? null]),
+      ),
+    ),
+  });
 }
 const request = (path, options = {}) =>
   h.request(path, { user: 'system_admin', ...options });

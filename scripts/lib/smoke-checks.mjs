@@ -179,22 +179,7 @@ export async function runSmoke({
     assert.equal(webHealth.response.headers.get('cache-control'), 'no-store');
     webHealth.done();
   }
-  let shell;
-  for (const path of pages) {
-    const result = await read(path, 200);
-    assert.match(
-      result.response.headers.get('content-type') ?? '',
-      /text\/html/i,
-    );
-    assert.match(result.body.toString(), /id=["']root["']/);
-    if (origin.startsWith('https://')) {
-      assertDocumentSecurity(result.response.headers, path);
-      assertPublishedTransport(result.response.headers, path);
-      await checkDocumentHead({ origin, path, fetchImpl });
-    }
-    if (path === '/') shell = result.body.toString();
-    result.done();
-  }
+  const shell = await checkSmokePages(read, origin, fetchImpl);
   const assets = entryAssets(shell, origin);
   await checkSmokeAssets(assets, read, {
     requiredChunks: requireContactChunks ? APP_FEATURE_CHUNKS : [],
@@ -221,6 +206,39 @@ export async function runSmoke({
   }
   await checkSpoofedIdentity(read);
   await checkPublicBooking(read);
+  await checkProtectedWrites(read);
+  if (origin.startsWith('https://')) {
+    for (const path of sensitivePublicPaths) {
+      for (const method of ['GET', 'HEAD']) {
+        const result = await read(path, 404, { method });
+        result.done();
+      }
+    }
+  }
+  await checkInvalidTrackingTokens(read);
+}
+
+async function checkSmokePages(read, origin, fetchImpl) {
+  let shell;
+  for (const path of pages) {
+    const result = await read(path, 200);
+    assert.match(
+      result.response.headers.get('content-type') ?? '',
+      /text\/html/i,
+    );
+    assert.match(result.body.toString(), /id=["']root["']/);
+    if (origin.startsWith('https://')) {
+      assertDocumentSecurity(result.response.headers, path);
+      assertPublishedTransport(result.response.headers, path);
+      await checkDocumentHead({ origin, path, fetchImpl });
+    }
+    if (path === '/') shell = result.body.toString();
+    result.done();
+  }
+  return shell;
+}
+
+async function checkProtectedWrites(read) {
   for (const credentials of [{}, ...spoofedCredentials()]) {
     for (const probe of [
       {
@@ -314,14 +332,9 @@ export async function runSmoke({
       reply.done();
     }
   }
-  if (origin.startsWith('https://')) {
-    for (const path of sensitivePublicPaths) {
-      for (const method of ['GET', 'HEAD']) {
-        const result = await read(path, 404, { method });
-        result.done();
-      }
-    }
-  }
+}
+
+async function checkInvalidTrackingTokens(read) {
   // Invalid tokens cannot create events or navigate to a customer destination.
   const pixel = await read('/api/glyph/t/smoke-invalid-token.gif', 200);
   assert.match(

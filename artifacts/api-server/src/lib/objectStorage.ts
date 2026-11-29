@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { Readable } from 'stream';
 import { File, Storage } from '@google-cloud/storage';
+import { IdentityPoolClient } from 'google-auth-library';
 
 import {
   canAccessObject,
@@ -13,7 +14,9 @@ import {
 const REPLIT_SIDECAR_ENDPOINT = 'http://127.0.0.1:1106';
 
 export const objectStorageClient = new Storage({
-  credentials: {
+  // Keep the Replit sidecar federation unchanged; select its concrete auth
+  // client rather than the deprecated, auto-detecting credentials constructor.
+  authClient: new IdentityPoolClient({
     audience: 'replit',
     subject_token_type: 'access_token',
     token_url: `${REPLIT_SIDECAR_ENDPOINT}/token`,
@@ -26,7 +29,8 @@ export const objectStorageClient = new Storage({
       },
     },
     universe_domain: 'googleapis.com',
-  },
+    scopes: ['https://www.googleapis.com/auth/devstorage.full_control'],
+  }),
   projectId: '',
 });
 

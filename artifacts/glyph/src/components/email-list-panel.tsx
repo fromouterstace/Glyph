@@ -265,24 +265,25 @@ function MessageRows({
                 <div className="truncate text-xs text-foreground/80">
                   {message.subject}
                 </div>
-                {!isImported(message) && (
-                  <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
-                    {(message.deliverySource !== 'gmail' ||
-                      message.status === 'sent') &&
-                      message.status !== 'sent' && (
-                        <StatusPill status={message.status} />
-                      )}
-                    {(message.status !== 'draft' ||
-                      message.deliverySource === 'gmail') && (
-                      <MessageEngagement m={message} compact />
-                    )}
-                  </div>
-                )}
+                <MessageRowEngagement message={message} />
               </div>
             </Link>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function MessageRowEngagement({ message }: { message: Message }) {
+  if (isImported(message)) return null;
+  return (
+    <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
+      {(message.deliverySource !== 'gmail' || message.status === 'sent') &&
+        message.status !== 'sent' && <StatusPill status={message.status} />}
+      {(message.status !== 'draft' || message.deliverySource === 'gmail') && (
+        <MessageEngagement m={message} compact />
+      )}
+    </div>
   );
 }

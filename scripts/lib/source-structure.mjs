@@ -7,16 +7,22 @@ export const sourceAuditProjects = [
 ];
 
 /** Literal module edges only; reject unsupported production loading explicitly. */
+function declarationModule(node) {
+  if (
+    (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+    node.moduleSpecifier &&
+    ts.isStringLiteralLike(node.moduleSpecifier)
+  )
+    return node.moduleSpecifier.text;
+  return null;
+}
+
 export function moduleRequests(source, file, strict = false) {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const requests = [];
   const visit = (node) => {
-    if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-      node.moduleSpecifier &&
-      ts.isStringLiteralLike(node.moduleSpecifier)
-    )
-      requests.push(node.moduleSpecifier.text);
+    const module = declarationModule(node);
+    if (module !== null) requests.push(module);
     if (ts.isCallExpression(node)) {
       const name = node.expression.getText(tree);
       const loading =

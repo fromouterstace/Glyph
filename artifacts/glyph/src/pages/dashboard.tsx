@@ -66,7 +66,7 @@ function hasBalancedSignalPair(sections: DashboardSection[]) {
   return sections.includes('daily') && sections.includes('activity');
 }
 
-export default function Dashboard() {
+function useDashboardData() {
   const { isSignedIn } = useSession();
   const { user } = useUser();
   const userId = isSignedIn ? user?.id : undefined;
@@ -96,7 +96,39 @@ export default function Dashboard() {
     o,
     msgs.isSuccess && msgs.data.items.length === 0,
   );
+  return {
+    isSignedIn,
+    customizeOpen,
+    setCustomizeOpen,
+    preferences,
+    changePreferences,
+    resetPreferences,
+    ov,
+    act,
+    msgs,
+    conn,
+    o,
+    readOnly,
+    empty,
+  };
+}
 
+export default function Dashboard() {
+  const {
+    isSignedIn,
+    customizeOpen,
+    setCustomizeOpen,
+    preferences,
+    changePreferences,
+    resetPreferences,
+    ov,
+    act,
+    msgs,
+    conn,
+    o,
+    readOnly,
+    empty,
+  } = useDashboardData();
   const sectionContent: Record<DashboardSection, ReactNode> = {
     overview: <OverviewStats query={ov} metrics={preferences.metrics} />,
     daily: (

@@ -36,6 +36,24 @@ router.use('/glyph/native', (req, res, next) => {
   }
   next();
 });
+function nativeTrackingUrls(values: string[]) {
+  const urls: string[] = [];
+  for (const value of values) {
+    const url = new URL(value);
+    if (
+      !['http:', 'https:'].includes(url.protocol) ||
+      url.username ||
+      url.password
+    )
+      throw new Error('Unsafe tracking URL');
+    // Do not recursively wrap tracking links from quoted/forwarded copies.
+    if (url.pathname.startsWith('/api/glyph/') || url.pathname === '/gmail')
+      continue;
+    urls.push(value);
+  }
+  return urls;
+}
+
 router.post('/glyph/native/prepare', async (req, res): Promise<void> => {
   const ownerId = getAuth(req).userId;
   if (!ownerId) {
@@ -81,26 +99,14 @@ router.post('/glyph/native/prepare', async (req, res): Promise<void> => {
     res.status(409).json({ error: (error as Error).message });
     return;
   }
-  const urls: string[] = [];
-  for (const value of data.urls) {
-    try {
-      const url = new URL(value);
-      if (
-        !['http:', 'https:'].includes(url.protocol) ||
-        url.username ||
-        url.password
-      )
-        throw new Error();
-      // Do not recursively wrap tracking links from quoted/forwarded copies.
-      if (url.pathname.startsWith('/api/glyph/') || url.pathname === '/gmail')
-        continue;
-      urls.push(value);
-    } catch {
-      res.status(400).json({
-        error: 'Only HTTP/HTTPS links without credentials can be tracked.',
-      });
-      return;
-    }
+  let urls: string[];
+  try {
+    urls = nativeTrackingUrls(data.urls);
+  } catch {
+    res.status(400).json({
+      error: 'Only HTTP/HTTPS links without credentials can be tracked.',
+    });
+    return;
   }
   const result = await db.transaction(async (tx) => {
     const [existing] = await tx

@@ -73,6 +73,21 @@ function recordLabel(
     return email ? `${name} · ${email}` : name;
   return email ?? String(record.Id);
 }
+function recordSearchTerms(search: string, fields: string[], after?: string) {
+  const terms: string[] = [];
+  const value = literal(search.trim());
+  if (value) {
+    if (sfId.test(search)) terms.push(`Id = '${search}'`);
+    else if (fields.length)
+      terms.push(
+        `(${fields.map((field) => `${field} LIKE '%${value}%'`).join(' OR ')})`,
+      );
+    else throw new SalesforceError('search_requires_record_id');
+  }
+  if (after) terms.push(`Id > '${after}'`);
+  return terms;
+}
+
 export async function listSalesforceRecords(
   objectName: string,
   search = '',
@@ -93,17 +108,7 @@ export async function listSalesforceRecords(
           field.filterable && (field.nameField || field.type === 'email'),
       )
       .map((field) => field.name);
-    const terms: string[] = [];
-    const value = literal(search.trim());
-    if (value) {
-      if (sfId.test(search)) terms.push(`Id = '${search}'`);
-      else if (searchFields.length)
-        terms.push(
-          `(${searchFields.map((field) => `${field} LIKE '%${value}%'`).join(' OR ')})`,
-        );
-      else throw new SalesforceError('search_requires_record_id');
-    }
-    if (after) terms.push(`Id > '${after}'`);
+    const terms = recordSearchTerms(search, searchFields, after);
     const query = `SELECT ${[...new Set(['Id', nameField, ...(emailField ? [emailField] : [])])].join(',')} FROM ${objectName}${terms.length ? ` WHERE ${terms.join(' AND ')}` : ''} ORDER BY Id ASC LIMIT 26`;
     const result = await salesforceRequest(
       `/services/data/v66.0/query?q=${encodeURIComponent(query)}`,

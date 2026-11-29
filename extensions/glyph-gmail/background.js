@@ -232,32 +232,7 @@ async function runPoll() {
     await bridge('sync');
     const events = await bridge('activity');
     if (epoch !== connectionEpoch) return;
-    const seen = new Set(
-      previous.mailbox === ctx.email ? previous.seenEvents : undefined,
-    );
-    const baseline =
-      previous.mailbox !== ctx.email || !Array.isArray(previous.seenEvents);
-    for (const event of events) {
-      if (
-        baseline ||
-        seen.has(event.id) ||
-        !wantsNotification(event, ctx.settings)
-      )
-        continue;
-      if (epoch !== connectionEpoch) return;
-      await chrome.notifications.create(`glyph-${event.id}`, {
-        type: 'basic',
-        iconUrl: chrome.runtime.getURL('icon128.png'),
-        title:
-          event.type === 'open'
-            ? 'Glyph: pixel-load signal'
-            : event.type === 'reply'
-              ? 'Glyph: reply received'
-              : 'Glyph: tracked link requested',
-        message: `${event.recipientName || event.recipientEmail} · ${event.subject}`,
-        contextMessage: 'Engagement signal, not a guaranteed read receipt.',
-      });
-    }
+    await notifyPolledEvents(events, ctx, previous, epoch);
     if (epoch !== connectionEpoch) return;
     await chrome.storage.local.set({
       seenEvents: events.map((e) => e.id),
@@ -275,11 +250,72 @@ async function runPoll() {
       await chrome.action.setBadgeText({ text: '!' });
       await chrome.action.setBadgeBackgroundColor({ color: '#8a6620' });
     } catch {
-      // Browser API teardown can also invalidate the failure indicator. Do not
-      // reject the alarm handler while handling an already recoverable failure.
+      // Browser API teardown can also invalidate the failure indicator.
       console.warn('Glyph could not update its connection status badge.');
     }
   }
+}
+
+async function notifyPolledEvents(events, ctx, previous, epoch) {
+  const seen = new Set(
+    previous.mailbox === ctx.email ? previous.seenEvents : undefined,
+  );
+  const baseline =
+    previous.mailbox !== ctx.email || !Array.isArray(previous.seenEvents);
+  for (const event of events) {
+    if (
+      baseline ||
+      seen.has(event.id) ||
+      !wantsNotification(event, ctx.settings)
+    )
+      continue;
+    if (epoch !== connectionEpoch) return;
+    await chrome.notifications.create(`glyph-${event.id}`, {
+      type: 'basic',
+      iconUrl: chrome.runtime.getURL('icon128.png'),
+      title:
+        event.type === 'open'
+          ? 'Glyph: pixel-load signal'
+          : event.type === 'reply'
+            ? 'Glyph: reply received'
+            : 'Glyph: tracked link requested',
+      message: `${event.recipientName || event.recipientEmail} · ${event.subject}`,
+      contextMessage: 'Engagement signal, not a guaranteed read receipt.',
+    });
+  }
+}
+
+async function openCalendarAuthorization(data) {
+  const action =
+    data?.purpose === 'booking'
+      ? 'calendarBookingAuthorization'
+      : 'calendarAuthorization';
+  const result = await bridge(action);
+  const url = new URL(result.authorizationUrl);
+  if (
+    url.origin !== 'https://accounts.google.com' ||
+    url.username ||
+    url.password
+  )
+    throw new Error('Google authorization URL is not trusted.');
+  await chrome.tabs.create({ url: url.toString(), active: true });
+  return { opened: true };
+}
+
+async function prepareTracking(data) {
+  const { origin } = await chrome.storage.local.get('origin');
+  const expected = appOrigin(origin);
+  const result = await bridge('prepare', data);
+  const urls = [
+    result.markerUrl,
+    ...(data.trackOpens ? [result.pixelUrl] : []),
+    ...(result.links ?? []).map((link) => link.trackingUrl),
+  ];
+  if (urls.some((value) => !value || new URL(value).origin !== expected))
+    throw new Error(
+      'Glyph returned a tracking URL for a different environment. Nothing was added. Reconnect to the published app and start a fresh compose.',
+    );
+  return result;
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -308,20 +344,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         return bridge(message.action, message.data);
       case 'calendarConnect': {
         if (!gmail) throw new Error('Connect Calendar from Gmail compose.');
-        const action =
-          message.data?.purpose === 'booking'
-            ? 'calendarBookingAuthorization'
-            : 'calendarAuthorization';
-        const result = await bridge(action);
-        const url = new URL(result.authorizationUrl);
-        if (
-          url.origin !== 'https://accounts.google.com' ||
-          url.username ||
-          url.password
-        )
-          throw new Error('Google authorization URL is not trusted.');
-        await chrome.tabs.create({ url: url.toString(), active: true });
-        return { opened: true };
+        return openCalendarAuthorization(message.data);
       }
       case 'calendarSettings': {
         if (!gmail)
@@ -335,19 +358,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       }
       case 'prepare': {
         if (!gmail) throw new Error('Prepare tracking from Gmail compose.');
-        const { origin } = await chrome.storage.local.get('origin');
-        const expected = appOrigin(origin);
-        const result = await bridge('prepare', message.data);
-        const urls = [
-          result.markerUrl,
-          ...(message.data.trackOpens ? [result.pixelUrl] : []),
-          ...(result.links ?? []).map((link) => link.trackingUrl),
-        ];
-        if (urls.some((value) => !value || new URL(value).origin !== expected))
-          throw new Error(
-            'Glyph returned a tracking URL for a different environment. Nothing was added. Reconnect to the published app and start a fresh compose.',
-          );
-        return result;
+        return prepareTracking(message.data);
       }
       case 'status': {
         await pendingConnectionChange;

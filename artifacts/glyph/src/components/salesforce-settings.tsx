@@ -49,14 +49,15 @@ function useSalesforceEditor() {
     resetUpdate();
     resetVerify();
   }, [user?.id, resetUpdate, resetVerify]);
-  return { isSignedIn, state, access, update, verify };
-}
-export function SalesforceSettings() {
-  const { isSignedIn, state, access, update, verify } = useSalesforceEditor();
-  if (!isSignedIn) return null;
-  const data = state.data;
   const admin =
     !access.isPending && !access.isError && !!access.data?.isSystemAdmin;
+  return { isSignedIn, state, access, update, verify, admin };
+}
+export function SalesforceSettings() {
+  const { isSignedIn, state, access, update, verify, admin } =
+    useSalesforceEditor();
+  if (!isSignedIn) return null;
+  const data = state.data;
   const error = state.error ?? update.error ?? verify.error;
   const busy = update.isPending || verify.isPending;
   return (
@@ -105,44 +106,68 @@ export function SalesforceSettings() {
           records were created. Automatic logging is unchanged.
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
-          data-testid="button-salesforce-enable"
-          aria-describedby="salesforce-access-notice"
-          disabled={toggleDisabled(data, busy, admin)}
-          onClick={() => update.mutate({ data: { enabled: !data?.enabled } })}
-        >
-          {update.isPending
-            ? 'Saving…'
-            : data?.enabled
-              ? 'Disable my Salesforce logging'
-              : 'Enable for my activity'}
-        </button>
-        <button
-          type="button"
-          className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
-          data-testid="button-salesforce-verify"
-          aria-describedby="salesforce-access-notice"
-          disabled={busy || !admin}
-          onClick={() => verify.mutate()}
-        >
-          {verify.isPending ? 'Checking…' : 'Verify connection'}
-        </button>
-        {state.isError && (
-          <button
-            type="button"
-            onClick={() => {
-              void state.refetch();
-            }}
-          >
-            Retry loading
-          </button>
-        )}
-      </div>
+      <SalesforceControls
+        editor={{ state, update, verify }}
+        data={data}
+        busy={busy}
+        admin={admin}
+      />
       {data && <SalesforceRecent rows={data.recent} />}
     </section>
+  );
+}
+
+function SalesforceControls({
+  editor: { state, update, verify },
+  data,
+  busy,
+  admin,
+}: {
+  editor: Pick<
+    ReturnType<typeof useSalesforceEditor>,
+    'state' | 'update' | 'verify'
+  >;
+  data: SalesforceSettingsState | undefined;
+  busy: boolean;
+  admin: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button
+        type="button"
+        className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
+        data-testid="button-salesforce-enable"
+        aria-describedby="salesforce-access-notice"
+        disabled={toggleDisabled(data, busy, admin)}
+        onClick={() => update.mutate({ data: { enabled: !data?.enabled } })}
+      >
+        {update.isPending
+          ? 'Saving…'
+          : data?.enabled
+            ? 'Disable my Salesforce logging'
+            : 'Enable for my activity'}
+      </button>
+      <button
+        type="button"
+        className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
+        data-testid="button-salesforce-verify"
+        aria-describedby="salesforce-access-notice"
+        disabled={busy || !admin}
+        onClick={() => verify.mutate()}
+      >
+        {verify.isPending ? 'Checking…' : 'Verify connection'}
+      </button>
+      {state.isError && (
+        <button
+          type="button"
+          onClick={() => {
+            void state.refetch();
+          }}
+        >
+          Retry loading
+        </button>
+      )}
+    </div>
   );
 }
 function toggleDisabled(

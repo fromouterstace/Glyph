@@ -136,12 +136,7 @@ const ChartTooltipContent = React.forwardRef<
       }
 
       const [item] = payload
-      const key = `${labelKey || item?.dataKey || item?.name || "value"}`
-      const itemConfig = getPayloadConfigFromPayload(config, item, key)
-      const value =
-        !labelKey && typeof label === "string"
-          ? config[label as keyof typeof config]?.label || label
-          : itemConfig?.label
+      const value = tooltipLabelValue(config, item, labelKey, label)
 
       if (labelFormatter) {
         return (
@@ -200,50 +195,10 @@ const ChartTooltipContent = React.forwardRef<
                   {formatter && item?.value !== undefined && item.name ? (
                     formatter(item.value, item.name, item, index, item.payload)
                   ) : (
-                    <>
-                      {itemConfig?.icon ? (
-                        <itemConfig.icon />
-                      ) : (
-                        !hideIndicator && (
-                          <div
-                            className={cn(
-                              "shrink-0 rounded-[2px] border-[--color-border] bg-[--color-bg]",
-                              {
-                                "h-2.5 w-2.5": indicator === "dot",
-                                "w-1": indicator === "line",
-                                "w-0 border-[1.5px] border-dashed bg-transparent":
-                                  indicator === "dashed",
-                                "my-0.5": nestLabel && indicator === "dashed",
-                              }
-                            )}
-                            style={
-                              {
-                                "--color-bg": indicatorColor,
-                                "--color-border": indicatorColor,
-                              } as React.CSSProperties
-                            }
-                          />
-                        )
-                      )}
-                      <div
-                        className={cn(
-                          "flex flex-1 justify-between leading-none",
-                          nestLabel ? "items-end" : "items-center"
-                        )}
-                      >
-                        <div className="grid gap-1.5">
-                          {nestLabel ? tooltipLabel : null}
-                          <span className="text-muted-foreground">
-                            {itemConfig?.label || item.name}
-                          </span>
-                        </div>
-                        {item.value && (
-                          <span className="font-mono font-medium tabular-nums text-foreground">
-                            {item.value.toLocaleString()}
-                          </span>
-                        )}
-                      </div>
-                    </>
+                    <TooltipDefaultValue item={item} itemConfig={itemConfig}
+                      hideIndicator={hideIndicator} indicator={indicator}
+                      indicatorColor={indicatorColor} nestLabel={nestLabel}
+                      tooltipLabel={tooltipLabel} />
                   )}
                 </div>
               )
@@ -254,6 +209,41 @@ const ChartTooltipContent = React.forwardRef<
   }
 )
 ChartTooltipContent.displayName = "ChartTooltip"
+
+type TooltipItem = NonNullable<React.ComponentProps<typeof RechartsPrimitive.Tooltip>["payload"]>[number]
+
+function tooltipLabelValue(config: ChartConfig, item: TooltipItem, labelKey: string | undefined, label: unknown) {
+  const key = `${labelKey || item?.dataKey || item?.name || "value"}`
+  const itemConfig = getPayloadConfigFromPayload(config, item, key)
+  return !labelKey && typeof label === "string"
+    ? config[label as keyof typeof config]?.label || label
+    : itemConfig?.label
+}
+
+function TooltipDefaultValue({ item, itemConfig, hideIndicator, indicator, indicatorColor, nestLabel, tooltipLabel }: {
+  item: TooltipItem; itemConfig: ChartConfig[string] | undefined;
+  hideIndicator: boolean; indicator: "line" | "dot" | "dashed";
+  indicatorColor: string; nestLabel: boolean; tooltipLabel: React.ReactNode;
+}) {
+  return <>
+    {itemConfig?.icon ? <itemConfig.icon /> : !hideIndicator && <div
+      className={cn("shrink-0 rounded-[2px] border-[--color-border] bg-[--color-bg]", {
+        "h-2.5 w-2.5": indicator === "dot",
+        "w-1": indicator === "line",
+        "w-0 border-[1.5px] border-dashed bg-transparent": indicator === "dashed",
+        "my-0.5": nestLabel && indicator === "dashed",
+      })}
+      style={{"--color-bg": indicatorColor, "--color-border": indicatorColor} as React.CSSProperties}
+    />}
+    <div className={cn("flex flex-1 justify-between leading-none", nestLabel ? "items-end" : "items-center")}>
+      <div className="grid gap-1.5">
+        {nestLabel ? tooltipLabel : null}
+        <span className="text-muted-foreground">{itemConfig?.label || item.name}</span>
+      </div>
+      {item.value && <span className="font-mono font-medium tabular-nums text-foreground">{item.value.toLocaleString()}</span>}
+    </div>
+  </>
+}
 
 const ChartLegend = RechartsPrimitive.Legend
 

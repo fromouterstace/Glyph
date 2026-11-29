@@ -3,6 +3,17 @@ import type { Message } from '@workspace/api-client-react';
 import { Caveat } from '@/components/bits';
 import { GMAIL_URL, SyncGmailButton } from '@/components/gmail-sync';
 
+function messageWorkflowState(message: Message, canMutate: boolean) {
+  const native = message.deliverySource === 'gmail';
+  return {
+    awaiting: native && message.status !== 'sent',
+    editable: !native && ['draft', 'failed'].includes(message.status),
+    uncertain: !native && ['uncertain', 'sending'].includes(message.status),
+    readonlyDraft: !native && !canMutate && message.status === 'draft',
+    failed: !native && message.status === 'failed',
+  };
+}
+
 export function MessageWorkflowActions({
   message,
   canMutate,
@@ -20,11 +31,8 @@ export function MessageWorkflowActions({
   onConfirmSend: () => void;
   onCheckSend: () => void;
 }) {
-  const native = message.deliverySource === 'gmail';
-  const awaiting = native && message.status !== 'sent';
-  const editable = !native && ['draft', 'failed'].includes(message.status);
-  const uncertain =
-    !native && ['uncertain', 'sending'].includes(message.status);
+  const { awaiting, editable, uncertain, readonlyDraft, failed } =
+    messageWorkflowState(message, canMutate);
 
   return (
     <>
@@ -76,13 +84,13 @@ export function MessageWorkflowActions({
           </button>
         </div>
       )}
-      {!native && !canMutate && message.status === 'draft' && (
+      {readonlyDraft && (
         <p className="mt-2 text-xs text-muted-foreground">
           Sample drafts are read-only. Sign in with the Gmail owner account to
           edit or send.
         </p>
       )}
-      {!native && message.status === 'failed' && (
+      {failed && (
         <p className="mt-2 text-xs text-destructive">
           Gmail rejected the send. Edit and save this draft before trying again.
         </p>

@@ -22,7 +22,7 @@ export default defineConfig(
     extends: [js.configs.recommended],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
     rules: {
-      complexity: ['error', { max: 20, variant: 'modified' }],
+      complexity: ['error', { max: 12, variant: 'modified' }],
       'max-depth': ['error', 4],
     },
   },

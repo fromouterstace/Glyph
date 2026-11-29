@@ -75,15 +75,7 @@ async function sendTargets(
         });
         return;
       }
-      // Recheck shared connector identity before each destination write.
-      const current = await salesforceIdentity();
-      if (
-        current.organizationId !== delivery.organizationId ||
-        current.userId !== delivery.userId
-      )
-        throw new SalesforceError('connection_changed');
-      if (!(await hasSalesforceAdminAccess(message.ownerId)))
-        throw new SalesforceError('admin_access_required');
+      await assertSalesforceWriteAccess(row);
       // Provider reads can take seconds; check opt-out again after them.
       if (
         stopping() ||
@@ -121,6 +113,18 @@ async function sendTargets(
     await handleFailure(error, delivery, writing);
   }
 }
+async function assertSalesforceWriteAccess({ delivery, message }: Pending) {
+  // Recheck shared connector identity before each destination write.
+  const current = await salesforceIdentity();
+  if (
+    current.organizationId !== delivery.organizationId ||
+    current.userId !== delivery.userId
+  )
+    throw new SalesforceError('connection_changed');
+  if (!(await hasSalesforceAdminAccess(message.ownerId)))
+    throw new SalesforceError('admin_access_required');
+}
+
 async function handleFailure(
   error: unknown,
   delivery: Pending['delivery'],

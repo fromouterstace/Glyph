@@ -48,7 +48,7 @@ export function SalesforceLeadPicker({ sequenceId }: { sequenceId: string }) {
     />
   ) : null;
 }
-function LeadPicker({
+function useLeadPicker({
   userId,
   sequenceId,
 }: {
@@ -149,6 +149,53 @@ function LeadPicker({
     setMessage(null);
     enroll.reset();
   }
+  return {
+    access,
+    admin,
+    searchInput,
+    search,
+    setSearch,
+    page,
+    setPage,
+    selection,
+    setSelection,
+    message,
+    leads,
+    enroll,
+    scope,
+    selected,
+    confirmed,
+    busy,
+    preview,
+    unavailable,
+    submit,
+    find,
+  };
+}
+
+function LeadPicker(props: { userId: string; sequenceId: string }) {
+  const { sequenceId } = props;
+  const {
+    access,
+    admin,
+    searchInput,
+    search,
+    setSearch,
+    page,
+    setPage,
+    setSelection,
+    message,
+    leads,
+    enroll,
+    scope,
+    selected,
+    confirmed,
+    busy,
+    preview,
+    unavailable,
+    submit,
+    find,
+  } = useLeadPicker(props);
   if (!admin)
     return (
       <div className="mt-3 text-sm">
@@ -279,6 +326,8 @@ function SearchResults({
   onPage: (after?: string) => void;
   toggle: (id: string) => void;
 }) {
+  const pagingDisabled = busy || query.isFetching;
+  const nextDisabled = pagingDisabled || query.isError;
   return (
     <>
       {query.isPending && <p role="status">Loading Salesforce leads…</p>}
@@ -305,7 +354,7 @@ function SearchResults({
           <LeadRows
             leads={query.data.leads}
             selected={selected}
-            busy={busy || query.isFetching}
+            busy={pagingDisabled}
             toggle={toggle}
           />
         </>
@@ -314,7 +363,7 @@ function SearchResults({
         {after && (
           <button
             type="button"
-            disabled={busy || query.isFetching}
+            disabled={pagingDisabled}
             onClick={() => onPage()}
           >
             First page
@@ -323,7 +372,7 @@ function SearchResults({
         {query.data?.nextAfter && (
           <button
             type="button"
-            disabled={busy || query.isFetching || query.isError}
+            disabled={nextDisabled}
             onClick={() => onPage(query.data!.nextAfter!)}
           >
             Next page

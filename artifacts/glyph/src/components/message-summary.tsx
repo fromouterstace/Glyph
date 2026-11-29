@@ -7,6 +7,24 @@ import { stamp } from '@/lib/glyph';
 import { cn } from '@/lib/utils';
 import { ImportedTag, isImported } from '@/components/label-import';
 
+function recipientGroups(m: Message) {
+  return [
+    { label: 'To', emails: m.toEmails ?? [m.recipientEmail] },
+    { label: 'Cc', emails: m.ccEmails ?? [] },
+    { label: 'Bcc', emails: m.bccEmails ?? [] },
+  ];
+}
+
+function messageStats(m: Message) {
+  return [
+    ['Created', stamp(m.createdAt)],
+    ['Sent', stamp(m.sentAt)],
+    ['Pixel loads', m.trackOpens ? m.opens : 'off'],
+    ['Click signals', m.trackClicks ? m.clicks : 'off'],
+    ['Replies', m.replies ?? 0],
+  ];
+}
+
 export function MessageSummary({
   m,
   awaiting,
@@ -14,11 +32,7 @@ export function MessageSummary({
   m: Message;
   awaiting: boolean;
 }) {
-  const groups = [
-    { label: 'To', emails: m.toEmails ?? [m.recipientEmail] },
-    { label: 'Cc', emails: m.ccEmails ?? [] },
-    { label: 'Bcc', emails: m.bccEmails ?? [] },
-  ];
+  const groups = recipientGroups(m);
   const shared = new Set(groups.flatMap((group) => group.emails)).size > 1;
   return (
     <>
@@ -93,13 +107,7 @@ export function MessageSummary({
             for it.
           </p>
         ) : (
-          [
-            ['Created', stamp(m.createdAt)],
-            ['Sent', stamp(m.sentAt)],
-            ['Pixel loads', m.trackOpens ? m.opens : 'off'],
-            ['Click signals', m.trackClicks ? m.clicks : 'off'],
-            ['Replies', m.replies ?? 0],
-          ].map(([key, value]) => (
+          messageStats(m).map(([key, value]) => (
             <div
               key={key as string}
               className="min-w-0 bg-card p-3 last:col-span-2 sm:last:col-span-1"

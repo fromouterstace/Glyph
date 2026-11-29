@@ -71,6 +71,14 @@ app.use(
 );
 
 app.use('/api', router);
+function requestBodyFailure(err: unknown) {
+  const type =
+    err && typeof err === 'object' && 'type' in err ? err.type : null;
+  return type === 'entity.parse.failed' || type === 'entity.too.large'
+    ? type
+    : null;
+}
+
 app.use(
   (
     err: unknown,
@@ -86,13 +94,8 @@ app.use(
       res.status(err.status).json({ error: err.message });
       return;
     }
-    const bodyFailure =
-      err && typeof err === 'object' && 'type' in err ? err.type : null;
-    if (
-      !res.headersSent &&
-      (bodyFailure === 'entity.parse.failed' ||
-        bodyFailure === 'entity.too.large')
-    ) {
+    const bodyFailure = requestBodyFailure(err);
+    if (!res.headersSent && bodyFailure) {
       const tooLarge = bodyFailure === 'entity.too.large';
       req.log.warn({ outcome: bodyFailure }, 'Request body rejected');
       res.status(tooLarge ? 413 : 400).json({

@@ -173,6 +173,7 @@
       result;
     const selected = new Set();
     const current = () => alive && isCurrent() && !ui.box.hidden;
+    const sameRevision = (epoch) => current() && epoch === revision;
     const message = (text, error = false) => {
       ui.status.textContent = text;
       ui.status.classList.toggle('glyph-native-error', error);
@@ -251,7 +252,7 @@
       message('Checking Calendar permission…');
       try {
         const value = await request('calendarAvailability');
-        if (!current() || epoch !== revision) return;
+        if (!sameRevision(epoch)) return;
         prefs = value;
         if (prefs.email) verifyAccount();
         ui.intro.textContent = `Uses your saved custom hours · ${prefs.timezone}. Only busy ranges are checked, not event details.`;
@@ -272,7 +273,7 @@
               : 'Free/busy works. Enable booking links to let recipients book.',
         );
       } catch (error) {
-        if (current() && epoch === revision) fail(error);
+        if (sameRevision(epoch)) fail(error);
       }
     };
     const find = async () => {
@@ -288,7 +289,7 @@
           days: Number(ui.days.value),
           durationMinutes: Number(ui.duration.value),
         });
-        if (!current() || epoch !== revision) return;
+        if (!sameRevision(epoch)) return;
         verifyAccount();
         result = validateResult(value);
         for (const slot of result.slots.slice(0, 3)) selected.add(slot.start);
@@ -299,9 +300,9 @@
             'No open times found. Try another range or edit Custom hours.',
           );
       } catch (error) {
-        if (current() && epoch === revision) fail(error);
+        if (sameRevision(epoch)) fail(error);
       } finally {
-        if (current() && epoch === revision) ui.find.disabled = false;
+        if (sameRevision(epoch)) ui.find.disabled = false;
       }
     };
     ui.toggle.addEventListener('click', (event) => {
@@ -342,7 +343,7 @@
           durationMinutes: Number(ui.duration.value),
           slots: selectedSlots,
         });
-        if (!current() || epoch !== revision) return;
+        if (!sameRevision(epoch)) return;
         verifyAccount();
         safeBookingUrl(offer.bookingUrl);
         beforeInsert();
@@ -352,7 +353,7 @@
           'Availability added to this draft. Review it and use Gmail’s own Send.',
         );
       } catch (error) {
-        if (current() && epoch === revision) fail(error);
+        if (sameRevision(epoch)) fail(error);
       } finally {
         inserting = false;
         if (alive) updateInsert();

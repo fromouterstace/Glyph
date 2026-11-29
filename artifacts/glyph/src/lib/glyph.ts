@@ -49,12 +49,17 @@ export function useInvalidateAll() {
   };
 }
 
+function responseErrorMessage(data: unknown) {
+  const d = data as Record<string, unknown> | null | undefined;
+  return (
+    (d && typeof d === 'object' && (d.error || d.message || d.detail)) ||
+    undefined
+  );
+}
+
 export function errorText(err: unknown): string {
   const e = err as { status?: number; data?: unknown; message?: string } | null;
-  const d = e?.data as Record<string, unknown> | null | undefined;
-  const msg =
-    (d && typeof d === 'object' && (d.error || d.message || d.detail)) ||
-    undefined;
+  const msg = responseErrorMessage(e?.data);
   if (e?.status === 401) return 'Sign in to do that.';
   if (e?.status === 403)
     return typeof msg === 'string'

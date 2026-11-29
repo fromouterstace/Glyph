@@ -15,6 +15,92 @@ import {
 import { hasSlackAdminAccess } from './slack-access';
 
 let running = false;
+type SlackRow = Awaited<ReturnType<typeof pendingSlackActivity>>[number];
+
+async function authorizeSlackOwner(
+  row: SlackRow,
+  admins: Map<string, boolean>,
+) {
+  const { message, event } = row;
+  try {
+    if (!admins.has(message.ownerId))
+      admins.set(message.ownerId, await hasSlackAdminAccess(message.ownerId));
+    if (!admins.get(message.ownerId)) {
+      await blockUnauthorizedSlackActivity(event.id);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    logSafeError(
+      logger,
+      error,
+      'Slack account authorization unavailable',
+      'warn',
+    );
+    await deferSlackPreflight(event.id);
+    return false;
+  }
+}
+
+async function preflightSlackDestination(
+  row: SlackRow,
+  verified: Set<string>,
+  unavailable: Set<string>,
+) {
+  const { delivery, event } = row;
+  const target = `${delivery.teamId}:${delivery.channelId}`;
+  if (unavailable.has(target)) {
+    await deferSlackPreflight(event.id);
+    return false;
+  }
+  try {
+    if (!verified.has(target)) {
+      await verifySlackDestination(delivery.teamId, delivery.channelId);
+      verified.add(target);
+    }
+    return true;
+  } catch (error) {
+    // This read-only preflight never submitted a message.
+    logSafeError(logger, error, 'Slack destination unavailable', 'warn');
+    unavailable.add(target);
+    await deferSlackPreflight(event.id);
+    return false;
+  }
+}
+
+async function submitSlackActivity({ delivery, message, event }: SlackRow) {
+  try {
+    const slackTs = await postSlackActivity(
+      delivery.channelId,
+      slackActivityText(event, message),
+      event.id,
+    );
+    await finishSlackActivity(event.id, {
+      status: 'sent',
+      slackTs,
+      errorCode: null,
+    });
+  } catch (error) {
+    await finishSlackActivity(
+      event.id,
+      slackFailure(error, delivery.attempts + 1),
+    );
+    logSafeError(
+      logger,
+      error,
+      'Slack delivery held or explicitly rate-limited',
+      'warn',
+    );
+  }
+}
+
+function slackDeliveryIsExpired({ delivery, config, event }: SlackRow) {
+  return (
+    !currentSlackConsent(delivery, config, event.occurredAt) ||
+    delivery.attempts >= 8
+  );
+}
+
 export async function runSlackBatch(stopping: () => boolean = () => false) {
   if (running || stopping()) return;
   running = true;
@@ -26,77 +112,17 @@ export async function runSlackBatch(stopping: () => boolean = () => false) {
     const admins = new Map<string, boolean>();
     for (const row of await pendingSlackActivity()) {
       if (stopping()) break;
-      const { delivery, message, event } = row;
-      if (
-        !currentSlackConsent(delivery, row.config, event.occurredAt) ||
-        delivery.attempts >= 8
-      ) {
+      const { delivery, message } = row;
+      if (slackDeliveryIsExpired(row)) {
         await claimSlackActivity(delivery, message.ownerId);
         continue;
       }
-      const target = `${delivery.teamId}:${delivery.channelId}`;
-      try {
-        if (!admins.has(message.ownerId))
-          admins.set(
-            message.ownerId,
-            await hasSlackAdminAccess(message.ownerId),
-          );
-        if (!admins.get(message.ownerId)) {
-          await blockUnauthorizedSlackActivity(event.id);
-          continue;
-        }
-      } catch (error) {
-        logSafeError(
-          logger,
-          error,
-          'Slack account authorization unavailable',
-          'warn',
-        );
-        await deferSlackPreflight(event.id);
+      if (!(await authorizeSlackOwner(row, admins))) continue;
+      if (!(await preflightSlackDestination(row, verified, unavailable)))
         continue;
-      }
-      if (unavailable.has(target)) {
-        await deferSlackPreflight(event.id);
-        continue;
-      }
-      try {
-        if (!verified.has(target)) {
-          await verifySlackDestination(delivery.teamId, delivery.channelId);
-          verified.add(target);
-        }
-      } catch (error) {
-        // Read-only preflight did not submit a message. Keep the durable event
-        // pending; expiry and revoked consent are checked by the atomic claim.
-        logSafeError(logger, error, 'Slack destination unavailable', 'warn');
-        unavailable.add(target);
-        await deferSlackPreflight(event.id);
-        continue;
-      }
       if (stopping() || !(await claimSlackActivity(delivery, message.ownerId)))
         continue;
-      try {
-        const slackTs = await postSlackActivity(
-          delivery.channelId,
-          slackActivityText(event, message),
-          event.id,
-        );
-        await finishSlackActivity(event.id, {
-          status: 'sent',
-          slackTs,
-          errorCode: null,
-        });
-      } catch (error) {
-        await finishSlackActivity(
-          event.id,
-          slackFailure(error, delivery.attempts + 1),
-        );
-        logSafeError(
-          logger,
-          error,
-          'Slack delivery held or explicitly rate-limited',
-          'warn',
-        );
-      }
+      await submitSlackActivity(row);
       await delay(1100);
     }
   } catch (error) {

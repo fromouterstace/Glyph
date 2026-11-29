@@ -20,15 +20,13 @@ import {
 
 type Picked = { name: string; csv: string | null };
 
-export function LeadCsvImport({
-  onImported,
-  onCancel,
-  onBusyChange,
-}: {
+type LeadCsvProps = {
   onImported: () => void;
   onCancel: () => void;
   onBusyChange: (busy: boolean) => void;
-}) {
+};
+
+function useLeadCsvImport({ onImported, onBusyChange }: LeadCsvProps) {
   const qc = useQueryClient();
   const run = useImportCrmLeads();
   // Every file change bumps the token; late reads and callbacks for older tokens are dropped.
@@ -94,7 +92,13 @@ export function LeadCsvImport({
   const committed = !!result?.committed;
   const canCommit =
     !!result && !committed && result.invalid === 0 && result.ready > 0 && !busy;
+  return { picked, result, problem, busy, committed, canCommit, choose, send };
+}
 
+export function LeadCsvImport(props: LeadCsvProps) {
+  const { onCancel } = props;
+  const { picked, result, problem, busy, committed, canCommit, choose, send } =
+    useLeadCsvImport(props);
   return (
     <section
       aria-label="Import leads from CSV"
@@ -159,9 +163,7 @@ export function LeadCsvImport({
             onClick={() => send(true)}
             className="rounded-sm bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
           >
-            {busy
-              ? 'Importing…'
-              : `Import ${result.ready} lead${result.ready === 1 ? '' : 's'}`}
+            {importButtonLabel(busy, result.ready)}
           </button>
         )}
         <button
@@ -176,4 +178,8 @@ export function LeadCsvImport({
       </div>
     </section>
   );
+}
+
+function importButtonLabel(busy: boolean, ready: number) {
+  return busy ? 'Importing…' : `Import ${ready} lead${ready === 1 ? '' : 's'}`;
 }

@@ -12,15 +12,17 @@ import {
 import { errorText } from '@/lib/glyph';
 import { MAX_ENROLL } from '@/lib/sequences';
 
-export function ContactEnrollBar({
-  selected,
-  onClear,
-  targetSequenceId,
-}: {
+type EnrollBarProps = {
   selected: string[];
   onClear: () => void;
   targetSequenceId?: string;
-}) {
+};
+
+function useContactEnrollment({
+  selected,
+  onClear,
+  targetSequenceId,
+}: EnrollBarProps) {
   const qc = useQueryClient();
   const seqs = useListSequences({
     query: { queryKey: getListSequencesQueryKey() },
@@ -67,6 +69,28 @@ export function ContactEnrollBar({
       },
     );
   }
+  return {
+    seqs,
+    enroll,
+    sequenceId,
+    setSequenceId,
+    msg,
+    active,
+    chosen,
+    submit,
+  };
+}
+
+function sequencePlaceholder(loading: boolean, failed: boolean, count: number) {
+  if (loading) return 'Loading sequences';
+  if (failed) return 'Sequences unavailable';
+  return count ? 'Choose active sequence' : 'No active sequences';
+}
+
+export function ContactEnrollBar(props: EnrollBarProps) {
+  const { selected, onClear, targetSequenceId } = props;
+  const { seqs, enroll, setSequenceId, msg, active, chosen, submit } =
+    useContactEnrollment(props);
 
   return (
     <div
@@ -100,13 +124,7 @@ export function ContactEnrollBar({
             className="max-w-56 rounded-sm border border-input bg-card px-2 py-1.5 text-xs"
           >
             <option value="">
-              {seqs.isLoading
-                ? 'Loading sequences'
-                : seqs.isError
-                  ? 'Sequences unavailable'
-                  : active.length
-                    ? 'Choose active sequence'
-                    : 'No active sequences'}
+              {sequencePlaceholder(seqs.isLoading, seqs.isError, active.length)}
             </option>
             {active.map((s) => (
               <option key={s.id} value={s.id}>

@@ -1,4 +1,4 @@
-import { Router, type Request } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { submitClaimedWebSend } from '../lib/web-send-submission';
 import { getAuth } from '@clerk/express';
 import { and, count, eq, inArray, isNull } from 'drizzle-orm';
@@ -418,6 +418,57 @@ router.delete('/glyph/messages/:id', async (req, res): Promise<void> => {
   res.status(204).end();
 });
 
+async function reconcileUncertainWebSend(
+  message: NonNullable<Awaited<ReturnType<typeof ownMessage>>>,
+) {
+  const gmailId = await findSentMessage(message.ownerId, message.rfcMessageId);
+  if (!gmailId) return false;
+  await confirmSentMessage(message, {
+    gmailId,
+    sentAt: message.sentAt ?? new Date(),
+    source: 'Gmail — verified in Sent',
+    expectedStatuses: ['sending', 'uncertain'],
+  });
+  return true;
+}
+
+async function prepareDraftSend(
+  message: NonNullable<Awaited<ReturnType<typeof ownMessage>>>,
+  from: string,
+  req: Request,
+  res: Response,
+) {
+  if (!message.subject.trim() || !message.body.trim()) {
+    res
+      .status(400)
+      .json({ error: 'Add a subject and reply body before sending.' });
+    return null;
+  }
+  const base = await draftTrackingBase(message.ownerId, req, res);
+  if (!base) return null;
+  try {
+    return await prepareWebSend(message, from, base);
+  } catch (error) {
+    if (!(error instanceof WebReplyError)) throw error;
+    res.status(error.status).json({ error: error.message });
+    return null;
+  }
+}
+
+async function draftTrackingBase(ownerId: string, req: Request, res: Response) {
+  const settings = await settingsFor(ownerId);
+  try {
+    return resolveTrackingOrigin(
+      req.get('origin'),
+      settings.trackingBaseUrl,
+      'web',
+    );
+  } catch (error) {
+    res.status(409).json({ error: (error as Error).message });
+    return null;
+  }
+}
+
 router.post('/glyph/messages/:id/send', async (req, res): Promise<void> => {
   const ownerId = userId(req)!,
     id = String(req.params.id);
@@ -438,20 +489,13 @@ router.post('/glyph/messages/:id/send', async (req, res): Promise<void> => {
     return;
   }
   if (['sending', 'uncertain'].includes(message.status)) {
-    const gmailId = await findSentMessage(ownerId, message.rfcMessageId);
-    if (!gmailId) {
+    if (!(await reconcileUncertainWebSend(message))) {
       res.status(409).json({
         error:
           'Gmail send status is still uncertain. Check Gmail Sent before sending a new email. Glyph will not retry automatically.',
       });
       return;
     }
-    await confirmSentMessage(message, {
-      gmailId,
-      sentAt: message.sentAt ?? new Date(),
-      source: 'Gmail — verified in Sent',
-      expectedStatuses: ['sending', 'uncertain'],
-    });
     res.json(SendMessageResponse.parse(await responseMessage(id, ownerId)));
     return;
   }
@@ -462,33 +506,8 @@ router.post('/glyph/messages/:id/send', async (req, res): Promise<void> => {
     return;
   }
   const from = await userMailboxEmail(ownerId);
-  if (!message.subject.trim() || !message.body.trim()) {
-    res
-      .status(400)
-      .json({ error: 'Add a subject and reply body before sending.' });
-    return;
-  }
-  const settings = await settingsFor(ownerId);
-  const requestOrigin = req.get('origin');
-  let base: string;
-  try {
-    base = resolveTrackingOrigin(
-      requestOrigin,
-      settings.trackingBaseUrl,
-      'web',
-    );
-  } catch (error) {
-    res.status(409).json({ error: (error as Error).message });
-    return;
-  }
-  let prepared;
-  try {
-    prepared = await prepareWebSend(message, from, base);
-  } catch (error) {
-    if (!(error instanceof WebReplyError)) throw error;
-    res.status(error.status).json({ error: error.message });
-    return;
-  }
+  const prepared = await prepareDraftSend(message, from, req, res);
+  if (!prepared) return;
   const claimed = await claimDraftForSend(message, prepared.links);
   if (!claimed) {
     res.status(409).json({

@@ -39,6 +39,43 @@ function testCase(title, lines) {
   return `test(${JSON.stringify(title)}, () => {\n${'  assert.ok(true);\n'.repeat(lines)}});`;
 }
 
+test('the exact complexity ceiling is 12 across product, extension, sandbox and tooling', async () => {
+  const eslint = new ESLint();
+  const branches = (count) =>
+    Array.from(
+      { length: count },
+      (_, n) => `if (x === ${n}) return ${n};`,
+    ).join(' ');
+  const source = [
+    `export function accepted(x) { ${branches(11)} return -1; }`,
+    `export function rejected(x) { ${branches(12)} return -1; }`,
+  ].join('\n');
+  for (const filePath of [
+    'artifacts/api-server/src/lib/mime-message.ts',
+    'artifacts/glyph/src/lib/glyph.ts',
+    'lib/api-client-react/src/custom-fetch.ts',
+    'extensions/glyph-gmail/background.js',
+    'artifacts/mockup-sandbox/src/components/ui/chart.tsx',
+    'scripts/lib/source-structure.mjs',
+  ]) {
+    const input =
+      filePath.endsWith('.js') || filePath.endsWith('.mjs')
+        ? source
+        : source.replaceAll('(x)', '(x: number)');
+    const [result] = await eslint.lintText(input, { filePath });
+    const findings = result.messages.filter(
+      ({ ruleId }) => ruleId === 'complexity',
+    );
+    assert.equal(findings.length, 1, filePath);
+    assert.match(
+      findings[0].message,
+      /rejected.*complexity of 13.*12/,
+      filePath,
+    );
+    assert.equal(findings[0].severity, 2, filePath);
+  }
+});
+
 test('frontend type-aware Promise and complexity gates reject unsafe code', () => {
   const filename = 'artifacts/glyph/src/lib/glyph.ts';
   const source = [

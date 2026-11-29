@@ -43,7 +43,7 @@ export default function CompanyDetailPage() {
   return <CompanyLoader key={domain} domain={domain} />;
 }
 
-export function CompanyLoader({ domain }: { domain: string }) {
+function useCompanyEditor(domain: string) {
   const { isSignedIn } = useSession();
   const poll = usePoll();
   const qc = useQueryClient();
@@ -84,8 +84,37 @@ export function CompanyLoader({ domain }: { domain: string }) {
   const locked = accountLocked || !companyAllowsEdits(q.data);
 
   const status = (q.error as { status?: number } | null)?.status;
+  const loading = q.isLoading || (!isSignedIn && !q.data);
+  return {
+    isSignedIn,
+    setOffset,
+    edits,
+    setEdits,
+    saveError,
+    setSaveError,
+    q,
+    upd,
+    locked,
+    status,
+    loading,
+  };
+}
+
+export function CompanyLoader({ domain }: { domain: string }) {
+  const {
+    setOffset,
+    edits,
+    setEdits,
+    saveError,
+    setSaveError,
+    q,
+    upd,
+    locked,
+    status,
+    loading,
+  } = useCompanyEditor(domain);
   let body: ReactNode;
-  if (q.isLoading || (!isSignedIn && !q.data))
+  if (loading)
     body = (
       <div className="space-y-4" data-testid="state-loading">
         <Skeleton className="h-14 w-72" />

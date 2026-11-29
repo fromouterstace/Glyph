@@ -37,9 +37,7 @@ export default function ContactsPage() {
   return <ContactsDirectory />;
 }
 
-export function ContactsDirectory({
-  sequenceId,
-}: { sequenceId?: string } = {}) {
+function useContactsDirectory() {
   const { input, search, offset, setOffset, onSearch } = useDirectorySearch();
   const [sort, setSort] = useState<DirectorySort>('name');
   // Selection lives above the page query so it survives paging and search.
@@ -63,7 +61,43 @@ export function ContactsDirectory({
   const data = q.data;
   const total = data?.total ?? 0;
   const limit = data?.limit || PAGE;
+  return {
+    input,
+    search,
+    offset,
+    setOffset,
+    onSearch,
+    sort,
+    setSort,
+    selected,
+    setSelected,
+    toggle,
+    q,
+    data,
+    total,
+    limit,
+  };
+}
 
+export function ContactsDirectory({
+  sequenceId,
+}: { sequenceId?: string } = {}) {
+  const {
+    input,
+    search,
+    offset,
+    setOffset,
+    onSearch,
+    sort,
+    setSort,
+    selected,
+    setSelected,
+    toggle,
+    q,
+    data,
+    total,
+    limit,
+  } = useContactsDirectory();
   return (
     <div className="rise space-y-6">
       {sequenceId ? (
@@ -141,25 +175,7 @@ export function ContactsDirectory({
             />
           </div>
         ) : !data.contacts.length ? (
-          <EmptyState
-            title={search ? 'No matches' : 'No contacts yet'}
-            body={
-              search
-                ? `Nothing matches "${search}". Try a shorter name or a domain.`
-                : 'Contacts appear here after Glyph imports messages from your Gmail label.'
-            }
-            action={
-              search ? (
-                <button
-                  data-testid="button-clear-search"
-                  onClick={() => onSearch('')}
-                  className="rounded-sm border border-border px-3 py-1.5 text-xs font-medium"
-                >
-                  Clear search
-                </button>
-              ) : undefined
-            }
-          />
+          <ContactsEmpty search={search} onSearch={onSearch} />
         ) : (
           <>
             <div className="hidden grid-cols-[2rem_1fr] border-b border-border md:grid">
@@ -243,5 +259,35 @@ export function ContactsDirectory({
         )}
       </div>
     </div>
+  );
+}
+
+function ContactsEmpty({
+  search,
+  onSearch,
+}: {
+  search: string;
+  onSearch: (value: string) => void;
+}) {
+  return (
+    <EmptyState
+      title={search ? 'No matches' : 'No contacts yet'}
+      body={
+        search
+          ? `Nothing matches "${search}". Try a shorter name or a domain.`
+          : 'Contacts appear here after Glyph imports messages from your Gmail label.'
+      }
+      action={
+        search ? (
+          <button
+            data-testid="button-clear-search"
+            onClick={() => onSearch('')}
+            className="rounded-sm border border-border px-3 py-1.5 text-xs font-medium"
+          >
+            Clear search
+          </button>
+        ) : undefined
+      }
+    />
   );
 }

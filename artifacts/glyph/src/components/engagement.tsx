@@ -27,6 +27,16 @@ const META: Record<Kind, { icon: typeof Send; label: string; on: string }> = {
 };
 
 /** Pixel loads stay numeric and independent of clicks and replies. */
+function engagementTitle(k: Kind, v: number | null, off?: boolean) {
+  const label = META[k].label;
+  const hit = !!v && v > 0;
+  if (off) return `${label}: tracking off`;
+  if (k === 'sent') return hit ? 'Sent' : 'Not sent';
+  return hit
+    ? `${label}: ${v} signal${v === 1 ? '' : 's'}`
+    : `${label}: no signal detected`;
+}
+
 export function MessageEngagement({
   m,
   className,
@@ -64,15 +74,7 @@ export function MessageEngagement({
       {items.map(({ k, v, off }) => {
         const M = META[k];
         const hit = !!v && v > 0;
-        const title = off
-          ? `${M.label}: tracking off`
-          : k === 'sent'
-            ? hit
-              ? 'Sent'
-              : 'Not sent'
-            : hit
-              ? `${M.label}: ${v} signal${v === 1 ? '' : 's'}`
-              : `${M.label}: no signal detected`;
+        const title = engagementTitle(k, v, off);
         return (
           <li
             key={k}

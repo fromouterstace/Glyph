@@ -34,7 +34,7 @@ function companyListParams(
   return params;
 }
 
-export default function CompaniesPage() {
+function useCompaniesDirectory() {
   const { isSignedIn } = useSession();
   const poll = usePoll();
   const { input, search, offset, setOffset, onSearch } = useDirectorySearch();
@@ -52,6 +52,37 @@ export default function CompaniesPage() {
   const data = q.data;
   const total = data?.total ?? 0;
   const limit = data?.limit || PAGE;
+  return {
+    isSignedIn,
+    input,
+    search,
+    offset,
+    setOffset,
+    onSearch,
+    sort,
+    setSort,
+    q,
+    data,
+    total,
+    limit,
+  };
+}
+
+export default function CompaniesPage() {
+  const {
+    isSignedIn,
+    input,
+    search,
+    offset,
+    setOffset,
+    onSearch,
+    sort,
+    setSort,
+    q,
+    data,
+    total,
+    limit,
+  } = useCompaniesDirectory();
 
   return (
     <div className="rise space-y-6">
@@ -113,25 +144,7 @@ export default function CompaniesPage() {
             />
           </div>
         ) : !data.companies.length ? (
-          <EmptyState
-            title={search ? 'No matches' : 'No companies yet'}
-            body={
-              search
-                ? `No company matches "${search}".`
-                : 'Companies appear once you have contacts at business domains. Public mailbox providers such as Gmail or Outlook are not grouped.'
-            }
-            action={
-              search ? (
-                <button
-                  data-testid="button-clear-company-search"
-                  onClick={() => onSearch('')}
-                  className="rounded-sm border border-border px-3 py-1.5 text-xs font-medium"
-                >
-                  Clear search
-                </button>
-              ) : undefined
-            }
-          />
+          <CompaniesEmpty search={search} onSearch={onSearch} />
         ) : (
           <ul className="divide-y divide-border">
             {data.companies.map((c) => (
@@ -180,5 +193,35 @@ export default function CompaniesPage() {
         )}
       </div>
     </div>
+  );
+}
+
+function CompaniesEmpty({
+  search,
+  onSearch,
+}: {
+  search: string;
+  onSearch: (value: string) => void;
+}) {
+  return (
+    <EmptyState
+      title={search ? 'No matches' : 'No companies yet'}
+      body={
+        search
+          ? `No company matches "${search}".`
+          : 'Companies appear once you have contacts at business domains. Public mailbox providers such as Gmail or Outlook are not grouped.'
+      }
+      action={
+        search ? (
+          <button
+            data-testid="button-clear-company-search"
+            onClick={() => onSearch('')}
+            className="rounded-sm border border-border px-3 py-1.5 text-xs font-medium"
+          >
+            Clear search
+          </button>
+        ) : undefined
+      }
+    />
   );
 }

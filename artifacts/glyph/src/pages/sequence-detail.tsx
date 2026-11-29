@@ -139,18 +139,7 @@ function SequenceDetail({ id }: { id: string }) {
       >
         <ArrowLeft className="size-3.5" /> Sequences
       </Link>
-      <SectionHead
-        kicker={`${seq.steps.length} step${seq.steps.length === 1 ? '' : 's'}`}
-        title={<span data-testid="text-sequence-name">{seq.name}</span>}
-        right={
-          <div className="flex items-center gap-4">
-            <SequenceStatusTag status={seq.status} />
-            {!sharedReadOnly && (
-              <SequenceControls key={seq.id} sequence={seq} />
-            )}
-          </div>
-        }
-      />
+      <SequenceHeading sequence={seq} />
       <AutomationNotice />
       <SequenceAccess sequence={seq} />
       {seq.status === 'paused' && (
@@ -192,34 +181,12 @@ function SequenceDetail({ id }: { id: string }) {
           }}
         />
         {!archived && (
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={save}
-              disabled={!dirty || update.isPending}
-              data-testid="button-save-steps"
-              className="rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-            >
-              {update.isPending ? 'Saving' : 'Save changes'}
-            </button>
-            {dirty && (
-              <span className="font-mono text-[10px] uppercase text-primary">
-                unsaved
-              </span>
-            )}
-            {msg && (
-              <p
-                role={msg.ok ? 'status' : 'alert'}
-                data-testid="text-save-result"
-                className={
-                  msg.ok
-                    ? 'text-xs text-[hsl(176_45%_28%)]'
-                    : 'text-xs text-destructive'
-                }
-              >
-                {msg.text}
-              </p>
-            )}
-          </div>
+          <SequenceSaveActions
+            pending={update.isPending}
+            dirty={dirty}
+            message={msg}
+            onSave={save}
+          />
         )}
       </section>
 
@@ -252,6 +219,70 @@ function SequenceDetail({ id }: { id: string }) {
           message in Emails.
         </p>
       </section>
+    </div>
+  );
+}
+
+function SequenceHeading({
+  sequence,
+}: {
+  sequence: GetSequence200['sequence'];
+}) {
+  return (
+    <SectionHead
+      kicker={`${sequence.steps.length} step${sequence.steps.length === 1 ? '' : 's'}`}
+      title={<span data-testid="text-sequence-name">{sequence.name}</span>}
+      right={
+        <div className="flex items-center gap-4">
+          <SequenceStatusTag status={sequence.status} />
+          {sequence.canEdit !== false && (
+            <SequenceControls key={sequence.id} sequence={sequence} />
+          )}
+        </div>
+      }
+    />
+  );
+}
+
+function SequenceSaveActions({
+  pending,
+  dirty,
+  message,
+  onSave,
+}: {
+  pending: boolean;
+  dirty: boolean;
+  message: { ok: boolean; text: string } | null;
+  onSave: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button
+        onClick={onSave}
+        disabled={!dirty || pending}
+        data-testid="button-save-steps"
+        className="rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+      >
+        {pending ? 'Saving' : 'Save changes'}
+      </button>
+      {dirty && (
+        <span className="font-mono text-[10px] uppercase text-primary">
+          unsaved
+        </span>
+      )}
+      {message && (
+        <p
+          role={message.ok ? 'status' : 'alert'}
+          data-testid="text-save-result"
+          className={
+            message.ok
+              ? 'text-xs text-[hsl(176_45%_28%)]'
+              : 'text-xs text-destructive'
+          }
+        >
+          {message.text}
+        </p>
+      )}
     </div>
   );
 }

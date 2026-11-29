@@ -18,6 +18,15 @@ export function smokeOrigin(value) {
   return url.origin;
 }
 
+function validateProbeBudgets(values) {
+  for (const value of values) {
+    if (!Number.isFinite(value) || value <= 0)
+      throw new Error(
+        'Health probe time budgets must be positive finite numbers.',
+      );
+  }
+}
+
 export async function waitForHealth({
   base,
   fetchImpl = fetch,
@@ -28,12 +37,7 @@ export async function waitForHealth({
   intervalMs = 250,
 }) {
   const origin = smokeOrigin(base);
-  for (const value of [budgetMs, attemptTimeoutMs, intervalMs]) {
-    if (!Number.isFinite(value) || value <= 0)
-      throw new Error(
-        'Health probe time budgets must be positive finite numbers.',
-      );
-  }
+  validateProbeBudgets([budgetMs, attemptTimeoutMs, intervalMs]);
   const deadline = now() + budgetMs;
   let outcome = 'unreachable';
   while (now() < deadline) {

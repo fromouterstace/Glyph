@@ -21,7 +21,7 @@ const outcomes: Record<string, string> = {
     'Gmail authorization did not complete. Use a Gmail address verified on your Glyph account, approve both requested permissions, and try again.',
 };
 
-export function GmailAuthorization({
+function useGmailAuthorization({
   navigate = (url: string) => window.location.assign(url),
 }: {
   navigate?: (url: string) => void;
@@ -85,6 +85,39 @@ export function GmailAuthorization({
   const data = status.data;
   const elsewhere =
     !!data?.connectOrigin && data.connectOrigin !== window.location.origin;
+  return {
+    status,
+    begin,
+    disconnect,
+    confirm,
+    setConfirm,
+    message,
+    authorizationUrl,
+    busy,
+    outcome,
+    connect,
+    remove,
+    data,
+    elsewhere,
+  };
+}
+
+export function GmailAuthorization(
+  props: { navigate?: (url: string) => void } = {},
+) {
+  const {
+    status,
+    confirm,
+    setConfirm,
+    message,
+    authorizationUrl,
+    busy,
+    outcome,
+    connect,
+    remove,
+    data,
+    elsewhere,
+  } = useGmailAuthorization(props);
   return (
     <section
       className="space-y-4 border border-border bg-card p-5"
@@ -162,6 +195,7 @@ function AuthorizationDetails({
   onCancel,
   onRemove,
 }: DetailsProps) {
+  const actions = gmailConnectionActions(data, elsewhere, confirm);
   return (
     <div className="space-y-3 text-sm">
       <p className="font-medium">
@@ -181,7 +215,7 @@ function AuthorizationDetails({
           administrator must finish Google OAuth setup.
         </p>
       )}
-      {data.configured && elsewhere && (
+      {actions.published && (
         <a
           className="font-medium text-primary underline"
           href={`${data.connectOrigin}/gmail`}
@@ -196,7 +230,7 @@ function AuthorizationDetails({
         account is not supported.
       </p>
       <div className="flex flex-wrap gap-2">
-        {data.configured && !elsewhere && (
+        {actions.connect && (
           <button
             type="button"
             className={buttonClass}
@@ -210,7 +244,7 @@ function AuthorizationDetails({
                 : 'Connect Gmail'}
           </button>
         )}
-        {data.kind === 'personal' && data.connected && !confirm && (
+        {actions.disconnect && (
           <button
             type="button"
             className={buttonClass}
@@ -251,4 +285,16 @@ function AuthorizationDetails({
       )}
     </div>
   );
+}
+
+function gmailConnectionActions(
+  data: GmailAuthorizationStatus,
+  elsewhere: boolean,
+  confirm: boolean,
+) {
+  return {
+    published: data.configured && elsewhere,
+    connect: data.configured && !elsewhere,
+    disconnect: data.kind === 'personal' && data.connected && !confirm,
+  };
 }

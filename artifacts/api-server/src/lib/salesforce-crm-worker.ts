@@ -82,11 +82,7 @@ async function startCrmScanIfNeeded(
     state.userId === identity.userId
   )
     return state;
-  return beginCrmScan(
-    state,
-    identity,
-    await crmSourceFields(objectType),
-  );
+  return beginCrmScan(state, identity, await crmSourceFields(objectType));
 }
 
 function assertCompleteCrmPage(

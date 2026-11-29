@@ -180,11 +180,7 @@ async function scanNative(
     if (candidate === undefined) break;
     if (!candidate) continue;
     for (const message of pending) {
-      if (
-        matched.has(message.id) ||
-        (message.status === 'sent' && message.gmailId !== candidate.id)
-      )
-        continue;
+      if (!eligibleNativeCandidate(message, candidate, matched)) continue;
       const result = await reconcileNativeMatch(
         ownerId,
         mailbox,
@@ -199,6 +195,17 @@ async function scanNative(
     if (matched.size === pending.length) break;
   }
   return { confirmed, pending: draftCount - confirmed };
+}
+
+function eligibleNativeCandidate(
+  message: GlyphMessage,
+  candidate: SentCandidate,
+  matched: Set<string>,
+) {
+  return (
+    !matched.has(message.id) &&
+    !(message.status === 'sent' && message.gmailId !== candidate.id)
+  );
 }
 
 function cachedCandidate(mailbox: MailboxContext, id: string) {

@@ -35,12 +35,7 @@ export function assertSafePlan(sql, version) {
   if (/\/\*|--|\$\$|\\/.test(sql))
     throw new Error('Comments, dollar quoting and escapes are not allowed.');
   for (const statement of sql.split(';').filter((part) => part.trim())) {
-    const normalized = statement.trim().replace(/\s+/g, ' ').toLowerCase();
-    if (
-      (version === 12 && reviewedStateChecks.has(normalized)) ||
-      (version === 15 && reviewedContactChecks.has(normalized))
-    )
-      continue;
+    if (isReviewedCheck(statement, version)) continue;
     // Expand-only preference columns. Never admit expression defaults, existing
     // column changes or arbitrary ALTER SQL.
     const identifier = '(?:"[a-z_][a-z0-9_]*"|[a-z_][a-z0-9_]*)';
@@ -65,6 +60,14 @@ export function assertSafePlan(sql, version) {
   }
 }
 
+function isReviewedCheck(statement, version) {
+  const normalized = statement.trim().replace(/\s+/g, ' ').toLowerCase();
+  return (
+    (version === 12 && reviewedStateChecks.has(normalized)) ||
+    (version === 15 && reviewedContactChecks.has(normalized))
+  );
+}
+
 function assertRepairAuthorization(record) {
   if (
     record.version === 19 &&
@@ -80,15 +83,19 @@ function assertRepairAuthorization(record) {
     );
 }
 
+function reviewPhases(version) {
+  const phases = ['expand'];
+  if (version === 1) phases.push('baseline');
+  if (version === 6) phases.push('normalize-unpublished');
+  if (version === 19) phases.push('repair-publish-prerequisites');
+  return phases;
+}
+
 export function assertReview(record, previousVersion) {
   assertRepairAuthorization(record);
-  const phases = ['expand'];
-  if (record.version === 1) phases.push('baseline');
-  if (record.version === 6) phases.push('normalize-unpublished');
-  if (record.version === 19) phases.push('repair-publish-prerequisites');
   if (
     record.version !== previousVersion + 1 ||
-    !phases.includes(record.phase) ||
+    !reviewPhases(record.version).includes(record.phase) ||
     !record.reason?.trim() ||
     !record.compatibility?.trim() ||
     !record.recovery?.trim() ||
@@ -149,19 +156,23 @@ export function assertExpandOnly(previous, next) {
 export function assertReviewedShapeTransition(previous, next, record) {
   const before = structuredClone(previous);
   if (record.version === 6 && record.phase === 'normalize-unpublished') {
-    if (
-      before.glyph_message_threads?.owner_id !== 'text!' ||
-      next.glyph_message_threads?.owner_id !== undefined ||
-      next.glyph_message_threads?.message_id !== 'text!' ||
-      next.glyph_messages?.owner_id !== 'text!' ||
-      next.glyph_messages?.id !== 'text!'
-    )
-      throw new Error(
-        'Unpublished ownership normalization does not match review.',
-      );
+    assertOwnershipNormalization(before, next);
     delete before.glyph_message_threads.owner_id;
   }
   assertExpandOnly(before, next);
+}
+
+function assertOwnershipNormalization(before, next) {
+  if (
+    before.glyph_message_threads?.owner_id !== 'text!' ||
+    next.glyph_message_threads?.owner_id !== undefined ||
+    next.glyph_message_threads?.message_id !== 'text!' ||
+    next.glyph_messages?.owner_id !== 'text!' ||
+    next.glyph_messages?.id !== 'text!'
+  )
+    throw new Error(
+      'Unpublished ownership normalization does not match review.',
+    );
 }
 
 export function assertShape(expected, actual) {

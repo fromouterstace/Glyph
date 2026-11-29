@@ -196,6 +196,26 @@ complexity fail the gate. Retry UI tests cover synchronous throws, rejected
 Promises, and duplicate-click prevention; cache-refresh tests ensure message
 lists and details are not invalidated twice for one refresh.
 
+The enforced modified-cyclomatic-complexity ceiling is **12 per function**,
+not the former advisory 12 / enforced 20 split. The same ESLint scope includes
+API, Glyph, shared libraries, Gmail extension, mockup sandbox and maintained
+scripts/tests. `pnpm check:complexity` inventories every measured function;
+`pnpm lint` enforces the ceiling in the standard quality and release chains.
+Negative controls prove score 12 passes and score 13 fails in each source area.
+Generated/vendor/build output exclusions remain unchanged. JavaScript modules
+and TypeScript `.ts`/`.tsx` are measured; declaration/config formats outside
+ESLint's maintained-source scope must not be described as audited functions.
+The existing 50/100/150/200 test-function budgets remain in force.
+The [complexity closure audit](complexity-zero-audit-2026-11-29.md) records the
+complete baseline inventory, refactor boundaries and verification evidence.
+
+Keep explicit storage-auth construction on Replit's federation sidecar.
+Construction regression checks must pin the credential/token endpoints,
+audience, token format, universe and storage scope and reject the deprecated
+generic credentials constructor. Do not suppress warnings, switch credential
+sources, or use a local construction test as proof of live storage access.
+Live read-only storage evidence and fresh startup warning checks are separate.
+
 ## Booking confirmation delivery
 
 Coverage must verify both organizer and guest recipients, the

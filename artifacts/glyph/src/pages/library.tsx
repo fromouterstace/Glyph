@@ -18,7 +18,7 @@ import { LibraryFilePreview } from '@/components/library-file-preview';
 
 type Filter = 'all' | LibraryDocumentCategory;
 
-export default function LibraryPage() {
+function useLibraryBrowser() {
   const { canRequest } = useSession();
   const { user } = useUser();
   const qc = useQueryClient();
@@ -62,7 +62,44 @@ export default function LibraryPage() {
 
   const refresh = () =>
     qc.invalidateQueries({ queryKey: getListLibraryDocumentsQueryKey() });
+  const identityKey = user?.id ?? 'anon';
+  const loading = q.isLoading || (!docs && canRequest && !q.isError);
+  const totalLabel = docs
+    ? `${counts.all} file${counts.all === 1 ? '' : 's'}`
+    : '';
+  return {
+    canRequest,
+    identityKey,
+    q,
+    search,
+    setSearch,
+    filter,
+    setFilter,
+    docs,
+    counts,
+    visible,
+    refresh,
+    loading,
+    totalLabel,
+  };
+}
 
+export default function LibraryPage() {
+  const {
+    canRequest,
+    identityKey,
+    q,
+    search,
+    setSearch,
+    filter,
+    setFilter,
+    docs,
+    counts,
+    visible,
+    refresh,
+    loading,
+    totalLabel,
+  } = useLibraryBrowser();
   return (
     <div className="rise space-y-6">
       <SectionHead
@@ -73,7 +110,7 @@ export default function LibraryPage() {
             className="font-mono text-xs text-muted-foreground"
             data-testid="text-library-total"
           >
-            {docs ? `${counts.all} file${counts.all === 1 ? '' : 's'}` : ''}
+            {totalLabel}
           </span>
         }
       />
@@ -84,7 +121,7 @@ export default function LibraryPage() {
       </p>
 
       <LibraryUploader
-        key={user?.id ?? 'anon'}
+        key={identityKey}
         onUploaded={() => {
           void refresh();
         }}
@@ -144,7 +181,7 @@ export default function LibraryPage() {
           </label>
         </div>
 
-        {q.isLoading || (!docs && canRequest && !q.isError) ? (
+        {loading ? (
           <div className="space-y-px border border-card-border bg-card">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="flex items-center gap-3 px-4 py-3.5">

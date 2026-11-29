@@ -113,6 +113,20 @@ async function reconcileNativeDraft(
   }
 }
 
+function isSenderComposePixel(
+  message: typeof glyphMessages.$inferSelect | undefined,
+  req: Request,
+) {
+  const composeReferrer = /^https:\/\/mail\.google\.com(?:\/|$)/.test(
+    req.get('referer') ?? '',
+  );
+  return (
+    message?.deliverySource === 'gmail' &&
+    message.status === 'draft' &&
+    composeReferrer
+  );
+}
+
 async function processPixelRequest(req: Request): Promise<void> {
   const token = String(req.params.token).replace(/\.gif$/, '');
   if (!/^[a-f0-9]{48}$/.test(token)) return;
@@ -126,16 +140,9 @@ async function processPixelRequest(req: Request): Promise<void> {
       ),
     );
   let message: typeof glyphMessages.$inferSelect | undefined = selected;
-  const composeReferrer = /^https:\/\/mail\.google\.com(?:\/|$)/.test(
-    req.get('referer') ?? '',
-  );
-  if (
-    message?.deliverySource === 'gmail' &&
-    message.status === 'draft' &&
-    composeReferrer
-  ) {
+  if (isSenderComposePixel(message, req)) {
     req.log.info(
-      { messageId: message.id, outcome: 'sender_compose_ignored' },
+      { messageId: message!.id, outcome: 'sender_compose_ignored' },
       'Tracking pixel request',
     );
     return;
@@ -183,6 +190,28 @@ router.get('/glyph/t/:token', async (req, res): Promise<void> => {
   }
   res.send(transparentGif);
 });
+
+async function recordTrackedClick(
+  req: Request,
+  message: typeof glyphMessages.$inferSelect,
+  url: string,
+) {
+  try {
+    const recorded = await recordSignal(
+      message.id,
+      'click',
+      req.get('user-agent') ?? '',
+      url,
+    );
+    if (!recorded)
+      req.log.info(
+        { messageId: message.id, outcome: 'event_budget_exceeded' },
+        'Tracking link request',
+      );
+  } catch (err) {
+    logSafeError(req.log, err, 'Click signal could not be recorded', 'warn');
+  }
+}
 
 router.get('/glyph/l/:token', async (req, res): Promise<void> => {
   res.set({
@@ -236,21 +265,7 @@ router.get('/glyph/l/:token', async (req, res): Promise<void> => {
     return;
   }
   if (req.method !== 'HEAD' && canRecord && row.message.trackClicks) {
-    try {
-      const recorded = await recordSignal(
-        row.message.id,
-        'click',
-        req.get('user-agent') ?? '',
-        row.link.url,
-      );
-      if (!recorded)
-        req.log.info(
-          { messageId: row.message.id, outcome: 'event_budget_exceeded' },
-          'Tracking link request',
-        );
-    } catch (err) {
-      logSafeError(req.log, err, 'Click signal could not be recorded', 'warn');
-    }
+    await recordTrackedClick(req, row.message, row.link.url);
   }
   res.redirect(302, row.link.url);
 });

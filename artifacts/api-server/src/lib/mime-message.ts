@@ -23,7 +23,7 @@ const encoded = (value: string | Buffer) =>
     .toString('base64')
     .match(/.{1,76}/g)
     ?.join('\r\n') ?? '';
-export function mimeMessage(input: {
+type MimeInput = {
   from: string;
   to: string;
   toEmails?: string[];
@@ -36,7 +36,47 @@ export function mimeMessage(input: {
   inReplyTo?: string;
   references?: string[];
   attachments?: MimeAttachment[];
-}): string {
+};
+
+function replyHeaders(input: MimeInput) {
+  const references = input.references ?? [];
+  if (
+    references.length > 100 ||
+    [...references, ...(input.inReplyTo ? [input.inReplyTo] : [])].some(
+      (id) => !/^[^<>\s]+@[^<>\s]+$/.test(id) || Buffer.byteLength(id) > 900,
+    )
+  )
+    throw new Error('Unsafe reply header');
+  return [
+    ...(input.inReplyTo ? [`In-Reply-To: <${input.inReplyTo}>`] : []),
+    ...(references.length
+      ? [`References: ${references.map((id) => `<${id}>`).join('\r\n ')}`]
+      : []),
+  ];
+}
+
+function attachmentPart(file: MimeAttachment, mixed: string) {
+  if (
+    /[\r\n]/.test(file.contentType) ||
+    !/^[\w!#$&^_.+-]+\/[\w!#$&^_.+-]+$/.test(file.contentType)
+  )
+    throw new Error('Unsafe attachment content type');
+  const filename = encodeURIComponent(file.name).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16)}`,
+  );
+  return [
+    `--${mixed}`,
+    `Content-Type: ${file.contentType}`,
+    `Content-Disposition: attachment; filename*=UTF-8''${filename}`,
+    'Content-Transfer-Encoding: base64',
+    '',
+    encoded(file.content),
+    '',
+  ];
+}
+
+export function mimeMessage(input: MimeInput): string {
   const boundary = `glyph_${randomBytes(24).toString('hex')}`;
   const mixed = `${boundary}_mixed`;
   const recipients = recipientGroups({ recipientEmail: input.to, ...input });
@@ -46,14 +86,7 @@ export function mimeMessage(input: {
     )
   )
     throw new Error('Unsafe address header');
-  const references = input.references ?? [];
-  if (
-    references.length > 100 ||
-    [...references, ...(input.inReplyTo ? [input.inReplyTo] : [])].some(
-      (id) => !/^[^<>\s]+@[^<>\s]+$/.test(id) || Buffer.byteLength(id) > 900,
-    )
-  )
-    throw new Error('Unsafe reply header');
+  const reply = replyHeaders(input);
   const lines = [
     `From: ${input.from}`,
     recipients.to.length
@@ -65,10 +98,7 @@ export function mimeMessage(input: {
     ...(recipients.bcc.length ? [addressHeader('Bcc', recipients.bcc)] : []),
     `Subject: =?UTF-8?B?${Buffer.from(input.subject).toString('base64')}?=`,
     `Message-ID: <${input.rfcMessageId}>`,
-    ...(input.inReplyTo ? [`In-Reply-To: <${input.inReplyTo}>`] : []),
-    ...(references.length
-      ? [`References: ${references.map((id) => `<${id}>`).join('\r\n ')}`]
-      : []),
+    ...reply,
     `Date: ${new Date().toUTCString()}`,
     'MIME-Version: 1.0',
   ];
@@ -95,24 +125,7 @@ export function mimeMessage(input: {
     '',
   );
   for (const file of input.attachments ?? []) {
-    if (
-      /[\r\n]/.test(file.contentType) ||
-      !/^[\w!#$&^_.+-]+\/[\w!#$&^_.+-]+$/.test(file.contentType)
-    )
-      throw new Error('Unsafe attachment content type');
-    const filename = encodeURIComponent(file.name).replace(
-      /['()*]/g,
-      (c) => `%${c.charCodeAt(0).toString(16)}`,
-    );
-    lines.push(
-      `--${mixed}`,
-      `Content-Type: ${file.contentType}`,
-      `Content-Disposition: attachment; filename*=UTF-8''${filename}`,
-      'Content-Transfer-Encoding: base64',
-      '',
-      encoded(file.content),
-      '',
-    );
+    lines.push(...attachmentPart(file, mixed));
   }
   if (input.attachments?.length) lines.push(`--${mixed}--`, '');
   return Buffer.from(lines.join('\r\n')).toString('base64url');

@@ -134,20 +134,7 @@ export function EmailAttachments({
           await releaseUnusedAttachment(pending.attachment.id);
           return;
         }
-        if (
-          url.protocol !== 'https:' ||
-          url.hostname !== 'storage.googleapis.com'
-        )
-          throw new Error('The upload destination is not trusted.');
-        const response = await fetch(url, {
-          method: 'PUT',
-          body: file,
-          credentials: 'omit',
-          signal,
-          headers: { 'Content-Type': file.type || 'application/octet-stream' },
-        });
-        if (!response.ok)
-          throw new Error('The file upload failed. Please try again.');
+        await transferAttachment(url, file, signal);
         const ready = await completeAttachmentUpload(pending.attachment.id, {
           signal,
         });
@@ -231,4 +218,18 @@ export function EmailAttachments({
       </ul>
     </section>
   );
+}
+
+async function transferAttachment(url: URL, file: File, signal: AbortSignal) {
+  if (url.protocol !== 'https:' || url.hostname !== 'storage.googleapis.com')
+    throw new Error('The upload destination is not trusted.');
+  const response = await fetch(url, {
+    method: 'PUT',
+    body: file,
+    credentials: 'omit',
+    signal,
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+  });
+  if (!response.ok)
+    throw new Error('The file upload failed. Please try again.');
 }

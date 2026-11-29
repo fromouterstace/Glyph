@@ -1,12 +1,6 @@
+import { ActivitySignalIcon } from '@/components/activity-signal-icon';
 import { Link } from 'wouter';
-import {
-  ArrowUpRight,
-  MousePointerClick,
-  Eye,
-  Bot,
-  Reply,
-  Send,
-} from 'lucide-react';
+import { ArrowUpRight, Bot } from 'lucide-react';
 import type {
   Activity,
   Connection,
@@ -211,15 +205,7 @@ export function ActivityPreview({
                           : 'bg-secondary',
                   )}
                 >
-                  {activity.type === 'click' ? (
-                    <MousePointerClick className="size-3.5" />
-                  ) : activity.type === 'open' ? (
-                    <Eye className="size-3.5" />
-                  ) : activity.type === 'reply' ? (
-                    <Reply className="size-3.5" />
-                  ) : (
-                    <Send className="size-3.5" />
-                  )}
+                  <ActivitySignalIcon type={activity.type} compact />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm">

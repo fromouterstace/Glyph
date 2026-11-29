@@ -11,6 +11,15 @@ export function extensionConnectionOrigin(currentOrigin: string): string {
 }
 
 /** Match server policy: never send tracking to a preview or another database. */
+function permittedTrackingHost(hostname: string) {
+  return (
+    !hostname.endsWith('.replit.dev') &&
+    hostname !== 'localhost' &&
+    !hostname.endsWith('.localhost') &&
+    hostname !== '127.0.0.1'
+  );
+}
+
 export function validTrackingOrigin(
   value: string,
   currentOrigin?: string,
@@ -25,10 +34,7 @@ export function validTrackingOrigin(
       url.pathname === '/' &&
       !url.search &&
       !url.hash &&
-      !url.hostname.endsWith('.replit.dev') &&
-      url.hostname !== 'localhost' &&
-      !url.hostname.endsWith('.localhost') &&
-      url.hostname !== '127.0.0.1' &&
+      permittedTrackingHost(url.hostname) &&
       (!currentOrigin || url.origin === new URL(currentOrigin).origin)
     );
   } catch {

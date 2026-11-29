@@ -282,15 +282,15 @@ function LeadFields({
   );
 }
 
-function RecordFields(
-  props: Extract<FieldInsertProps, { mode: 'record' }> & {
-    userId: string;
-    fallbackFor: (objectName: string) => FallbackState;
-    onValue: (text: string, label: string) => void;
-    onError: (text: string) => void;
-  },
-) {
-  const { source, onSourceChange, userId, onPendingChange } = props;
+type RecordFieldProps = Extract<FieldInsertProps, { mode: 'record' }> & {
+  userId: string;
+  fallbackFor: (objectName: string) => FallbackState;
+  onValue: (text: string, label: string) => void;
+  onError: (text: string) => void;
+};
+
+function useRecordFields(props: RecordFieldProps) {
+  const { source, userId, onPendingChange } = props;
   const [object, setObject] = useState<SalesforceObject | null>(
     source ? { name: source.objectName, label: source.objectLabel } : null,
   );
@@ -331,15 +331,7 @@ function RecordFields(
       });
       if (generation.current !== current) return;
       const hit = resolveFallback(res.values, field.name, config);
-      if (hit === null)
-        props.onError(
-          `${field.label} is empty on ${source.recordLabel}${config.kind === 'none' ? '' : ' and so is the fallback'}. Nothing was inserted.`,
-        );
-      else
-        props.onValue(
-          hit.text,
-          hit.usedFallback ? `the fallback for ${field.label}` : field.label,
-        );
+      reportRecordFieldValue(hit, field, source, config, props);
     } catch (e) {
       if (generation.current === current)
         props.onError(
@@ -352,6 +344,38 @@ function RecordFields(
       }
     }
   };
+  return { object, setObject, fallback, busy, pick };
+}
+
+function emptyRecordFieldMessage(
+  fieldLabel: string,
+  recordLabel: string,
+  config: FallbackConfig,
+) {
+  return `${fieldLabel} is empty on ${recordLabel}${config.kind === 'none' ? '' : ' and so is the fallback'}. Nothing was inserted.`;
+}
+
+function reportRecordFieldValue(
+  hit: ReturnType<typeof resolveFallback>,
+  field: SalesforceField,
+  source: RecordSource,
+  config: FallbackConfig,
+  props: RecordFieldProps,
+) {
+  if (hit === null)
+    props.onError(
+      emptyRecordFieldMessage(field.label, source.recordLabel, config),
+    );
+  else
+    props.onValue(
+      hit.text,
+      hit.usedFallback ? `the fallback for ${field.label}` : field.label,
+    );
+}
+
+function RecordFields(props: RecordFieldProps) {
+  const { source, onSourceChange, userId } = props;
+  const { object, setObject, fallback, busy, pick } = useRecordFields(props);
   return (
     <>
       <p className="text-[11px] leading-relaxed text-muted-foreground">

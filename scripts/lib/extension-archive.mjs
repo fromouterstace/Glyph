@@ -83,7 +83,20 @@ export function assertExtensionArchive(bytes, expectedFiles = new Map()) {
   const manifest = JSON.parse(manifestBytes.toString());
   assert.equal(manifest.manifest_version, 3);
   assert.match(manifest.version ?? '', /^\d+\.\d+\.\d+(?:\.\d+)?$/);
-  const required = [
+  const required = manifestEntrypoints(manifest);
+  for (const name of required) {
+    assert.equal(typeof name, 'string', 'Missing extension entrypoint');
+    assert.ok(
+      files.get(`glyph-extension/${name}`)?.length,
+      `Missing extension file: ${name}`,
+    );
+  }
+  assert.ok(manifest.content_scripts?.length, 'Missing Gmail content script');
+  return manifest;
+}
+
+function manifestEntrypoints(manifest) {
+  return [
     'messaging.js',
     'calendar.js',
     'gmail.js',
@@ -99,13 +112,4 @@ export function assertExtensionArchive(bytes, expectedFiles = new Map()) {
       ...(script.css ?? []),
     ]),
   ];
-  for (const name of required) {
-    assert.equal(typeof name, 'string', 'Missing extension entrypoint');
-    assert.ok(
-      files.get(`glyph-extension/${name}`)?.length,
-      `Missing extension file: ${name}`,
-    );
-  }
-  assert.ok(manifest.content_scripts?.length, 'Missing Gmail content script');
-  return manifest;
 }

@@ -82,13 +82,7 @@ function BookingContent({
           {timeLabel(booking.start, booking.end, displayTimezone)}
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
-          {booking.confirmationStatus === 'sent'
-            ? 'Confirmation email sent to you and the organizer.'
-            : ['pending', 'sending'].includes(booking.confirmationStatus ?? '')
-              ? 'Confirmation email is queued for you and the organizer.'
-              : booking.confirmationStatus === 'uncertain'
-                ? 'The meeting is booked, but email delivery could not be confirmed. Check your calendar or contact the organizer; do not book again.'
-                : 'Check your Calendar invitation for the meeting details.'}
+          {bookingConfirmationText(booking.confirmationStatus)}
         </p>
       </div>
     );
@@ -193,14 +187,44 @@ function BookingContent({
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={!selected || !confirmed || submitting}
-        className="w-full rounded-sm bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-      >
-        {submitting ? 'Checking calendar…' : 'Confirm time and send invitation'}
-      </button>
+      <BookingSubmit
+        selected={selected}
+        confirmed={confirmed}
+        submitting={submitting}
+      />
     </form>
+  );
+}
+
+function bookingConfirmationText(
+  status: PublicCalendarBookingResult['confirmationStatus'],
+) {
+  if (status === 'sent')
+    return 'Confirmation email sent to you and the organizer.';
+  if (['pending', 'sending'].includes(status ?? ''))
+    return 'Confirmation email is queued for you and the organizer.';
+  return status === 'uncertain'
+    ? 'The meeting is booked, but email delivery could not be confirmed. Check your calendar or contact the organizer; do not book again.'
+    : 'Check your Calendar invitation for the meeting details.';
+}
+
+function BookingSubmit({
+  selected,
+  confirmed,
+  submitting,
+}: {
+  selected: string;
+  confirmed: boolean;
+  submitting: boolean;
+}) {
+  return (
+    <button
+      type="submit"
+      disabled={!selected || !confirmed || submitting}
+      className="w-full rounded-sm bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+    >
+      {submitting ? 'Checking calendar…' : 'Confirm time and send invitation'}
+    </button>
   );
 }
 
@@ -369,11 +393,7 @@ function BookingPage({ token }: { token: string }) {
               Book a meeting
             </p>
             <h1 className="mt-2 font-display text-3xl font-extrabold">
-              {booking
-                ? 'Meeting confirmed'
-                : offer?.state === 'booked'
-                  ? 'Booking link used'
-                  : 'Choose a time'}
+              {bookingHeading(booking, offer)}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Times are shown in Pacific time (PST/PDT). The sender’s calendar
@@ -404,4 +424,12 @@ function BookingPage({ token }: { token: string }) {
       </section>
     </main>
   );
+}
+
+function bookingHeading(
+  booking: PublicCalendarBookingResult | null,
+  offer: PublicCalendarBooking | null,
+) {
+  if (booking) return 'Meeting confirmed';
+  return offer?.state === 'booked' ? 'Booking link used' : 'Choose a time';
 }

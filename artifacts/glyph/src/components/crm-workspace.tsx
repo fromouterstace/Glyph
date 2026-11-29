@@ -149,13 +149,7 @@ export function CrmWorkspace({
   );
 }
 
-function GlyphDirectory({
-  section,
-  sourceSwitch,
-}: {
-  section: CrmSection;
-  sourceSwitch: ReactNode;
-}) {
+function useGlyphDirectory(section: CrmSection) {
   const { input, search, offset, setOffset, onSearch, reset } =
     useDirectorySearch();
   const [stage, setStage] = useState<CrmStage | ''>('');
@@ -188,7 +182,50 @@ function GlyphDirectory({
     setStage('');
     setPicked(null);
   };
+  return {
+    input,
+    search,
+    offset,
+    setOffset,
+    onSearch,
+    stage,
+    setStage,
+    picked,
+    setPicked,
+    selected,
+    setSelected,
+    toggle,
+    q,
+    data,
+    current,
+    filtered,
+    onChanged,
+  };
+}
 
+function GlyphDirectory({
+  section,
+  sourceSwitch,
+}: {
+  section: CrmSection;
+  sourceSwitch: ReactNode;
+}) {
+  const {
+    input,
+    setOffset,
+    onSearch,
+    stage,
+    setStage,
+    setPicked,
+    selected,
+    setSelected,
+    toggle,
+    q,
+    data,
+    current,
+    filtered,
+    onChanged,
+  } = useGlyphDirectory(section);
   let body;
   if (q.isLoading) {
     body = <DirectoryLoadingSkeleton />;
@@ -204,13 +241,7 @@ function GlyphDirectory({
         title={
           filtered ? 'No matches' : `No ${TITLES[section].toLowerCase()} yet`
         }
-        body={
-          filtered
-            ? 'Nothing matches this search or stage filter.'
-            : section === 'leads'
-              ? 'Add a lead by hand or import a CSV. Contacts Glyph imports from Gmail also appear here.'
-              : 'Move a record into an opportunity stage to see it here.'
-        }
+        body={emptyCrmMessage(section, filtered)}
       />
     );
   } else {
@@ -331,4 +362,11 @@ function GlyphDirectory({
       </div>
     </div>
   );
+}
+
+function emptyCrmMessage(section: CrmSection, filtered: boolean) {
+  if (filtered) return 'Nothing matches this search or stage filter.';
+  return section === 'leads'
+    ? 'Add a lead by hand or import a CSV. Contacts Glyph imports from Gmail also appear here.'
+    : 'Move a record into an opportunity stage to see it here.';
 }

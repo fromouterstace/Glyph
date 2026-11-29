@@ -332,19 +332,12 @@ async function parseSuccessBody(
   }
 }
 
-export async function customFetch<T = unknown>(
+async function requestHeaders(
   input: RequestInfo | URL,
-  options: CustomFetchOptions = {},
-): Promise<T> {
-  input = applyBaseUrl(input);
-  const { responseType = 'auto', headers: headersInit, ...init } = options;
-
-  const method = resolveMethod(input, init.method);
-
-  if (init.body != null && (method === 'GET' || method === 'HEAD')) {
-    throw new TypeError(`customFetch: ${method} requests cannot have a body.`);
-  }
-
+  init: RequestInit,
+  headersInit: HeadersInit | undefined,
+  responseType: CustomFetchOptions['responseType'],
+) {
   const headers = mergeHeaders(
     isRequest(input) ? input.headers : undefined,
     headersInit,
@@ -370,6 +363,20 @@ export async function customFetch<T = unknown>(
       headers.set('authorization', `Bearer ${token}`);
     }
   }
+  return headers;
+}
+
+export async function customFetch<T = unknown>(
+  input: RequestInfo | URL,
+  options: CustomFetchOptions = {},
+): Promise<T> {
+  input = applyBaseUrl(input);
+  const { responseType = 'auto', headers: headersInit, ...init } = options;
+  const method = resolveMethod(input, init.method);
+  if (init.body != null && (method === 'GET' || method === 'HEAD')) {
+    throw new TypeError(`customFetch: ${method} requests cannot have a body.`);
+  }
+  const headers = await requestHeaders(input, init, headersInit, responseType);
 
   const requestInfo = { method, url: resolveUrl(input) };
 

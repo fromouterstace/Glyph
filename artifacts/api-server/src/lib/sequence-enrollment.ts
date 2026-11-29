@@ -150,29 +150,7 @@ export async function enrollPreparedSequenceContacts(
         'Each sequence supports at most 200 enrollments, including history.',
       );
     if (!eligible.length) return { enrolled: 0, skipped: contacts.length };
-    const experimentId = (sequence.steps as StoredSequenceStep[]).find(
-      (step) => step.variantB,
-    )?.experimentId;
-    const assigned = { A: 0, B: 0 };
-    for (const row of existing) {
-      const step = (row.steps as StoredSequenceStep[]).find(
-        (s) => experimentId && s.experimentId === experimentId,
-      );
-      if (step?.experimentVariant === 'A' || step?.experimentVariant === 'B')
-        assigned[step.experimentVariant]++;
-    }
-    const pick = (): 'A' | 'B' => {
-      const variant =
-        assigned.A === assigned.B
-          ? randomInt(2) === 0
-            ? 'A'
-            : 'B'
-          : assigned.A < assigned.B
-            ? 'A'
-            : 'B';
-      assigned[variant]++;
-      return variant;
-    };
+    const pick = balancedVariantPicker(sequence.steps, existing);
     let values;
     try {
       values = eligible.map((c) => {
@@ -220,6 +198,34 @@ export async function enrollPreparedSequenceContacts(
     };
   });
 }
+
+function balancedVariantPicker(
+  steps: StoredSequenceStep[],
+  existing: { steps: StoredSequenceStep[] }[],
+) {
+  const experimentId = steps.find((step) => step.variantB)?.experimentId;
+  const assigned = { A: 0, B: 0 };
+  for (const row of existing) {
+    const step = row.steps.find(
+      (s) => experimentId && s.experimentId === experimentId,
+    );
+    if (step?.experimentVariant === 'A' || step?.experimentVariant === 'B')
+      assigned[step.experimentVariant]++;
+  }
+  return (): 'A' | 'B' => {
+    const variant =
+      assigned.A === assigned.B
+        ? randomInt(2) === 0
+          ? 'A'
+          : 'B'
+        : assigned.A < assigned.B
+          ? 'A'
+          : 'B';
+    assigned[variant]++;
+    return variant;
+  };
+}
+
 export async function updateSequenceEnrollment(
   ownerId: string,
   id: string,

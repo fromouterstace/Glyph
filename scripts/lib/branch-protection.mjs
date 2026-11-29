@@ -22,10 +22,10 @@ function hasCurrentReview(reviews) {
   );
 }
 
-export function evaluateBranchProtection(policy, requiredAppId) {
+function branchRequirements(policy, requiredAppId) {
   const checks = policy?.required_status_checks;
   const reviews = policy?.required_pull_request_reviews;
-  const requirements = [
+  return [
     [checks?.strict === true, 'outdated_branch_can_merge'],
     [
       hasRequiredCheck(checks, requiredAppId),
@@ -46,7 +46,11 @@ export function evaluateBranchProtection(policy, requiredAppId) {
       'unresolved_conversations_can_merge',
     ],
   ];
-  const issues = requirements
+}
+
+export function evaluateBranchProtection(policy, requiredAppId) {
+  const reviews = policy?.required_pull_request_reviews;
+  const issues = branchRequirements(policy, requiredAppId)
     .filter(([valid]) => !valid)
     .map(([, issue]) => issue);
   const allowances = reviews?.bypass_pull_request_allowances;

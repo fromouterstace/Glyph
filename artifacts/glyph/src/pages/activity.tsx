@@ -1,13 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
-import {
-  Eye,
-  MousePointerClick,
-  Send,
-  Bot,
-  CheckCheck,
-  Reply,
-} from 'lucide-react';
+import { Bot, CheckCheck } from 'lucide-react';
 import {
   useListActivity,
   useMarkActivityRead,
@@ -33,6 +26,10 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { HISTORY_PAGE_SIZE } from '@/lib/history-pagination';
 import { cn } from '@/lib/utils';
+import {
+  ActivitySignalIcon,
+  SIGNAL_LABEL,
+} from '@/components/activity-signal-icon';
 
 const FILTERS = [
   'all',
@@ -43,7 +40,7 @@ const FILTERS = [
   'human',
   'automated',
 ] as const;
-export default function ActivityPage() {
+function useActivityFeed() {
   const poll = usePoll();
   const { isSignedIn } = useSession();
   const { toast } = useToast();
@@ -65,7 +62,35 @@ export default function ActivityPage() {
   const data = q.data?.items ?? [];
   const readOnly = !isSignedIn;
   const rows = data;
+  return {
+    isSignedIn,
+    toast,
+    invalidate,
+    f,
+    setF,
+    offset,
+    setOffset,
+    q,
+    mark,
+    readOnly,
+    rows,
+  };
+}
 
+export default function ActivityPage() {
+  const {
+    isSignedIn,
+    toast,
+    invalidate,
+    f,
+    setF,
+    offset,
+    setOffset,
+    q,
+    mark,
+    readOnly,
+    rows,
+  } = useActivityFeed();
   return (
     <div className="space-y-6">
       <SectionHead
@@ -195,24 +220,8 @@ export default function ActivityPage() {
                         {!a.read && (
                           <span className="size-1.5 rounded-full bg-primary" />
                         )}
-                        {a.type === 'open' ? (
-                          <Eye className="size-4 text-[hsl(var(--chart-2))]" />
-                        ) : a.type === 'click' ? (
-                          <MousePointerClick className="size-4 text-primary" />
-                        ) : a.type === 'reply' ? (
-                          <Reply className="size-4 text-accent-foreground" />
-                        ) : (
-                          <Send className="size-4" />
-                        )}
-                        <span>
-                          {a.type === 'reply'
-                            ? 'Reply'
-                            : a.type === 'open'
-                              ? 'Pixel load'
-                              : a.type === 'click'
-                                ? 'Link request'
-                                : 'Sent'}
-                        </span>
+                        <ActivitySignalIcon type={a.type} />
+                        <span>{SIGNAL_LABEL[a.type]}</span>
                         {a.automated && (
                           <span className="inline-flex items-center gap-1 rounded-sm bg-[hsl(40_70%_90%)] px-1 font-mono text-[9px] uppercase text-[hsl(32_70%_28%)]">
                             <Bot className="size-2.5" />
@@ -271,7 +280,7 @@ export default function ActivityPage() {
           unit="signals"
           offset={offset}
           total={q.data.pagination.total}
-          itemCount={data.length}
+          itemCount={rows.length}
           hasMore={q.data.pagination.hasMore}
           onOffsetChange={setOffset}
           capMessage="Older signals remain stored; browsing stops at the 10,000 offset limit. All-time totals remain complete."

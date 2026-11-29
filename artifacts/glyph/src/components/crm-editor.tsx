@@ -63,40 +63,7 @@ export function CrmEditor({
       data-testid="panel-crm-editor"
       className="flex flex-col gap-4 border border-border bg-card p-4"
     >
-      <header className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="font-display truncate text-lg font-bold">
-            {record.name || record.email}
-          </h2>
-          <div className="flex flex-wrap gap-x-3 font-mono text-[11px]">
-            <Link
-              href={`/contacts/${record.contactId}`}
-              data-testid="link-crm-contact"
-              className="text-primary underline-offset-4 hover:underline"
-            >
-              Contact
-            </Link>
-            {domain && (
-              <Link
-                href={`/companies/${encodeURIComponent(domain)}`}
-                data-testid="link-crm-company"
-                className="text-primary underline-offset-4 hover:underline"
-              >
-                {record.company || domain}
-              </Link>
-            )}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close editor"
-          data-testid="button-crm-close"
-          className="rounded-sm p-1 text-muted-foreground hover:bg-secondary"
-        >
-          <X className="size-4" />
-        </button>
-      </header>
+      <CrmEditorHeader record={record} domain={domain} onClose={onClose} />
 
       <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-muted-foreground">
         <span>Automatic</span>
@@ -109,34 +76,7 @@ export function CrmEditor({
         </span>
       </div>
 
-      <label className="flex flex-col gap-1 text-xs font-medium">
-        Stage
-        <select
-          data-testid="select-crm-stage"
-          value={draft.stage ?? ''}
-          onChange={(e) =>
-            setDraft({
-              ...draft,
-              stage: (e.target.value || null) as CrmStage | null,
-            })
-          }
-          className="rounded-sm border border-input bg-background px-2 py-1.5 text-sm"
-        >
-          <option value="">
-            Automatic ({record.automaticStage ?? 'Unclassified'})
-          </option>
-          {STAGES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        {draft.stage && (
-          <span className="font-normal text-muted-foreground">
-            {STAGE_INFO[draft.stage].text}
-          </span>
-        )}
-      </label>
+      <CrmStageInput draft={draft} setDraft={setDraft} record={record} />
 
       {draft.stage === 'Closed Opportunity' && (
         <fieldset className="flex gap-3 text-sm">
@@ -218,6 +158,94 @@ export function CrmEditor({
         )}
       </div>
     </section>
+  );
+}
+
+function CrmEditorHeader({
+  record,
+  domain,
+  onClose,
+}: {
+  record: CrmRecord;
+  domain: string;
+  onClose: () => void;
+}) {
+  return (
+    <header className="flex items-start justify-between gap-2">
+      <div className="min-w-0">
+        <h2 className="font-display truncate text-lg font-bold">
+          {record.name || record.email}
+        </h2>
+        <div className="flex flex-wrap gap-x-3 font-mono text-[11px]">
+          <Link
+            href={`/contacts/${record.contactId}`}
+            data-testid="link-crm-contact"
+            className="text-primary underline-offset-4 hover:underline"
+          >
+            Contact
+          </Link>
+          {domain && (
+            <Link
+              href={`/companies/${encodeURIComponent(domain)}`}
+              data-testid="link-crm-company"
+              className="text-primary underline-offset-4 hover:underline"
+            >
+              {record.company || domain}
+            </Link>
+          )}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close editor"
+        data-testid="button-crm-close"
+        className="rounded-sm p-1 text-muted-foreground hover:bg-secondary"
+      >
+        <X className="size-4" />
+      </button>
+    </header>
+  );
+}
+
+function CrmStageInput({
+  draft,
+  setDraft,
+  record,
+}: {
+  draft: Draft;
+  setDraft: (draft: Draft) => void;
+  record: CrmRecord;
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-xs font-medium">
+      Stage
+      <select
+        data-testid="select-crm-stage"
+        value={draft.stage ?? ''}
+        onChange={(e) =>
+          setDraft({
+            ...draft,
+            stage: (e.target.value || null) as CrmStage | null,
+          })
+        }
+        className="rounded-sm border border-input bg-background px-2 py-1.5 text-sm"
+      >
+        <option value="">
+          Automatic ({record.automaticStage ?? 'Unclassified'})
+        </option>
+        {STAGES.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </select>
+      {draft.stage && (
+        <span className="font-normal text-muted-foreground">
+          {STAGE_INFO[draft.stage].text}
+        </span>
+      )}
+    </label>
   );
 }
 

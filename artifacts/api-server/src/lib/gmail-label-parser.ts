@@ -92,6 +92,17 @@ function messageText(payload: LabelPayload, depth = 0): string {
   return '';
 }
 
+function uniqueOtherContacts(contacts: LabelContact[], ownEmail: string) {
+  const byEmail = new Map<string, LabelContact>();
+  for (const contact of contacts) {
+    if (contact.email === ownEmail.toLowerCase()) continue;
+    const existing = byEmail.get(contact.email);
+    if (!existing || (!existing.firstName && contact.firstName))
+      byEmail.set(contact.email, contact);
+  }
+  return [...byEmail.values()];
+}
+
 export function parseLabelMessage(message: LabelMessage, ownEmail: string) {
   if (!message.id || !message.payload)
     throw new Error('Gmail message metadata is incomplete.');
@@ -102,14 +113,10 @@ export function parseLabelMessage(message: LabelMessage, ownEmail: string) {
   const to = labelAddresses(header('to'));
   const cc = labelAddresses(header('cc'));
   const bcc = labelAddresses(header('bcc'));
-  const byEmail = new Map<string, LabelContact>();
-  for (const contact of [...from, ...to, ...cc, ...bcc]) {
-    if (contact.email === ownEmail.toLowerCase()) continue;
-    const existing = byEmail.get(contact.email);
-    if (!existing || (!existing.firstName && contact.firstName))
-      byEmail.set(contact.email, contact);
-  }
-  const contacts = [...byEmail.values()];
+  const contacts = uniqueOtherContacts(
+    [...from, ...to, ...cc, ...bcc],
+    ownEmail,
+  );
   const counterpart =
     from.find((c) => c.email !== ownEmail.toLowerCase()) ?? contacts[0];
   const sentAt = new Date(Number(message.internalDate));

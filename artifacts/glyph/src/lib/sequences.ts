@@ -73,6 +73,37 @@ function copyProblem(copy: StepCopyDraft, label: string): string | null {
 }
 
 /** Returns the API steps, or a readable problem when the drafts are invalid. */
+function threadedStepDraft(draft: StepDraft, index: number, first: StepDraft) {
+  return index === 0
+    ? draft
+    : {
+        ...draft,
+        subject: first.subject,
+        ...(draft.variantB
+          ? { variantB: { ...draft.variantB, subject: first.subject } }
+          : {}),
+      };
+}
+
+function stepCopyInput(copy: StepCopyDraft) {
+  return {
+    subject: copy.subject.trim(),
+    body: copy.body,
+    ...(copy.bodyHtml === undefined ? {} : { bodyHtml: copy.bodyHtml }),
+  };
+}
+
+function delayProblem(draft: StepDraft, index: number) {
+  const delay = Number(draft.delayHours);
+  const min = index === 0 ? 0 : 1;
+  return draft.delayHours.trim() === '' ||
+    !Number.isInteger(delay) ||
+    delay < min ||
+    delay > 8760
+    ? `Step ${index + 1} delay must be a whole number of hours from ${min} to 8760.`
+    : null;
+}
+
 export function parseSteps(
   drafts: StepDraft[],
 ):
@@ -87,16 +118,7 @@ export function parseSteps(
     };
   const steps: SequenceStepInput[] = [];
   for (const [i, draft] of drafts.entries()) {
-    const d =
-      i === 0
-        ? draft
-        : {
-            ...draft,
-            subject: drafts[0].subject,
-            ...(draft.variantB
-              ? { variantB: { ...draft.variantB, subject: drafts[0].subject } }
-              : {}),
-          };
+    const d = threadedStepDraft(draft, i, drafts[0]);
     const n = i + 1;
     const primaryProblem = copyProblem(d, `Step ${n}`);
     if (primaryProblem) return { steps: null, problem: primaryProblem };
@@ -104,34 +126,12 @@ export function parseSteps(
       const problem = copyProblem(d.variantB, `Step ${n}, variant B`);
       if (problem) return { steps: null, problem };
     }
-    const delay = Number(d.delayHours);
-    const min = i === 0 ? 0 : 1;
-    if (
-      d.delayHours.trim() === '' ||
-      !Number.isInteger(delay) ||
-      delay < min ||
-      delay > 8760
-    )
-      return {
-        steps: null,
-        problem: `Step ${n} delay must be a whole number of hours from ${min} to 8760.`,
-      };
+    const problem = delayProblem(d, i);
+    if (problem) return { steps: null, problem };
     steps.push({
-      subject: d.subject.trim(),
-      body: d.body,
-      ...(d.bodyHtml === undefined ? {} : { bodyHtml: d.bodyHtml }),
-      delayHours: delay,
-      ...(d.variantB
-        ? {
-            variantB: {
-              subject: d.variantB.subject.trim(),
-              body: d.variantB.body,
-              ...(d.variantB.bodyHtml === undefined
-                ? {}
-                : { bodyHtml: d.variantB.bodyHtml }),
-            },
-          }
-        : {}),
+      ...stepCopyInput(d),
+      delayHours: Number(d.delayHours),
+      ...(d.variantB ? { variantB: stepCopyInput(d.variantB) } : {}),
     });
   }
   return { steps, problem: null };

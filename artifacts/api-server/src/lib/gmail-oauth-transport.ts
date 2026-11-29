@@ -240,12 +240,7 @@ export async function personalCalendarEvent(
   });
 }
 
-export async function personalGmailRequest(
-  ownerId: string,
-  generation: string,
-  path: string,
-  init: RequestInit = {},
-) {
+function assertPersonalGmailPath(path: string, init: RequestInit) {
   // Label discovery is read-only. Do not expand this to label mutations or
   // arbitrary Gmail paths when adding an importer endpoint.
   const labelRead =
@@ -256,6 +251,9 @@ export async function personalGmailRequest(
     path.includes('#')
   )
     throw new GmailAuthorizationError('Unsupported Gmail request.', 400);
+}
+
+function personalGmailBudget(ownerId: string, generation: string) {
   const key = `${ownerId}:${generation}`;
   let budget = gates.get(key);
   if (!budget) {
@@ -272,6 +270,17 @@ export async function personalGmailRequest(
     gates.set(key, budget);
   }
   budget.lastUsed = Date.now();
+  return budget;
+}
+
+export async function personalGmailRequest(
+  ownerId: string,
+  generation: string,
+  path: string,
+  init: RequestInit = {},
+) {
+  assertPersonalGmailPath(path, init);
+  const budget = personalGmailBudget(ownerId, generation);
   const request = async () => {
     init.signal?.throwIfAborted();
     const token = await accessToken(

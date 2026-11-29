@@ -20,7 +20,13 @@ function instant(value) {
   return Date.parse(value);
 }
 
-export function parseLedger(text) {
+function readCsvQuote(text, index, quoted) {
+  if (quoted && text[index + 1] === '"')
+    return { value: '"', quoted, index: index + 1 };
+  return { value: '', quoted: !quoted, index };
+}
+
+function parseCsvRows(text) {
   const rows = [];
   let row = [];
   let field = '';
@@ -28,10 +34,10 @@ export function parseLedger(text) {
   for (let index = 0; index < text.length; index++) {
     const char = text[index];
     if (char === '"') {
-      if (quoted && text[index + 1] === '"') {
-        field += '"';
-        index++;
-      } else quoted = !quoted;
+      const next = readCsvQuote(text, index, quoted);
+      field += next.value;
+      quoted = next.quoted;
+      index = next.index;
     } else if (char === ',' && !quoted) {
       row.push(field);
       field = '';
@@ -44,6 +50,11 @@ export function parseLedger(text) {
   }
   if (quoted) throw new Error('Unclosed CSV quote.');
   if (field || row.length) rows.push([...row, field]);
+  return rows;
+}
+
+export function parseLedger(text) {
+  const rows = parseCsvRows(text);
   if (JSON.stringify(rows.shift()) !== JSON.stringify(columns))
     throw new Error('Unexpected release ledger header.');
   const ids = new Set();

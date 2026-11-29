@@ -48,16 +48,18 @@ function provider(integration, path, init) {
   if (path.includes('/query?')) return queryResult(path);
   if (path === '/services/data/v66.0/query/page-2')
     return records([{ OpportunityId: id('006', 2) }]);
-  if (path.endsWith('/sobjects/Task')) {
-    posts.push(JSON.parse(init.body));
-    if (mode === 'lost') throw new Error('Response lost after acceptance');
-    if (mode === 'denied') return json([{ errorCode: 'DENIED' }], 403);
-    if (mode === 'rateSecond' && posts.length === 2)
-      return json([], 429, { 'retry-after': '120' });
-    if (mode === 'malformed') return json({ success: true });
-    return json({ success: true, id: id('00T', posts.length) });
-  }
+  if (path.endsWith('/sobjects/Task')) return createTask(init);
   throw new Error(`Unexpected Salesforce path ${path}`);
+}
+
+function createTask(init) {
+  posts.push(JSON.parse(init.body));
+  if (mode === 'lost') throw new Error('Response lost after acceptance');
+  if (mode === 'denied') return json([{ errorCode: 'DENIED' }], 403);
+  if (mode === 'rateSecond' && posts.length === 2)
+    return json([], 429, { 'retry-after': '120' });
+  if (mode === 'malformed') return json({ success: true });
+  return json({ success: true, id: id('00T', posts.length) });
 }
 function queryResult(path) {
   const q = new URL(path, 'https://unused.invalid').searchParams.get('q');

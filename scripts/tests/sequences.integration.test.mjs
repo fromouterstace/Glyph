@@ -70,22 +70,7 @@ beforeAll(async () => {
     }
     const metadataId = path.match(/\/messages\/(sequence-sent-\d+)\?/);
     if (metadataId) {
-      const original = sentMessages.get(metadataId[1]);
-      if (metadataMode === 'unavailable') return json({}, 503);
-      if (metadataMode === 'wrong-id')
-        return json({ ...original, id: 'wrong-id' });
-      if (metadataMode === 'missing-thread')
-        return json({ ...original, threadId: null });
-      if (metadataMode === 'wrong-reference')
-        return json({
-          ...original,
-          payload: {
-            headers: [
-              { name: 'Message-ID', value: '<unrelated@example.invalid>' },
-            ],
-          },
-        });
-      return json(original);
+      return sequenceMetadata(metadataId[1]);
     }
     if (path.includes('/messages?'))
       return json({
@@ -96,6 +81,22 @@ beforeAll(async () => {
     return defaultProvider(_id, path, options);
   });
 });
+function sequenceMetadata(id) {
+  const original = sentMessages.get(id);
+  if (metadataMode === 'unavailable') return json({}, 503);
+  if (metadataMode === 'wrong-id') return json({ ...original, id: 'wrong-id' });
+  if (metadataMode === 'missing-thread')
+    return json({ ...original, threadId: null });
+  if (metadataMode === 'wrong-reference')
+    return json({
+      ...original,
+      payload: {
+        headers: [{ name: 'Message-ID', value: '<unrelated@example.invalid>' }],
+      },
+    });
+  return json(original);
+}
+
 afterEach(async () => {
   await h.sql("UPDATE glyph_sequences SET status='paused' WHERE owner_id=$1", [
     owner,

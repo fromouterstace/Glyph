@@ -174,42 +174,37 @@ function presentRecord(
   return {
     salesforceId: record.Id,
     name: record.Name,
-    email: asNullable(record.Email),
-    company: recordCompany(record, objectType),
-    stage: recordStage(record, objectType),
-    amount: formatAmount(record.Amount),
-    currency: asNullable(record.CurrencyIsoCode),
-    closeDate: asNullable(record.CloseDate),
-    converted: asNullable(record.IsConverted),
-    optedOut: asNullable(record.HasOptedOutOfEmail),
-    modifiedAt: asNullable(record.LastModifiedDate),
+    ...presentRelationship(record, objectType),
+    ...presentDealValues(record),
+    converted: record.IsConverted ?? null,
+    optedOut: record.HasOptedOutOfEmail ?? null,
+    modifiedAt: record.LastModifiedDate ?? null,
   };
 }
 
-function recordCompany(
+function presentRelationship(
   record: z.infer<typeof recordSchema>,
   objectType: CrmObject,
 ) {
-  return asNullable(
-    objectType === 'Lead' ? record.Company : record.Account?.Name,
-  );
+  return {
+    email: record.Email ?? null,
+    company:
+      objectType === 'Lead'
+        ? (record.Company ?? null)
+        : (record.Account?.Name ?? null),
+    stage:
+      objectType === 'Lead'
+        ? (record.Status ?? null)
+        : (record.StageName ?? null),
+  };
 }
 
-function recordStage(
-  record: z.infer<typeof recordSchema>,
-  objectType: CrmObject,
-) {
-  return asNullable(
-    objectType === 'Lead' ? record.Status : record.StageName,
-  );
-}
-
-function asNullable<T>(value: T | null | undefined): T | null {
-  return value ?? null;
-}
-
-function formatAmount(value: number | null | undefined) {
-  return value == null ? null : String(value);
+function presentDealValues(record: z.infer<typeof recordSchema>) {
+  return {
+    amount: record.Amount == null ? null : String(record.Amount),
+    currency: record.CurrencyIsoCode ?? null,
+    closeDate: record.CloseDate ?? null,
+  };
 }
 
 export function crmSyncError(error: unknown) {
