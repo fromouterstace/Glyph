@@ -19,57 +19,97 @@ import { contactEmailedLeads } from './salesforce-lead-status';
 export async function runSalesforceCrmBatch(stopped = () => false) {
   for (const objectType of ['Lead', 'Opportunity'] as CrmObject[]) {
     if (stopped()) break;
-    let state = await claimCrmSync(objectType);
-    if (!state) continue;
-    try {
-      const before = await salesforceIdentity();
-      if (
-        !state.cursor ||
-        state.organizationId !== before.organizationId ||
-        state.userId !== before.userId
-      ) {
-        const started = await beginCrmScan(
-          state,
-          before,
-          await crmSourceFields(objectType),
-        );
-        if (!started) continue;
-        state = started;
-      }
-      const page = await crmSourcePage(objectType, state.fields, state.cursor);
-      if (state.expected !== null && state.expected !== page.expected)
-        throw new SalesforceError('incomplete_crm_scan');
-      if (page.nextCursor && state.seenCursors.includes(page.nextCursor))
-        throw new SalesforceError('invalid_crm_cursor');
-      if (page.done && state.processed + page.records.length < page.expected)
-        throw new SalesforceError('incomplete_crm_scan');
-      const automationWarning = await reconcileLeadStatus(
-        state,
-        page,
-        before,
-        stopped,
-      );
-      const after = await salesforceIdentity();
-      if (
-        before.organizationId !== after.organizationId ||
-        before.userId !== after.userId
-      )
-        throw new SalesforceError('connection_changed');
-      if (stopped()) {
-        await failCrmSync(state, 'interrupted', 60_000);
-        break;
-      }
-      await commitCrmPage(state, page, automationWarning);
-    } catch (error) {
-      const failure = crmSyncError(error);
-      await failCrmSync(state, failure.code, failure.retryMs);
-      logger.warn(
-        { objectType, code: failure.code },
-        'Salesforce CRM sync held for retry',
-      );
-      if (failure.code === 'rate_limited') break;
-    }
+    if (await syncCrmObject(objectType, stopped)) break;
   }
+}
+
+type CrmSyncState = NonNullable<Awaited<ReturnType<typeof claimCrmSync>>>;
+
+async function syncCrmObject(
+  objectType: CrmObject,
+  stopped: () => boolean,
+): Promise<boolean> {
+  const state = await claimCrmSync(objectType);
+  if (!state) return false;
+  return syncClaimedCrmObject(objectType, state, stopped);
+}
+
+async function syncClaimedCrmObject(
+  objectType: CrmObject,
+  claimed: CrmSyncState,
+  stopped: () => boolean,
+): Promise<boolean> {
+  let state = claimed;
+  try {
+    const before = await salesforceIdentity();
+    const started = await startCrmScanIfNeeded(objectType, state, before);
+    if (!started) return false;
+    state = started;
+    const page = await crmSourcePage(objectType, state.fields, state.cursor);
+    assertCompleteCrmPage(state, page);
+    const automationWarning = await reconcileLeadStatus(
+      state,
+      page,
+      before,
+      stopped,
+    );
+    await assertSalesforceIdentity(before);
+    if (stopped()) {
+      await failCrmSync(state, 'interrupted', 60_000);
+      return false;
+    }
+    await commitCrmPage(state, page, automationWarning);
+  } catch (error) {
+    const failure = crmSyncError(error);
+    await failCrmSync(state, failure.code, failure.retryMs);
+    logger.warn(
+      { objectType, code: failure.code },
+      'Salesforce CRM sync held for retry',
+    );
+    return failure.code === 'rate_limited';
+  }
+  return false;
+}
+
+async function startCrmScanIfNeeded(
+  objectType: CrmObject,
+  state: CrmSyncState,
+  identity: Awaited<ReturnType<typeof salesforceIdentity>>,
+) {
+  if (
+    state.cursor &&
+    state.organizationId === identity.organizationId &&
+    state.userId === identity.userId
+  )
+    return state;
+  return beginCrmScan(
+    state,
+    identity,
+    await crmSourceFields(objectType),
+  );
+}
+
+function assertCompleteCrmPage(
+  state: CrmSyncState,
+  page: Awaited<ReturnType<typeof crmSourcePage>>,
+) {
+  if (state.expected !== null && state.expected !== page.expected)
+    throw new SalesforceError('incomplete_crm_scan');
+  if (page.nextCursor && state.seenCursors.includes(page.nextCursor))
+    throw new SalesforceError('invalid_crm_cursor');
+  if (page.done && state.processed + page.records.length < page.expected)
+    throw new SalesforceError('incomplete_crm_scan');
+}
+
+async function assertSalesforceIdentity(
+  expected: Awaited<ReturnType<typeof salesforceIdentity>>,
+) {
+  const actual = await salesforceIdentity();
+  if (
+    expected.organizationId !== actual.organizationId ||
+    expected.userId !== actual.userId
+  )
+    throw new SalesforceError('connection_changed');
 }
 export function startSalesforceCrmWorker() {
   let stopped = false;

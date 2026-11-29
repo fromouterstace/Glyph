@@ -83,6 +83,25 @@ export async function crmSourcePage(
   fields: string[],
   cursor: string | null,
 ) {
+  assertCrmQuery(objectType, fields, cursor);
+  const path =
+    cursor ??
+    `/services/data/v66.0/query?q=${encodeURIComponent(`SELECT ${fields.join(', ')} FROM ${objectType} ORDER BY Id`)}`;
+  const page = pageSchema.parse(await readSalesforceResource(path));
+  assertPageCursor(page, cursor);
+  return {
+    records: parsePageRecords(page.records, fields, objectType),
+    done: page.done,
+    nextCursor: page.nextRecordsUrl ?? null,
+    expected: page.totalSize,
+  };
+}
+
+function assertCrmQuery(
+  objectType: CrmObject,
+  fields: string[],
+  cursor: string | null,
+) {
   if (!['Lead', 'Opportunity'].includes(objectType))
     throw new SalesforceError('object_not_readable');
   if (cursor && !cursorPattern.test(cursor))
@@ -93,10 +112,12 @@ export async function crmSourcePage(
     fields.some((field) => !/^[A-Za-z][A-Za-z0-9_]*(?:\.Name)?$/.test(field))
   )
     throw new SalesforceError('invalid_crm_fields');
-  const path =
-    cursor ??
-    `/services/data/v66.0/query?q=${encodeURIComponent(`SELECT ${fields.join(', ')} FROM ${objectType} ORDER BY Id`)}`;
-  const page = pageSchema.parse(await readSalesforceResource(path));
+}
+
+function assertPageCursor(
+  page: z.infer<typeof pageSchema>,
+  cursor: string | null,
+) {
   if (
     (!page.done &&
       (!page.nextRecordsUrl || !cursorPattern.test(page.nextRecordsUrl))) ||
@@ -105,19 +126,20 @@ export async function crmSourcePage(
     (!page.done && !page.records.length)
   )
     throw new SalesforceError('invalid_crm_cursor');
+}
+
+function parsePageRecords(
+  rows: Record<string, unknown>[],
+  fields: string[],
+  objectType: CrmObject,
+) {
   const seen = new Set<string>();
-  const records = page.records.map((raw) => {
+  return rows.map((raw) => {
     const record = parseRecord(raw, fields, objectType);
     if (seen.has(record.Id)) throw new SalesforceError('invalid_crm_record');
     seen.add(record.Id);
     return presentRecord(record, objectType);
   });
-  return {
-    records,
-    done: page.done,
-    nextCursor: page.nextRecordsUrl ?? null,
-    expected: page.totalSize,
-  };
 }
 function parseRecord(
   raw: Record<string, unknown>,
@@ -152,22 +174,42 @@ function presentRecord(
   return {
     salesforceId: record.Id,
     name: record.Name,
-    email: record.Email ?? null,
-    company:
-      objectType === 'Lead'
-        ? (record.Company ?? null)
-        : (record.Account?.Name ?? null),
-    stage:
-      objectType === 'Lead'
-        ? (record.Status ?? null)
-        : (record.StageName ?? null),
-    amount: record.Amount == null ? null : String(record.Amount),
-    currency: record.CurrencyIsoCode ?? null,
-    closeDate: record.CloseDate ?? null,
-    converted: record.IsConverted ?? null,
-    optedOut: record.HasOptedOutOfEmail ?? null,
-    modifiedAt: record.LastModifiedDate ?? null,
+    email: asNullable(record.Email),
+    company: recordCompany(record, objectType),
+    stage: recordStage(record, objectType),
+    amount: formatAmount(record.Amount),
+    currency: asNullable(record.CurrencyIsoCode),
+    closeDate: asNullable(record.CloseDate),
+    converted: asNullable(record.IsConverted),
+    optedOut: asNullable(record.HasOptedOutOfEmail),
+    modifiedAt: asNullable(record.LastModifiedDate),
   };
+}
+
+function recordCompany(
+  record: z.infer<typeof recordSchema>,
+  objectType: CrmObject,
+) {
+  return asNullable(
+    objectType === 'Lead' ? record.Company : record.Account?.Name,
+  );
+}
+
+function recordStage(
+  record: z.infer<typeof recordSchema>,
+  objectType: CrmObject,
+) {
+  return asNullable(
+    objectType === 'Lead' ? record.Status : record.StageName,
+  );
+}
+
+function asNullable<T>(value: T | null | undefined): T | null {
+  return value ?? null;
+}
+
+function formatAmount(value: number | null | undefined) {
+  return value == null ? null : String(value);
 }
 
 export function crmSyncError(error: unknown) {

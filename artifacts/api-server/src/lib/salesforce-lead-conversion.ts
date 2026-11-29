@@ -150,27 +150,57 @@ export async function convertLeadForBookedMeeting(
   guestName: string,
   expected: SalesforceIdentity,
 ): Promise<BookedLeadConversion> {
+  assertBookingIdentity(email, guestName);
+  await assertIdentity(expected);
+  const leads = await exactEmailLeads(email, expected);
+  const match = uniqueLeadResult(leads);
+  if ('status' in match) return match;
+  return convertMatchedLead(match.lead, guestName, expected);
+}
+
+function assertBookingIdentity(email: string, guestName: string) {
   if (
     !z.string().email().max(254).safeParse(email).success ||
     !guestName.trim() ||
     guestName.length > 120
   )
     throw new SalesforceError('invalid_booking_identity');
-  await assertIdentity(expected);
-  const leads = await exactEmailLeads(email, expected);
+}
+
+function uniqueLeadResult(
+  leads: z.infer<typeof leadSearchSchema>[],
+):
+  | { status: 'no_match' }
+  | { status: 'ambiguous' }
+  | { status: 'already_converted'; opportunityId: string | null }
+  | { lead: z.infer<typeof leadSearchSchema> } {
   if (!leads.length) return { status: 'no_match' };
   if (leads.length !== 1) return { status: 'ambiguous' };
-
   const lead = leads[0];
   if (lead.IsConverted)
     return {
       status: 'already_converted',
       opportunityId: lead.ConvertedOpportunityId ?? null,
     };
+  return { lead };
+}
 
+async function convertMatchedLead(
+  lead: z.infer<typeof leadSearchSchema>,
+  guestName: string,
+  expected: SalesforceIdentity,
+): Promise<BookedLeadConversion> {
   const status = await convertedStatus(expected);
   await assertIdentity(expected);
-  let actionFailure: SalesforceError | null = null;
+  const actionFailure = await submitLeadConversion(lead, status, guestName);
+  return confirmLeadConversion(lead.Id, actionFailure, expected);
+}
+
+async function submitLeadConversion(
+  lead: z.infer<typeof leadSearchSchema>,
+  status: string,
+  guestName: string,
+) {
   try {
     const raw = await salesforceAction(`${base}/actions/standard/convertLead`, {
       inputs: [
@@ -185,18 +215,24 @@ export async function convertLeadForBookedMeeting(
     });
     const parsed = actionResponseSchema.safeParse(raw);
     if (!parsed.success)
-      actionFailure = new SalesforceError('conversion_outcome_unknown');
+      return new SalesforceError('conversion_outcome_unknown');
     else if (!parsed.data[0].isSuccess || parsed.data[0].errors.length)
-      actionFailure = new SalesforceError('conversion_rejected');
+      return new SalesforceError('conversion_rejected');
   } catch (error) {
-    actionFailure =
-      error instanceof SalesforceError
-        ? error
-        : new SalesforceError('conversion_outcome_unknown');
+    return error instanceof SalesforceError
+      ? error
+      : new SalesforceError('conversion_outcome_unknown');
   }
+  return null;
+}
 
+async function confirmLeadConversion(
+  leadId: string,
+  actionFailure: SalesforceError | null,
+  expected: SalesforceIdentity,
+): Promise<BookedLeadConversion> {
   await assertIdentity(expected);
-  const confirmed = await readLeadConversion(lead.Id);
+  const confirmed = await readLeadConversion(leadId);
   if (confirmed.IsConverted) {
     if (!confirmed.ConvertedOpportunityId)
       throw new SalesforceError('converted_without_opportunity');
