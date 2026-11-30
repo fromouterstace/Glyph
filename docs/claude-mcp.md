@@ -23,13 +23,15 @@ shared API key or accepts bearer tokens in URLs.
    until Publish applies them and readiness passes.
 2. In Claude, add a custom remote connector using
    `https://glyph.rocks/api/mcp` and choose OAuth when prompted.
-3. Sign in to the intended Glyph account, review the read-only permission, and
-   approve it. Each Claude client receives a separate account-bound grant.
+3. Sign in to the intended Glyph account, review the requested permissions,
+   and approve them. Each Claude client receives a separate account-bound
+   grant. New requests without an OAuth scope default to both `glyph:read` and
+   `glyph:activity:read`; the consent screen describes the owner-private
+   activity data before approval.
 
-Activity access is a separate optional OAuth permission. Clients that need it
-must request both `glyph:read` and `glyph:activity:read`, then receive explicit
-consent. Existing `glyph:read` grants do not expose activity tools; reconnect
-the client and approve the additional scope to enable them.
+Clients explicitly requesting only `glyph:read` remain read-only and do not
+receive activity tools. Existing `glyph:read` grants do not gain activity access
+on refresh; reconnect the client and approve the additional scope to enable it.
 
 Individual lead sequence intake uses another explicitly consented scope,
 `glyph:sequence:draft`. Existing read/activity grants cannot acquire it through

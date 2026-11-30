@@ -252,7 +252,7 @@ function resourceMatches(value: URL | undefined) {
 }
 
 function requestedScopes(scopes: string[] | undefined) {
-  const values = scopes?.length ? scopes : [MCP_SCOPE];
+  const values = scopes?.length ? scopes : [MCP_SCOPE, MCP_ACTIVITY_SCOPE];
   if (
     values.length < 1 ||
     values.length > MCP_SUPPORTED_SCOPES.length ||
@@ -265,7 +265,7 @@ function requestedScopes(scopes: string[] | undefined) {
     )
   )
     throw new InvalidScopeError(
-      'Supported scopes are glyph:read, optional glyph:activity:read and optional glyph:sequence:draft.',
+      'Supported scopes are glyph:read, glyph:activity:read and optional glyph:sequence:draft.',
     );
   return values;
 }

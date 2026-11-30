@@ -20,6 +20,7 @@ let aliceBookingId;
 let bobBookingId;
 let tokensTwo;
 let tokensTwoActivity;
+let tokensTwoReadOnly;
 const callback = 'https://claude.ai/api/mcp/auth_callback';
 const resource = 'https://glyph.example/api/mcp';
 
@@ -67,22 +68,19 @@ function pkcePair() {
   return { verifier, challenge };
 }
 
-async function beginAuthorization(
-  user,
-  state = randomUUID(),
-  scopes = ['glyph:read'],
-) {
+async function beginAuthorization(user, state = randomUUID(), scopes) {
   const { verifier, challenge } = pkcePair();
-  const query = new URLSearchParams({
+  const values = {
     response_type: 'code',
     client_id: clientId,
     redirect_uri: callback,
     code_challenge: challenge,
     code_challenge_method: 'S256',
-    scope: scopes.join(' '),
     resource,
     state,
-  });
+  };
+  const query = new URLSearchParams(values);
+  if (scopes) query.set('scope', scopes.join(' '));
   const response = await appRequest(`/authorize?${query}`, { user });
   const html = await response.text();
   const cookie = response.headers.get('set-cookie')?.split(';', 1)[0];
@@ -124,7 +122,7 @@ async function exchangeCode(code, verifier) {
   });
 }
 
-async function issueTokens(user, scopes = ['glyph:read']) {
+async function issueTokens(user, scopes) {
   const pending = await beginAuthorization(user, randomUUID(), scopes);
   const consent = await approveAuthorization(user, pending);
   expect(consent.status).toBe(303);
@@ -341,6 +339,7 @@ beforeAll(async () => {
     'glyph:read',
     'glyph:activity:read',
   ]);
+  tokensTwoReadOnly = await issueTokens(ownerTwo, ['glyph:read']);
 });
 
 afterAll(async () => {
@@ -488,8 +487,18 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   const defaultToolNames = defaultScopeTools.body.result.tools.map(
     (tool) => tool.name,
   );
-  expect(defaultToolNames).not.toContain('search_my_email_activity');
-  expect(defaultToolNames).not.toContain('search_my_booked_meetings');
+  expect(defaultToolNames).toContain('search_my_email_activity');
+  expect(defaultToolNames).toContain('search_my_booked_meetings');
+  const explicitReadOnlyTools = await mcpRequest(
+    tokensTwoReadOnly.access_token,
+    37,
+    'tools/list',
+  );
+  const explicitReadOnlyNames = explicitReadOnlyTools.body.result.tools.map(
+    (tool) => tool.name,
+  );
+  expect(explicitReadOnlyNames).not.toContain('search_my_email_activity');
+  expect(explicitReadOnlyNames).not.toContain('search_my_booked_meetings');
 
   const sharedLeads = await mcpRequest(
     ownerOneTokens.access_token,
