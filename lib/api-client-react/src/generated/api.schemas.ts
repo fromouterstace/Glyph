@@ -683,7 +683,13 @@ export interface CompanyProfileInput {
 
 export interface Company {
   canEdit?: boolean;
-  domain: string;
+  /**
+     * @minLength 1
+     * @maxLength 253
+     */
+  id: string;
+  /** @nullable */
+  domain: string | null;
   name: string;
   website: string;
   websiteSuggested: boolean;
@@ -716,12 +722,29 @@ export interface Contact {
   daysSinceLastCommunication?: number | null;
 }
 
+export interface SalesforceCompanyContact {
+  id: string;
+  name: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  title: string | null;
+  /** @nullable */
+  phone: string | null;
+  /** @nullable */
+  stage: string | null;
+  /** @nullable */
+  optedOut: boolean | null;
+}
+
 export interface CompanyDetail {
   company: Company;
   contacts: Contact[];
   totalContacts: number;
   contactOffset: number;
   contactLimit: number;
+  salesforceContacts: SalesforceCompanyContact[];
+  totalSalesforceContacts: number;
 }
 
 export interface ContactPage {

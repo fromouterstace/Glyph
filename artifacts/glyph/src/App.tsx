@@ -338,7 +338,10 @@ function ClerkProviderWithRoutes() {
               <Route path="/contacts" component={ContactsRoute} />
               <Route path="/contacts/:id" component={ContactDetailRoute} />
               <Route path="/companies" component={CompaniesRoute} />
-              <Route path="/companies/:domain" component={CompanyDetailRoute} />
+              <Route
+                path="/companies/:companyId"
+                component={CompanyDetailRoute}
+              />
               <Route path="/leads" component={LeadsRoute} />
               <Route path="/opportunities" component={OpportunitiesRoute} />
               <Route path="/sequences" component={SequencesRoute} />

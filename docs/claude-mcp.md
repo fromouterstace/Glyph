@@ -42,10 +42,12 @@ The initial tool set is read-only:
 - Owner-private Opportunities: `search_my_opportunities`
 
 List tools return at most 50 records per page. Library file reads are limited to
-plain text formats up to 32 KiB. MCP requests have a 512 KiB body ceiling, a
-15-second response deadline and a per-process limit of 60 requests per account
-per minute. The in-memory rate limit is per server process, not a global
-cross-replica quota.
+plain text formats up to 32 KiB. MCP POST requests have a 512 KiB body ceiling
+and a 15-second response deadline. GET requests return 405 because Glyph never
+initiates server messages or offers an SSE stream; clients use request/response
+tool calls over POST. The server also enforces a per-process limit of 60
+requests per account per minute. The in-memory rate limit is per server process,
+not a global cross-replica quota.
 
 The server cannot send email, enroll recipients, change CRM records, book
 meetings, connect to Gmail, read private mailbox content or credentials, or

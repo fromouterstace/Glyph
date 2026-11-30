@@ -87,7 +87,7 @@ export default function CompaniesPage() {
   return (
     <div className="rise space-y-6">
       <SectionHead
-        kicker="Grouped by business email domain"
+        kicker="Synced Salesforce companies and business contacts"
         title="Companies"
         right={
           <span
@@ -149,29 +149,29 @@ export default function CompaniesPage() {
           <ul className="divide-y divide-border">
             {data.companies.map((c) => (
               <li
-                key={c.domain}
-                data-testid={`row-company-${c.domain}`}
+                key={c.id}
+                data-testid={`row-company-${c.id}`}
                 className="grid gap-2 px-4 py-3.5 hover:bg-secondary/40 md:grid-cols-[1fr_auto] md:items-center md:gap-6"
               >
                 <div className="min-w-0 space-y-1">
                   <Link
-                    href={`/companies/${encodeURIComponent(c.domain)}`}
-                    data-testid={`link-company-${c.domain}`}
+                    href={`/companies/${encodeURIComponent(c.id)}`}
+                    data-testid={`link-company-${c.id}`}
                     className="font-display block truncate text-lg font-bold leading-tight hover:text-primary"
                   >
                     {c.name}
                   </Link>
                   <div
                     className="font-mono text-[11px] text-primary"
-                    data-testid={`text-company-days-${c.domain}`}
+                    data-testid={`text-company-days-${c.id}`}
                   >
                     {sinceLabel(c.daysSinceLastCommunication)}
                   </div>
                   <CompanyLinks company={c} />
                 </div>
                 <div className="flex gap-4 font-mono text-[11px] text-muted-foreground md:text-right">
-                  <span>{c.domain}</span>
-                  <span data-testid={`text-company-contacts-${c.domain}`}>
+                  <span>{c.domain ?? 'Salesforce company'}</span>
+                  <span data-testid={`text-company-contacts-${c.id}`}>
                     {c.contactCount}{' '}
                     {c.contactCount === 1 ? 'contact' : 'contacts'}
                   </span>

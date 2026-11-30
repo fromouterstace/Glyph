@@ -91,7 +91,7 @@ export function CompanyLinks({ company: c }: { company: Company }) {
           href={site}
           target="_blank"
           rel="noopener noreferrer"
-          data-testid={`link-company-website-${c.domain}`}
+          data-testid={`link-company-website-${c.id}`}
           className="inline-flex items-center gap-0.5 text-foreground/80 underline-offset-4 hover:text-primary hover:underline"
         >
           {c.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
@@ -102,7 +102,7 @@ export function CompanyLinks({ company: c }: { company: Company }) {
       )}
       {site && c.websiteSuggested && (
         <span
-          data-testid={`status-website-suggested-${c.domain}`}
+          data-testid={`status-website-suggested-${c.id}`}
           className="rounded-sm border border-dashed border-border px-1 text-[9px] uppercase tracking-wider"
           title="Derived from the email domain. Not verified."
         >
@@ -134,9 +134,10 @@ export function CompanyCaveat() {
     <Caveat>
       Days since last contact count only correspondence Glyph has stored for
       this domain. Mail outside Glyph is not included, and nothing here shows
-      that anyone read a message. Websites marked suggested come from the email
-      domain and are not verified; social profiles appear only when you save
-      them.
+      that anyone read a message. Salesforce Leads appear as read-only company
+      points of contact and do not become sendable Glyph Contacts. Salesforce
+      websites and company social links come only from readable Salesforce
+      fields; suggested websites from email domains are unverified.
     </Caveat>
   );
 }

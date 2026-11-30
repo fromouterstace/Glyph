@@ -32,18 +32,18 @@ function companyAllowsEdits(
 }
 
 export default function CompanyDetailPage() {
-  const raw = useParams<{ domain: string }>().domain ?? '';
-  let domain = raw;
+  const raw = useParams<{ companyId: string }>().companyId ?? '';
+  let companyId = raw;
   try {
-    domain = decodeURIComponent(raw).toLowerCase();
+    companyId = decodeURIComponent(raw).toLowerCase();
   } catch {
     /* keep raw */
   }
-  // Keyed by domain: edits and offsets reset when the company changes.
-  return <CompanyLoader key={domain} domain={domain} />;
+  // Keyed by stable company id: edits and offsets reset on company changes.
+  return <CompanyLoader key={companyId} companyId={companyId} />;
 }
 
-function useCompanyEditor(domain: string) {
+function useCompanyEditor(companyId: string) {
   const { isSignedIn } = useSession();
   const poll = usePoll();
   const qc = useQueryClient();
@@ -58,11 +58,11 @@ function useCompanyEditor(domain: string) {
   const accountLocked = !isSignedIn || (settings.data?.readOnly ?? true);
 
   const params = { offset };
-  const q = useGetCompany(domain, params, {
+  const q = useGetCompany(companyId, params, {
     query: {
-      enabled: isSignedIn && !!domain,
+      enabled: isSignedIn && !!companyId,
       refetchInterval: poll,
-      queryKey: getGetCompanyQueryKey(domain, params),
+      queryKey: getGetCompanyQueryKey(companyId, params),
       placeholderData: keepPreviousData,
     },
   });
@@ -100,7 +100,7 @@ function useCompanyEditor(domain: string) {
   };
 }
 
-export function CompanyLoader({ domain }: { domain: string }) {
+export function CompanyLoader({ companyId }: { companyId: string }) {
   const {
     setOffset,
     edits,
@@ -112,7 +112,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
     locked,
     status,
     loading,
-  } = useCompanyEditor(domain);
+  } = useCompanyEditor(companyId);
   let body: ReactNode;
   if (loading)
     body = (
@@ -140,7 +140,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
         <div className="space-y-5">
           <div>
             <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-primary">
-              {c.domain}
+              {c.domain ?? 'Salesforce company'}
             </div>
             <div className="mt-1 flex items-start gap-3">
               <h1
@@ -149,7 +149,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
               >
                 {c.name}
               </h1>
-              {!edits && (
+              {!edits && c.domain && (
                 <button
                   disabled={locked}
                   onClick={() => {
@@ -195,7 +195,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
               }}
               onSave={() =>
                 upd.mutate({
-                  domain: c.domain,
+                  companyId: c.id,
                   data: toPayload(edits),
                 })
               }
@@ -212,7 +212,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
               className="font-mono text-[11px] text-muted-foreground"
               data-testid="text-company-contact-total"
             >
-              {d.totalContacts} total
+              {d.totalContacts} Glyph · {d.totalSalesforceContacts} Salesforce
             </span>
           </h2>
           {d.contacts.length ? (
@@ -242,16 +242,58 @@ export function CompanyLoader({ domain }: { domain: string }) {
             </ul>
           ) : (
             <EmptyState
-              title="No contacts on this page"
-              body="Try the previous page."
+              title="No Glyph contacts on this page"
+              body="Salesforce Leads are listed separately below."
+            />
+          )}
+          <h3 className="border-y border-border px-4 py-2 font-display text-base font-bold">
+            Salesforce Lead contacts
+          </h3>
+          {d.salesforceContacts.length ? (
+            <ul className="divide-y divide-border">
+              {d.salesforceContacts.map((p) => (
+                <li
+                  key={p.id}
+                  data-testid={`row-salesforce-poc-${p.id}`}
+                  className="flex items-start gap-3 px-4 py-3"
+                >
+                  <Avatar name={p.name} email={p.email ?? ''} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {p.name || p.email || 'Unnamed Salesforce Lead'}
+                    </span>
+                    {p.title && (
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {p.title}
+                      </span>
+                    )}
+                    {p.email && (
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {p.email}
+                      </span>
+                    )}
+                    {p.phone && (
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {p.phone}
+                      </span>
+                    )}
+                  </span>
+                  <ReadOnlyTag />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              title="No Salesforce Leads on this page"
+              body="Only available Leads from the connected Salesforce organization appear here."
             />
           )}
           <OffsetPager
             scope="contacts"
             offset={d.contactOffset}
             limit={d.contactLimit}
-            total={d.totalContacts}
-            shown={d.contacts.length}
+            total={Math.max(d.totalContacts, d.totalSalesforceContacts)}
+            shown={Math.max(d.contacts.length, d.salesforceContacts.length)}
             busy={q.isFetching}
             onOffset={setOffset}
           />

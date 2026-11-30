@@ -68,4 +68,18 @@ export const salesforceCrmIndexContracts: DatabaseIndexContract[] = [
     accessMethod: 'btree',
     predicateExpressions: [],
   },
+  {
+    table: 'glyph_salesforce_crm_records',
+    name: 'glyph_salesforce_crm_company_idx',
+    columns: [
+      'organization_id',
+      'available',
+      'company_key',
+      'salesforce_id',
+    ],
+    unique: false,
+    uniqueConstraint: false,
+    accessMethod: 'btree',
+    predicateExpressions: [],
+  },
 ];

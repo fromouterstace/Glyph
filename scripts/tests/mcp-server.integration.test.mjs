@@ -300,6 +300,17 @@ test('discovery, registration limits, and unauthenticated requests are guarded',
 });
 
 test('Streamable HTTP initializes and rejects malformed and oversized requests', async () => {
+  const stream = await appRequest('/api/mcp', {
+    headers: {
+      authorization: `Bearer ${tokensTwo.access_token}`,
+      accept: 'text/event-stream',
+      'MCP-Protocol-Version': '2025-06-18',
+    },
+  });
+  expect(stream.status).toBe(405);
+  expect(stream.headers.get('allow')).toBe('POST');
+  expect(stream.headers.get('cache-control')).toBe('no-store');
+
   const initialized = await mcpRequest(
     tokensTwo.access_token,
     10,
@@ -550,7 +561,7 @@ test('MCP refuses deletion requests and leaves all fixture business records inta
     headers: { authorization: `Bearer ${tokensTwo.access_token}` },
   });
   expect(denied.status).toBe(405);
-  expect(denied.headers.get('allow')).toBe('GET, HEAD, POST');
+  expect(denied.headers.get('allow')).toBe('POST');
   for (const name of [
     'delete_contact',
     'delete_sequence',

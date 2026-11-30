@@ -109,6 +109,7 @@ export * from './publicCalendarBookingState';
 export * from './readinessStatus';
 export * from './readinessStatusStatus';
 export * from './replyDraftInput';
+export * from './salesforceCompanyContact';
 export * from './salesforceCrmPage';
 export * from './salesforceCrmRecord';
 export * from './salesforceCrmRecordObjectType';

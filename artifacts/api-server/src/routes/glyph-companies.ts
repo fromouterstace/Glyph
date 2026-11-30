@@ -33,7 +33,7 @@ router.get('/glyph/companies', async (req, res): Promise<void> => {
     ),
   );
 });
-router.get('/glyph/companies/:domain', async (req, res): Promise<void> => {
+router.get('/glyph/companies/:companyId', async (req, res): Promise<void> => {
   const path = GetCompanyParams.safeParse(req.params);
   const query = GetCompanyQueryParams.safeParse(req.query);
   if (!path.success || !query.success) {
@@ -42,7 +42,7 @@ router.get('/glyph/companies/:domain', async (req, res): Promise<void> => {
   }
   const result = await companyDetail(
     getAuth(req).userId!,
-    path.data.domain,
+    path.data.companyId,
     query.data.offset ?? 0,
     true,
   );
@@ -52,7 +52,7 @@ router.get('/glyph/companies/:domain', async (req, res): Promise<void> => {
   }
   res.json(GetCompanyResponse.parse(result));
 });
-router.patch('/glyph/companies/:domain', async (req, res): Promise<void> => {
+router.patch('/glyph/companies/:companyId', async (req, res): Promise<void> => {
   const path = UpdateCompanyParams.safeParse(req.params);
   const body = UpdateCompanyBody.safeParse(req.body);
   if (!path.success || !body.success) {
@@ -73,7 +73,7 @@ router.patch('/glyph/companies/:domain', async (req, res): Promise<void> => {
   }
   const company = await saveCompany(
     getAuth(req).userId!,
-    path.data.domain,
+    path.data.companyId,
     profile,
   );
   if (!company) {

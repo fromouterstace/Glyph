@@ -40,7 +40,7 @@ export function assertSafePlan(sql, version) {
     // column changes or arbitrary ALTER SQL.
     const identifier = '(?:"[a-z_][a-z0-9_]*"|[a-z_][a-z0-9_]*)';
     const additiveColumn = new RegExp(
-      `^\\s*ALTER TABLE ${identifier} ADD COLUMN ${identifier} (?:text|timestamp with time zone|boolean(?: DEFAULT (?:true|false)(?: NOT NULL)?)?)\\s*$`,
+      `^\\s*ALTER TABLE ${identifier} ADD COLUMN ${identifier} (?:text|jsonb|timestamp with time zone|boolean(?: DEFAULT (?:true|false)(?: NOT NULL)?)?)\\s*$`,
       'i',
     );
     if (additiveColumn.test(statement)) continue;

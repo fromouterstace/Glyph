@@ -9,7 +9,13 @@ import type { CompanySocialLink } from './companySocialLink';
 
 export interface Company {
   canEdit?: boolean;
-  domain: string;
+  /**
+     * @minLength 1
+     * @maxLength 253
+     */
+  id: string;
+  /** @nullable */
+  domain: string | null;
   name: string;
   website: string;
   websiteSuggested: boolean;

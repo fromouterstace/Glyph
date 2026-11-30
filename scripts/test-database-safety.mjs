@@ -166,6 +166,22 @@ test('library cohort expansion admits only its exact pinned column and CHECK pla
   assert.throws(() => assertSafePlan(plan, 19));
 });
 
+test('company enrichment schema admits only nullable text/jsonb columns and an index', () => {
+  const plan = [
+    'ALTER TABLE "glyph_salesforce_crm_records" ADD COLUMN "company_name" text;',
+    'ALTER TABLE "glyph_salesforce_crm_records" ADD COLUMN "social_links" jsonb;',
+    'CREATE INDEX "glyph_salesforce_crm_company_idx" ON "glyph_salesforce_crm_records" USING btree ("organization_id", "available", "company_key", "salesforce_id");',
+  ].join('\n');
+  assert.doesNotThrow(() => assertSafePlan(plan, 28));
+  for (const invalid of [
+    plan.replace('ADD COLUMN "social_links" jsonb', 'DROP COLUMN "social_links"'),
+    plan.replace('ADD COLUMN "company_name" text', "ADD COLUMN 'company_name' text"),
+    plan.replace('ADD COLUMN "company_name" text', 'ADD COLUMN "company_name" text DEFAULT'),
+    `${plan}\nDELETE FROM glyph_salesforce_crm_records;`,
+  ])
+    assert.throws(() => assertSafePlan(invalid, 28));
+});
+
 test('schema review sequence and evidence are mandatory; no contract bypass', () => {
   const valid = {
     version: 2,

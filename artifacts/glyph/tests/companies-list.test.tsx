@@ -43,6 +43,7 @@ function page(total = 1): CompanyPage {
     offset: 0,
     companies: [
       {
+        id: 'harbor.example',
         domain: 'harbor.example',
         name: 'Harbor',
         website: 'https://harbor.example',

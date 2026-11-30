@@ -17,6 +17,10 @@ const lead = (n) => ({
   Name: `Lead ${String(n).padStart(4, '0')}`,
   Email: n === 1 ? null : `sf-${n}@example.invalid`,
   Company: 'Same Company',
+  Title: `Title ${n}`,
+  Phone: `555-010${n % 10}`,
+  Website: null,
+  Company_LinkedIn_URL__c: null,
   Status: n === 2 ? 'Converted' : 'Working',
   IsConverted: n === 2,
   HasOptedOutOfEmail: n === 3,
@@ -40,7 +44,11 @@ function provider(integration, path, options) {
   }
   expect(options.method).toBe('GET');
   if (path.startsWith('/services/data/v66.0/queryAll?'))
-    return json({ records: [{ WhoId: source.Lead[0].Id }], done: true });
+    return json({
+      records:
+        mode === 'skipContacted' ? [] : [{ WhoId: source.Lead[0].Id }],
+      done: true,
+    });
   if (path.includes('/sobjects/Lead/') && !path.endsWith('/describe'))
     return json(source.Lead[0]);
   if (path === '/services/oauth2/userinfo') {
@@ -240,6 +248,132 @@ test('automatic pages resume and mirror every Lead and distinct Opportunity with
         integration === 'salesforce' && options.method === 'GET',
     ),
   ).toBe(true);
+});
+test('Salesforce company fields create read-only shared company profiles and Lead points of contact', async () => {
+  mode = 'skipContacted';
+  source.Lead = [
+    {
+      ...lead(1),
+      Name: 'Avery Owner',
+      Email: 'avery@acme-example.com',
+      Company: 'Acme Example',
+      Title: 'Founder',
+      Phone: '+1 555 0100',
+      Website: 'https://www.acme-example.com/about',
+      Company_LinkedIn_URL__c:
+        'https://www.linkedin.com/company/acme-example',
+    },
+    {
+      ...lead(2),
+      Name: 'Morgan Owner',
+      Email: 'morgan@gmail.com',
+      Company: 'Private Domainless Company',
+      Title: 'Operations',
+      Website: null,
+      Company_LinkedIn_URL__c:
+        'https://www.linkedin.com/company/private-domainless-company',
+    },
+  ];
+  source.Opportunity = [];
+  await run();
+
+  const synced = await h.sql(
+    `SELECT salesforce_id,company_key,company_domain,company_name,website,
+      social_links,title,phone FROM glyph_salesforce_crm_records
+     WHERE object_type='Lead' ORDER BY salesforce_id`,
+  );
+  expect(synced.rows).toMatchObject([
+    {
+      company_key: 'acme-example.com',
+      company_domain: 'acme-example.com',
+      company_name: 'Acme Example',
+      website: 'https://www.acme-example.com/about',
+      social_links: [
+        {
+          platform: 'linkedin',
+          url: 'https://www.linkedin.com/company/acme-example',
+        },
+      ],
+      title: 'Founder',
+      phone: '+1 555 0100',
+    },
+    {
+      company_key: expect.stringMatching(/^sf-[a-f0-9]{32}$/),
+      company_domain: null,
+      company_name: 'Private Domainless Company',
+      website: '',
+      title: 'Operations',
+    },
+  ]);
+
+  const directory = await (
+    await h.request('/companies?search=Acme%20Example', { user: 'reader' })
+  ).json();
+  expect(directory.companies).toHaveLength(1);
+  const company = directory.companies[0];
+  expect(company).toMatchObject({
+    id: 'acme-example.com',
+    domain: 'acme-example.com',
+    name: 'Acme Example',
+    website: 'https://www.acme-example.com/about',
+    socialLinks: [
+      {
+        platform: 'linkedin',
+        url: 'https://www.linkedin.com/company/acme-example',
+      },
+    ],
+    contactCount: 1,
+    canEdit: false,
+  });
+  const detail = await (
+    await h.request(`/companies/${company.id}`, { user: 'another-reader' })
+  ).json();
+  expect(detail.salesforceContacts).toMatchObject([
+    {
+      id: source.Lead[0].Id,
+      name: 'Avery Owner',
+      email: 'avery@acme-example.com',
+      title: 'Founder',
+      phone: '+1 555 0100',
+      stage: 'Working',
+      optedOut: false,
+    },
+  ]);
+  expect(detail.contacts).toEqual([]);
+
+  const domainless = await (
+    await h.request(
+      '/companies?search=Private%20Domainless%20Company',
+      { user: 'reader' },
+    )
+  ).json();
+  expect(domainless.companies).toHaveLength(1);
+  expect(domainless.companies[0]).toMatchObject({
+    id: expect.stringMatching(/^sf-[a-f0-9]{32}$/),
+    domain: null,
+    website: '',
+    websiteSuggested: false,
+    contactCount: 1,
+  });
+  const domainlessDetail = await (
+    await h.request(
+      `/companies/${domainless.companies[0].id}`,
+      { user: 'reader' },
+    )
+  ).json();
+  expect(domainlessDetail.salesforceContacts[0]).toMatchObject({
+    name: 'Morgan Owner',
+    email: 'morgan@gmail.com',
+  });
+  expect(
+    Number(
+      (
+        await h.sql(
+          `SELECT count(*) FROM glyph_contacts WHERE email IN ('avery@acme-example.com','morgan@gmail.com')`,
+        )
+      ).rows[0].count,
+    ),
+  ).toBe(0);
 });
 test('resync updates by source ID without overwriting Glyph contacts, stages, notes or sequences', async () => {
   const contactId = fixtureId();

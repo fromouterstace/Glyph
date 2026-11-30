@@ -65,14 +65,15 @@ function companyProfiles(ownerId: string, shared = false) {
       AND r.company_key IS NOT NULL
     GROUP BY r.company_key
   ), company_rows AS (
-    SELECT coalesce(c.id, s.id) AS id, c.domain,
+    SELECT coalesce(c.id, s.id) AS id, coalesce(c.domain, s.domain) AS domain,
       CASE WHEN c.has_profile THEN c.name
         ELSE coalesce(s.name, c.name) END AS name,
       CASE WHEN c.has_profile AND c.profile_website <> '' THEN c.profile_website
         WHEN s.website IS NOT NULL THEN s.website
-        WHEN c.domain IS NOT NULL THEN 'https://' || c.domain
+        WHEN coalesce(c.domain, s.domain) IS NOT NULL
+          THEN 'https://' || coalesce(c.domain, s.domain)
         ELSE '' END AS website,
-      c.domain IS NOT NULL AND
+      coalesce(c.domain, s.domain) IS NOT NULL AND
         NOT (c.has_profile AND c.profile_website <> '') AND s.website IS NULL
         AS website_suggested,
       CASE WHEN c.has_profile THEN c.social_links
@@ -284,8 +285,10 @@ export async function saveCompany(
     'name' | 'website' | 'socialLinks'
   >,
 ) {
+  const business = businessDomain(domain);
+  if (!business) return null;
   return withOwnerTransaction(ownerId, (database) =>
-    writeCompany(database, ownerId, domain, profile),
+    writeCompany(database, ownerId, business, profile),
   );
 }
 
@@ -302,10 +305,10 @@ async function writeCompany(
   if (!company) return null;
   await database
     .insert(glyphCompanies)
-    .values({ ownerId, domain: company.domain, ...profile })
+    .values({ ownerId, domain: company.domain ?? domain, ...profile })
     .onConflictDoUpdate({
       target: [glyphCompanies.ownerId, glyphCompanies.domain],
       set: profile,
     });
-  return readCompanySummary(database, ownerId, company.domain);
+  return readCompanySummary(database, ownerId, company.id);
 }

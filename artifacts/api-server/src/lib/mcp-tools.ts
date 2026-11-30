@@ -72,12 +72,14 @@ function boundedSearch(value: string | undefined) {
 }
 
 function safeCompany(company: {
-  domain: string;
+  id: string;
+  domain: string | null;
   name: string;
   website: string;
   contactCount: number;
 }) {
   return {
+    id: company.id,
     domain: company.domain,
     name: company.name,
     website: company.website,
@@ -329,11 +331,13 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
       description:
         'Read a shared company profile and contact identities for its domain. Does not return private correspondence.',
       inputSchema: {
-        domain: z.string().trim().min(1).max(253),
+        companyId: z.string().trim().min(1).max(253).optional(),
+        domain: z.string().trim().min(1).max(253).optional(),
       },
     },
-    safeRead(async ({ domain }) => {
-      const detail = await companyDetail(userId, domain, 0, true);
+    safeRead(async ({ companyId, domain }) => {
+      const id = companyId ?? domain ?? '';
+      const detail = await companyDetail(userId, id, 0, true);
       return pageResult(
         detail
           ? {
@@ -347,7 +351,9 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
                   company: emailSuffix,
                 }),
               ),
+              salesforceContacts: detail.salesforceContacts,
               totalContacts: detail.totalContacts,
+              totalSalesforceContacts: detail.totalSalesforceContacts,
             }
           : { error: 'Company not found.' },
       );

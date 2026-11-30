@@ -7,6 +7,7 @@
  */
 import type { Company } from './company';
 import type { Contact } from './contact';
+import type { SalesforceCompanyContact } from './salesforceCompanyContact';
 
 export interface CompanyDetail {
   company: Company;
@@ -14,4 +15,6 @@ export interface CompanyDetail {
   totalContacts: number;
   contactOffset: number;
   contactLimit: number;
+  salesforceContacts: SalesforceCompanyContact[];
+  totalSalesforceContacts: number;
 }

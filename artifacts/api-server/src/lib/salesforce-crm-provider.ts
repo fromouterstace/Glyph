@@ -67,10 +67,9 @@ const socialPlatforms: CompanySocialPlatform[] = [
   'youtube',
 ];
 
-function companySocialFieldPlatform(name: string, label: string) {
-  const value = `${name} ${label}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+function companySocialFieldPlatform(name: string) {
+  const value = name.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
   if (!/\bcompany\b/.test(value)) return null;
-  if (!/\b(url|profile|social|link)\b/.test(value)) return null;
   return socialPlatforms.find((platform) => {
     const token = platform === 'x' ? /\b(x|twitter)\b/ : new RegExp(`\\b${platform}\\b`);
     return token.test(value);
@@ -84,7 +83,15 @@ function readableCompanySocialFields(
   for (const field of fields) {
     // The API name must carry the company/platform meaning so the checkpointed
     // field list remains sufficient to interpret values on later pages.
-    const platform = companySocialFieldPlatform(field.name, field.name);
+    const platform = companySocialFieldPlatform(field.name);
+    if (
+      !platform ||
+      (field.type !== 'url' &&
+        !/\b(url|profile|social|link)\b/i.test(
+          `${field.name} ${field.label}`,
+        ))
+    )
+      continue;
     if (platform && !selected.has(platform)) selected.set(platform, field.name);
   }
   return [...selected].map(([platform, name]) => ({ platform, name }));
@@ -247,7 +254,7 @@ function presentCompanySocialLinks(
   record: z.infer<typeof recordSchema>,
 ) {
   const entries = Object.entries(record).flatMap(([name, value]) => {
-    const platform = companySocialFieldPlatform(name, name);
+    const platform = companySocialFieldPlatform(name);
     if (!platform) return [];
     const link = safeSalesforceSocialLink(platform, value);
     return link ? [link] : [];

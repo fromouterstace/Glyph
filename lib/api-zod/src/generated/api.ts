@@ -1006,6 +1006,8 @@ export const ListCompaniesQueryParams = zod.object({
   "sort": zod.enum(['name', 'recent', 'days']).default(listCompaniesQuerySortDefault)
 })
 
+export const listCompaniesResponseCompaniesItemIdMax = 253;
+
 export const listCompaniesResponseCompaniesItemSocialLinksItemUrlMax = 500;
 
 
@@ -1013,7 +1015,8 @@ export const listCompaniesResponseCompaniesItemSocialLinksItemUrlMax = 500;
 export const ListCompaniesResponse = zod.object({
   "companies": zod.array(zod.object({
   "canEdit": zod.boolean().optional(),
-  "domain": zod.string(),
+  "id": zod.string().min(1).max(listCompaniesResponseCompaniesItemIdMax),
+  "domain": zod.string().nullable(),
   "name": zod.string(),
   "website": zod.string(),
   "websiteSuggested": zod.boolean(),
@@ -1031,12 +1034,12 @@ export const ListCompaniesResponse = zod.object({
 })
 
 
-export const getCompanyPathDomainMax = 253;
+export const getCompanyPathCompanyIdMax = 253;
 
 
 
 export const GetCompanyParams = zod.object({
-  "domain": zod.coerce.string().max(getCompanyPathDomainMax)
+  "companyId": zod.coerce.string().max(getCompanyPathCompanyIdMax)
 })
 
 export const getCompanyQueryOffsetDefault = 0;
@@ -1049,6 +1052,8 @@ export const GetCompanyQueryParams = zod.object({
   "offset": zod.coerce.number().int().min(getCompanyQueryOffsetMin).max(getCompanyQueryOffsetMax).default(getCompanyQueryOffsetDefault)
 })
 
+export const getCompanyResponseCompanyIdMax = 253;
+
 export const getCompanyResponseCompanySocialLinksItemUrlMax = 500;
 
 
@@ -1056,7 +1061,8 @@ export const getCompanyResponseCompanySocialLinksItemUrlMax = 500;
 export const GetCompanyResponse = zod.object({
   "company": zod.object({
   "canEdit": zod.boolean().optional(),
-  "domain": zod.string(),
+  "id": zod.string().min(1).max(getCompanyResponseCompanyIdMax),
+  "domain": zod.string().nullable(),
   "name": zod.string(),
   "website": zod.string(),
   "websiteSuggested": zod.boolean(),
@@ -1081,16 +1087,26 @@ export const GetCompanyResponse = zod.object({
 })),
   "totalContacts": zod.int(),
   "contactOffset": zod.int(),
-  "contactLimit": zod.int()
+  "contactLimit": zod.int(),
+  "salesforceContacts": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string().nullable(),
+  "title": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "stage": zod.string().nullable(),
+  "optedOut": zod.boolean().nullable()
+})),
+  "totalSalesforceContacts": zod.int()
 })
 
 
-export const updateCompanyPathDomainMax = 253;
+export const updateCompanyPathCompanyIdMax = 253;
 
 
 
 export const UpdateCompanyParams = zod.object({
-  "domain": zod.coerce.string().max(updateCompanyPathDomainMax)
+  "companyId": zod.coerce.string().max(updateCompanyPathCompanyIdMax)
 })
 
 export const updateCompanyBodyNameMax = 200;
@@ -1112,13 +1128,16 @@ export const UpdateCompanyBody = zod.object({
 })).max(updateCompanyBodySocialLinksMax)
 })
 
+export const updateCompanyResponseIdMax = 253;
+
 export const updateCompanyResponseSocialLinksItemUrlMax = 500;
 
 
 
 export const UpdateCompanyResponse = zod.object({
   "canEdit": zod.boolean().optional(),
-  "domain": zod.string(),
+  "id": zod.string().min(1).max(updateCompanyResponseIdMax),
+  "domain": zod.string().nullable(),
   "name": zod.string(),
   "website": zod.string(),
   "websiteSuggested": zod.boolean(),

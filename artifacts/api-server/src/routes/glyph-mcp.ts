@@ -188,12 +188,23 @@ async function handleMcp(req: Request, res: Response): Promise<void> {
 // Stateless MCP has no session to terminate. Explicitly refuse DELETE without
 // handing it to any tool or data service; revocation retains grant records.
 router.post('/mcp', authenticateMcp, handleMcp);
-router.get('/mcp', authenticateMcp, handleMcp);
+// Glyph offers request/response tools only; it never initiates server messages.
+// Rejecting optional SSE GET avoids holding an Autoscale request open for the
+// full transport deadline without removing any supported read operation.
+router.get('/mcp', authenticateMcp, (_req, res) => {
+  res
+    .status(405)
+    .set({
+      Allow: 'POST',
+      'Cache-Control': 'no-store',
+    })
+    .json({ error: 'Glyph MCP does not provide a server event stream.' });
+});
 router.delete('/mcp', authenticateMcp, (_req, res) => {
   res
     .status(405)
     .set({
-      Allow: 'GET, HEAD, POST',
+      Allow: 'POST',
       'Cache-Control': 'no-store',
     })
     .json({ error: 'Deletion is not supported by Glyph MCP.' });

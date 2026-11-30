@@ -9,6 +9,7 @@ import {
 } from '../src/components/company-profile';
 
 const company: Company = {
+  id: 'harbor.example',
   domain: 'harbor.example',
   name: 'harbor.example',
   website: 'https://harbor.example',

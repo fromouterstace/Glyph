@@ -2898,7 +2898,7 @@ export function useListCompanies<TData = Awaited<ReturnType<typeof listCompanies
 
 
 
-export const getGetCompanyUrl = (domain: string,
+export const getGetCompanyUrl = (companyId: string,
     params?: GetCompanyParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -2911,13 +2911,13 @@ export const getGetCompanyUrl = (domain: string,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/glyph/companies/${domain}?${stringifiedParams}` : `/api/glyph/companies/${domain}`
+  return stringifiedParams.length > 0 ? `/api/glyph/companies/${companyId}?${stringifiedParams}` : `/api/glyph/companies/${companyId}`
 }
 
-export const getCompany = async (domain: string,
+export const getCompany = async (companyId: string,
     params?: GetCompanyParams, options?: Parameters<typeof customFetch>[1]): Promise<CompanyDetail> => {
 
-  return customFetch<CompanyDetail>(getGetCompanyUrl(domain,params),
+  return customFetch<CompanyDetail>(getGetCompanyUrl(companyId,params),
   {
     ...options,
     method: 'GET'
@@ -2930,31 +2930,31 @@ export const getCompany = async (domain: string,
 
 
 
-export const getGetCompanyQueryKey = (domain: string,
+export const getGetCompanyQueryKey = (companyId: string,
     params?: GetCompanyParams,) => {
     return [
-    `/api/glyph/companies/${domain}`, ...(params ? [params] : [])
+    `/api/glyph/companies/${companyId}`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetCompanyQueryOptions = <TData = Awaited<ReturnType<typeof getCompany>>, TError = ErrorType<UnauthorizedResponse | void>>(domain: string,
+export const getGetCompanyQueryOptions = <TData = Awaited<ReturnType<typeof getCompany>>, TError = ErrorType<UnauthorizedResponse | void>>(companyId: string,
     params?: GetCompanyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetCompanyQueryKey(domain,params);
+  const queryKey =  queryOptions?.queryKey ?? getGetCompanyQueryKey(companyId,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompany>>> = ({ signal }) => getCompany(domain,params, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompany>>> = ({ signal }) => getCompany(companyId,params, { signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, enabled: domain !== null && domain !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetCompanyQueryResult = NonNullable<Awaited<ReturnType<typeof getCompany>>>
@@ -2962,7 +2962,7 @@ export type GetCompanyQueryError = ErrorType<UnauthorizedResponse | void>
 
 
 export function useGetCompany<TData = Awaited<ReturnType<typeof getCompany>>, TError = ErrorType<UnauthorizedResponse | void>>(
- domain: string,
+ companyId: string,
     params: undefined |  GetCompanyParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCompany>>,
@@ -2973,7 +2973,7 @@ export function useGetCompany<TData = Awaited<ReturnType<typeof getCompany>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetCompany<TData = Awaited<ReturnType<typeof getCompany>>, TError = ErrorType<UnauthorizedResponse | void>>(
- domain: string,
+ companyId: string,
     params?: GetCompanyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCompany>>,
@@ -2984,18 +2984,18 @@ export function useGetCompany<TData = Awaited<ReturnType<typeof getCompany>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetCompany<TData = Awaited<ReturnType<typeof getCompany>>, TError = ErrorType<UnauthorizedResponse | void>>(
- domain: string,
+ companyId: string,
     params?: GetCompanyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetCompany<TData = Awaited<ReturnType<typeof getCompany>>, TError = ErrorType<UnauthorizedResponse | void>>(
- domain: string,
+ companyId: string,
     params?: GetCompanyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompany>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetCompanyQueryOptions(domain,params,options)
+  const queryOptions = getGetCompanyQueryOptions(companyId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -3008,15 +3008,15 @@ export function useGetCompany<TData = Awaited<ReturnType<typeof getCompany>>, TE
 
 
 
-export const getUpdateCompanyUrl = (domain: string,) => {
+export const getUpdateCompanyUrl = (companyId: string,) => {
 
 
 
 
-  return `/api/glyph/companies/${domain}`
+  return `/api/glyph/companies/${companyId}`
 }
 
-export const updateCompany = async (domain: string,
+export const updateCompany = async (companyId: string,
     companyProfileInput: CompanyProfileInput, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -3033,7 +3033,7 @@ export const updateCompany = async (domain: string,
     }
     return headers;
   };
-return customFetch<Company>(getUpdateCompanyUrl(domain),
+return customFetch<Company>(getUpdateCompanyUrl(companyId),
   {
     ...options,
     method: 'PATCH',
@@ -3063,9 +3063,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCompany>>, UpdateCompanyMutationVariables> = (props) => {
-          const {domain,data} = props ?? {};
+          const {companyId,data} = props ?? {};
 
-          return  updateCompany(domain,data,requestOptions)
+          return  updateCompany(companyId,data,requestOptions)
         }
 
 
@@ -3078,7 +3078,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateCompanyMutationResult = NonNullable<Awaited<ReturnType<typeof updateCompany>>>
     export type UpdateCompanyMutationBody = BodyType<CompanyProfileInput>
     export type UpdateCompanyMutationError = ErrorType<void | UnauthorizedResponse>
-    export type UpdateCompanyMutationVariables = {domain: string;data: BodyType<CompanyProfileInput>}
+    export type UpdateCompanyMutationVariables = {companyId: string;data: BodyType<CompanyProfileInput>}
 
     export const useUpdateCompany = <TError = ErrorType<void | UnauthorizedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompany>>, TError,UpdateCompanyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

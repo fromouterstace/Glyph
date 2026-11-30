@@ -24,6 +24,8 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
       totalContacts: 0,
       contactOffset: 0,
       contactLimit: 50,
+      salesforceContacts: [],
+      totalSalesforceContacts: 0,
     },
     isFetching: false,
   }),
@@ -41,6 +43,7 @@ vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 import { CompanyLoader } from '../src/pages/company-detail';
 
 const base: Company = {
+  id: 'harbor.example',
   domain: 'harbor.example',
   name: 'harbor.example',
   website: 'https://harbor.example',
@@ -59,7 +62,7 @@ describe('company social link entry', () => {
     const url = 'https://www.linkedin.com/company/magfast/posts/?feedView=all';
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <CompanyLoader domain="harbor.example" />
+        <CompanyLoader companyId="harbor.example" />
       </QueryClientProvider>,
     );
     fireEvent.click(screen.getByTestId('button-edit-company'));
@@ -72,7 +75,7 @@ describe('company social link entry', () => {
     fireEvent.change(input, { target: { value: url } });
     fireEvent.click(screen.getByTestId('button-save-company'));
     expect(h.mutate).toHaveBeenCalledWith({
-      domain: 'harbor.example',
+      companyId: 'harbor.example',
       data: {
         name: base.name,
         website: '',
@@ -90,7 +93,7 @@ describe('company edit flow', () => {
     const inv = vi.spyOn(qc, 'invalidateQueries');
     const ui = () => (
       <QueryClientProvider client={qc}>
-        <CompanyLoader domain="harbor.example" />
+        <CompanyLoader companyId="harbor.example" />
       </QueryClientProvider>
     );
     const { rerender } = render(ui());
@@ -100,7 +103,7 @@ describe('company edit flow', () => {
     });
     fireEvent.click(screen.getByTestId('button-save-company'));
     expect(h.mutate).toHaveBeenCalledWith({
-      domain: 'harbor.example',
+      companyId: 'harbor.example',
       data: { name: 'Harbor Freight', website: '', socialLinks: [] },
     });
     act(() =>
