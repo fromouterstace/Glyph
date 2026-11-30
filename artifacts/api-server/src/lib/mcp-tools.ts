@@ -18,6 +18,7 @@ import { companyDetail, listCompanies } from './companies';
 import { listCrmRecords } from './crm';
 import { libraryCohorts } from './library';
 import { withSharedReadTransaction } from './shared-read-database';
+import { registerGlyphActivityMcpTools } from './mcp-activity-tools';
 
 const querySchema = z.object({
   query: z.string().trim().max(120).optional(),
@@ -135,7 +136,12 @@ async function sharedLibraryDocument(userId: string, id: string) {
   });
 }
 
-export function registerGlyphMcpTools(server: McpServer, userId: string) {
+export function registerGlyphMcpTools(
+  server: McpServer,
+  userId: string,
+  activityAccess = false,
+) {
+  if (activityAccess) registerGlyphActivityMcpTools(server, userId);
   server.registerTool(
     'search_leads',
     {

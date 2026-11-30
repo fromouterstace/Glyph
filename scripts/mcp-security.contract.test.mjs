@@ -72,6 +72,7 @@ test('MCP source guard rejects direct record or file deletion patterns', () => {
   for (const path of [
     'lib/mcp-oauth.ts',
     'lib/mcp-tools.ts',
+    'lib/mcp-activity-tools.ts',
     'routes/glyph-mcp.ts',
   ]) {
     const content = source(path);
@@ -87,6 +88,10 @@ test('MCP source guard rejects direct record or file deletion patterns', () => {
   }
   assert.doesNotMatch(
     source('lib/mcp-tools.ts'),
+    /\.\s*(?:insert|update|delete)\s*\(/,
+  );
+  assert.doesNotMatch(
+    source('lib/mcp-activity-tools.ts'),
     /\.\s*(?:insert|update|delete)\s*\(/,
   );
 });

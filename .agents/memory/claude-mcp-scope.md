@@ -20,3 +20,13 @@ The MCP server must not delete anything: no deletion of Glyph records or files.
 **How to apply:** Keep destructive tools and data/file deletion out of the MCP
 server. Revoking access must invalidate the grant while retaining its database
 record, not remove business data or files.
+
+Email activity and confirmed meeting reads use the separate
+`glyph:activity:read` OAuth scope. Existing `glyph:read` grants must not acquire
+these owner-private records without renewed consent.
+
+**Why:** Adding private activity metadata to an existing read grant would
+silently expand what previously authorized MCP clients can access.
+
+**How to apply:** Keep activity tools absent unless the authenticated token
+includes the activity scope; describe the data limits on the consent screen.

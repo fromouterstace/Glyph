@@ -92,6 +92,10 @@ private. MCP never grants mailbox access, Salesforce writes, sending, enrollment
 booking or external MCP-Rib forwarding. Shared sequence tools must not expose
 recipient-specific resolved snapshots. MCP must never delete Glyph records or
 files; even OAuth revocation retains the grant row rather than removing it.
+Read-only MCP tools may expose an account's own sent-message event metadata and
+confirmed booking time, but never message bodies, subjects, clicked URLs,
+credentials or another account's activity. Open and click signals stay labeled
+approximate.
 Production connection instructions are
 not evidence that the current deployment or database schema is ready.
 

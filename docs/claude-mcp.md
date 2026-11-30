@@ -26,13 +26,18 @@ shared API key or accepts bearer tokens in URLs.
 3. Sign in to the intended Glyph account, review the read-only permission, and
    approve it. Each Claude client receives a separate account-bound grant.
 
+Activity access is a separate optional OAuth permission. Clients that need it
+must request both `glyph:read` and `glyph:activity:read`, then receive explicit
+consent. Existing `glyph:read` grants do not expose activity tools; reconnect
+the client and approve the additional scope to enable them.
+
 The development Preview is not the production connector endpoint. OAuth tokens
 are bound to the Glyph account that approved the request; signing in to Preview
 does not authorize a Production account.
 
 ## Available tools and limits
 
-The initial tool set is read-only:
+Available tools are read-only:
 
 - Shared Leads: `search_leads`, `get_lead`
 - Shared Contacts: `search_contacts`, `get_contact`
@@ -40,6 +45,10 @@ The initial tool set is read-only:
 - Shared Sequences: `list_sequences`, `get_sequence_copy`
 - Shared Library: `search_library_documents`, `read_library_document`
 - Owner-private Opportunities: `search_my_opportunities`
+- With `glyph:activity:read`, owner-private email event metadata:
+  `search_my_email_activity`
+- With `glyph:activity:read`, owner-private confirmed meetings:
+  `search_my_booked_meetings`
 
 List tools return at most 50 records per page. Library file reads are limited to
 plain text formats up to 32 KiB. MCP POST requests have a 512 KiB body ceiling
@@ -49,12 +58,20 @@ tool calls over POST. The server also enforces a per-process limit of 60
 requests per account per minute. The in-memory rate limit is per server process,
 not a global cross-replica quota.
 
+The activity tools read only sent-message event metadata and confirmed bookings
+belonging to the authenticated Glyph account. Email activity results omit
+message content, subjects, clicked URLs and credentials; opens and clicks are
+marked approximate, and multi-recipient messages are not attributed to one
+person. Bookings expose time, timezone and duration; guest email is returned
+only when the caller supplies that exact email as a filter. Neither tool
+forwards events or sends updates proactively.
+
 The server cannot send email, enroll recipients, change CRM records, book
 meetings, connect to Gmail, read private mailbox content or credentials, or
 forward tool calls to MCP-Rib. Shared sequence tools return generic template
 copy only: enrollment identity, per-recipient rendered copy, message links and
-provider diagnostics stay private. Opportunities remain visible only to their
-owning Glyph account.
+provider diagnostics stay private. Opportunities, email activity and bookings
+remain limited to the owning Glyph account.
 
 **No deletion:** The user explicitly requires that the MCP server never delete
 Glyph records or files. No destructive tool or file-removal operation is exposed.

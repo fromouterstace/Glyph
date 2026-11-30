@@ -37,6 +37,7 @@ export async function installGlyphMcp(app: Express) {
     MCP_PUBLIC_ORIGIN,
     MCP_RESOURCE_URL,
     MCP_SCOPE,
+    MCP_ACTIVITY_SCOPE,
   } = await import('./mcp-oauth');
   const { default: router } = await import('../routes/glyph-mcp');
 
@@ -61,7 +62,7 @@ export async function installGlyphMcp(app: Express) {
     provider: glyphMcpOAuthProvider,
     issuerUrl: new URL(MCP_PUBLIC_ORIGIN),
     resourceServerUrl: MCP_RESOURCE_URL,
-    scopesSupported: [MCP_SCOPE],
+    scopesSupported: [MCP_SCOPE, MCP_ACTIVITY_SCOPE],
     resourceName: 'Glyph',
   };
   // The SDK's defaults advertise confidential clients too. Glyph registers

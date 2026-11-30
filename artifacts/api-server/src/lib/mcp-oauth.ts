@@ -34,6 +34,8 @@ import {
 } from './mcp-oauth-policy';
 
 export const MCP_SCOPE = 'glyph:read';
+export const MCP_ACTIVITY_SCOPE = 'glyph:activity:read';
+const MCP_SUPPORTED_SCOPES = [MCP_SCOPE, MCP_ACTIVITY_SCOPE] as const;
 export const MCP_CONSENT_COOKIE = 'glyph_mcp_consent';
 const CODE_TTL_MS = 5 * 60_000;
 const ACCESS_TTL_SECONDS = 15 * 60;
@@ -131,8 +133,15 @@ function validConsentScopeAndLifetime(parsed: ConsentState) {
   return (
     parsed.resource === MCP_RESOURCE_URL.href &&
     Array.isArray(parsed.scopes) &&
-    parsed.scopes.length === 1 &&
-    parsed.scopes[0] === MCP_SCOPE &&
+    parsed.scopes.length >= 1 &&
+    parsed.scopes.length <= MCP_SUPPORTED_SCOPES.length &&
+    new Set(parsed.scopes).size === parsed.scopes.length &&
+    parsed.scopes.includes(MCP_SCOPE) &&
+    parsed.scopes.every((scope) =>
+      MCP_SUPPORTED_SCOPES.includes(
+        scope as (typeof MCP_SUPPORTED_SCOPES)[number],
+      ),
+    ) &&
     Number.isSafeInteger(parsed.expiresAt) &&
     parsed.expiresAt > Date.now() &&
     parsed.expiresAt <= Date.now() + CONSENT_TTL_SECONDS * 1000
@@ -202,7 +211,8 @@ export function renderMcpConsent(response: Response, state: ConsentState) {
 <body style="font:16px system-ui,sans-serif;max-width:38rem;margin:4rem auto;padding:0 1rem;color:#152238">
 <main><h1>Connect Claude to Glyph</h1>
 <p>Allow this Claude client to read shared Glyph business records, sequences, and Library documents, plus your own opportunities.</p>
-<p>Claude will not be able to send email, enroll recipients, change CRM data, book meetings, or read private Gmail messages and credentials.</p>
+${state.scopes.includes(MCP_ACTIVITY_SCOPE) ? '<p>This client can also read activity metadata from your own sent messages (including approximate opens and clicks) and your confirmed meeting times. It cannot read message content or clicked links.</p>' : ''}
+<p>This client cannot send email, enroll recipients, change CRM data, book meetings, access your Gmail mailbox or read credentials.</p>
 <p>Redirecting to: <strong>${escapedHost}</strong></p>
 ${localRedirect ? '<p role="note">This local application can receive the authorization response on your device.</p>' : ''}
 <form method="post" action="/api/mcp/consent">
@@ -237,8 +247,20 @@ function resourceMatches(value: URL | undefined) {
 
 function requestedScopes(scopes: string[] | undefined) {
   const values = scopes?.length ? scopes : [MCP_SCOPE];
-  if (values.length !== 1 || values[0] !== MCP_SCOPE)
-    throw new InvalidScopeError('Only glyph:read is supported.');
+  if (
+    values.length < 1 ||
+    values.length > MCP_SUPPORTED_SCOPES.length ||
+    new Set(values).size !== values.length ||
+    !values.includes(MCP_SCOPE) ||
+    !values.every((scope) =>
+      MCP_SUPPORTED_SCOPES.includes(
+        scope as (typeof MCP_SUPPORTED_SCOPES)[number],
+      ),
+    )
+  )
+    throw new InvalidScopeError(
+      'Supported scopes are glyph:read and optional glyph:activity:read.',
+    );
   return values;
 }
 
@@ -265,7 +287,11 @@ function validClientProtocol(
       ['authorization_code', 'refresh_token'].includes(grant),
     ) &&
     responses.every((response) => response === 'code') &&
-    scopes.every((scope) => scope === MCP_SCOPE)
+    scopes.every((scope) =>
+      MCP_SUPPORTED_SCOPES.includes(
+        scope as (typeof MCP_SUPPORTED_SCOPES)[number],
+      ),
+    )
   );
 }
 

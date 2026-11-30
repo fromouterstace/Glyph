@@ -14,7 +14,12 @@ let bobOpportunity;
 let sequenceOne;
 let pendingOne;
 let tokensOne;
+let aliceActivityMessageId;
+let bobActivityMessageId;
+let aliceBookingId;
+let bobBookingId;
 let tokensTwo;
+let tokensTwoActivity;
 const callback = 'https://claude.ai/api/mcp/auth_callback';
 const resource = 'https://glyph.example/api/mcp';
 
@@ -62,7 +67,11 @@ function pkcePair() {
   return { verifier, challenge };
 }
 
-async function beginAuthorization(user, state = randomUUID()) {
+async function beginAuthorization(
+  user,
+  state = randomUUID(),
+  scopes = ['glyph:read'],
+) {
   const { verifier, challenge } = pkcePair();
   const query = new URLSearchParams({
     response_type: 'code',
@@ -70,7 +79,7 @@ async function beginAuthorization(user, state = randomUUID()) {
     redirect_uri: callback,
     code_challenge: challenge,
     code_challenge_method: 'S256',
-    scope: 'glyph:read',
+    scope: scopes.join(' '),
     resource,
     state,
   });
@@ -82,7 +91,7 @@ async function beginAuthorization(user, state = randomUUID()) {
   expect(html).toContain('Redirecting to:');
   expect(cookie).toContain('glyph_mcp_consent=');
   expect(nonce).toBeTruthy();
-  return { verifier, state, cookie, nonce };
+  return { verifier, state, cookie, nonce, html };
 }
 
 async function approveAuthorization(
@@ -115,8 +124,8 @@ async function exchangeCode(code, verifier) {
   });
 }
 
-async function issueTokens(user) {
-  const pending = await beginAuthorization(user);
+async function issueTokens(user, scopes = ['glyph:read']) {
+  const pending = await beginAuthorization(user, randomUUID(), scopes);
   const consent = await approveAuthorization(user, pending);
   expect(consent.status).toBe(303);
   const location = new URL(consent.headers.get('location'));
@@ -180,6 +189,32 @@ async function insertSequence(owner, name, body) {
   return id;
 }
 
+async function insertBookedMeeting(owner, email) {
+  const id = randomUUID();
+  const startsAt = new Date(Date.now() + 2 * 86_400_000);
+  const endsAt = new Date(startsAt.getTime() + 30 * 60_000);
+  await h.sql(
+    `INSERT INTO glyph_calendar_booking_offers
+      (id,owner_id,token_hash,timezone,duration_minutes,offered_slots,state,expires_at,
+       booked_start,booked_end,guest_email_hash,google_event_id,booked_at)
+     VALUES ($1,$2,$3,'America/Los_Angeles',30,$4::jsonb,
+       'booked',now() + interval '1 day',$5,$6,$7,$8,now())`,
+    [
+      id,
+      owner,
+      randomUUID(),
+      JSON.stringify([
+        { start: startsAt.toISOString(), end: endsAt.toISOString() },
+      ]),
+      startsAt.toISOString(),
+      endsAt.toISOString(),
+      createHash('sha256').update(email.toLowerCase()).digest('hex'),
+      `google-event-${id}`,
+    ],
+  );
+  return id;
+}
+
 beforeAll(async () => {
   vi.stubEnv('SESSION_SECRET', 'mcp-test-session-signing-key');
   vi.stubEnv('GLYPH_MCP_PUBLIC_ORIGIN', 'https://glyph.example');
@@ -196,7 +231,7 @@ beforeAll(async () => {
       token_endpoint_auth_method: 'none',
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
-      scope: 'glyph:read',
+      scope: 'glyph:read glyph:activity:read',
     },
   });
   expect(registration.status).toBe(201);
@@ -232,7 +267,46 @@ beforeAll(async () => {
     'private.snapshot@secret.example',
     'GTM Lead',
   );
-  await messageFixture(h.sql, { ownerId: ownerOne });
+  const aliceActivityMessage = await messageFixture(h.sql, {
+    ownerId: ownerOne,
+  });
+  aliceActivityMessageId = aliceActivityMessage.id;
+  await h.sql(
+    `UPDATE glyph_messages SET
+       recipient_email=$2, to_emails=ARRAY[$2]::text[]
+     WHERE id=$1`,
+    [aliceActivityMessageId, aliceLead.email],
+  );
+  for (const [type, automated, url] of [
+    ['open', true, null],
+    ['click', false, 'https://example.invalid/path?secret=private-click-token'],
+    ['reply', false, null],
+  ]) {
+    await h.sql(
+      `INSERT INTO glyph_events
+        (id,message_id,type,automated,source,fingerprint,url,occurred_at)
+       VALUES ($1,$2,$3,$4,'fixture',$1,$5,now() - interval '1 hour')`,
+      [randomUUID(), aliceActivityMessageId, type, automated, url],
+    );
+  }
+  const bobActivityMessage = await messageFixture(h.sql, {
+    ownerId: ownerTwo,
+  });
+  bobActivityMessageId = bobActivityMessage.id;
+  await h.sql(
+    `UPDATE glyph_messages SET
+       recipient_email=$2, to_emails=ARRAY[$2]::text[]
+     WHERE id=$1`,
+    [bobActivityMessageId, bobLead.email],
+  );
+  await h.sql(
+    `INSERT INTO glyph_events
+      (id,message_id,type,automated,source,fingerprint,occurred_at)
+     VALUES ($1,$2,'reply',false,'fixture',$1,now() - interval '30 minutes')`,
+    [randomUUID(), bobActivityMessageId],
+  );
+  aliceBookingId = await insertBookedMeeting(ownerOne, aliceLead.email);
+  bobBookingId = await insertBookedMeeting(ownerTwo, bobLead.email);
   sequenceOne = await insertSequence(
     ownerOne,
     'Alice shared sequence',
@@ -257,8 +331,16 @@ beforeAll(async () => {
       ]),
     ],
   );
-  pendingOne = await beginAuthorization(ownerOne, 'state-one');
+  pendingOne = await beginAuthorization(ownerOne, 'state-one', [
+    'glyph:read',
+    'glyph:activity:read',
+  ]);
+  expect(pendingOne.html).toContain('confirmed meeting times');
   tokensTwo = await issueTokens(ownerTwo);
+  tokensTwoActivity = await issueTokens(ownerTwo, [
+    'glyph:read',
+    'glyph:activity:read',
+  ]);
 });
 
 afterAll(async () => {
@@ -394,8 +476,20 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
       'search_library_documents',
       'read_library_document',
       'search_my_opportunities',
+      'search_my_email_activity',
+      'search_my_booked_meetings',
     ].sort(),
   );
+  const defaultScopeTools = await mcpRequest(
+    tokensTwo.access_token,
+    36,
+    'tools/list',
+  );
+  const defaultToolNames = defaultScopeTools.body.result.tools.map(
+    (tool) => tool.name,
+  );
+  expect(defaultToolNames).not.toContain('search_my_email_activity');
+  expect(defaultToolNames).not.toContain('search_my_booked_meetings');
 
   const sharedLeads = await mcpRequest(
     ownerOneTokens.access_token,
@@ -479,6 +573,97 @@ test('shared contact identities are readable without revealing mailbox content',
     ['id', 'firstName', 'lastName', 'email', 'company'].sort(),
   );
   expect(contact.email).toBe(aliceLead.email);
+});
+
+test('MCP activity reads stay account-bound and omit correspondence and tracking secrets', async () => {
+  const own = await mcpRequest(tokensOne.access_token, 30, 'tools/call', {
+    name: 'search_my_email_activity',
+    arguments: {
+      recipientEmail: aliceLead.email,
+      since: new Date(Date.now() - 86_400_000).toISOString(),
+    },
+  });
+  const result = JSON.parse(own.body.result.content[0].text);
+  expect(result.total).toBe(3);
+  expect(result.items.map((item) => item.type).sort()).toEqual([
+    'click',
+    'open',
+    'reply',
+  ]);
+  expect(
+    result.items.every((item) => item.recipientEmail === aliceLead.email),
+  ).toBe(true);
+  expect(result.items.find((item) => item.type === 'open')).toMatchObject({
+    automated: true,
+    signalConfidence: 'approximate',
+    recipientAttribution: 'single_recipient',
+  });
+  const serialized = JSON.stringify(result);
+  expect(serialized).not.toContain('Fixture body');
+  expect(serialized).not.toContain('Fixture subject');
+  expect(serialized).not.toContain('private-click-token');
+  const otherOwner = await mcpRequest(
+    tokensTwoActivity.access_token,
+    31,
+    'tools/call',
+    {
+      name: 'search_my_email_activity',
+      arguments: { recipientEmail: aliceLead.email },
+    },
+  );
+  expect(JSON.parse(otherOwner.body.result.content[0].text).total).toBe(0);
+  const invalidWindow = await mcpRequest(
+    tokensOne.access_token,
+    32,
+    'tools/call',
+    {
+      name: 'search_my_email_activity',
+      arguments: {
+        since: '2026-01-02T00:00:00Z',
+        until: '2026-01-01T00:00:00Z',
+      },
+    },
+  );
+  expect(invalidWindow.body.result.isError).toBe(true);
+});
+
+test('MCP booked-meeting reads match guest email and remain account-bound', async () => {
+  const own = await mcpRequest(tokensOne.access_token, 33, 'tools/call', {
+    name: 'search_my_booked_meetings',
+    arguments: { guestEmail: aliceLead.email },
+  });
+  const result = JSON.parse(own.body.result.content[0].text);
+  expect(result.total).toBe(1);
+  expect(result.items[0]).toMatchObject({
+    id: aliceBookingId,
+    timezone: 'America/Los_Angeles',
+    durationMinutes: 30,
+    guestEmail: aliceLead.email,
+  });
+  expect(result.items[0].startsAt).toBeTruthy();
+  expect(result.items[0].endsAt).toBeTruthy();
+  expect(JSON.stringify(result)).not.toContain('google-event-');
+  const otherOwner = await mcpRequest(
+    tokensTwoActivity.access_token,
+    34,
+    'tools/call',
+    {
+      name: 'search_my_booked_meetings',
+      arguments: { guestEmail: aliceLead.email },
+    },
+  );
+  expect(JSON.parse(otherOwner.body.result.content[0].text).total).toBe(0);
+  const ownerTwoOwnBooking = await mcpRequest(
+    tokensTwoActivity.access_token,
+    35,
+    'tools/call',
+    { name: 'search_my_booked_meetings', arguments: {} },
+  );
+  const ownerTwoResult = JSON.parse(
+    ownerTwoOwnBooking.body.result.content[0].text,
+  );
+  expect(ownerTwoResult.items.map((item) => item.id)).toEqual([bobBookingId]);
+  expect(ownerTwoResult.items[0].guestEmail).toBeNull();
 });
 
 test('Library reads exclude private attachments and sanitize dependency failures', async () => {
