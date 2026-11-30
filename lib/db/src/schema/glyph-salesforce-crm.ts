@@ -21,6 +21,16 @@ export const glyphSalesforceCrmRecords = pgTable(
     name: text('name').notNull(),
     email: text('email'),
     company: text('company'),
+    title: text('title'),
+    phone: text('phone'),
+    companyName: text('company_name'),
+    website: text('website').notNull().default(''),
+    socialLinks: jsonb('social_links')
+      .$type<{ platform: string; url: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    companyKey: text('company_key'),
+    companyDomain: text('company_domain'),
     stage: text('stage'),
     amount: text('amount'),
     currency: text('currency'),
@@ -49,6 +59,51 @@ export const glyphSalesforceCrmRecords = pgTable(
       t.available,
       t.name,
       t.salesforceId,
+    ),
+    index('glyph_salesforce_crm_company_idx').on(
+      t.organizationId,
+      t.available,
+      t.companyKey,
+      t.salesforceId,
+    ),
+    check(
+      'glyph_salesforce_crm_company_key_check',
+      sql`${t.companyKey} IS NULL OR (
+        ${t.companyKey} = lower(${t.companyKey}) AND
+        ${t.companyKey} ~ '^(sf-[a-f0-9]{32}|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:[.][a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)$'
+      )`,
+    ),
+    check(
+      'glyph_salesforce_crm_company_domain_check',
+      sql`${t.companyDomain} IS NULL OR (
+        ${t.companyDomain} = lower(${t.companyDomain}) AND
+        ${t.companyDomain} = ${t.companyKey} AND
+        ${t.companyDomain} ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:[.][a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$'
+      )`,
+    ),
+    check(
+      'glyph_salesforce_crm_social_links_check',
+      sql`jsonb_typeof(${t.socialLinks}) = 'array' AND jsonb_array_length(${t.socialLinks}) <= 5`,
+    ),
+    check(
+      'glyph_salesforce_crm_social_links_semantics_check',
+      sql`NOT jsonb_path_exists(
+        ${t.socialLinks},
+        '$[*] ? (
+          @.type() != "object" ||
+          !exists(@.platform) ||
+          @.platform.type() != "string" ||
+          !exists(@.url) ||
+          @.url.type() != "string" ||
+          !(
+            (@.platform == "linkedin" && @.url like_regex "^https://(www[.])?linkedin[.]com/[^/?#].*") ||
+            (@.platform == "x" && @.url like_regex "^https://(www[.])?(x[.]com|twitter[.]com)/[^/?#].*") ||
+            (@.platform == "facebook" && @.url like_regex "^https://(www[.])?facebook[.]com/[^/?#].*") ||
+            (@.platform == "instagram" && @.url like_regex "^https://(www[.])?instagram[.]com/[^/?#].*") ||
+            (@.platform == "youtube" && @.url like_regex "^https://(www[.])?youtube[.]com/[^/?#].*")
+          )
+        )'
+      )`,
     ),
   ],
 );

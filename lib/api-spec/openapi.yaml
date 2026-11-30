@@ -694,12 +694,12 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CompanyPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-  /glyph/companies/{domain}:
+  /glyph/companies/{companyId}:
     get:
       operationId: getCompany
       parameters:
         - in: path
-          name: domain
+          name: companyId
           required: true
           schema: { type: string, maxLength: 253 }
         - in: query
@@ -707,17 +707,17 @@ paths:
           schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
       responses:
         '200':
-          description: Company profile and a page of the owner's points of contact
+          description: Shared company profile, Glyph contacts, and Salesforce Lead contacts
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CompanyDetail' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { description: Business domain not found for this owner }
+        '404': { description: Company not found }
     patch:
       operationId: updateCompany
       parameters:
         - in: path
-          name: domain
+          name: companyId
           required: true
           schema: { type: string, maxLength: 253 }
       requestBody:
@@ -2081,6 +2081,7 @@ components:
       type: object
       required:
         [
+          id,
           domain,
           name,
           website,
@@ -2092,7 +2093,8 @@ components:
         ]
       properties:
         canEdit: { type: boolean }
-        domain: { type: string }
+        id: { type: string, minLength: 1, maxLength: 253 }
+        domain: { type: [string, 'null'] }
         name: { type: string }
         website: { type: string }
         websiteSuggested: { type: boolean }
@@ -2114,7 +2116,8 @@ components:
         limit: { type: integer }
     CompanyDetail:
       type: object
-      required: [company, contacts, totalContacts, contactOffset, contactLimit]
+      required:
+        [company, contacts, totalContacts, contactOffset, contactLimit, salesforceContacts, totalSalesforceContacts]
       properties:
         company: { $ref: '#/components/schemas/Company' }
         contacts:
@@ -2123,6 +2126,21 @@ components:
         totalContacts: { type: integer }
         contactOffset: { type: integer }
         contactLimit: { type: integer }
+        salesforceContacts:
+          type: array
+          items: { $ref: '#/components/schemas/SalesforceCompanyContact' }
+        totalSalesforceContacts: { type: integer }
+    SalesforceCompanyContact:
+      type: object
+      required: [id, name, email, title, phone, stage, optedOut]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: [string, 'null'] }
+        title: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        stage: { type: [string, 'null'] }
+        optedOut: { type: [boolean, 'null'] }
     Contact:
       type: object
       required: [id, firstName, lastName, email, emailSuffix, createdAt]

@@ -1,5 +1,10 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { glyphCompanies, glyphContacts } from '@workspace/db';
+import {
+  glyphCompanies,
+  glyphContacts,
+  glyphSalesforceCrmRecords,
+  glyphSalesforceCrmSync,
+} from '@workspace/db';
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { withSharedReadTransaction } from './shared-read-database';
 import {
@@ -10,7 +15,7 @@ import {
 
 const LIMIT = 50;
 
-function domains(ownerId: string, shared = false) {
+function companyProfiles(ownerId: string, shared = false) {
   return sql`WITH domains AS (
     SELECT lower(c.email_suffix) AS domain, count(*)::int AS contact_count
     FROM glyph_contacts c WHERE ${shared ? sql`true` : sql`c.owner_id = ${ownerId}`}
@@ -26,12 +31,12 @@ function domains(ownerId: string, shared = false) {
         WHERE lower(c.email_suffix) = p.host OR lower(c.email_suffix) LIKE '%.' || p.host
       )
     GROUP BY lower(c.email_suffix)
-  ), profiles AS (
-    SELECT d.domain, d.contact_count,
+  ), contact_profiles AS (
+    SELECT d.domain AS id, d.domain, d.contact_count,
       coalesce(p.name, d.domain) AS name,
-      coalesce(nullif(p.website, ''), 'https://' || d.domain) AS website,
-      coalesce(p.website, '') = '' AS website_suggested,
+      coalesce(p.website, '') AS profile_website,
       coalesce(p.social_links, '[]'::jsonb) AS social_links,
+      p.owner_id IS NOT NULL AS has_profile,
       CASE WHEN p.owner_id IS NOT NULL THEN p.owner_id = ${ownerId}
         ELSE EXISTS (SELECT 1 FROM glyph_contacts own WHERE own.owner_id = ${ownerId} AND lower(own.email_suffix) = d.domain)
       END AS can_edit
@@ -40,6 +45,41 @@ function domains(ownerId: string, shared = false) {
         AND ${shared ? sql`true` : sql`profile.owner_id = ${ownerId}`}
       ORDER BY (profile.owner_id = ${ownerId}) DESC, profile.owner_id LIMIT 1
     ) p ON true
+  ), salesforce AS (
+    SELECT r.company_key AS id, max(r.company_domain) AS domain,
+      (array_agg(coalesce(r.company_name, r.company)
+        ORDER BY r.modified_at DESC NULLS LAST, r.salesforce_id)
+        FILTER (WHERE coalesce(r.company_name, r.company) IS NOT NULL))[1] AS name,
+      (array_agg(nullif(r.website, '')
+        ORDER BY r.modified_at DESC NULLS LAST, r.salesforce_id)
+        FILTER (WHERE nullif(r.website, '') IS NOT NULL))[1] AS website,
+      (array_agg(r.social_links
+        ORDER BY r.modified_at DESC NULLS LAST, r.salesforce_id)
+        FILTER (WHERE jsonb_array_length(r.social_links) > 0))[1] AS social_links,
+      count(*)::int AS contact_count
+    FROM glyph_salesforce_crm_records r
+    JOIN glyph_salesforce_crm_sync state
+      ON state.object_type = 'Lead'
+      AND state.organization_id = r.organization_id
+    WHERE r.object_type = 'Lead' AND r.available = true
+      AND r.company_key IS NOT NULL
+    GROUP BY r.company_key
+  ), company_rows AS (
+    SELECT coalesce(c.id, s.id) AS id, c.domain,
+      CASE WHEN c.has_profile THEN c.name
+        ELSE coalesce(s.name, c.name) END AS name,
+      CASE WHEN c.has_profile AND c.profile_website <> '' THEN c.profile_website
+        WHEN s.website IS NOT NULL THEN s.website
+        WHEN c.domain IS NOT NULL THEN 'https://' || c.domain
+        ELSE '' END AS website,
+      c.domain IS NOT NULL AND
+        NOT (c.has_profile AND c.profile_website <> '') AND s.website IS NULL
+        AS website_suggested,
+      CASE WHEN c.has_profile THEN c.social_links
+        ELSE coalesce(s.social_links, '[]'::jsonb) END AS social_links,
+      coalesce(c.contact_count, 0) + coalesce(s.contact_count, 0) AS contact_count,
+      coalesce(c.can_edit, false) AS can_edit
+    FROM contact_profiles c FULL OUTER JOIN salesforce s ON s.id = c.id
   )`;
 }
 
@@ -61,7 +101,8 @@ const communication = (ownerId: string, shared = false) => sql`(
 
 type CompanyRow = {
   can_edit: boolean;
-  domain: string;
+  id: string;
+  domain: string | null;
   name: string;
   website: string;
   website_suggested: boolean;
@@ -76,6 +117,7 @@ function present(row: CompanyRow) {
     : null;
   return {
     canEdit: row.can_edit,
+    id: row.id,
     domain: row.domain,
     name: row.name,
     website: row.website,
@@ -97,23 +139,23 @@ export async function listCompanies(
   shared = false,
 ) {
   const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
-  const filter = sql`(p.domain ILIKE ${pattern} OR p.name ILIKE ${pattern})`;
+  const filter = sql`(coalesce(p.domain, '') ILIKE ${pattern} OR p.name ILIKE ${pattern})`;
   const orderBy =
     sort === 'recent'
-      ? sql`last_communication_at DESC NULLS LAST, lower(p.name), p.domain`
+      ? sql`last_communication_at DESC NULLS LAST, lower(p.name), p.domain NULLS LAST, p.id`
       : sort === 'days'
-        ? sql`last_communication_at ASC NULLS LAST, lower(p.name), p.domain`
-        : sql`lower(p.name), p.domain`;
+        ? sql`last_communication_at ASC NULLS LAST, lower(p.name), p.domain NULLS LAST, p.id`
+        : sql`lower(p.name), p.domain NULLS LAST, p.id`;
   const read = shared ? withSharedReadTransaction : withOwnerTransaction;
   const [rows, totals] = await read(ownerId, async (database) => {
     const rows =
-      await database.execute<CompanyRow>(sql`${domains(ownerId, shared)}
-      SELECT p.*, ${communication(ownerId, shared)} AS last_communication_at FROM profiles p
+      await database.execute<CompanyRow>(sql`${companyProfiles(ownerId, shared)}
+      SELECT p.*, ${communication(ownerId, shared)} AS last_communication_at FROM company_rows p
       WHERE ${filter} ORDER BY ${orderBy} LIMIT ${LIMIT} OFFSET ${offset}`);
     const totals = await database.execute<{
       total: number;
-    }>(sql`${domains(ownerId, shared)}
-      SELECT count(*)::int AS total FROM profiles p WHERE ${filter}`);
+    }>(sql`${companyProfiles(ownerId, shared)}
+      SELECT count(*)::int AS total FROM company_rows p WHERE ${filter}`);
     return [rows, totals] as const;
   });
   return {
@@ -127,44 +169,49 @@ export async function listCompanies(
 async function readCompanySummary(
   database: OwnerTransaction,
   ownerId: string,
-  value: string,
+  companyId: string,
   shared = false,
 ) {
-  const domain = businessDomain(value);
-  if (!domain) return null;
+  const id = businessDomain(companyId) ?? (
+    /^sf-[a-f0-9]{32}$/.test(companyId) ? companyId : null
+  );
+  if (!id) return null;
   const rows =
-    await database.execute<CompanyRow>(sql`${domains(ownerId, shared)}
+    await database.execute<CompanyRow>(sql`${companyProfiles(ownerId, shared)}
     SELECT p.*, ${communication(ownerId, shared)} AS last_communication_at
-    FROM profiles p WHERE p.domain = ${domain}`);
+    FROM company_rows p WHERE p.id = ${id}`);
   return rows.rows[0] ? present(rows.rows[0]) : null;
 }
 
 export async function companyDetail(
   ownerId: string,
-  domain: string,
+  companyId: string,
   offset: number,
   shared = false,
 ) {
   const read = shared ? withSharedReadTransaction : withOwnerTransaction;
   return read(ownerId, (database) =>
-    readCompanyDetail(database, ownerId, domain, offset, shared),
+    readCompanyDetail(database, ownerId, companyId, offset, shared),
   );
 }
 
 async function readCompanyDetail(
   database: OwnerTransaction,
   ownerId: string,
-  domain: string,
+  companyId: string,
   offset: number,
   shared: boolean,
 ) {
-  const company = await readCompanySummary(database, ownerId, domain, shared);
+  const company = await readCompanySummary(database, ownerId, companyId, shared);
   if (!company) return null;
   const contacts = await database
     .select()
     .from(glyphContacts)
     .where(
       and(
+        company.domain
+          ? undefined
+          : sql`false`,
         shared ? undefined : eq(glyphContacts.ownerId, ownerId),
         sql`lower(${glyphContacts.emailSuffix}) = ${company.domain}`,
         sql`lower(split_part(${glyphContacts.email}, '@', 2)) = ${company.domain}`,
@@ -178,6 +225,42 @@ async function readCompanyDetail(
     )
     .limit(LIMIT)
     .offset(offset);
+  const [syncState] = await database
+    .select({ organizationId: glyphSalesforceCrmSync.organizationId })
+    .from(glyphSalesforceCrmSync)
+    .where(eq(glyphSalesforceCrmSync.objectType, 'Lead'));
+  const sfFilter = and(
+    eq(glyphSalesforceCrmRecords.objectType, 'Lead'),
+    eq(glyphSalesforceCrmRecords.available, true),
+    eq(glyphSalesforceCrmRecords.companyKey, company.id),
+    syncState?.organizationId
+      ? eq(glyphSalesforceCrmRecords.organizationId, syncState.organizationId)
+      : sql`false`,
+  );
+  const [salesforceContacts, salesforceCount] = await Promise.all([
+    database
+      .select({
+        id: glyphSalesforceCrmRecords.salesforceId,
+        name: glyphSalesforceCrmRecords.name,
+        email: glyphSalesforceCrmRecords.email,
+        title: glyphSalesforceCrmRecords.title,
+        phone: glyphSalesforceCrmRecords.phone,
+        stage: glyphSalesforceCrmRecords.stage,
+        optedOut: glyphSalesforceCrmRecords.optedOut,
+      })
+      .from(glyphSalesforceCrmRecords)
+      .where(sfFilter)
+      .orderBy(
+        glyphSalesforceCrmRecords.name,
+        glyphSalesforceCrmRecords.salesforceId,
+      )
+      .limit(LIMIT)
+      .offset(offset),
+    database
+      .select({ total: sql<number>`count(*)::int` })
+      .from(glyphSalesforceCrmRecords)
+      .where(sfFilter),
+  ]);
   return {
     company,
     contacts: contacts.map(({ ownerId: _ownerId, ...contact }) => ({
@@ -185,9 +268,11 @@ async function readCompanyDetail(
       canEdit: _ownerId === ownerId,
       createdAt: contact.createdAt.toISOString(),
     })),
-    totalContacts: company.contactCount,
+    totalContacts: company.contactCount - salesforceCount[0].total,
     contactOffset: offset,
     contactLimit: LIMIT,
+    salesforceContacts,
+    totalSalesforceContacts: salesforceCount[0].total,
   };
 }
 

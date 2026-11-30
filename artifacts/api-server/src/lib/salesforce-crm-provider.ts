@@ -1,10 +1,19 @@
 import { z } from 'zod';
 import { describedSalesforceObject, sfId } from './salesforce-field-metadata';
 import { readSalesforceResource, SalesforceError } from './salesforce-provider';
+import {
+  safeSalesforceSocialLink,
+  safeSalesforceWebsite,
+  salesforceCompanyIdentity,
+  type CompanySocialPlatform,
+} from './salesforce-company-data';
 
 export type CrmObject = 'Lead' | 'Opportunity';
 const optionalFields: Record<CrmObject, string[]> = {
   Lead: [
+    'Title',
+    'Phone',
+    'Website',
     'Email',
     'Company',
     'Status',
@@ -35,6 +44,9 @@ const recordSchema = z.object({
   Name: z.string().min(1).max(1000),
   Email: z.string().max(254).nullable().optional(),
   Company: optionalText.optional(),
+  Title: optionalText.optional(),
+  Phone: optionalText.optional(),
+  Website: optionalText.optional(),
   Status: z.string().max(255).nullable().optional(),
   StageName: z.string().max(255).nullable().optional(),
   Amount: z.number().finite().nullable().optional(),
@@ -45,17 +57,51 @@ const recordSchema = z.object({
   LastModifiedDate: z.string().max(100).nullable().optional(),
   AccountId: z.string().regex(sfId).nullable().optional(),
   Account: z.object({ Name: optionalText }).nullable().optional(),
-});
+}).passthrough();
+
+const socialPlatforms: CompanySocialPlatform[] = [
+  'linkedin',
+  'x',
+  'facebook',
+  'instagram',
+  'youtube',
+];
+
+function companySocialFieldPlatform(name: string, label: string) {
+  const value = `${name} ${label}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+  if (!/\bcompany\b/.test(value)) return null;
+  if (!/\b(url|profile|social|link)\b/.test(value)) return null;
+  return socialPlatforms.find((platform) => {
+    const token = platform === 'x' ? /\b(x|twitter)\b/ : new RegExp(`\\b${platform}\\b`);
+    return token.test(value);
+  }) ?? null;
+}
+
+function readableCompanySocialFields(
+  fields: Awaited<ReturnType<typeof describedSalesforceObject>>['fields'],
+) {
+  const selected = new Map<CompanySocialPlatform, string>();
+  for (const field of fields) {
+    // The API name must carry the company/platform meaning so the checkpointed
+    // field list remains sufficient to interpret values on later pages.
+    const platform = companySocialFieldPlatform(field.name, field.name);
+    if (platform && !selected.has(platform)) selected.set(platform, field.name);
+  }
+  return [...selected].map(([platform, name]) => ({ platform, name }));
+}
 
 export async function crmSourceFields(objectType: CrmObject) {
   const metadata = await describedSalesforceObject(objectType);
   const readable = new Set(metadata.fields.map((field) => field.name));
   if (!readable.has('Id') || !readable.has('Name'))
     throw new SalesforceError('object_not_readable');
+  const companySocialFields =
+    objectType === 'Lead' ? readableCompanySocialFields(metadata.fields) : [];
   const fields = [
     'Id',
     'Name',
     ...optionalFields[objectType].filter((field) => readable.has(field)),
+    ...companySocialFields.map((field) => field.name),
   ];
   const omitted = optionalFields[objectType].filter(
     (field) => !readable.has(field),
@@ -171,15 +217,42 @@ function presentRecord(
   record: z.infer<typeof recordSchema>,
   objectType: CrmObject,
 ) {
+  const website =
+    objectType === 'Lead' ? safeSalesforceWebsite(record.Website) : '';
+  const socialLinks =
+    objectType === 'Lead' ? presentCompanySocialLinks(record) : [];
+  const identity =
+    objectType === 'Lead'
+      ? salesforceCompanyIdentity(record.Company ?? null, record.Email ?? null, website)
+      : { key: null, domain: null, name: null };
   return {
     salesforceId: record.Id,
     name: record.Name,
     ...presentRelationship(record, objectType),
+    title: objectType === 'Lead' ? (record.Title ?? null) : null,
+    phone: objectType === 'Lead' ? (record.Phone ?? null) : null,
+    website,
+    socialLinks,
+    companyKey: identity.key,
+    companyDomain: identity.domain,
+    companyName: identity.name,
     ...presentDealValues(record),
     converted: record.IsConverted ?? null,
     optedOut: record.HasOptedOutOfEmail ?? null,
     modifiedAt: record.LastModifiedDate ?? null,
   };
+}
+
+function presentCompanySocialLinks(
+  record: z.infer<typeof recordSchema>,
+) {
+  const entries = Object.entries(record).flatMap(([name, value]) => {
+    const platform = companySocialFieldPlatform(name, name);
+    if (!platform) return [];
+    const link = safeSalesforceSocialLink(platform, value);
+    return link ? [link] : [];
+  });
+  return entries.slice(0, 5);
 }
 
 function presentRelationship(
