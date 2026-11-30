@@ -25,18 +25,17 @@ shared API key or accepts bearer tokens in URLs.
    `https://glyph.rocks/api/mcp` and choose OAuth when prompted.
 3. Sign in to the intended Glyph account, review the requested permissions,
    and approve them. Each Claude client receives a separate account-bound
-   grant. Every new authorization includes both `glyph:read` and
-   `glyph:activity:read`, even if the client asks only for `glyph:read`. The
-   consent screen lists both scope names and describes the owner-private
-   activity data before approval.
+   grant. Every new authorization includes `glyph:read`,
+   `glyph:activity:read`, and `glyph:sequence:draft`, even if the client asks
+   only for `glyph:read`. The consent screen lists all scope names and describes
+   the owner-private activity data and draft-staging limits before approval.
 
-Existing `glyph:read` grants do not gain activity access on refresh. Reconnect
-the client and approve the expanded scope to enable the activity tools.
+Existing grants do not gain activity or draft access on refresh. Reconnect the
+client and approve the expanded consent to enable those tools.
 
-Individual lead sequence intake uses another explicitly consented scope,
-`glyph:sequence:draft`. Existing read/activity grants cannot acquire it through
-refresh. Request `glyph:read glyph:sequence:draft` (plus `glyph:activity:read`
-only if activity reads are needed), reconnect, and approve the consent
+Individual lead sequence intake uses the `glyph:sequence:draft` scope. Only the
+designated reviewer can invoke the draft tools; approval, enrollment and sending
+remain unavailable through MCP. Reconnect the client and approve the consent
 describing private draft intake and review alerts. See
 [Individual lead sequences](individual-sequences.md) for payloads and limits.
 

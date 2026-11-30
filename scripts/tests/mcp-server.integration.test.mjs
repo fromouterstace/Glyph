@@ -457,11 +457,6 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   );
   expect(untrusted.response.status).toBe(200);
   const toolNames = untrusted.body.result.tools.map((tool) => tool.name);
-  expect(
-    untrusted.body.result.tools.every(
-      (tool) => tool.annotations?.readOnlyHint === true,
-    ),
-  ).toBe(true);
   expect(toolNames.sort()).toEqual(
     [
       'search_leads',
@@ -477,6 +472,9 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
       'search_my_opportunities',
       'search_my_email_activity',
       'search_my_booked_meetings',
+      'start_individual_sequence_batch',
+      'stage_individual_sequences',
+      'complete_individual_sequence_batch',
     ].sort(),
   );
   const defaultScopeTools = await mcpRequest(
@@ -489,6 +487,9 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   );
   expect(defaultToolNames).toContain('search_my_email_activity');
   expect(defaultToolNames).toContain('search_my_booked_meetings');
+  expect(defaultToolNames).toContain('start_individual_sequence_batch');
+  expect(defaultToolNames).toContain('stage_individual_sequences');
+  expect(defaultToolNames).toContain('complete_individual_sequence_batch');
   const explicitReadOnlyTools = await mcpRequest(
     tokensTwoReadOnly.access_token,
     37,
@@ -499,6 +500,9 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   );
   expect(explicitReadOnlyNames).toContain('search_my_email_activity');
   expect(explicitReadOnlyNames).toContain('search_my_booked_meetings');
+  expect(explicitReadOnlyNames).toContain('start_individual_sequence_batch');
+  expect(explicitReadOnlyNames).toContain('stage_individual_sequences');
+  expect(explicitReadOnlyNames).toContain('complete_individual_sequence_batch');
 
   const sharedLeads = await mcpRequest(
     ownerOneTokens.access_token,
@@ -567,13 +571,17 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   expect(wrongOrigin.status).toBe(401);
 });
 
-test('read-only OAuth requests visibly grant activity by default; already-issued grants stay unchanged', async () => {
+test('new OAuth requests receive every scope; already-issued grants stay unchanged', async () => {
   const pending = await beginAuthorization(ownerTwo, randomUUID(), [
     'glyph:read',
   ]);
   expect(pending.html).toContain('<code>glyph:read</code>');
   expect(pending.html).toContain('<code>glyph:activity:read</code>');
+  expect(pending.html).toContain('<code>glyph:sequence:draft</code>');
   expect(pending.html).toContain('confirmed meeting times');
+  expect(pending.html).toContain(
+    'stage private, personalized Salesforce Lead sequence drafts',
+  );
   const consent = await approveAuthorization(ownerTwo, pending);
   expect(consent.status).toBe(303);
   const location = new URL(consent.headers.get('location'));
@@ -584,10 +592,14 @@ test('read-only OAuth requests visibly grant activity by default; already-issued
   expect(issued.status).toBe(200);
   const token = await issued.json();
   expect(token.scope).toContain('glyph:activity:read');
+  expect(token.scope).toContain('glyph:sequence:draft');
   const available = await mcpRequest(token.access_token, 38, 'tools/list');
   const names = available.body.result.tools.map((tool) => tool.name);
   expect(names).toContain('search_my_email_activity');
   expect(names).toContain('search_my_booked_meetings');
+  expect(names).toContain('start_individual_sequence_batch');
+  expect(names).toContain('stage_individual_sequences');
+  expect(names).toContain('complete_individual_sequence_batch');
 
   const legacyHash = createHash('sha256')
     .update(tokensTwoReadOnly.access_token)
@@ -605,6 +617,9 @@ test('read-only OAuth requests visibly grant activity by default; already-issued
   const legacyNames = legacy.body.result.tools.map((tool) => tool.name);
   expect(legacyNames).not.toContain('search_my_email_activity');
   expect(legacyNames).not.toContain('search_my_booked_meetings');
+  expect(legacyNames).not.toContain('start_individual_sequence_batch');
+  expect(legacyNames).not.toContain('stage_individual_sequences');
+  expect(legacyNames).not.toContain('complete_individual_sequence_batch');
 });
 
 test('shared contact identities are readable without revealing mailbox content', async () => {
@@ -908,20 +923,26 @@ test('authenticated requests stop at the account budget without sharing another 
   expect(independent.response.status).toBe(200);
 });
 
-test('individual draft tools require explicit consent and cannot be acquired by refresh', async () => {
+test('new grants expose draft tools; legacy grants cannot acquire them by refresh', async () => {
   const owner = h.identity();
   const readOnly = await issueTokens(owner);
+  const legacyHash = createHash('sha256')
+    .update(readOnly.access_token)
+    .digest('hex');
+  await h.sql(
+    `UPDATE glyph_mcp_tokens SET scopes=ARRAY['glyph:read']::text[]
+     WHERE access_token_hash=$1`,
+    [legacyHash],
+  );
   const pending = await beginAuthorization(owner, randomUUID(), [
     'glyph:read',
-    'glyph:sequence:draft',
   ]);
+  expect(pending.html).toContain('<code>glyph:activity:read</code>');
+  expect(pending.html).toContain('<code>glyph:sequence:draft</code>');
   expect(pending.html).toContain(
     'stage private, personalized Salesforce Lead sequence drafts',
   );
-  const scoped = await issueTokens(owner, [
-    'glyph:read',
-    'glyph:sequence:draft',
-  ]);
+  const scoped = await issueTokens(owner, ['glyph:read']);
   const baseList = await mcpRequest(readOnly.access_token, 201, 'tools/list');
   expect(
     baseList.body.result.tools.some(
