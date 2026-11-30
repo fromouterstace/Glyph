@@ -5,6 +5,7 @@ import type { SequenceStep } from './schema/glyph-sequences';
  */
 export type SequenceSnapshotStep = SequenceStep & {
   bodyHtml?: string | null;
+  scheduledAt?: string;
   variantB?: {
     subject: string;
     body: string;

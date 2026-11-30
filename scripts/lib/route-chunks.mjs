@@ -18,6 +18,7 @@ export const protectedPages = [
   'leads',
   'opportunities',
   'sequences',
+  'sequences-individual',
   'sequence-detail',
   'library',
 ].map((page) => `src/pages/${page}.tsx`);

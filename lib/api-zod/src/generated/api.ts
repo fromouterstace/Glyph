@@ -761,6 +761,226 @@ export const UpdateSequenceEnrollmentResponse = zod.object({
 })
 
 
+export const listIndividualSequencesQueryStatusDefault = `pending_review`;
+export const listIndividualSequencesQueryOffsetDefault = 0;
+export const listIndividualSequencesQueryOffsetMin = 0;
+export const listIndividualSequencesQueryOffsetMax = 20000;
+
+
+
+export const ListIndividualSequencesQueryParams = zod.object({
+  "status": zod.enum(['pending_review', 'approved']).default(listIndividualSequencesQueryStatusDefault),
+  "offset": zod.coerce.number().int().min(listIndividualSequencesQueryOffsetMin).max(listIndividualSequencesQueryOffsetMax).default(listIndividualSequencesQueryOffsetDefault)
+})
+
+export const listIndividualSequencesResponseDraftsItemStepsItemSubjectMax = 998;
+
+export const listIndividualSequencesResponseDraftsItemStepsItemBodyMax = 20000;
+
+export const listIndividualSequencesResponseDraftsItemStepsItemSendDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listIndividualSequencesResponseDraftsItemStepsItemSendTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const listIndividualSequencesResponseDraftsItemStepsMax = 12;
+
+
+
+
+export const ListIndividualSequencesResponse = zod.object({
+  "drafts": zod.array(zod.object({
+  "id": zod.uuid(),
+  "batchId": zod.uuid(),
+  "leadId": zod.string(),
+  "email": zod.email(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "company": zod.string(),
+  "timeZone": zod.string(),
+  "timeZoneSource": zod.enum(['salesforce', 'fallback']),
+  "researchSummary": zod.string(),
+  "researchSources": zod.array(zod.url()),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(listIndividualSequencesResponseDraftsItemStepsItemSubjectMax),
+  "body": zod.string().min(1).max(listIndividualSequencesResponseDraftsItemStepsItemBodyMax),
+  "sendDate": zod.string().regex(listIndividualSequencesResponseDraftsItemStepsItemSendDateRegExp),
+  "sendTime": zod.string().regex(listIndividualSequencesResponseDraftsItemStepsItemSendTimeRegExp)
+})).min(1).max(listIndividualSequencesResponseDraftsItemStepsMax),
+  "revision": zod.int().min(1),
+  "status": zod.enum(['pending_review', 'approved']),
+  "sequenceId": zod.string().nullable(),
+  "enrollmentId": zod.string().nullable(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "nextOffset": zod.int().nullable(),
+  "notifications": zod.array(zod.object({
+  "batchId": zod.string(),
+  "channel": zod.string(),
+  "status": zod.string(),
+  "lastError": zod.string().nullable()
+}))
+})
+
+
+export const GetIndividualSequenceParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const getIndividualSequenceResponseDraftStepsItemSubjectMax = 998;
+
+export const getIndividualSequenceResponseDraftStepsItemBodyMax = 20000;
+
+export const getIndividualSequenceResponseDraftStepsItemSendDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getIndividualSequenceResponseDraftStepsItemSendTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getIndividualSequenceResponseDraftStepsMax = 12;
+
+
+
+
+export const GetIndividualSequenceResponse = zod.object({
+  "draft": zod.object({
+  "id": zod.uuid(),
+  "batchId": zod.uuid(),
+  "leadId": zod.string(),
+  "email": zod.email(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "company": zod.string(),
+  "timeZone": zod.string(),
+  "timeZoneSource": zod.enum(['salesforce', 'fallback']),
+  "researchSummary": zod.string(),
+  "researchSources": zod.array(zod.url()),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(getIndividualSequenceResponseDraftStepsItemSubjectMax),
+  "body": zod.string().min(1).max(getIndividualSequenceResponseDraftStepsItemBodyMax),
+  "sendDate": zod.string().regex(getIndividualSequenceResponseDraftStepsItemSendDateRegExp),
+  "sendTime": zod.string().regex(getIndividualSequenceResponseDraftStepsItemSendTimeRegExp)
+})).min(1).max(getIndividualSequenceResponseDraftStepsMax),
+  "revision": zod.int().min(1),
+  "status": zod.enum(['pending_review', 'approved']),
+  "sequenceId": zod.string().nullable(),
+  "enrollmentId": zod.string().nullable(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "batchStatus": zod.enum(['open', 'complete'])
+})
+
+
+export const EditIndividualSequenceParams = zod.object({
+  "id": zod.uuid()
+})
+
+
+export const editIndividualSequenceBodyStepsItemSubjectMax = 998;
+
+export const editIndividualSequenceBodyStepsItemBodyMax = 20000;
+
+export const editIndividualSequenceBodyStepsItemSendDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const editIndividualSequenceBodyStepsItemSendTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const editIndividualSequenceBodyStepsMax = 12;
+
+
+
+export const EditIndividualSequenceBody = zod.object({
+  "revision": zod.int().min(1),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(editIndividualSequenceBodyStepsItemSubjectMax),
+  "body": zod.string().min(1).max(editIndividualSequenceBodyStepsItemBodyMax),
+  "sendDate": zod.string().regex(editIndividualSequenceBodyStepsItemSendDateRegExp),
+  "sendTime": zod.string().regex(editIndividualSequenceBodyStepsItemSendTimeRegExp)
+})).min(1).max(editIndividualSequenceBodyStepsMax)
+})
+
+export const editIndividualSequenceResponseStepsItemSubjectMax = 998;
+
+export const editIndividualSequenceResponseStepsItemBodyMax = 20000;
+
+export const editIndividualSequenceResponseStepsItemSendDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const editIndividualSequenceResponseStepsItemSendTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const editIndividualSequenceResponseStepsMax = 12;
+
+
+
+
+export const EditIndividualSequenceResponse = zod.object({
+  "id": zod.uuid(),
+  "batchId": zod.uuid(),
+  "leadId": zod.string(),
+  "email": zod.email(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "company": zod.string(),
+  "timeZone": zod.string(),
+  "timeZoneSource": zod.enum(['salesforce', 'fallback']),
+  "researchSummary": zod.string(),
+  "researchSources": zod.array(zod.url()),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(editIndividualSequenceResponseStepsItemSubjectMax),
+  "body": zod.string().min(1).max(editIndividualSequenceResponseStepsItemBodyMax),
+  "sendDate": zod.string().regex(editIndividualSequenceResponseStepsItemSendDateRegExp),
+  "sendTime": zod.string().regex(editIndividualSequenceResponseStepsItemSendTimeRegExp)
+})).min(1).max(editIndividualSequenceResponseStepsMax),
+  "revision": zod.int().min(1),
+  "status": zod.enum(['pending_review', 'approved']),
+  "sequenceId": zod.string().nullable(),
+  "enrollmentId": zod.string().nullable(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const ApproveIndividualSequenceParams = zod.object({
+  "id": zod.uuid()
+})
+
+
+
+
+export const ApproveIndividualSequenceBody = zod.object({
+  "revision": zod.int().min(1),
+  "permissionConfirmed": zod.literal(true)
+})
+
+export const approveIndividualSequenceResponseDraftStepsItemSubjectMax = 998;
+
+export const approveIndividualSequenceResponseDraftStepsItemBodyMax = 20000;
+
+export const approveIndividualSequenceResponseDraftStepsItemSendDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const approveIndividualSequenceResponseDraftStepsItemSendTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const approveIndividualSequenceResponseDraftStepsMax = 12;
+
+
+
+
+export const ApproveIndividualSequenceResponse = zod.object({
+  "draft": zod.object({
+  "id": zod.uuid(),
+  "batchId": zod.uuid(),
+  "leadId": zod.string(),
+  "email": zod.email(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "company": zod.string(),
+  "timeZone": zod.string(),
+  "timeZoneSource": zod.enum(['salesforce', 'fallback']),
+  "researchSummary": zod.string(),
+  "researchSources": zod.array(zod.url()),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(approveIndividualSequenceResponseDraftStepsItemSubjectMax),
+  "body": zod.string().min(1).max(approveIndividualSequenceResponseDraftStepsItemBodyMax),
+  "sendDate": zod.string().regex(approveIndividualSequenceResponseDraftStepsItemSendDateRegExp),
+  "sendTime": zod.string().regex(approveIndividualSequenceResponseDraftStepsItemSendTimeRegExp)
+})).min(1).max(approveIndividualSequenceResponseDraftStepsMax),
+  "revision": zod.int().min(1),
+  "status": zod.enum(['pending_review', 'approved']),
+  "sequenceId": zod.string().nullable(),
+  "enrollmentId": zod.string().nullable(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "alreadyApproved": zod.boolean()
+})
+
+
 export const createReplyDraftPathIdMax = 200;
 
 

@@ -54,6 +54,7 @@ export const composerSuites = {
     'artifacts/glyph/tests/salesforce-field-insert.test.tsx',
     'artifacts/glyph/tests/attachments.test.tsx',
     'artifacts/glyph/tests/composer-delivery.test.tsx',
+    'artifacts/glyph/tests/individual-review.test.tsx',
   ],
   integration: [
     'scripts/tests/gmail-connector-sdk.integration.test.mjs',
@@ -76,6 +77,7 @@ export const composerSuites = {
     'scripts/tests/gmail-label-import.integration.test.mjs',
     'scripts/tests/gmail-oauth.integration.test.mjs',
     'scripts/tests/mcp-server.integration.test.mjs',
+    'scripts/tests/individual-sequences.integration.test.mjs',
     'scripts/tests/mailbox-identity.integration.test.mjs',
     'scripts/tests/clerk-proxy.integration.test.mjs',
     'scripts/tests/system-admin.integration.test.mjs',

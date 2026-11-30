@@ -34,6 +34,7 @@ export const requiredUnitSuites = [
   'test-suite-declarations.mjs',
   'test-object-storage-auth.mjs',
   'test-sequence-personalization.mjs',
+  'test-individual-sequences.mjs',
   'test-crm-lead-csv.mjs',
   'test-crm-policy.mjs',
   'test-documentation-policy.mjs',

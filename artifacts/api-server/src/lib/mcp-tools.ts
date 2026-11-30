@@ -19,6 +19,7 @@ import { listCrmRecords } from './crm';
 import { libraryCohorts } from './library';
 import { withSharedReadTransaction } from './shared-read-database';
 import { registerGlyphActivityMcpTools } from './mcp-activity-tools';
+import { registerIndividualSequenceTools } from './mcp-individual-sequence-tools';
 
 const querySchema = z.object({
   query: z.string().trim().max(120).optional(),
@@ -140,8 +141,10 @@ export function registerGlyphMcpTools(
   server: McpServer,
   userId: string,
   activityAccess = false,
+  individualDraftAccess = false,
 ) {
   if (activityAccess) registerGlyphActivityMcpTools(server, userId);
+  if (individualDraftAccess) registerIndividualSequenceTools(server, userId);
   server.registerTool(
     'search_leads',
     {

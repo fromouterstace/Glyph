@@ -10,6 +10,7 @@ import {
   glyphMessageThreads,
   type GlyphMessage,
   type SequenceEnrollment,
+  type SequenceSnapshotStep,
 } from '@workspace/db';
 import { messageIds } from './reply-matching';
 import { withOwnerTransaction } from './owner-database';
@@ -20,6 +21,8 @@ import { claimDraftForSend } from './message-lifecycle';
 import { submitClaimedWebSend } from './web-send-submission';
 import { resolveTrackingOrigin } from './tracking-origin';
 import { ownSequence } from './sequences';
+import { verifyIndividualSendEligibility } from './individual-sequence-send-guard';
+import { sequenceStepDelay } from './sequence-step-timing';
 
 async function enrollmentMessages(enrollment: SequenceEnrollment) {
   return withOwnerTransaction(enrollment.ownerId, (tx) =>
@@ -183,6 +186,7 @@ async function ownedTrackingOrigin(enrollment: SequenceEnrollment) {
 export async function dispatchSequenceEnrollment(
   enrollment: SequenceEnrollment,
 ) {
+  await verifyIndividualSendEligibility(enrollment);
   const from = await userMailboxEmail(enrollment.ownerId);
   if (from.toLowerCase() !== enrollment.mailboxEmail.toLowerCase()) {
     await finishEnrollment(
@@ -280,12 +284,24 @@ async function sendSequenceStep(
     return;
   }
   const next = enrollment.nextStep + 1;
+  const delay = sequenceStepDelay(
+    enrollment.steps[next] as SequenceSnapshotStep | undefined,
+  );
+  if (!Number.isFinite(delay)) {
+    await finishEnrollment(
+      enrollment,
+      'needs_attention',
+      'The approved next-step schedule is invalid. No further email will send automatically.',
+      next,
+    );
+    return;
+  }
   await finishEnrollment(
     enrollment,
     next >= enrollment.steps.length ? 'completed' : 'active',
     null,
     next,
-    Math.max(60_000, (enrollment.steps[next]?.delayHours ?? 0) * 3_600_000),
+    delay,
   );
 }
 async function hasRecordedReply(

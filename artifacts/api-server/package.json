@@ -13,6 +13,7 @@
   "dependencies": {
     "@clerk/express": "^2.1.88",
     "@clerk/shared": "^4.44.1",
+    "@coroboros/location-timezone": "1.1.2",
     "@google-cloud/storage": "^8.4.0",
     "@modelcontextprotocol/sdk": "1.30.1",
     "@replit/connectors-sdk": "^0.4.3",

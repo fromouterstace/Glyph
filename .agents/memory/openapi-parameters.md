@@ -14,3 +14,18 @@ exports would hide the contract problem and be undone by the next generation.
 **How to apply:** For new lookups, use query parameters consistently or configure
 distinct generated parameter names. Always run codegen including its chained
 library typecheck; do not hand-edit generated files to silence duplicate exports.
+
+Inline operation request bodies can also collide between generated request
+interfaces and Zod body exports. Name reusable request schemas in
+`components.schemas` rather than correcting generated output.
+
+Date-only wall-clock fields must remain strings. This Orval configuration
+coerces `format: date` to JavaScript Dates, which loses the intended local
+calendar-date contract.
+
+**Why:** Personalized-sequence generation exposed both failures even though the
+OpenAPI document itself validated.
+
+**How to apply:** Use a `YYYY-MM-DD` string pattern for date-only values, and
+round-trip actual generated validation results in HTTP tests. Use
+`format: date-time` only for real instants.

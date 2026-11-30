@@ -435,6 +435,84 @@ export interface SequenceEnrollment {
   attempts: SequenceEnrollmentAttemptsItem[];
 }
 
+export interface IndividualDraftStep {
+  /**
+     * @minLength 1
+     * @maxLength 998
+     */
+  subject: string;
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  sendDate: string;
+  /** @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$ */
+  sendTime: string;
+}
+
+export interface IndividualDraftEditRequest {
+  /** @minimum 1 */
+  revision: number;
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  steps: IndividualDraftStep[];
+}
+
+export interface IndividualDraftApprovalRequest {
+  /** @minimum 1 */
+  revision: number;
+  permissionConfirmed: true;
+}
+
+export type IndividualDraftTimeZoneSource = typeof IndividualDraftTimeZoneSource[keyof typeof IndividualDraftTimeZoneSource];
+
+
+export const IndividualDraftTimeZoneSource = {
+  salesforce: 'salesforce',
+  fallback: 'fallback',
+} as const;
+
+export type IndividualDraftStatus = typeof IndividualDraftStatus[keyof typeof IndividualDraftStatus];
+
+
+export const IndividualDraftStatus = {
+  pending_review: 'pending_review',
+  approved: 'approved',
+} as const;
+
+export interface IndividualDraft {
+  id: string;
+  batchId: string;
+  leadId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  company: string;
+  timeZone: string;
+  timeZoneSource: IndividualDraftTimeZoneSource;
+  researchSummary: string;
+  researchSources: string[];
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  steps: IndividualDraftStep[];
+  /** @minimum 1 */
+  revision: number;
+  status: IndividualDraftStatus;
+  /** @nullable */
+  sequenceId: string | null;
+  /** @nullable */
+  enrollmentId: string | null;
+  /** @nullable */
+  approvedAt: string | null;
+  createdAt: string;
+}
+
 export type CrmStage = typeof CrmStage[keyof typeof CrmStage];
 
 
@@ -1485,6 +1563,56 @@ export const UpdateSequenceEnrollmentBodyStatus = {
 
 export type UpdateSequenceEnrollmentBody = {
   status: UpdateSequenceEnrollmentBodyStatus;
+};
+
+export type ListIndividualSequencesParams = {
+  status?: ListIndividualSequencesStatus;
+  /**
+   * @minimum 0
+   * @maximum 20000
+   */
+  offset?: number;
+};
+
+export type ListIndividualSequencesStatus = typeof ListIndividualSequencesStatus[keyof typeof ListIndividualSequencesStatus];
+
+
+export const ListIndividualSequencesStatus = {
+  pending_review: 'pending_review',
+  approved: 'approved',
+} as const;
+
+export type ListIndividualSequences200NotificationsItem = {
+  batchId: string;
+  channel: string;
+  status: string;
+  /** @nullable */
+  lastError: string | null;
+};
+
+export type ListIndividualSequences200 = {
+  drafts: IndividualDraft[];
+  /** @nullable */
+  nextOffset: number | null;
+  notifications: ListIndividualSequences200NotificationsItem[];
+};
+
+export type GetIndividualSequence200BatchStatus = typeof GetIndividualSequence200BatchStatus[keyof typeof GetIndividualSequence200BatchStatus];
+
+
+export const GetIndividualSequence200BatchStatus = {
+  open: 'open',
+  complete: 'complete',
+} as const;
+
+export type GetIndividualSequence200 = {
+  draft: IndividualDraft;
+  batchStatus: GetIndividualSequence200BatchStatus;
+};
+
+export type ApproveIndividualSequence200 = {
+  draft: IndividualDraft;
+  alreadyApproved: boolean;
 };
 
 export type ListCrmRecordsParams = {

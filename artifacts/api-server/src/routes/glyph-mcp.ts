@@ -14,6 +14,7 @@ import {
   MCP_RESOURCE_URL,
   MCP_SCOPE,
   MCP_ACTIVITY_SCOPE,
+  MCP_SEQUENCE_DRAFT_SCOPE,
 } from '../lib/mcp-oauth';
 import { registerGlyphMcpTools } from '../lib/mcp-tools';
 import {
@@ -37,6 +38,9 @@ const protectedResourceMetadataUrl =
 
 function hasActivityReadScope(req: Request) {
   return req.auth?.scopes?.includes(MCP_ACTIVITY_SCOPE) ?? false;
+}
+function hasSequenceDraftScope(req: Request) {
+  return req.auth?.scopes?.includes(MCP_SEQUENCE_DRAFT_SCOPE) ?? false;
 }
 
 function constantTimeMatches(left: string, right: string) {
@@ -163,7 +167,12 @@ async function handleMcp(req: Request, res: Response): Promise<void> {
     name: 'Glyph',
     version: '1.0.0',
   });
-  registerGlyphMcpTools(server, userId, hasActivityReadScope(req));
+  registerGlyphMcpTools(
+    server,
+    userId,
+    hasActivityReadScope(req),
+    hasSequenceDraftScope(req),
+  );
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
   });

@@ -1,0 +1,125 @@
+import { Router, type Request, type Response } from 'express';
+import { getAuth } from '@clerk/express';
+import { z } from 'zod';
+import {
+  ListIndividualSequencesQueryParams,
+  ListIndividualSequencesResponse,
+  GetIndividualSequenceResponse,
+  EditIndividualSequenceResponse,
+  ApproveIndividualSequenceResponse,
+} from '@workspace/api-zod';
+import {
+  getTrustedRequestOrigin,
+  isSameTrustedOrigin,
+} from '../middlewares/clerkProxyMiddleware';
+import {
+  listIndividualDrafts,
+  getIndividualDraft,
+  editIndividualDraft,
+  approveIndividualDraft,
+} from '../lib/individual-sequence-review';
+import { IndividualSequenceError } from '../lib/individual-sequence-policy';
+import { SalesforceError } from '../lib/salesforce-provider';
+import { PersonalizationError } from '../lib/sequence-personalization';
+import { SequenceError } from '../lib/sequences';
+
+const router = Router();
+router.use('/glyph/individual-sequences', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  const auth = getAuth(req);
+  if (!auth.userId || !auth.sessionId) {
+    res.status(401).json({ error: 'Sign in to review individual sequences.' });
+    return;
+  }
+  if (
+    !['GET', 'HEAD'].includes(req.method) &&
+    !isSameTrustedOrigin(req.get('origin'), getTrustedRequestOrigin(req))
+  ) {
+    res
+      .status(403)
+      .json({ error: 'A same-origin browser request is required.' });
+    return;
+  }
+  next();
+});
+function guarded(
+  work: (req: Request, res: Response, ownerId: string) => Promise<void>,
+) {
+  return async (req: Request, res: Response) => {
+    try {
+      await work(req, res, getAuth(req).userId!);
+    } catch (error) {
+      if (
+        error instanceof IndividualSequenceError ||
+        error instanceof SequenceError
+      ) {
+        res.status(error.status).json({ error: error.message });
+      } else if (
+        error instanceof z.ZodError ||
+        error instanceof PersonalizationError
+      ) {
+        res.status(400).json({
+          error:
+            'Provide valid copy, dates, times, and the current saved revision. Resolve any merge fields first.',
+        });
+      } else if (error instanceof SalesforceError) {
+        res.status(409).json({
+          error:
+            'Salesforce Lead eligibility could not be verified. Check its email, opt-out status, organization and connection.',
+        });
+      } else throw error;
+    }
+  };
+}
+const id = (req: Request) => z.string().uuid().parse(req.params.id);
+router.get(
+  '/glyph/individual-sequences',
+  guarded(async (req, res, ownerId) => {
+    const query = ListIndividualSequencesQueryParams.parse(req.query);
+    res.json(
+      ListIndividualSequencesResponse.parse(
+        await listIndividualDrafts(
+          ownerId,
+          query.status ?? 'pending_review',
+          query.offset ?? 0,
+        ),
+      ),
+    );
+  }),
+);
+router.get(
+  '/glyph/individual-sequences/:id',
+  guarded(async (req, res, ownerId) => {
+    res.json(
+      GetIndividualSequenceResponse.parse(
+        await getIndividualDraft(ownerId, id(req)),
+      ),
+    );
+  }),
+);
+router.patch(
+  '/glyph/individual-sequences/:id',
+  guarded(async (req, res, ownerId) => {
+    res.json(
+      EditIndividualSequenceResponse.parse(
+        await editIndividualDraft(ownerId, id(req), req.body),
+      ),
+    );
+  }),
+);
+router.post(
+  '/glyph/individual-sequences/:id/approve',
+  guarded(async (req, res, ownerId) => {
+    res.json(
+      ApproveIndividualSequenceResponse.parse(
+        await approveIndividualDraft(
+          ownerId,
+          id(req),
+          req.body,
+          req.get('origin') ?? '',
+        ),
+      ),
+    );
+  }),
+);
+export default router;

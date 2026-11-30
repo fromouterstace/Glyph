@@ -192,6 +192,9 @@ importers:
       '@clerk/shared':
         specifier: ^4.44.1
         version: 4.44.1(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
+      '@coroboros/location-timezone':
+        specifier: 1.1.2
+        version: 1.1.2
       '@google-cloud/storage':
         specifier: ^8.4.0
         version: 8.4.0
@@ -795,6 +798,10 @@ packages:
     resolution: {integrity: sha512-yeJlba62xqmkgELUsn7356MEnzLLu/fw2x4lofFqGnXh6YysRdEs2BaLeLtg1+KU0AXvMeqQvTTp+3hBEBK+EA==}
     peerDependencies:
       commander: ~15.0.0
+
+  '@coroboros/location-timezone@1.1.2':
+    resolution: {integrity: sha512-INOD5ZGDbYH/oKsh4WsZAwkCqLUyOD2LoAVGFvafAR/GyUoD5HTlsZZJ012n8biQ7+BOyfSHdrDKLU9pR8FM7w==}
+    engines: {node: '>=22'}
 
   '@csstools/color-helpers@6.1.2':
     resolution: {integrity: sha512-grhRy3OKmniaAEKXMjua5z/EODX0MSqBGjunw8+j/3HQjOnahs2AGhvEOIYVUWcU6ScApbhLhVrQTX8XqrMrow==}
@@ -4323,6 +4330,9 @@ packages:
     resolution: {integrity: sha512-xYqdZFUK/VYazNl/oCDYN+3WloWQwMfZxBoiNt6qNyk+xfOdi598muWE42rNZFp1kNOiqW936q5RhUdnpqElSg==}
     engines: {node: '>=18'}
 
+  zipson@0.2.12:
+    resolution: {integrity: sha512-+u+fyZQXJUJDTf4NGCChW+LoWGqCrhwHAfvtCtcmE0e40KmQt4YSP4l3TOay1WjRNv+VfODgBD/vNwaSSGnDwA==}
+
   zod-to-json-schema@3.25.2:
     resolution: {integrity: sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA==}
     peerDependencies:
@@ -4530,6 +4540,10 @@ snapshots:
   '@commander-js/extra-typings@15.0.0(commander@15.0.0)':
     dependencies:
       commander: 15.0.0
+
+  '@coroboros/location-timezone@1.1.2':
+    dependencies:
+      zipson: 0.2.12
 
   '@csstools/color-helpers@6.1.2': {}
 
@@ -8056,6 +8070,8 @@ snapshots:
   yocto-queue@0.1.0: {}
 
   yoctocolors@2.2.0: {}
+
+  zipson@0.2.12: {}
 
   zod-to-json-schema@3.25.2(zod@4.6.7):
     dependencies:

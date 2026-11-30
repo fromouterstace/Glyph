@@ -231,7 +231,7 @@ beforeAll(async () => {
       token_endpoint_auth_method: 'none',
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
-      scope: 'glyph:read glyph:activity:read',
+      scope: 'glyph:read glyph:activity:read glyph:sequence:draft',
     },
   });
   expect(registration.status).toBe(201);
@@ -857,4 +857,85 @@ test('authenticated requests stop at the account budget without sharing another 
     'tools/list',
   );
   expect(independent.response.status).toBe(200);
+});
+
+test('individual draft tools require explicit consent and cannot be acquired by refresh', async () => {
+  const owner = h.identity();
+  const readOnly = await issueTokens(owner);
+  const pending = await beginAuthorization(owner, randomUUID(), [
+    'glyph:read',
+    'glyph:sequence:draft',
+  ]);
+  expect(pending.html).toContain(
+    'stage private, personalized Salesforce Lead sequence drafts',
+  );
+  const scoped = await issueTokens(owner, [
+    'glyph:read',
+    'glyph:sequence:draft',
+  ]);
+  const baseList = await mcpRequest(readOnly.access_token, 201, 'tools/list');
+  expect(
+    baseList.body.result.tools.some(
+      (tool) => tool.name === 'stage_individual_sequences',
+    ),
+  ).toBe(false);
+  const draftList = await mcpRequest(scoped.access_token, 202, 'tools/list');
+  const writes = draftList.body.result.tools.filter(
+    (tool) => !tool.annotations.readOnlyHint,
+  );
+  expect(writes.map((tool) => tool.name).sort()).toEqual([
+    'complete_individual_sequence_batch',
+    'stage_individual_sequences',
+    'start_individual_sequence_batch',
+  ]);
+  expect(
+    writes.every(
+      (tool) =>
+        tool.annotations.destructiveHint === false &&
+        tool.annotations.idempotentHint === true,
+    ),
+  ).toBe(true);
+  expect(
+    draftList.body.result.tools.some((tool) =>
+      /approve|delete|send_email|enroll/.test(tool.name),
+    ),
+  ).toBe(false);
+  const deniedCall = await mcpRequest(
+    readOnly.access_token,
+    203,
+    'tools/call',
+    {
+      name: 'start_individual_sequence_batch',
+      arguments: {
+        externalId: randomUUID(),
+        organizationId: '00D000000000001AAA',
+        leadIds: ['00Q000000000001'],
+      },
+    },
+  );
+  expect(deniedCall.body.result?.isError || deniedCall.body.error).toBeTruthy();
+  const notReviewer = await mcpRequest(scoped.access_token, 204, 'tools/call', {
+    name: 'start_individual_sequence_batch',
+    arguments: {
+      externalId: randomUUID(),
+      organizationId: '00D000000000001AAA',
+      leadIds: ['00Q000000000001'],
+    },
+  });
+  expect(notReviewer.body.result.isError).toBe(true);
+  expect(
+    (await h.sql('SELECT count(*)::int AS count FROM glyph_individual_batches'))
+      .rows[0].count,
+  ).toBe(0);
+  const escalation = await appRequest('/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      client_id: clientId,
+      refresh_token: readOnly.refresh_token,
+      scope: 'glyph:read glyph:sequence:draft',
+      resource,
+    }),
+  });
+  expect(escalation.status).toBe(400);
 });

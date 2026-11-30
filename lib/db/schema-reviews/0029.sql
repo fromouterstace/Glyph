@@ -1,0 +1,61 @@
+CREATE TABLE "glyph_individual_batches" (
+  "id" text PRIMARY KEY NOT NULL,
+  "owner_id" text NOT NULL,
+  "external_id" text NOT NULL,
+  "organization_id" text NOT NULL,
+  "lead_ids" jsonb NOT NULL,
+  "status" text DEFAULT 'open' NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "completed_at" timestamp with time zone,
+  CONSTRAINT "glyph_individual_batches_owner_key" UNIQUE ("owner_id", "id"),
+  CONSTRAINT "glyph_individual_batches_external_key" UNIQUE ("owner_id", "external_id"),
+  CONSTRAINT "glyph_individual_batches_status_check" CHECK ("status" in ('open','complete')),
+  CONSTRAINT "glyph_individual_batches_count_check" CHECK (jsonb_typeof("lead_ids") = 'array' and jsonb_array_length("lead_ids") between 1 and 200)
+);
+CREATE TABLE "glyph_individual_drafts" (
+  "id" text PRIMARY KEY NOT NULL,
+  "owner_id" text NOT NULL,
+  "batch_id" text NOT NULL,
+  "lead_id" text NOT NULL,
+  "email" text NOT NULL,
+  "first_name" text NOT NULL,
+  "last_name" text NOT NULL,
+  "company" text NOT NULL,
+  "time_zone" text NOT NULL,
+  "time_zone_source" text NOT NULL,
+  "research_summary" text DEFAULT '' NOT NULL,
+  "research_sources" jsonb DEFAULT '[]'::jsonb NOT NULL,
+  "steps" jsonb NOT NULL,
+  "payload_hash" text NOT NULL,
+  "revision" integer DEFAULT 1 NOT NULL,
+  "status" text DEFAULT 'pending_review' NOT NULL,
+  "sequence_id" text,
+  "enrollment_id" text,
+  "approved_by" text,
+  "approved_at" timestamp with time zone,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT "glyph_individual_drafts_lead_key" UNIQUE ("batch_id", "lead_id"),
+  CONSTRAINT "glyph_individual_drafts_batch_fk" FOREIGN KEY ("owner_id", "batch_id") REFERENCES "glyph_individual_batches" ("owner_id", "id"),
+  CONSTRAINT "glyph_individual_drafts_status_check" CHECK ("status" in ('pending_review','approved')),
+  CONSTRAINT "glyph_individual_drafts_zone_check" CHECK ("time_zone_source" in ('salesforce','fallback')),
+  CONSTRAINT "glyph_individual_drafts_revision_check" CHECK ("revision" > 0),
+  CONSTRAINT "glyph_individual_drafts_steps_check" CHECK (jsonb_typeof("steps") = 'array' and jsonb_array_length("steps") between 1 and 12),
+  CONSTRAINT "glyph_individual_drafts_approval_check" CHECK ("status" <> 'approved' or ("approved_by" is not null and "approved_at" is not null and "sequence_id" is not null and "enrollment_id" is not null))
+);
+CREATE INDEX "glyph_individual_drafts_review_idx" ON "glyph_individual_drafts" USING btree ("owner_id", "status", "created_at");
+CREATE TABLE "glyph_individual_notifications" (
+  "id" text PRIMARY KEY NOT NULL,
+  "owner_id" text NOT NULL,
+  "batch_id" text NOT NULL,
+  "channel" text NOT NULL,
+  "status" text DEFAULT 'pending' NOT NULL,
+  "provider_id" text,
+  "last_error" text,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT "glyph_individual_notifications_channel_key" UNIQUE ("batch_id", "channel"),
+  CONSTRAINT "glyph_individual_notifications_batch_fk" FOREIGN KEY ("owner_id", "batch_id") REFERENCES "glyph_individual_batches" ("owner_id", "id"),
+  CONSTRAINT "glyph_individual_notifications_channel_check" CHECK ("channel" in ('email','slack')),
+  CONSTRAINT "glyph_individual_notifications_status_check" CHECK ("status" in ('pending','sending','sent','uncertain','failed'))
+);
+CREATE INDEX "glyph_individual_notifications_status_idx" ON "glyph_individual_notifications" USING btree ("status", "updated_at");

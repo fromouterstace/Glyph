@@ -7,6 +7,7 @@ import { startLabelImportWorker } from './lib/gmail-label-worker';
 import { observeRuntimeWarnings } from './lib/runtime-warnings';
 import { startCalendarConfirmationWorker } from './lib/calendar-confirmations';
 import { startSequenceWorker } from './lib/sequence-worker';
+import { startIndividualReviewNotificationWorker } from './lib/individual-sequence-notifications';
 import { startSlackAlertWorker } from './lib/slack-alert-worker';
 import { startSalesforceWorker } from './lib/salesforce-worker';
 import { startSalesforceCrmWorker } from './lib/salesforce-crm-worker';
@@ -34,6 +35,7 @@ let stopSlack = () => {};
 let stopSalesforce = () => {};
 let stopSalesforceCrm = () => {};
 let stopCalendarSalesforceConversions = () => {};
+let stopIndividualNotifications = () => {};
 const stopWarnings = observeRuntimeWarnings(logger);
 const { server } = startManagedServer({
   app,
@@ -44,6 +46,7 @@ const { server } = startManagedServer({
     stopImports();
     stopConfirmations();
     stopSequences();
+    stopIndividualNotifications();
     stopSlack();
     stopSalesforce();
     stopSalesforceCrm();
@@ -57,6 +60,7 @@ server.once('listening', () => {
   stopImports = startLabelImportWorker();
   stopConfirmations = startCalendarConfirmationWorker();
   stopSequences = startSequenceWorker();
+  stopIndividualNotifications = startIndividualReviewNotificationWorker();
   stopSlack = startSlackAlertWorker();
   stopSalesforce = startSalesforceWorker();
   stopSalesforceCrm = startSalesforceCrmWorker();

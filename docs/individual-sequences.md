@@ -1,0 +1,118 @@
+# Individual lead sequences
+
+Glyph accepts separate, recipient-specific drafts from Claude. Apollo research
+and copywriting happen in Claude, not in Glyph. This workflow does not change
+the separate company-research automation.
+
+## Authorize Claude
+
+Connect to `https://glyph.rocks/api/mcp` using OAuth and request both
+`glyph:read` and `glyph:sequence:draft`. Add `glyph:activity:read` only when
+activity reads are also needed. Existing grants must be reauthorized; refresh
+cannot add scopes. The consenting Glyph account must be the designated
+verified reviewer and have Salesforce integration access.
+
+Draft tools never approve, enroll, select a sender, change Salesforce, or
+delete records. Completing a batch requests transactional review notifications
+only. No outreach goes to a Lead until explicit browser approval.
+
+## Submit a complete batch
+
+1. Call `start_individual_sequence_batch` with a stable `externalId` UUID,
+   the connected `organizationId`, and 1–200 distinct Salesforce Lead IDs.
+   Keep the same external key and manifest for retries.
+2. Call `stage_individual_sequences` with the returned `batchId` and 1–10
+   `drafts` per request. Each draft has `leadId`, optional `researchSummary`
+   (4,000 characters), optional `researchSources` (at most ten HTTPS URLs),
+   and 1–12 steps. A step has `subject`, `body`, and integer `delayDays`.
+   Copy must be fully resolved; do not send unresolved merge placeholders.
+3. For the first step, zero `delayDays` selects the next 7:31 a.m. slot.
+   Positive values add that many calendar days. Later steps add their delay
+   after the preceding step, with a minimum of one day.
+4. Retry identical chunks with the same batch ID after an interrupted
+   response. The content hash excludes computed send dates so a retry on a
+   later day does not replace the original review schedule.
+5. Call `complete_individual_sequence_batch` only when every manifested Lead
+   has a draft. Missing Leads block completion; nothing is silently dropped.
+   Repeating completion never creates additional review notifications.
+
+Leads must be readable in the expected Salesforce organization, unconverted,
+not opted out, and have usable names and email addresses. Chunk validation is
+atomic: a failing Lead prevents that chunk from being stored. Different copy
+for an already staged Lead requires a new batch, not a silent overwrite.
+
+## Review and approve
+
+Open **Sequences → Individual lead sequences** (`/sequences/individual`).
+Only the designated verified reviewer can read, edit or approve the queue.
+Draft records and research remain owner-private.
+
+Every step's subject, body, local date and local time can be edited. Save before
+approving. Every save advances the revision; a stale tab cannot approve a
+different revision. All dates must be future calendar dates and every step
+must follow the previous one. Permission to contact the Lead must be explicitly
+confirmed. Preview supports review and editing, but never real enrollment.
+
+Approval rechecks Salesforce organization, email, opt-out, conversion and
+resolved timezone, and resolves the authorized owner's sending mailbox before
+opening the database transaction. It creates one independent enrollment using
+the exact saved copy and schedule. Concurrent/retried approvals create at most
+one enrollment. Recipients with unfinished enrollments are held for review.
+Existing Glyph Contact identities are preserved.
+
+The shared parent sequence contains generic placeholder copy only; the real
+personalized content stays in the private review record and enrollment.
+Generic contact enrollment cannot add recipients to an individual parent.
+Approved drafts remain read-only; use the enrollment's existing pause/cancel
+controls to stop future sends. Follow-ups retain the first message's subject
+for per-recipient Gmail threading and keep separate engagement tracking.
+
+## Timezones and delivery limits
+
+Salesforce City, State and Country are matched against an offline location
+dataset, with exact unambiguous matches only. Addresses are not sent to a
+geocoding service. Common country names such as United States and United
+Kingdom are normalized. Missing, unknown, contradictory or ambiguous
+locations use **PST fixed UTC−08:00**, including during summer; the queue makes
+this fallback visible.
+
+All calendar days, including weekends, are allowed. Default send time is 7:31
+a.m.; the reviewer may change it for every step. Daylight-saving gaps are
+rejected. If a time repeats when clocks move back, the earlier occurrence is
+chosen deterministically. Absolute approved times are retained in each
+enrollment; legacy reusable sequences keep their relative delays.
+
+The existing Autoscale hosting and sequence worker are retained. Autoscale can
+sleep, and the worker wakes at most once a minute while running. Existing
+one-message-per-minute and 100-per-rolling-day sender limits still apply.
+Requested times are not exact delivery guarantees. Late sends remain paced.
+The worker rechecks current Salesforce eligibility before each individual
+message and retains existing reply suppression, original-sender checks,
+tracking, and uncertain-send holds. No automatic outreach retry is added.
+
+## Review notifications
+
+Only full batch completion queues one email to the designated reviewer and
+one message to `#ops-sales`. Messages include the review link and batch ID,
+not Lead details, research or copy. The queue shows channel delivery status
+and failures.
+
+Notification writes are claimed durably. A missing external response is held
+as uncertain, never blindly resent. Interrupted Gmail notifications reconcile
+by a stable RFC Message-ID; Slack uncertainty remains visible. Preflight
+identity or connection failures show as failed. Workers do not send
+notifications in Preview.
+
+## Database and verification
+
+Schema review 0029 adds draft batches, private drafts, and notification rows.
+No historical schema reviews or existing database objects are modified.
+The readiness probe requires all new tables and columns. Production schema
+changes use the normal Publish flow, not build/startup DDL.
+
+Regression coverage includes bounded input, batch/chunk retries, completion,
+reviewer/owner boundaries, cross-origin writes, exact approval revision,
+concurrent approvals, Salesforce opt-outs, timezone fallback/DST, calendar
+date preservation, notifications and uncertain delivery, and MCP scope
+isolation. Verification uses isolated data and mocked providers; it never
+sends customer email.

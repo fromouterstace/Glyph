@@ -1,0 +1,498 @@
+import { randomUUID } from 'node:crypto';
+import { beforeAll, beforeEach, afterAll, expect, test, vi } from 'vitest';
+import {
+  serviceHarness,
+  edge,
+  json,
+  defaultProvider,
+  gmailConnections,
+} from './helpers/service-harness.mjs';
+
+const mocked = vi.hoisted(() => ({
+  prepare: vi.fn(async (ownerId) => ({
+    ownerId,
+    mailboxEmail: 'stacy@frevana.com',
+    publicOrigin: 'https://glyph.example',
+  })),
+  mailbox: vi.fn(async () => 'stacy@frevana.com'),
+  send: vi.fn(
+    async () =>
+      new Response(JSON.stringify({ id: 'notification-confirmed' }), {
+        status: 200,
+      }),
+  ),
+  find: vi.fn(async () => null),
+  slack: vi.fn(async () => '12345.0001'),
+}));
+vi.mock('../../artifacts/api-server/src/lib/gmail', async (original) => ({
+  ...(await original()),
+  userMailboxEmail: mocked.mailbox,
+  userGmailRequest: mocked.send,
+  findSentMessage: mocked.find,
+}));
+vi.mock(
+  '../../artifacts/api-server/src/lib/slack-provider',
+  async (original) => ({
+    ...(await original()),
+    resolveSlackDestination: vi.fn(async () => ({
+      teamId: 'fixture-team',
+      channelId: 'fixture-channel',
+      channelName: 'ops-sales',
+    })),
+    verifySlackDestination: vi.fn(async () => {}),
+    postSlackActivity: mocked.slack,
+  }),
+);
+vi.mock(
+  '../../artifacts/api-server/src/lib/sequence-enrollment',
+  async (original) => ({
+    ...(await original()),
+    prepareSequenceEnrollment: mocked.prepare,
+  }),
+);
+// The mock path is relative to this fixture; provider writes are still rejected
+// below, so verification can never deliver an email.
+const reviewer = 'stacy@frevana.com';
+const originalAdmins = process.env.GLYPH_ADMIN_EMAILS;
+const org = '00D000000000001AAA';
+const leadId = (n) => `00Q${String(n).padStart(12, '0')}`;
+let h, api, leadRows, completedBatch, pendingDraft;
+function provider(integration, path, options) {
+  if (integration !== 'salesforce')
+    return defaultProvider(integration, path, options);
+  if (options.method !== 'GET') throw new Error('Unexpected Salesforce write');
+  if (path === '/services/oauth2/userinfo')
+    return json({ organization_id: org, user_id: '005000000000001AAA' });
+  if (path.endsWith('/Lead/describe'))
+    return json({
+      name: 'Lead',
+      label: 'Lead',
+      queryable: true,
+      fields: ['City', 'State', 'Country'].map((name) => ({
+        name,
+        label: name,
+        type: 'string',
+      })),
+    });
+  if (path.includes('/query?')) {
+    const query = new URL(path, 'https://fixture.invalid').searchParams.get(
+      'q',
+    );
+    return json({
+      done: true,
+      records: leadRows.filter(
+        (row) =>
+          query.includes(`'${row.Id.slice(0, 15)}'`) ||
+          query.includes(`'${row.Id}'`),
+      ),
+    });
+  }
+  throw new Error(`Unexpected Salesforce request ${path}`);
+}
+async function stageBatch(count = 1, finish = true) {
+  const batch = await api.startIndividualBatch('reviewer', {
+    externalId: randomUUID(),
+    organizationId: org,
+    leadIds: Array.from({ length: count }, (_, index) => leadId(index + 1)),
+  });
+  const copies = batch.leadIds.map((id) => ({
+    leadId: id,
+    researchSummary: 'Attributed buying signal',
+    researchSources: ['https://example.invalid/research'],
+    steps: [
+      {
+        subject: 'Personal introduction',
+        body: 'Copy approved only by human',
+        delayDays: 0,
+      },
+      { subject: 'Follow up', body: 'Second personalized step', delayDays: 2 },
+    ],
+  }));
+  await api.stageIndividualDrafts('reviewer', {
+    batchId: batch.id,
+    drafts: copies,
+  });
+  if (finish) await api.completeIndividualBatch('reviewer', batch.id);
+  return { batch, copies };
+}
+const request = (path, options = {}) =>
+  h.request(`/individual-sequences${path}`, { user: 'reviewer', ...options });
+const counts = async () =>
+  (
+    await h.sql(
+      'SELECT (SELECT count(*)::int FROM glyph_sequence_enrollments) AS enrollments, (SELECT count(*)::int FROM glyph_individual_notifications) AS notifications',
+    )
+  ).rows[0];
+beforeAll(async () => {
+  process.env.GLYPH_ADMIN_EMAILS = reviewer;
+  h = await serviceHarness();
+  api =
+    await import('../../artifacts/api-server/src/lib/individual-sequence-intake.ts');
+});
+beforeEach(async () => {
+  await h.sql(
+    'TRUNCATE glyph_individual_notifications, glyph_individual_drafts, glyph_individual_batches, glyph_sequence_attempts, glyph_sequence_enrollments, glyph_sequences, glyph_contacts CASCADE',
+  );
+  edge.now = Date.UTC(2027, 0, 2, 8);
+  edge.getUser.mockImplementation(async (id) => ({
+    emailAddresses: [
+      {
+        emailAddress: id === 'reviewer' ? reviewer : 'other@example.invalid',
+        verification: { status: 'verified' },
+      },
+    ],
+  }));
+  edge.connections.mockResolvedValue(gmailConnections());
+  edge.proxy.mockReset().mockImplementation(provider);
+  mocked.prepare.mockReset().mockImplementation(async (ownerId) => ({
+    ownerId,
+    mailboxEmail: reviewer,
+    publicOrigin: 'https://glyph.example',
+  }));
+  mocked.send.mockClear();
+  mocked.find.mockReset().mockResolvedValue(null);
+  mocked.slack.mockReset().mockResolvedValue('12345.0001');
+  leadRows = [1, 2].map((n) => ({
+    Id: `${leadId(n)}AAA`,
+    FirstName: 'Lead',
+    LastName: `Person ${n}`,
+    Email: `lead${n}@example.invalid`,
+    Company: 'Company',
+    IsConverted: false,
+    HasOptedOutOfEmail: false,
+    City: 'New York',
+    State: 'NY',
+    Country: 'United States',
+  }));
+  ({ batch: completedBatch } = await stageBatch());
+  pendingDraft = (await (await request('')).json()).drafts[0];
+});
+afterAll(async () => {
+  if (originalAdmins === undefined) delete process.env.GLYPH_ADMIN_EMAILS;
+  else process.env.GLYPH_ADMIN_EMAILS = originalAdmins;
+  await h?.close();
+});
+
+test('MCP intake creates no enrollment and queues exactly two notifications only after complete', async () => {
+  expect(await counts()).toEqual({ enrollments: 0, notifications: 2 });
+  const batch = await api.startIndividualBatch('reviewer', {
+    externalId: randomUUID(),
+    organizationId: org,
+    leadIds: [leadId(1), leadId(2)],
+  });
+  await expect(
+    api.completeIndividualBatch('reviewer', batch.id),
+  ).rejects.toThrow(/0\/2/);
+  expect(await counts()).toEqual({ enrollments: 0, notifications: 2 });
+  await api.completeIndividualBatch('reviewer', completedBatch.id);
+  expect((await counts()).notifications).toBe(2);
+});
+test('batch and chunk retries remain idempotent across later days and after completion', async () => {
+  const { batch, copies } = await stageBatch(2);
+  edge.now += 86_400_000;
+  const retried = await api.stageIndividualDrafts('reviewer', {
+    batchId: batch.id,
+    drafts: copies,
+  });
+  expect(retried.alreadyStaged).toBe(2);
+  expect(retried.stagedCount).toBe(2);
+  const reused = await api.startIndividualBatch('reviewer', {
+    externalId: batch.externalId,
+    organizationId: org,
+    leadIds: [leadId(2), leadId(1)],
+  });
+  expect(reused.id).toBe(batch.id);
+  await expect(
+    api.startIndividualBatch('reviewer', {
+      externalId: batch.externalId,
+      organizationId: org,
+      leadIds: [leadId(1)],
+    }),
+  ).rejects.toThrow(/different/);
+  await expect(
+    api.stageIndividualDrafts('reviewer', {
+      batchId: batch.id,
+      drafts: [{ ...copies[0], researchSummary: 'different' }],
+    }),
+  ).rejects.toThrow(/Different copy/);
+});
+test('missing recipients and changed organization fail without partial drafts or notifications', async () => {
+  const batch = await api.startIndividualBatch('reviewer', {
+    externalId: randomUUID(),
+    organizationId: org,
+    leadIds: [leadId(2)],
+  });
+  await expect(
+    api.stageIndividualDrafts('reviewer', {
+      batchId: batch.id,
+      drafts: [
+        {
+          leadId: leadId(1),
+          steps: [{ subject: 'Hi', body: 'Copy', delayDays: 0 }],
+        },
+      ],
+    }),
+  ).rejects.toThrow(/match a Lead/);
+  await expect(
+    api.startIndividualBatch('reviewer', {
+      externalId: randomUUID(),
+      organizationId: '00D000000000002AAA',
+      leadIds: [leadId(1)],
+    }),
+  ).rejects.toThrow(/organization changed/);
+});
+test('anonymous, forged, unverified and non-reviewer access and cross-origin writes are denied', async () => {
+  expect((await request('', { user: null })).status).toBe(401);
+  expect(
+    (await request('', { user: null, headers: { 'x-owner-id': 'reviewer' } }))
+      .status,
+  ).toBe(401);
+  expect((await request('', { user: 'other' })).status).toBe(403);
+  expect(
+    (
+      await request(`/${pendingDraft.id}`, {
+        method: 'PATCH',
+        body: { revision: 1, steps: pendingDraft.steps },
+        headers: { origin: 'https://evil.invalid' },
+      })
+    ).status,
+  ).toBe(403);
+  edge.getUser.mockResolvedValue({
+    emailAddresses: [
+      { emailAddress: reviewer, verification: { status: 'unverified' } },
+    ],
+  });
+  expect((await request('')).status).toBe(403);
+});
+test('reviewer cannot read or approve an owner-scoped draft belonging to another account', async () => {
+  const otherBatch = randomUUID();
+  await h.sql(
+    'INSERT INTO glyph_individual_batches (id,owner_id,external_id,organization_id,lead_ids) VALUES ($1,$2,$3,$4,$5)',
+    [otherBatch, 'other-owner', randomUUID(), org, JSON.stringify([leadId(1)])],
+  );
+  await h.sql(
+    'UPDATE glyph_individual_drafts SET owner_id=$2,batch_id=$3 WHERE id=$1',
+    [pendingDraft.id, 'other-owner', otherBatch],
+  );
+  expect((await request(`/${pendingDraft.id}`)).status).toBe(404);
+  expect(
+    (
+      await request(`/${pendingDraft.id}/approve`, {
+        method: 'POST',
+        body: { revision: 1, permissionConfirmed: true },
+      })
+    ).status,
+  ).toBe(404);
+});
+test('copy edits increment revision, preserve calendar dates, and invalidate stale approval', async () => {
+  const steps = pendingDraft.steps.map((step) => ({
+    ...step,
+    body: 'Reviewed exact copy',
+  }));
+  const saved = await request(`/${pendingDraft.id}`, {
+    method: 'PATCH',
+    body: { revision: 1, steps },
+  });
+  expect(saved.status).toBe(200);
+  expect((await saved.json()).revision).toBe(2);
+  const stale = await request(`/${pendingDraft.id}/approve`, {
+    method: 'POST',
+    body: { revision: 1, permissionConfirmed: true },
+  });
+  expect(stale.status).toBe(409);
+  expect((await counts()).enrollments).toBe(0);
+});
+test('approval of current revision creates one exact scheduled enrollment and is retry-safe', async () => {
+  const send = () =>
+    request(`/${pendingDraft.id}/approve`, {
+      method: 'POST',
+      body: { revision: 1, permissionConfirmed: true },
+    });
+  const responses = await Promise.all([send(), send()]);
+  expect(responses.map((response) => response.status)).toEqual([200, 200]);
+  expect((await counts()).enrollments).toBe(1);
+  const rows = (await h.sql('SELECT * FROM glyph_sequence_enrollments')).rows;
+  expect(rows[0].steps[0].body).toBe('Copy approved only by human');
+  expect(rows[0].steps[0].scheduledAt).toBe('2027-01-02T12:31:00.000Z');
+  expect(rows[0].steps[1].scheduledAt).toBe('2027-01-04T12:31:00.000Z');
+  expect(rows[0].mailbox_email).toBe(reviewer);
+  expect(
+    (
+      await request(`/${pendingDraft.id}`, {
+        method: 'PATCH',
+        body: { revision: 1, steps: pendingDraft.steps },
+      })
+    ).status,
+  ).toBe(409);
+});
+test('approval revalidates Salesforce opt-out, email and timezone and requires consent', async () => {
+  expect(
+    (
+      await request(`/${pendingDraft.id}/approve`, {
+        method: 'POST',
+        body: { revision: 1, permissionConfirmed: false },
+      })
+    ).status,
+  ).toBe(400);
+  leadRows[0].HasOptedOutOfEmail = true;
+  expect(
+    (
+      await request(`/${pendingDraft.id}/approve`, {
+        method: 'POST',
+        body: { revision: 1, permissionConfirmed: true },
+      })
+    ).status,
+  ).toBe(409);
+  leadRows[0].HasOptedOutOfEmail = false;
+  leadRows[0].Email = 'changed@example.invalid';
+  expect(
+    (
+      await request(`/${pendingDraft.id}/approve`, {
+        method: 'POST',
+        body: { revision: 1, permissionConfirmed: true },
+      })
+    ).status,
+  ).toBe(409);
+  leadRows[0].Email = pendingDraft.email;
+  leadRows[0].City = 'San Francisco';
+  leadRows[0].State = 'CA';
+  expect(
+    (
+      await request(`/${pendingDraft.id}/approve`, {
+        method: 'POST',
+        body: { revision: 1, permissionConfirmed: true },
+      })
+    ).status,
+  ).toBe(409);
+  expect((await counts()).enrollments).toBe(0);
+});
+test('incomplete batches and Preview cannot be approved', async () => {
+  const { batch } = await stageBatch(1, false);
+  const [draft] = (
+    await h.sql('SELECT id FROM glyph_individual_drafts WHERE batch_id=$1', [
+      batch.id,
+    ])
+  ).rows;
+  expect(
+    (
+      await request(`/${draft.id}/approve`, {
+        method: 'POST',
+        body: { revision: 1, permissionConfirmed: true },
+      })
+    ).status,
+  ).toBe(409);
+  const { SequenceError } =
+    await import('../../artifacts/api-server/src/lib/sequences.ts');
+  mocked.prepare.mockRejectedValueOnce(
+    new SequenceError(409, 'Unavailable in Preview.'),
+  );
+  expect(
+    (
+      await request(`/${pendingDraft.id}/approve`, {
+        method: 'POST',
+        body: { revision: 1, permissionConfirmed: true },
+      })
+    ).status,
+  ).toBe(409);
+  expect((await counts()).enrollments).toBe(0);
+});
+
+test('notifications are claimed once, contain no lead copy, and never retry uncertain external writes', async () => {
+  const { deliverIndividualReviewNotification } =
+    await import('../../artifacts/api-server/src/lib/individual-sequence-notifications.ts');
+  const { db, glyphIndividualNotifications } = await import('@workspace/db');
+  const rows = await db.select().from(glyphIndividualNotifications);
+  const email = rows.find((row) => row.channel === 'email');
+  const slack = rows.find((row) => row.channel === 'slack');
+  await Promise.all([
+    deliverIndividualReviewNotification(email),
+    deliverIndividualReviewNotification(email),
+  ]);
+  expect(mocked.send).toHaveBeenCalledTimes(1);
+  const payload = JSON.parse(mocked.send.mock.calls[0][2].body);
+  const decoded = Buffer.from(payload.raw, 'base64url').toString();
+  expect(decoded).toContain('stacy@frevana.com');
+  expect(decoded).not.toContain('lead1@example.invalid');
+  expect(decoded).not.toContain('Copy approved only by human');
+  mocked.slack.mockRejectedValueOnce(
+    new Error('Connection lost after submission'),
+  );
+  await deliverIndividualReviewNotification(slack);
+  expect(mocked.slack).toHaveBeenCalledTimes(1);
+  const [uncertain] = (
+    await db.select().from(glyphIndividualNotifications)
+  ).filter((row) => row.id === slack.id);
+  expect(uncertain.status).toBe('uncertain');
+  await deliverIndividualReviewNotification(uncertain);
+  expect(mocked.slack).toHaveBeenCalledTimes(1);
+  expect((await counts()).enrollments).toBe(0);
+});
+
+test('a crash after Gmail submission reconciles by message id instead of resending', async () => {
+  const { deliverIndividualReviewNotification } =
+    await import('../../artifacts/api-server/src/lib/individual-sequence-notifications.ts');
+  const { db, glyphIndividualNotifications } = await import('@workspace/db');
+  await h.sql(
+    "UPDATE glyph_individual_notifications SET status='sending' WHERE channel='email'",
+  );
+  const row = (await db.select().from(glyphIndividualNotifications)).find(
+    (item) => item.channel === 'email',
+  );
+  mocked.find.mockResolvedValueOnce('confirmed-after-crash');
+  await deliverIndividualReviewNotification(row);
+  expect(mocked.send).not.toHaveBeenCalled();
+  const saved = (await db.select().from(glyphIndividualNotifications)).find(
+    (item) => item.id === row.id,
+  );
+  expect(saved.status).toBe('sent');
+  expect(saved.providerId).toBe('confirmed-after-crash');
+});
+
+test('current Salesforce opt-outs and timezone changes stop approved individuals before any Gmail request', async () => {
+  const approved = await request(`/${pendingDraft.id}/approve`, {
+    method: 'POST',
+    body: { revision: 1, permissionConfirmed: true },
+  });
+  expect(approved.status).toBe(200);
+  const { db, glyphSequenceEnrollments } = await import('@workspace/db');
+  const [enrollment] = await db.select().from(glyphSequenceEnrollments);
+  leadRows[0].HasOptedOutOfEmail = true;
+  const { dispatchSequenceEnrollment } =
+    await import('../../artifacts/api-server/src/lib/sequence-dispatch.ts');
+  await expect(dispatchSequenceEnrollment(enrollment)).rejects.toThrow();
+  leadRows[0].HasOptedOutOfEmail = false;
+  leadRows[0].City = 'San Francisco';
+  leadRows[0].State = 'CA';
+  await expect(dispatchSequenceEnrollment(enrollment)).rejects.toThrow(
+    /timezone changed/,
+  );
+  expect(mocked.send).not.toHaveBeenCalled();
+});
+
+test('future individual steps keep the reviewed absolute schedule when the enrollment advances', async () => {
+  await request(`/${pendingDraft.id}/approve`, {
+    method: 'POST',
+    body: { revision: 1, permissionConfirmed: true },
+  });
+  const { db, glyphSequenceEnrollments } = await import('@workspace/db');
+  await h.sql(
+    "UPDATE glyph_sequence_enrollments SET status='processing',claimed_at=$1",
+    [new Date(Date.now()).toISOString()],
+  );
+  const [enrollment] = await db.select().from(glyphSequenceEnrollments);
+  const { finishEnrollment } =
+    await import('../../artifacts/api-server/src/lib/sequence-dispatch.ts');
+  const { sequenceStepDelay } =
+    await import('../../artifacts/api-server/src/lib/sequence-step-timing.ts');
+  const expected = Date.parse(enrollment.steps[1].scheduledAt);
+  await finishEnrollment(
+    enrollment,
+    'active',
+    null,
+    1,
+    sequenceStepDelay(enrollment.steps[1]),
+  );
+  const [saved] = await db.select().from(glyphSequenceEnrollments);
+  expect(saved.nextAt.getTime()).toBe(expected);
+  expect(saved.nextStep).toBe(1);
+});

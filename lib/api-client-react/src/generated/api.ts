@@ -27,6 +27,7 @@ import type {
 import type {
   ActionResult,
   ActivityPage,
+  ApproveIndividualSequence200,
   Attachment,
   AttachmentInput,
   AttachmentUpload,
@@ -59,10 +60,14 @@ import type {
   ForbiddenResponse,
   GetCompanyParams,
   GetContactDetailParams,
+  GetIndividualSequence200,
   GetSalesforceReportRecipientsParams,
   GetSequence200,
   GmailAuthorization,
   HealthStatus,
+  IndividualDraft,
+  IndividualDraftApprovalRequest,
+  IndividualDraftEditRequest,
   LabelImportStatus,
   LibraryDocument,
   LibraryUploadInput,
@@ -70,6 +75,8 @@ import type {
   ListCompaniesParams,
   ListContactsParams,
   ListCrmRecordsParams,
+  ListIndividualSequences200,
+  ListIndividualSequencesParams,
   ListMessagesParams,
   ListSalesforceCrmRecordsParams,
   ListSalesforceFieldsParams,
@@ -2192,6 +2199,369 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateSequenceEnrollmentMutationOptions(options), queryClient);
+    }
+
+export const getListIndividualSequencesUrl = (params?: ListIndividualSequencesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/glyph/individual-sequences?${stringifiedParams}` : `/api/glyph/individual-sequences`
+}
+
+export const listIndividualSequences = async (params?: ListIndividualSequencesParams, options?: Parameters<typeof customFetch>[1]): Promise<ListIndividualSequences200> => {
+
+  return customFetch<ListIndividualSequences200>(getListIndividualSequencesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListIndividualSequencesQueryKey = (params?: ListIndividualSequencesParams,) => {
+    return [
+    `/api/glyph/individual-sequences`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListIndividualSequencesQueryOptions = <TData = Awaited<ReturnType<typeof listIndividualSequences>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(params?: ListIndividualSequencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndividualSequences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListIndividualSequencesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIndividualSequences>>> = ({ signal }) => listIndividualSequences(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIndividualSequences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListIndividualSequencesQueryResult = NonNullable<Awaited<ReturnType<typeof listIndividualSequences>>>
+export type ListIndividualSequencesQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+export function useListIndividualSequences<TData = Awaited<ReturnType<typeof listIndividualSequences>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+ params: undefined |  ListIndividualSequencesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndividualSequences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIndividualSequences>>,
+          TError,
+          Awaited<ReturnType<typeof listIndividualSequences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIndividualSequences<TData = Awaited<ReturnType<typeof listIndividualSequences>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+ params?: ListIndividualSequencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndividualSequences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIndividualSequences>>,
+          TError,
+          Awaited<ReturnType<typeof listIndividualSequences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIndividualSequences<TData = Awaited<ReturnType<typeof listIndividualSequences>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+ params?: ListIndividualSequencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndividualSequences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListIndividualSequences<TData = Awaited<ReturnType<typeof listIndividualSequences>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+ params?: ListIndividualSequencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndividualSequences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListIndividualSequencesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetIndividualSequenceUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/individual-sequences/${id}`
+}
+
+export const getIndividualSequence = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<GetIndividualSequence200> => {
+
+  return customFetch<GetIndividualSequence200>(getGetIndividualSequenceUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetIndividualSequenceQueryKey = (id: string,) => {
+    return [
+    `/api/glyph/individual-sequences/${id}`
+    ] as const;
+    }
+
+
+export const getGetIndividualSequenceQueryOptions = <TData = Awaited<ReturnType<typeof getIndividualSequence>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIndividualSequence>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetIndividualSequenceQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getIndividualSequence>>> = ({ signal }) => getIndividualSequence(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getIndividualSequence>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetIndividualSequenceQueryResult = NonNullable<Awaited<ReturnType<typeof getIndividualSequence>>>
+export type GetIndividualSequenceQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | void>
+
+
+export function useGetIndividualSequence<TData = Awaited<ReturnType<typeof getIndividualSequence>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIndividualSequence>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getIndividualSequence>>,
+          TError,
+          Awaited<ReturnType<typeof getIndividualSequence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetIndividualSequence<TData = Awaited<ReturnType<typeof getIndividualSequence>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIndividualSequence>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getIndividualSequence>>,
+          TError,
+          Awaited<ReturnType<typeof getIndividualSequence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetIndividualSequence<TData = Awaited<ReturnType<typeof getIndividualSequence>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIndividualSequence>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetIndividualSequence<TData = Awaited<ReturnType<typeof getIndividualSequence>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIndividualSequence>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetIndividualSequenceQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getEditIndividualSequenceUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/individual-sequences/${id}`
+}
+
+export const editIndividualSequence = async (id: string,
+    individualDraftEditRequest: IndividualDraftEditRequest, options?: Parameters<typeof customFetch>[1]): Promise<IndividualDraft> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<IndividualDraft>(getEditIndividualSequenceUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(individualDraftEditRequest)
+  }
+);}
+
+
+
+
+
+export const getEditIndividualSequenceMutationKey = () => ['editIndividualSequence'] as const;
+
+export const getEditIndividualSequenceMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editIndividualSequence>>, TError,EditIndividualSequenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof editIndividualSequence>>, TError,EditIndividualSequenceMutationVariables, TContext> => {
+
+const mutationKey = getEditIndividualSequenceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof editIndividualSequence>>, EditIndividualSequenceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  editIndividualSequence(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EditIndividualSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof editIndividualSequence>>>
+    export type EditIndividualSequenceMutationBody = BodyType<IndividualDraftEditRequest>
+    export type EditIndividualSequenceMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type EditIndividualSequenceMutationVariables = {id: string;data: BodyType<IndividualDraftEditRequest>}
+
+    export const useEditIndividualSequence = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editIndividualSequence>>, TError,EditIndividualSequenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof editIndividualSequence>>,
+        TError,
+        EditIndividualSequenceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEditIndividualSequenceMutationOptions(options), queryClient);
+    }
+
+export const getApproveIndividualSequenceUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/individual-sequences/${id}/approve`
+}
+
+export const approveIndividualSequence = async (id: string,
+    individualDraftApprovalRequest: IndividualDraftApprovalRequest, options?: Parameters<typeof customFetch>[1]): Promise<ApproveIndividualSequence200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ApproveIndividualSequence200>(getApproveIndividualSequenceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(individualDraftApprovalRequest)
+  }
+);}
+
+
+
+
+
+export const getApproveIndividualSequenceMutationKey = () => ['approveIndividualSequence'] as const;
+
+export const getApproveIndividualSequenceMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveIndividualSequence>>, TError,ApproveIndividualSequenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveIndividualSequence>>, TError,ApproveIndividualSequenceMutationVariables, TContext> => {
+
+const mutationKey = getApproveIndividualSequenceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveIndividualSequence>>, ApproveIndividualSequenceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approveIndividualSequence(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveIndividualSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof approveIndividualSequence>>>
+    export type ApproveIndividualSequenceMutationBody = BodyType<IndividualDraftApprovalRequest>
+    export type ApproveIndividualSequenceMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type ApproveIndividualSequenceMutationVariables = {id: string;data: BodyType<IndividualDraftApprovalRequest>}
+
+    export const useApproveIndividualSequence = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveIndividualSequence>>, TError,ApproveIndividualSequenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveIndividualSequence>>,
+        TError,
+        ApproveIndividualSequenceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveIndividualSequenceMutationOptions(options), queryClient);
     }
 
 export const getCreateReplyDraftUrl = (id: string,) => {

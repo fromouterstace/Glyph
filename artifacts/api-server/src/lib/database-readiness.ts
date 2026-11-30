@@ -74,7 +74,16 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   mcode.used_at, mcode.created_at,
   mt.id, mt.client_id, mt.owner_id, mt.access_token_hash, mt.refresh_token_hash,
   mt.resource, mt.scopes, mt.expires_at, mt.refresh_expires_at, mt.revoked_at,
-  mt.created_at, mt.updated_at
+   mt.created_at, mt.updated_at,
+   ib.id, ib.owner_id, ib.external_id, ib.organization_id, ib.lead_ids,
+   ib.status, ib.created_at, ib.completed_at,
+   ids.id, ids.owner_id, ids.batch_id, ids.lead_id, ids.email, ids.first_name,
+   ids.last_name, ids.company, ids.time_zone, ids.time_zone_source,
+   ids.research_summary, ids.research_sources, ids.steps, ids.payload_hash,
+   ids.revision, ids.status, ids.sequence_id, ids.enrollment_id, ids.approved_by,
+   ids.approved_at, ids.created_at, ids.updated_at,
+   ino.id, ino.owner_id, ino.batch_id, ino.channel, ino.status,
+   ino.provider_id, ino.last_error, ino.updated_at
   FROM glyph_messages m LEFT JOIN glyph_events e ON false
   LEFT JOIN glyph_links l ON false LEFT JOIN glyph_system_events s ON false
   LEFT JOIN glyph_gmail_connections g ON false
@@ -105,7 +114,10 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_salesforce_crm_sync sfcrms ON false
   LEFT JOIN glyph_mcp_clients mc ON false
   LEFT JOIN glyph_mcp_authorization_codes mcode ON false
-  LEFT JOIN glyph_mcp_tokens mt ON false LIMIT 0`;
+   LEFT JOIN glyph_mcp_tokens mt ON false
+   LEFT JOIN glyph_individual_batches ib ON false
+   LEFT JOIN glyph_individual_drafts ids ON false
+   LEFT JOIN glyph_individual_notifications ino ON false LIMIT 0`;
 
 // Constraint/index names are diagnostic labels. Runtime readiness compares
 // catalog semantics so equivalent PostgreSQL-generated names remain valid.

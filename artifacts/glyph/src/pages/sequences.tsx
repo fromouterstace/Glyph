@@ -118,13 +118,22 @@ export default function SequencesPage() {
         title="Sequences"
         right={
           !creating && (
-            <button
-              onClick={() => setCreating(true)}
-              data-testid="button-new-sequence"
-              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              <Plus className="size-4" /> New sequence
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/sequences/individual"
+                data-testid="link-individual-sequences"
+                className="inline-flex items-center rounded-sm border border-border px-3 py-2 text-sm font-medium hover:border-foreground/40"
+              >
+                Individual lead review
+              </Link>
+              <button
+                onClick={() => setCreating(true)}
+                data-testid="button-new-sequence"
+                className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                <Plus className="size-4" /> New sequence
+              </button>
+            </div>
           )
         }
       />

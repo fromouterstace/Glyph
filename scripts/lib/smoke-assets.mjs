@@ -89,6 +89,7 @@ export const APP_FEATURE_CHUNKS = [
   'leads',
   'opportunities',
   'sequences',
+  'sequences-individual',
   'sequence-detail',
   'library',
 ];
@@ -132,7 +133,16 @@ export async function checkSmokeAssets(
     assert.ok(
       [...visited].some((href) => {
         const file = new URL(href).pathname.split('/').at(-1);
-        return file?.startsWith(`${name}-`) && file.endsWith('.js');
+        return (
+          file?.startsWith(`${name}-`) &&
+          file.endsWith('.js') &&
+          !requiredChunks.some(
+            (other) =>
+              other !== name &&
+              other.startsWith(`${name}-`) &&
+              file.startsWith(`${other}-`),
+          )
+        );
       }),
       `Required feature chunk is missing from the served asset graph: ${name}`,
     );

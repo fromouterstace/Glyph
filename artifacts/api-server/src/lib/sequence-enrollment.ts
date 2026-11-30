@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   glyphContacts,
+  glyphIndividualDrafts,
   glyphSequenceEnrollments,
   type SequenceSnapshotStep as StoredSequenceStep,
 } from '@workspace/db';
@@ -91,6 +92,21 @@ export async function enrollPreparedSequenceContacts(
   const { mailboxEmail, publicOrigin } = prepared;
   return withOwnerTransaction(ownerId, async (tx) => {
     const sequence = await ownSequence(tx, ownerId, sequenceId);
+    const [individual] = await tx
+      .select({ id: glyphIndividualDrafts.id })
+      .from(glyphIndividualDrafts)
+      .where(
+        and(
+          eq(glyphIndividualDrafts.ownerId, ownerId),
+          eq(glyphIndividualDrafts.sequenceId, sequenceId),
+        ),
+      )
+      .limit(1);
+    if (individual)
+      throw new SequenceError(
+        409,
+        'Individual lead sequences can only be enrolled through their reviewed draft.',
+      );
     if (sequence.status !== 'active')
       throw new SequenceError(
         409,

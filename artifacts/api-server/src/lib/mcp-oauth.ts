@@ -35,7 +35,12 @@ import {
 
 export const MCP_SCOPE = 'glyph:read';
 export const MCP_ACTIVITY_SCOPE = 'glyph:activity:read';
-const MCP_SUPPORTED_SCOPES = [MCP_SCOPE, MCP_ACTIVITY_SCOPE] as const;
+export const MCP_SEQUENCE_DRAFT_SCOPE = 'glyph:sequence:draft';
+export const MCP_SUPPORTED_SCOPES = [
+  MCP_SCOPE,
+  MCP_ACTIVITY_SCOPE,
+  MCP_SEQUENCE_DRAFT_SCOPE,
+] as const;
 export const MCP_CONSENT_COOKIE = 'glyph_mcp_consent';
 const CODE_TTL_MS = 5 * 60_000;
 const ACCESS_TTL_SECONDS = 15 * 60;
@@ -212,12 +217,13 @@ export function renderMcpConsent(response: Response, state: ConsentState) {
 <main><h1>Connect Claude to Glyph</h1>
 <p>Allow this Claude client to read shared Glyph business records, sequences, and Library documents, plus your own opportunities.</p>
 ${state.scopes.includes(MCP_ACTIVITY_SCOPE) ? '<p>This client can also read activity metadata from your own sent messages (including approximate opens and clicks) and your confirmed meeting times. It cannot read message content or clicked links.</p>' : ''}
-<p>This client cannot send email, enroll recipients, change CRM data, book meetings, access your Gmail mailbox or read credentials.</p>
+${state.scopes.includes(MCP_SEQUENCE_DRAFT_SCOPE) ? '<p>This client can stage private, personalized Salesforce Lead sequence drafts and request a batch-complete review notification. Only the designated reviewer can approve them in Glyph. This permission cannot approve, enroll, send sequence emails, change the sender, or delete anything.</p>' : ''}
+<p>This client cannot send outreach email, enroll recipients, change CRM data, book meetings, access your Gmail mailbox or read credentials.</p>
 <p>Redirecting to: <strong>${escapedHost}</strong></p>
 ${localRedirect ? '<p role="note">This local application can receive the authorization response on your device.</p>' : ''}
 <form method="post" action="/api/mcp/consent">
 <input type="hidden" name="nonce" value="${escapeHtml(state.nonce)}">
-<button name="decision" value="approve" type="submit">Allow read access</button>
+<button name="decision" value="approve" type="submit">Allow requested access</button>
 <button name="decision" value="deny" type="submit">Cancel</button>
 </form></main></body></html>`);
 }
@@ -259,7 +265,7 @@ function requestedScopes(scopes: string[] | undefined) {
     )
   )
     throw new InvalidScopeError(
-      'Supported scopes are glyph:read and optional glyph:activity:read.',
+      'Supported scopes are glyph:read, optional glyph:activity:read and optional glyph:sequence:draft.',
     );
   return values;
 }

@@ -31,13 +31,20 @@ must request both `glyph:read` and `glyph:activity:read`, then receive explicit
 consent. Existing `glyph:read` grants do not expose activity tools; reconnect
 the client and approve the additional scope to enable them.
 
+Individual lead sequence intake uses another explicitly consented scope,
+`glyph:sequence:draft`. Existing read/activity grants cannot acquire it through
+refresh. Request `glyph:read glyph:sequence:draft` (plus `glyph:activity:read`
+only if activity reads are needed), reconnect, and approve the consent
+describing private draft intake and review alerts. See
+[Individual lead sequences](individual-sequences.md) for payloads and limits.
+
 The development Preview is not the production connector endpoint. OAuth tokens
 are bound to the Glyph account that approved the request; signing in to Preview
 does not authorize a Production account.
 
 ## Available tools and limits
 
-Available tools are read-only:
+The base and activity tools are read-only:
 
 - Shared Leads: `search_leads`, `get_lead`
 - Shared Contacts: `search_contacts`, `get_contact`
@@ -66,7 +73,13 @@ person. Bookings expose time, timezone and duration; guest email is returned
 only when the caller supplies that exact email as a filter. Neither tool
 forwards events or sends updates proactively.
 
-The server cannot send email, enroll recipients, change CRM records, book
+With `glyph:sequence:draft`, three additional non-destructive tools may stage
+private drafts: `start_individual_sequence_batch`,
+`stage_individual_sequences`, and `complete_individual_sequence_batch`.
+Completing a full batch queues review notifications, not outreach emails.
+Approval and enrollment remain browser-only, reviewer-authorized actions.
+
+The MCP server cannot send outreach email, enroll recipients, change CRM records, book
 meetings, connect to Gmail, read private mailbox content or credentials, or
 forward tool calls to MCP-Rib. Shared sequence tools return generic template
 copy only: enrollment identity, per-recipient rendered copy, message links and
