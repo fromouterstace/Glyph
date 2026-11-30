@@ -21,12 +21,16 @@ The MCP server must not delete anything: no deletion of Glyph records or files.
 server. Revoking access must invalidate the grant while retaining its database
 record, not remove business data or files.
 
-Email activity and confirmed meeting reads use the separate
-`glyph:activity:read` OAuth scope. Existing `glyph:read` grants must not acquire
-these owner-private records without renewed consent.
+Every new MCP authorization must include both `glyph:read` and
+`glyph:activity:read`, even when the client requests only the base read scope.
+List both names and the owner-private activity limits on the consent screen.
+Existing grants remain unchanged until renewed consent.
 
-**Why:** Adding private activity metadata to an existing read grant would
-silently expand what previously authorized MCP clients can access.
+**Why:** The user explicitly asked that Frevana always see the two read scopes
+and email/meeting activity tools, while retaining explicit consent and not
+silently changing previously issued read-only grants.
 
-**How to apply:** Keep activity tools absent unless the authenticated token
-includes the activity scope; describe the data limits on the consent screen.
+**How to apply:** Normalize new authorization requests to include activity,
+register the tools only for tokens containing that scope, and require clients
+with old grants to reconnect and approve it. Keep activity limited to the
+authenticated owner's event metadata and confirmed meetings.

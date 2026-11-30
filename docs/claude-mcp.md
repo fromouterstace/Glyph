@@ -25,13 +25,13 @@ shared API key or accepts bearer tokens in URLs.
    `https://glyph.rocks/api/mcp` and choose OAuth when prompted.
 3. Sign in to the intended Glyph account, review the requested permissions,
    and approve them. Each Claude client receives a separate account-bound
-   grant. New requests without an OAuth scope default to both `glyph:read` and
-   `glyph:activity:read`; the consent screen describes the owner-private
+   grant. Every new authorization includes both `glyph:read` and
+   `glyph:activity:read`, even if the client asks only for `glyph:read`. The
+   consent screen lists both scope names and describes the owner-private
    activity data before approval.
 
-Clients explicitly requesting only `glyph:read` remain read-only and do not
-receive activity tools. Existing `glyph:read` grants do not gain activity access
-on refresh; reconnect the client and approve the additional scope to enable it.
+Existing `glyph:read` grants do not gain activity access on refresh. Reconnect
+the client and approve the expanded scope to enable the activity tools.
 
 Individual lead sequence intake uses another explicitly consented scope,
 `glyph:sequence:draft`. Existing read/activity grants cannot acquire it through

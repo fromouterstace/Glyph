@@ -216,6 +216,7 @@ export function renderMcpConsent(response: Response, state: ConsentState) {
 <body style="font:16px system-ui,sans-serif;max-width:38rem;margin:4rem auto;padding:0 1rem;color:#152238">
 <main><h1>Connect Claude to Glyph</h1>
 <p>Allow this Claude client to read shared Glyph business records, sequences, and Library documents, plus your own opportunities.</p>
+<p>Scopes requested: ${state.scopes.map((scope) => `<code>${escapeHtml(scope)}</code>`).join(', ')}.</p>
 ${state.scopes.includes(MCP_ACTIVITY_SCOPE) ? '<p>This client can also read activity metadata from your own sent messages (including approximate opens and clicks) and your confirmed meeting times. It cannot read message content or clicked links.</p>' : ''}
 ${state.scopes.includes(MCP_SEQUENCE_DRAFT_SCOPE) ? '<p>This client can stage private, personalized Salesforce Lead sequence drafts and request a batch-complete review notification. Only the designated reviewer can approve them in Glyph. This permission cannot approve, enroll, send sequence emails, change the sender, or delete anything.</p>' : ''}
 <p>This client cannot send outreach email, enroll recipients, change CRM data, book meetings, access your Gmail mailbox or read credentials.</p>
@@ -252,7 +253,10 @@ function resourceMatches(value: URL | undefined) {
 }
 
 function requestedScopes(scopes: string[] | undefined) {
-  const values = scopes?.length ? scopes : [MCP_SCOPE, MCP_ACTIVITY_SCOPE];
+  const requested = scopes?.length ? scopes : [MCP_SCOPE];
+  const values = requested.includes(MCP_ACTIVITY_SCOPE)
+    ? requested
+    : [...requested, MCP_ACTIVITY_SCOPE];
   if (
     values.length < 1 ||
     values.length > MCP_SUPPORTED_SCOPES.length ||

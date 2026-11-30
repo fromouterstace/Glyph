@@ -497,8 +497,8 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   const explicitReadOnlyNames = explicitReadOnlyTools.body.result.tools.map(
     (tool) => tool.name,
   );
-  expect(explicitReadOnlyNames).not.toContain('search_my_email_activity');
-  expect(explicitReadOnlyNames).not.toContain('search_my_booked_meetings');
+  expect(explicitReadOnlyNames).toContain('search_my_email_activity');
+  expect(explicitReadOnlyNames).toContain('search_my_booked_meetings');
 
   const sharedLeads = await mcpRequest(
     ownerOneTokens.access_token,
@@ -565,6 +565,46 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
     },
   });
   expect(wrongOrigin.status).toBe(401);
+});
+
+test('read-only OAuth requests visibly grant activity by default; already-issued grants stay unchanged', async () => {
+  const pending = await beginAuthorization(ownerTwo, randomUUID(), [
+    'glyph:read',
+  ]);
+  expect(pending.html).toContain('<code>glyph:read</code>');
+  expect(pending.html).toContain('<code>glyph:activity:read</code>');
+  expect(pending.html).toContain('confirmed meeting times');
+  const consent = await approveAuthorization(ownerTwo, pending);
+  expect(consent.status).toBe(303);
+  const location = new URL(consent.headers.get('location'));
+  const issued = await exchangeCode(
+    location.searchParams.get('code'),
+    pending.verifier,
+  );
+  expect(issued.status).toBe(200);
+  const token = await issued.json();
+  expect(token.scope).toContain('glyph:activity:read');
+  const available = await mcpRequest(token.access_token, 38, 'tools/list');
+  const names = available.body.result.tools.map((tool) => tool.name);
+  expect(names).toContain('search_my_email_activity');
+  expect(names).toContain('search_my_booked_meetings');
+
+  const legacyHash = createHash('sha256')
+    .update(tokensTwoReadOnly.access_token)
+    .digest('hex');
+  await h.sql(
+    `UPDATE glyph_mcp_tokens SET scopes=ARRAY['glyph:read']::text[]
+     WHERE access_token_hash=$1`,
+    [legacyHash],
+  );
+  const legacy = await mcpRequest(
+    tokensTwoReadOnly.access_token,
+    39,
+    'tools/list',
+  );
+  const legacyNames = legacy.body.result.tools.map((tool) => tool.name);
+  expect(legacyNames).not.toContain('search_my_email_activity');
+  expect(legacyNames).not.toContain('search_my_booked_meetings');
 });
 
 test('shared contact identities are readable without revealing mailbox content', async () => {
