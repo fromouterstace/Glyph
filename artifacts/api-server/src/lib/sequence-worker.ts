@@ -11,6 +11,10 @@ import {
   dispatchSequenceEnrollment,
   finishEnrollment,
 } from './sequence-dispatch';
+import {
+  MAX_SEQUENCE_SENDS_PER_ROLLING_DAY,
+  sequenceSendPacingDelay,
+} from './sequence-send-pacing';
 import { logger, logSafeError } from './logger';
 
 /** Database-only claim: network I/O must never hold an owner transaction open. */
@@ -67,13 +71,17 @@ export async function claimSequenceEnrollment(
           eq(glyphSequenceEnrollments.status, 'processing'),
         ),
       );
-    if (daily.n >= 100 || recent.n > 0 || processing.n > 0) {
+    const pacingDelay = sequenceSendPacingDelay(
+      daily.n,
+      recent.n,
+      processing.n,
+    );
+    if (pacingDelay > 0) {
       await tx
         .update(glyphSequenceEnrollments)
         .set({
-          nextAt: new Date(now + (daily.n >= 100 ? 3_600_000 : 60_000)),
-          lastError:
-            'Automatic send pacing applied: at most one email per minute and 100 per rolling day.',
+          nextAt: new Date(now + pacingDelay),
+          lastError: `Automatic send pacing applied: at most one email per minute and ${MAX_SEQUENCE_SENDS_PER_ROLLING_DAY} per rolling day.`,
         })
         .where(
           and(

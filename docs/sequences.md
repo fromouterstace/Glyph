@@ -149,7 +149,7 @@ filters and does not create ongoing report-triggered enrollment.
   claim becomes `needs_attention`, not sendable. Such enrollments can be cancelled
   but cannot be blindly resumed. Inspect Gmail Sent before manually taking action.
 - Requests to Gmail and MIME preparation do not hold a database transaction open.
-- Automatic pacing is at most one email per minute and 100 attempts per rolling
+- Automatic pacing is at most one email per minute and 200 attempts per rolling
   day per owner. There are at most 100 sequences per account, 200 recipients per
   report enrollment request (other enrollment pickers retain their 50-contact
   batch limit) and 200 lifetime enrollments per sequence. Duplicate
