@@ -14,6 +14,12 @@ records and mailbox grants. Matching email addresses do not make them the same
 account. Never copy production grants or remap ownership to make Preview look
 like the published app.
 
+Claude's remote MCP connector uses its own authorization-code flow with S256
+PKCE. Glyph consent is granted only for the currently signed-in account; the
+issued opaque bearer/refresh tokens are distinct from Clerk sessions and Gmail
+OAuth grants. See the [Claude MCP contract](claude-mcp.md). Never pass these
+tokens through browser URLs, logs, or the embedded-preview sign-in handoff.
+
 ## Routing and embedded previews
 
 - `/` remains a public landing page; signed-in users enter the app.

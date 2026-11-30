@@ -22,6 +22,7 @@ Start with the [README](../README.md) for product/setup and
 - [Safeguard status and evidence boundaries](safety-status.md)
 - [Guardrail register and required change questions](guardrail-register.md)
 - [Authentication, embedded previews and callback boundaries](authentication.md)
+- [Claude remote MCP access and OAuth limits](claude-mcp.md)
 - [Security activation and remaining evidence](security-activation.md)
 - [Database safety and Publish review](database-safety.md)
 - [Database semantic integrity contract](database-integrity-contract.md)

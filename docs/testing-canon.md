@@ -506,6 +506,16 @@ suite includes `scripts/tests/gmail-oauth.integration.test.mjs`, with isolated
 PostgreSQL and mocked Google boundaries. These tests are not evidence of a real
 Google consent grant or real delivered mail; verify that separately after publishing.
 
+Claude MCP OAuth and read-boundary coverage is in
+`scripts/tests/mcp-server.integration.test.mjs`; the database-backed service
+runner discovers it through `pnpm check:integration`. Redirect allowlisting and
+the bounded request-window behavior are also covered by
+`scripts/mcp-security.contract.test.mjs` in `pnpm check`. These suites exercise
+two Glyph identities, PKCE, consent replay protection, owner-private
+Opportunities, shared business records, token rotation/revocation and omission
+of recipient-specific sequence snapshots. They do not replace a real Claude
+connection or production readiness check.
+
 The complete product, privacy, safety, release, and supplied meaningful-test
 guidance is [Glyph's engineering canon](glyph-canon.md). This file specifies
 the executable gates and the current test evidence; consult the canon when

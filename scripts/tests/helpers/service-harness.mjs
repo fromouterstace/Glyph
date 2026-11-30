@@ -82,6 +82,7 @@ export async function serviceHarness() {
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
   return {
+    base,
     sql: database.query,
     identity: () => `user_fixture_${fixtureId()}`,
     async request(

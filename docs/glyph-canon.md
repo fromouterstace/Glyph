@@ -81,6 +81,18 @@ credentials between environments or weaken security policy to resolve a 403.
 Diagnose the failing environment and OAuth flow before attributing a Google error
 to an unrelated client's consent configuration.
 
+## Claude's MCP connection is account-bound and read-only
+
+The [Claude MCP contract](claude-mcp.md) defines a separate OAuth connection to
+Glyph's hosted Streamable HTTP server. Require explicit consent, S256 PKCE and
+opaque hashed/revocable tokens tied to the signed-in Glyph account. Expose only
+the read tools and access boundaries already granted by the
+[shared-record contract](shared-records.md); owner-private Opportunities stay
+private. MCP never grants mailbox access, Salesforce writes, sending, enrollment,
+booking or external MCP-Rib forwarding. Shared sequence tools must not expose
+recipient-specific resolved snapshots. Production connection instructions are
+not evidence that the current deployment or database schema is ready.
+
 ## Email conversation invariants
 
 Email lists group owner-scoped correspondence using mailbox-sourced RFC message

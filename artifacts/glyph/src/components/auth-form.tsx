@@ -1,4 +1,5 @@
 import { SignIn, SignUp } from '@clerk/react';
+import { safeAuthReturnPath } from '../lib/auth-redirect';
 
 /** Managed Clerk uses the app proxy, not hosted accounts-domain popups. */
 export function AuthForm({
@@ -34,22 +35,32 @@ export function AuthForm({
       </section>
     );
   }
+  const authReturnPath = safeAuthReturnPath(
+    window.location.search,
+    window.location.origin,
+  );
+  const signInTarget = authReturnPath
+    ? `${window.location.origin}${authReturnPath}`
+    : `${basePath}/gmail`;
+  const alternateAuthUrl = authReturnPath
+    ? `${basePath}/${mode === 'sign-in' ? 'sign-up' : 'sign-in'}?redirect_url=${encodeURIComponent(authReturnPath)}`
+    : `${basePath}/${mode === 'sign-in' ? 'sign-up' : 'sign-in'}`;
   const common = {
     routing: 'path' as const,
     oauthFlow: 'redirect' as const,
-    forceRedirectUrl: `${basePath}/gmail`,
+    forceRedirectUrl: signInTarget,
   };
   return mode === 'sign-in' ? (
     <SignIn
       {...common}
       path={`${basePath}/sign-in`}
-      signUpUrl={`${basePath}/sign-up`}
+      signUpUrl={alternateAuthUrl}
     />
   ) : (
     <SignUp
       {...common}
       path={`${basePath}/sign-up`}
-      signInUrl={`${basePath}/sign-in`}
+      signInUrl={alternateAuthUrl}
     />
   );
 }

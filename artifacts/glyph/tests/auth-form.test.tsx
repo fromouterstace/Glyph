@@ -45,6 +45,46 @@ it.each(['', '/glyph'])(
   },
 );
 
+it('preserves only a same-origin MCP OAuth authorization return after sign-in', () => {
+  const oauthPath = '/authorize?client_id=public-client&state=csrf-value';
+  window.history.replaceState(
+    {},
+    '',
+    `/sign-in?redirect_url=${encodeURIComponent(oauthPath)}`,
+  );
+  render(<AuthForm mode="sign-in" basePath="" />);
+  expect(forms.signIn).toHaveBeenCalledWith(
+    expect.objectContaining({
+      forceRedirectUrl: `https://glyph.example${oauthPath}`,
+      signUpUrl: `/sign-up?redirect_url=${encodeURIComponent(oauthPath)}`,
+    }),
+  );
+});
+
+it('does not accept external or non-authorization auth return paths', () => {
+  for (const target of [
+    'https://evil.example/authorize',
+    '//evil.example/authorize',
+    '/gmail',
+    '/authorize/other',
+  ]) {
+    window.history.replaceState(
+      {},
+      '',
+      `/sign-in?redirect_url=${encodeURIComponent(target)}`,
+    );
+    render(<AuthForm mode="sign-in" basePath="" />);
+    expect(forms.signIn).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        forceRedirectUrl: '/gmail',
+        signUpUrl: '/sign-up',
+      }),
+    );
+    cleanup();
+    vi.clearAllMocks();
+  }
+});
+
 it.each(['sign-in', 'sign-up'] as const)(
   'opens %s outside embedded previews without forwarding query credentials',
   (mode) => {

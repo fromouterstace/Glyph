@@ -1,0 +1,487 @@
+import {
+  and,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+} from 'drizzle-orm';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { glyphAttachments, glyphContacts, glyphSequences } from '@workspace/db';
+import type { SequenceSnapshotStep } from '@workspace/db';
+import { downloadSharedLibraryFile } from './library';
+import { companyDetail, listCompanies } from './companies';
+import { listCrmRecords } from './crm';
+import { libraryCohorts } from './library';
+import { withSharedReadTransaction } from './shared-read-database';
+
+const querySchema = z.object({
+  query: z.string().trim().max(120).optional(),
+  offset: z.number().int().min(0).max(100_000).optional(),
+});
+const sequenceIdSchema = z.object({
+  id: z.string().uuid(),
+});
+const documentIdSchema = z.object({
+  id: z.string().uuid(),
+});
+const PAGE_SIZE = 50;
+const MAX_LIBRARY_TEXT_BYTES = 32 * 1024;
+
+function pageResult(value: unknown) {
+  return {
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify(value),
+      },
+    ],
+  };
+}
+
+function boundedSearch(value: string | undefined) {
+  return value?.trim().slice(0, 120) ?? '';
+}
+
+function safeCompany(company: {
+  domain: string;
+  name: string;
+  website: string;
+  contactCount: number;
+}) {
+  return {
+    domain: company.domain,
+    name: company.name,
+    website: company.website,
+    contactCount: company.contactCount,
+  };
+}
+
+function safeSequenceStep(step: SequenceSnapshotStep) {
+  const copy = (value: {
+    subject: string;
+    body: string;
+    bodyHtml?: string | null;
+  }) => ({
+    subject: value.subject.slice(0, 500),
+    body: value.body.slice(0, 3_000),
+  });
+  return {
+    delayHours: step.delayHours,
+    ...copy(step),
+    ...(step.variantB ? { variantB: copy(step.variantB) } : {}),
+  };
+}
+
+async function sharedLibraryDocument(userId: string, id: string) {
+  return withSharedReadTransaction(userId, async (tx) => {
+    const [file] = await tx
+      .select({
+        id: glyphAttachments.id,
+        name: glyphAttachments.name,
+        size: glyphAttachments.size,
+        contentType: glyphAttachments.contentType,
+        category: glyphAttachments.libraryCategory,
+        cohort: glyphAttachments.libraryCohort,
+        createdAt: glyphAttachments.createdAt,
+      })
+      .from(glyphAttachments)
+      .where(
+        and(
+          eq(glyphAttachments.id, id),
+          isNull(glyphAttachments.retiredAt),
+          isNotNull(glyphAttachments.generation),
+          or(
+            inArray(glyphAttachments.libraryCategory, [
+              'foundational',
+              'sales',
+            ]),
+            inArray(glyphAttachments.libraryCohort, [...libraryCohorts]),
+          ),
+        ),
+      )
+      .limit(1);
+    return file ?? null;
+  });
+}
+
+export function registerGlyphMcpTools(server: McpServer, userId: string) {
+  server.registerTool(
+    'search_leads',
+    {
+      title: 'Search Glyph leads',
+      description:
+        'Search shared Glyph lead records. Returns names, email, company domain, and stage only; never returns private Gmail correspondence.',
+      inputSchema: querySchema,
+    },
+    async ({ query, offset = 0 }) => {
+      const result = await listCrmRecords(
+        userId,
+        { section: 'leads', search: boundedSearch(query), offset },
+        true,
+      );
+      return pageResult({
+        total: result.total,
+        offset: result.offset,
+        limit: Math.min(result.limit, PAGE_SIZE),
+        items: result.items.map((item) => ({
+          id: item.contactId,
+          name: item.name,
+          email: item.email,
+          company: item.company,
+          stage: item.stage,
+        })),
+      });
+    },
+  );
+
+  server.registerTool(
+    'get_lead',
+    {
+      title: 'Read a shared Glyph lead',
+      description:
+        'Look up one shared Glyph lead by exact email address. Returns identity and stage fields, never private Gmail correspondence.',
+      inputSchema: {
+        email: z.string().trim().email().max(254),
+      },
+    },
+    async ({ email }) => {
+      const result = await listCrmRecords(
+        userId,
+        { section: 'leads', search: email, offset: 0 },
+        true,
+      );
+      const lead = result.items.find(
+        (item) => item.email.toLowerCase() === email.toLowerCase(),
+      );
+      return pageResult(
+        lead
+          ? {
+              id: lead.contactId,
+              name: lead.name,
+              email: lead.email,
+              company: lead.company,
+              stage: lead.stage,
+            }
+          : { error: 'Lead not found.' },
+      );
+    },
+  );
+
+  server.registerTool(
+    'search_my_opportunities',
+    {
+      title: 'Search my opportunities',
+      description:
+        'Search only the authenticated Glyph user’s owner-private opportunities. The user identity comes from OAuth, not tool arguments.',
+      inputSchema: querySchema,
+    },
+    async ({ query, offset = 0 }) => {
+      const result = await listCrmRecords(
+        userId,
+        { section: 'opportunities', search: boundedSearch(query), offset },
+        false,
+      );
+      return pageResult({
+        total: result.total,
+        offset: result.offset,
+        limit: Math.min(result.limit, PAGE_SIZE),
+        items: result.items.map((item) => ({
+          id: item.contactId,
+          name: item.name,
+          email: item.email,
+          company: item.company,
+          stage: item.stage,
+          closedOutcome: item.closedOutcome,
+        })),
+      });
+    },
+  );
+
+  server.registerTool(
+    'search_contacts',
+    {
+      title: 'Search Glyph contacts',
+      description:
+        'Search shared Glyph contacts. Returns contact identity fields only, not message bodies, tracking histories, or mailbox data.',
+      inputSchema: querySchema,
+    },
+    async ({ query, offset = 0 }) => {
+      const term = boundedSearch(query);
+      const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+      const predicate = term
+        ? or(
+            ilike(glyphContacts.firstName, pattern),
+            ilike(glyphContacts.lastName, pattern),
+            ilike(glyphContacts.email, pattern),
+            ilike(glyphContacts.emailSuffix, pattern),
+          )
+        : undefined;
+      const contacts = await withSharedReadTransaction(userId, (tx) =>
+        tx
+          .select({
+            id: glyphContacts.id,
+            firstName: glyphContacts.firstName,
+            lastName: glyphContacts.lastName,
+            email: glyphContacts.email,
+            company: glyphContacts.emailSuffix,
+          })
+          .from(glyphContacts)
+          .where(predicate)
+          .orderBy(glyphContacts.lastName, glyphContacts.firstName)
+          .limit(PAGE_SIZE)
+          .offset(offset),
+      );
+      return pageResult({ offset, limit: PAGE_SIZE, items: contacts });
+    },
+  );
+
+  server.registerTool(
+    'get_contact',
+    {
+      title: 'Read a shared Glyph contact',
+      description:
+        'Look up one shared contact by ID. Returns identity fields only, not message bodies, tracking histories, or mailbox data.',
+      inputSchema: { id: z.string().uuid() },
+    },
+    async ({ id }) => {
+      const [contact] = await withSharedReadTransaction(userId, (tx) =>
+        tx
+          .select({
+            id: glyphContacts.id,
+            firstName: glyphContacts.firstName,
+            lastName: glyphContacts.lastName,
+            email: glyphContacts.email,
+            company: glyphContacts.emailSuffix,
+          })
+          .from(glyphContacts)
+          .where(eq(glyphContacts.id, id))
+          .limit(1),
+      );
+      return pageResult(contact ?? { error: 'Contact not found.' });
+    },
+  );
+
+  server.registerTool(
+    'search_companies',
+    {
+      title: 'Search Glyph companies',
+      description:
+        'Search shared Glyph company profiles. Does not return private correspondence or account credentials.',
+      inputSchema: querySchema,
+    },
+    async ({ query, offset = 0 }) => {
+      const result = await listCompanies(
+        userId,
+        offset,
+        boundedSearch(query),
+        'name',
+        true,
+      );
+      return pageResult({
+        total: result.total,
+        offset: result.offset,
+        limit: Math.min(result.limit, PAGE_SIZE),
+        companies: result.companies.map(safeCompany),
+      });
+    },
+  );
+
+  server.registerTool(
+    'get_company',
+    {
+      title: 'Read a shared Glyph company',
+      description:
+        'Read a shared company profile and contact identities for its domain. Does not return private correspondence.',
+      inputSchema: {
+        domain: z.string().trim().min(1).max(253),
+      },
+    },
+    async ({ domain }) => {
+      const detail = await companyDetail(userId, domain, 0, true);
+      return pageResult(
+        detail
+          ? {
+              company: safeCompany(detail.company),
+              contacts: detail.contacts.map(
+                ({ id, firstName, lastName, email, emailSuffix }) => ({
+                  id,
+                  firstName,
+                  lastName,
+                  email,
+                  company: emailSuffix,
+                }),
+              ),
+              totalContacts: detail.totalContacts,
+            }
+          : { error: 'Company not found.' },
+      );
+    },
+  );
+
+  server.registerTool(
+    'list_sequences',
+    {
+      title: 'List shared Glyph sequences',
+      description:
+        'List shared sequence names, status, and step counts. Never returns enrollments or recipient-specific personalization snapshots.',
+      inputSchema: querySchema,
+    },
+    async ({ query, offset = 0 }) => {
+      const term = boundedSearch(query).toLowerCase();
+      const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+      const sequences = await withSharedReadTransaction(userId, (tx) =>
+        tx
+          .select({
+            id: glyphSequences.id,
+            name: glyphSequences.name,
+            status: glyphSequences.status,
+            steps: glyphSequences.steps,
+            createdAt: glyphSequences.createdAt,
+          })
+          .from(glyphSequences)
+          .where(term ? ilike(glyphSequences.name, pattern) : undefined)
+          .orderBy(desc(glyphSequences.createdAt))
+          .limit(PAGE_SIZE)
+          .offset(offset),
+      );
+      return pageResult({
+        offset,
+        limit: PAGE_SIZE,
+        sequences: sequences.map((sequence) => ({
+          id: sequence.id,
+          name: sequence.name,
+          status: sequence.status,
+          stepCount: sequence.steps.length,
+          createdAt: sequence.createdAt.toISOString(),
+        })),
+      });
+    },
+  );
+
+  server.registerTool(
+    'get_sequence_copy',
+    {
+      title: 'Read shared sequence copy',
+      description:
+        'Read a shared sequence’s generic steps and copy. Recipient enrollments and resolved recipient-specific personalization remain private.',
+      inputSchema: sequenceIdSchema,
+    },
+    async ({ id }) => {
+      const [sequence] = await withSharedReadTransaction(userId, (tx) =>
+        tx
+          .select({
+            id: glyphSequences.id,
+            name: glyphSequences.name,
+            status: glyphSequences.status,
+            steps: glyphSequences.steps,
+          })
+          .from(glyphSequences)
+          .where(eq(glyphSequences.id, id))
+          .limit(1),
+      );
+      if (!sequence) return pageResult({ error: 'Sequence not found.' });
+      return pageResult({
+        id: sequence.id,
+        name: sequence.name,
+        status: sequence.status,
+        steps: (sequence.steps as SequenceSnapshotStep[])
+          .slice(0, 12)
+          .map(safeSequenceStep),
+      });
+    },
+  );
+
+  server.registerTool(
+    'search_library_documents',
+    {
+      title: 'Search Glyph Library',
+      description:
+        'Search shared Library document metadata. Only documents explicitly included in the Glyph Library are available, not ordinary email attachments.',
+      inputSchema: querySchema,
+    },
+    async ({ query, offset = 0 }) => {
+      const term = boundedSearch(query);
+      const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+      const documents = await withSharedReadTransaction(userId, (tx) =>
+        tx
+          .select({
+            id: glyphAttachments.id,
+            name: glyphAttachments.name,
+            size: glyphAttachments.size,
+            contentType: glyphAttachments.contentType,
+            category: glyphAttachments.libraryCategory,
+            cohort: glyphAttachments.libraryCohort,
+            createdAt: glyphAttachments.createdAt,
+          })
+          .from(glyphAttachments)
+          .where(
+            and(
+              or(
+                inArray(glyphAttachments.libraryCategory, [
+                  'foundational',
+                  'sales',
+                ]),
+                inArray(glyphAttachments.libraryCohort, [...libraryCohorts]),
+              ),
+              isNotNull(glyphAttachments.generation),
+              isNull(glyphAttachments.retiredAt),
+              term ? ilike(glyphAttachments.name, pattern) : undefined,
+            ),
+          )
+          .orderBy(desc(glyphAttachments.createdAt), desc(glyphAttachments.id))
+          .limit(PAGE_SIZE)
+          .offset(offset),
+      );
+      return pageResult({
+        offset,
+        limit: PAGE_SIZE,
+        documents: documents.map(({ cohort, createdAt, ...document }) => ({
+          ...document,
+          category: cohort ?? document.category,
+          createdAt: createdAt.toISOString(),
+        })),
+      });
+    },
+  );
+
+  server.registerTool(
+    'read_library_document',
+    {
+      title: 'Read a text Library document',
+      description:
+        'Read a shared Glyph Library document only when it is plain text and at most 32 KiB. Binary files and ordinary email attachments are not exposed.',
+      inputSchema: documentIdSchema,
+    },
+    async ({ id }) => {
+      const document = await sharedLibraryDocument(userId, id);
+      if (!document)
+        return pageResult({ error: 'Library document not found.' });
+      if (
+        document.size > MAX_LIBRARY_TEXT_BYTES ||
+        !/^text\/(plain|markdown|csv|yaml|xml)$|^application\/(json|yaml|xml)$/.test(
+          document.contentType,
+        )
+      ) {
+        return pageResult({
+          error: 'Only text Library documents up to 32 KiB can be read.',
+        });
+      }
+      const file = await downloadSharedLibraryFile(userId, id);
+      if (file.content.byteLength > MAX_LIBRARY_TEXT_BYTES)
+        return pageResult({
+          error: 'Library document exceeds the read limit.',
+        });
+      return pageResult({
+        id,
+        name: document.name,
+        content: new TextDecoder('utf-8', { fatal: false }).decode(
+          file.content,
+        ),
+      });
+    },
+  );
+}

@@ -495,6 +495,13 @@ export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] 
       'message_id',
     ]),
     primaryKey('glyph_messages_pkey', 'glyph_messages', ['id']),
+    primaryKey('glyph_mcp_clients_pkey', 'glyph_mcp_clients', ['client_id']),
+    primaryKey(
+      'glyph_mcp_authorization_codes_pkey',
+      'glyph_mcp_authorization_codes',
+      ['code_hash'],
+    ),
+    primaryKey('glyph_mcp_tokens_pkey', 'glyph_mcp_tokens', ['id']),
     primaryKey('glyph_settings_pkey', 'glyph_settings', ['owner_id']),
     primaryKey('glyph_system_events_pkey', 'glyph_system_events', ['id']),
     primaryKey(
@@ -686,6 +693,28 @@ export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
       unique: true,
     },
   ),
+  index(
+    'glyph_mcp_tokens_access_hash_unique',
+    'glyph_mcp_tokens',
+    ['access_token_hash'],
+    { unique: true },
+  ),
+  index(
+    'glyph_mcp_authorization_codes_consent_unique',
+    'glyph_mcp_authorization_codes',
+    ['consent_id'],
+    { unique: true },
+  ),
+  index(
+    'glyph_mcp_tokens_refresh_hash_unique',
+    'glyph_mcp_tokens',
+    ['refresh_token_hash'],
+    { unique: true },
+  ),
+  index('glyph_mcp_tokens_owner_created_idx', 'glyph_mcp_tokens', [
+    'owner_id',
+    'created_at',
+  ]),
   index(
     'glyph_native_compose_idx',
     'glyph_messages',
