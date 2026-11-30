@@ -11,12 +11,14 @@ import {
 import {
   GetSystemAccessResponse,
   GetSystemSummaryResponse,
+  CheckMcpRibHealthResponse,
 } from '@workspace/api-zod';
 import {
   isSameTrustedOrigin,
   getTrustedRequestOrigin,
 } from '../middlewares/clerkProxyMiddleware';
 import { isSystemAdmin } from '../lib/system-admin';
+import { checkMcpRib } from '../lib/mcp-rib-health';
 
 const router = Router();
 const sessionFingerprint = (sessionId: string) =>
@@ -168,6 +170,26 @@ router.get('/glyph/system/summary', async (req, res): Promise<void> => {
       ),
     }),
   );
+});
+
+router.post('/glyph/system/mcp-rib/check', async (req, res): Promise<void> => {
+  const { userId } = getAuth(req);
+  if (!userId) {
+    res.status(401).json({ error: 'Sign in to continue.' });
+    return;
+  }
+  if (!(await adminCheck(userId))) {
+    res.status(403).json({ error: 'System access is restricted.' });
+    return;
+  }
+  if (!isSameTrustedOrigin(req.get('origin'), getTrustedRequestOrigin(req))) {
+    res
+      .status(403)
+      .json({ error: 'A same-origin browser request is required.' });
+    return;
+  }
+  const result = await checkMcpRib(process.env.VALID_MCRIB_CONNECTOR_TOKEN);
+  res.json(CheckMcpRibHealthResponse.parse(result));
 });
 
 export default router;

@@ -82,6 +82,7 @@ import type {
   ListSalesforceReportsParams,
   ListSdrDraftsParams,
   ListSequences200,
+  McpRibHealth,
   Message,
   MessageDetail,
   MessageInput,
@@ -4978,6 +4979,74 @@ export function useGetSystemSummary<TData = Awaited<ReturnType<typeof getSystemS
 
 
 
+
+export const getCheckMcpRibHealthUrl = () => {
+
+
+
+
+  return `/api/glyph/system/mcp-rib/check`
+}
+
+export const checkMcpRibHealth = async ( options?: Parameters<typeof customFetch>[1]): Promise<McpRibHealth> => {
+
+  return customFetch<McpRibHealth>(getCheckMcpRibHealthUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckMcpRibHealthMutationKey = () => ['checkMcpRibHealth'] as const;
+
+export const getCheckMcpRibHealthMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkMcpRibHealth>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkMcpRibHealth>>, TError,void, TContext> => {
+
+const mutationKey = getCheckMcpRibHealthMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkMcpRibHealth>>, void> = () => {
+
+
+          return  checkMcpRibHealth(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckMcpRibHealthMutationResult = NonNullable<Awaited<ReturnType<typeof checkMcpRibHealth>>>
+
+    export type CheckMcpRibHealthMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+    export const useCheckMcpRibHealth = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkMcpRibHealth>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkMcpRibHealth>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCheckMcpRibHealthMutationOptions(options), queryClient);
+    }
 
 export const getPrepareNativeMessageUrl = () => {
 

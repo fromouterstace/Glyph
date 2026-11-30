@@ -1303,6 +1303,35 @@ export interface SystemSummary {
   recentAdminAccessDenials: string[];
 }
 
+export interface McpRibTool {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  name: string;
+  /** @maxLength 240 */
+  description: string;
+}
+
+export type McpRibHealthStatus = typeof McpRibHealthStatus[keyof typeof McpRibHealthStatus];
+
+
+export const McpRibHealthStatus = {
+  connected: 'connected',
+  unauthorized: 'unauthorized',
+  unreachable: 'unreachable',
+  invalid_response: 'invalid_response',
+} as const;
+
+export interface McpRibHealth {
+  status: McpRibHealthStatus;
+  checkedAt: string;
+  /** @maxLength 160 */
+  detail: string;
+  /** @maxItems 50 */
+  tools: McpRibTool[];
+}
+
 export interface ReplyDraftInput {
   replyAll: boolean;
 }

@@ -1836,6 +1836,27 @@ export const GetSystemSummaryResponse = zod.object({
 })
 
 
+export const checkMcpRibHealthResponseDetailMax = 160;
+
+export const checkMcpRibHealthResponseToolsItemNameMax = 64;
+
+export const checkMcpRibHealthResponseToolsItemDescriptionMax = 240;
+
+export const checkMcpRibHealthResponseToolsMax = 50;
+
+
+
+export const CheckMcpRibHealthResponse = zod.object({
+  "status": zod.enum(['connected', 'unauthorized', 'unreachable', 'invalid_response']),
+  "checkedAt": zod.coerce.date(),
+  "detail": zod.string().max(checkMcpRibHealthResponseDetailMax),
+  "tools": zod.array(zod.object({
+  "name": zod.string().min(1).max(checkMcpRibHealthResponseToolsItemNameMax),
+  "description": zod.string().max(checkMcpRibHealthResponseToolsItemDescriptionMax)
+})).max(checkMcpRibHealthResponseToolsMax)
+})
+
+
 export const prepareNativeMessageBodyOneRecipientEmailMax = 254;
 
 export const prepareNativeMessageBodyOneToEmailsItemMax = 254;

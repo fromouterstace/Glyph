@@ -1064,6 +1064,17 @@ paths:
               schema: { $ref: '#/components/schemas/SystemSummary' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /glyph/system/mcp-rib/check:
+    post:
+      operationId: checkMcpRibHealth
+      responses:
+        '200':
+          description: Sanitized MCP-Rib connection state and discovered tools.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/McpRibHealth' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /glyph/native/prepare:
     post:
       operationId: prepareNativeMessage
@@ -2908,6 +2919,25 @@ components:
         recentAdminAccessDenials:
           type: array
           items: { type: string, format: date-time }
+    McpRibTool:
+      type: object
+      required: [name, description]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 64 }
+        description: { type: string, maxLength: 240 }
+    McpRibHealth:
+      type: object
+      required: [status, checkedAt, detail, tools]
+      properties:
+        status:
+          type: string
+          enum: [connected, unauthorized, unreachable, invalid_response]
+        checkedAt: { type: string, format: date-time }
+        detail: { type: string, maxLength: 160 }
+        tools:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/McpRibTool' }
     ReplyDraftInput:
       type: object
       required: [replyAll]

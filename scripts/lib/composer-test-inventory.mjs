@@ -85,6 +85,8 @@ export const composerSuites = {
     'scripts/tests/mailbox-identity.integration.test.mjs',
     'scripts/tests/clerk-proxy.integration.test.mjs',
     'scripts/tests/system-admin.integration.test.mjs',
+    'scripts/tests/mcp-rib.integration.test.mjs',
+    'scripts/tests/mcp-rib-admin.integration.test.mjs',
     'scripts/tests/tracking-journey.integration.test.mjs',
     'scripts/tests/rich-composer.integration.test.mjs',
     'scripts/tests/web-recipients.integration.test.mjs',
