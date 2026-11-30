@@ -62,9 +62,14 @@ List tools return at most 50 records per page. Library file reads are limited to
 plain text formats up to 32 KiB. MCP POST requests have a 512 KiB body ceiling
 and a 15-second response deadline. GET requests return 405 because Glyph never
 initiates server messages or offers an SSE stream; clients use request/response
-tool calls over POST. The server also enforces a per-process limit of 60
-requests per account per minute. The in-memory rate limit is per server process,
-not a global cross-replica quota.
+tool calls over POST. The server enforces separate per-account budgets of 240
+tool/other requests and 120 connection/discovery requests per minute.
+Connection/discovery includes initialize, initialized notifications, ping, and
+tools/list; a tool burst cannot consume this separate allowance. Both budgets
+are shared across an account's grants, so reconnecting does not reset a limit.
+HTTP 429 responses include `Retry-After: 60` and a JSON-RPC retry message;
+clients must wait before retrying. These in-memory limits are per server
+process, not global cross-replica quotas.
 
 The activity tools read only sent-message event metadata and confirmed bookings
 belonging to the authenticated Glyph account. Email activity results omit

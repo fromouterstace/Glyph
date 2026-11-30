@@ -24,15 +24,30 @@ import {
 import { BoundedWindowRateLimit } from '../lib/mcp-rate-limit';
 
 const router = Router();
-const REQUEST_BUDGET = 60;
+// A 200-lead intake can include identity reads plus 20 draft chunks. Reserve
+// a separate allowance for connection/discovery so tool traffic cannot make
+// Claude's health checks look like an unresponsive server.
+const TOOL_REQUEST_BUDGET = 240;
+const PROTOCOL_REQUEST_BUDGET = 120;
 const WINDOW_MS = 60_000;
 const MAX_RATE_KEYS = 5_000;
 const REQUEST_TIMEOUT_MS = 15_000;
 const requestsByUser = new BoundedWindowRateLimit(
-  REQUEST_BUDGET,
+  TOOL_REQUEST_BUDGET,
   WINDOW_MS,
   MAX_RATE_KEYS,
 );
+const protocolRequestsByUser = new BoundedWindowRateLimit(
+  PROTOCOL_REQUEST_BUDGET,
+  WINDOW_MS,
+  MAX_RATE_KEYS,
+);
+const PROTOCOL_METHODS = new Set([
+  'initialize',
+  'notifications/initialized',
+  'ping',
+  'tools/list',
+]);
 const protectedResourceMetadataUrl =
   getOAuthProtectedResourceMetadataUrl(MCP_RESOURCE_URL);
 
@@ -138,6 +153,41 @@ const authenticateMcp = requireBearerAuth({
   resourceMetadataUrl: protectedResourceMetadataUrl,
 });
 
+function acceptMcpRequest(req: Request, res: Response, userId: string) {
+  const protocolRequest =
+    req.body?.jsonrpc === '2.0' &&
+    !Array.isArray(req.body) &&
+    PROTOCOL_METHODS.has(req.body?.method);
+  const limiter = protocolRequest ? protocolRequestsByUser : requestsByUser;
+  if (!limiter.take(userId)) {
+    req.log.warn(
+      {
+        outcome: 'mcp_rate_limited',
+        budget: protocolRequest ? 'protocol' : 'tools',
+      },
+      'MCP account request budget exceeded',
+    );
+    res
+      .status(429)
+      .set('Retry-After', '60')
+      .json({
+        jsonrpc: '2.0',
+        id:
+          typeof req.body?.id === 'string' || typeof req.body?.id === 'number'
+            ? req.body.id
+            : null,
+        error: {
+          code: -32000,
+          message:
+            'MCP request limit reached. Wait 60 seconds before retrying; reconnecting will not reset the account limit.',
+          data: { retryAfterSeconds: 60 },
+        },
+      });
+    return false;
+  }
+  return true;
+}
+
 async function handleMcp(req: Request, res: Response): Promise<void> {
   res.set('Cache-Control', 'no-store');
   const userId = req.auth?.extra?.userId;
@@ -155,14 +205,7 @@ async function handleMcp(req: Request, res: Response): Promise<void> {
       .json({ error: 'This token is bound to another resource origin.' });
     return;
   }
-  if (!requestsByUser.take(userId)) {
-    res
-      .status(429)
-      .set('Retry-After', '60')
-      .json({ error: 'MCP request limit reached. Try again shortly.' });
-    return;
-  }
-
+  if (!acceptMcpRequest(req, res, userId)) return;
   const server = new McpServer({
     name: 'Glyph',
     version: '1.0.0',

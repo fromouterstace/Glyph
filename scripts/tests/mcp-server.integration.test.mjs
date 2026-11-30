@@ -905,15 +905,70 @@ test('refresh rotates stored hashes and revocation immediately blocks access', a
   expect(rejectedAfterRevoke.response.status).toBe(401);
 });
 
-test('authenticated requests stop at the account budget without sharing another account quota', async () => {
+test('tool bursts do not block connection discovery and both account budgets remain bounded', async () => {
+  const busyOwner = h.identity();
+  const busyTokens = await issueTokens(busyOwner);
+  // Include a second grant: reconnecting must not bypass an account's budget.
+  const secondGrant = await issueTokens(busyOwner);
   let limited;
-  for (let i = 0; i <= 60; i += 1) {
-    limited = await mcpRequest(tokensTwo.access_token, 20 + i, 'tools/list');
-    if (limited.response.status === 429) break;
+  for (let i = 0; i < 240; i += 1) {
+    limited = await mcpRequest(
+      busyTokens.access_token,
+      1000 + i,
+      'tools/call',
+      {
+        name: 'nonexistent_tool',
+        arguments: {},
+      },
+    );
     expect(limited.response.status).toBe(200);
   }
+  limited = await mcpRequest(secondGrant.access_token, 1240, 'tools/call', {
+    name: 'nonexistent_tool',
+    arguments: {},
+  });
   expect(limited.response.status).toBe(429);
   expect(limited.response.headers.get('retry-after')).toBe('60');
+  expect(limited.body.id).toBe(1240);
+  expect(limited.body.error.data.retryAfterSeconds).toBe(60);
+  const connection = await mcpRequest(
+    busyTokens.access_token,
+    1241,
+    'initialize',
+    {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'Claude burst regression', version: '1.0' },
+    },
+  );
+  expect(connection.response.status).toBe(200);
+  const ping = await mcpRequest(secondGrant.access_token, 1242, 'ping');
+  expect(ping.response.status).toBe(200);
+  for (let i = 0; i < 118; i += 1) {
+    const discovered = await mcpRequest(
+      busyTokens.access_token,
+      1300 + i,
+      'tools/list',
+    );
+    expect(discovered.response.status).toBe(200);
+    if (i === 0) {
+      expect(discovered.body.result.tools.map((tool) => tool.name)).toEqual(
+        expect.arrayContaining([
+          'start_individual_sequence_batch',
+          'stage_individual_sequences',
+          'complete_individual_sequence_batch',
+          'search_my_email_activity',
+          'search_my_booked_meetings',
+        ]),
+      );
+    }
+  }
+  const protocolLimited = await mcpRequest(
+    secondGrant.access_token,
+    1500,
+    'tools/list',
+  );
+  expect(protocolLimited.response.status).toBe(429);
   const independentTokens = await issueTokens(h.identity());
   const independent = await mcpRequest(
     independentTokens.access_token,

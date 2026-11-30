@@ -35,3 +35,13 @@ draft intake, register tools only for tokens containing their scope, and require
 clients with old grants to reconnect and approve them. Keep activity limited to
 the authenticated owner's event metadata and confirmed meetings; draft tools may
 stage only and must not approve, enroll, send, or delete.
+
+Keep MCP connection/discovery budgets separate from tool-execution budgets.
+
+**Why:** A burst of legitimate Claude requests exhausted the shared account
+quota and Claude displayed “Server not responding” even though OAuth and the
+server remained healthy. Reconnecting cannot repair an exhausted account quota.
+
+**How to apply:** Preserve bounded, account-wide quotas across grants, reserve
+connection capacity independently, and return retry guidance on throttling.
+Never treat a connector's generic error label alone as proof of an outage.
