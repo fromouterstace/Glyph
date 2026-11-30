@@ -39,25 +39,27 @@ const pageSchema = z.object({
 const cursorPattern =
   /^\/services\/data\/v66\.0\/query\/[A-Za-z0-9]{15,18}-[0-9]+$/;
 const optionalText = z.string().max(1000).nullable();
-const recordSchema = z.object({
-  Id: z.string().regex(sfId),
-  Name: z.string().min(1).max(1000),
-  Email: z.string().max(254).nullable().optional(),
-  Company: optionalText.optional(),
-  Title: optionalText.optional(),
-  Phone: optionalText.optional(),
-  Website: optionalText.optional(),
-  Status: z.string().max(255).nullable().optional(),
-  StageName: z.string().max(255).nullable().optional(),
-  Amount: z.number().finite().nullable().optional(),
-  CurrencyIsoCode: z.string().max(8).nullable().optional(),
-  CloseDate: z.string().date().nullable().optional(),
-  IsConverted: z.boolean().nullable().optional(),
-  HasOptedOutOfEmail: z.boolean().nullable().optional(),
-  LastModifiedDate: z.string().max(100).nullable().optional(),
-  AccountId: z.string().regex(sfId).nullable().optional(),
-  Account: z.object({ Name: optionalText }).nullable().optional(),
-}).passthrough();
+const recordSchema = z
+  .object({
+    Id: z.string().regex(sfId),
+    Name: z.string().min(1).max(1000),
+    Email: z.string().max(254).nullable().optional(),
+    Company: optionalText.optional(),
+    Title: optionalText.optional(),
+    Phone: optionalText.optional(),
+    Website: optionalText.optional(),
+    Status: z.string().max(255).nullable().optional(),
+    StageName: z.string().max(255).nullable().optional(),
+    Amount: z.number().finite().nullable().optional(),
+    CurrencyIsoCode: z.string().max(8).nullable().optional(),
+    CloseDate: z.string().date().nullable().optional(),
+    IsConverted: z.boolean().nullable().optional(),
+    HasOptedOutOfEmail: z.boolean().nullable().optional(),
+    LastModifiedDate: z.string().max(100).nullable().optional(),
+    AccountId: z.string().regex(sfId).nullable().optional(),
+    Account: z.object({ Name: optionalText }).nullable().optional(),
+  })
+  .passthrough();
 
 const socialPlatforms: CompanySocialPlatform[] = [
   'linkedin',
@@ -70,10 +72,13 @@ const socialPlatforms: CompanySocialPlatform[] = [
 function companySocialFieldPlatform(name: string) {
   const value = name.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
   if (!/\bcompany\b/.test(value)) return null;
-  return socialPlatforms.find((platform) => {
-    const token = platform === 'x' ? /\b(x|twitter)\b/ : new RegExp(`\\b${platform}\\b`);
-    return token.test(value);
-  }) ?? null;
+  return (
+    socialPlatforms.find((platform) => {
+      const token =
+        platform === 'x' ? /\b(x|twitter)\b/ : new RegExp(`\\b${platform}\\b`);
+      return token.test(value);
+    }) ?? null
+  );
 }
 
 function readableCompanySocialFields(
@@ -88,7 +93,7 @@ function readableCompanySocialFields(
       !platform ||
       (field.type !== 'url' &&
         !/\b(url|profile|social|link)\b/i.test(
-          `${field.name} ${field.label}`,
+          `${field.name} ${field.label}`.replace(/[^a-z0-9]+/gi, ' '),
         ))
     )
       continue;
@@ -224,25 +229,11 @@ function presentRecord(
   record: z.infer<typeof recordSchema>,
   objectType: CrmObject,
 ) {
-  const website =
-    objectType === 'Lead' ? safeSalesforceWebsite(record.Website) : '';
-  const socialLinks =
-    objectType === 'Lead' ? presentCompanySocialLinks(record) : [];
-  const identity =
-    objectType === 'Lead'
-      ? salesforceCompanyIdentity(record.Company ?? null, record.Email ?? null, website)
-      : { key: null, domain: null, name: null };
   return {
     salesforceId: record.Id,
     name: record.Name,
     ...presentRelationship(record, objectType),
-    title: objectType === 'Lead' ? (record.Title ?? null) : null,
-    phone: objectType === 'Lead' ? (record.Phone ?? null) : null,
-    website,
-    socialLinks,
-    companyKey: identity.key,
-    companyDomain: identity.domain,
-    companyName: identity.name,
+    ...presentCompanyFields(record, objectType),
     ...presentDealValues(record),
     converted: record.IsConverted ?? null,
     optedOut: record.HasOptedOutOfEmail ?? null,
@@ -250,9 +241,34 @@ function presentRecord(
   };
 }
 
-function presentCompanySocialLinks(
+function presentCompanyFields(
   record: z.infer<typeof recordSchema>,
+  objectType: CrmObject,
 ) {
+  const website =
+    objectType === 'Lead' ? safeSalesforceWebsite(record.Website) : '';
+  const socialLinks =
+    objectType === 'Lead' ? presentCompanySocialLinks(record) : [];
+  const identity =
+    objectType === 'Lead'
+      ? salesforceCompanyIdentity(
+          record.Company ?? null,
+          record.Email ?? null,
+          website,
+        )
+      : { key: null, domain: null, name: null };
+  return {
+    title: objectType === 'Lead' ? (record.Title ?? null) : null,
+    phone: objectType === 'Lead' ? (record.Phone ?? null) : null,
+    website,
+    socialLinks,
+    companyKey: identity.key,
+    companyDomain: identity.domain,
+    companyName: identity.name,
+  };
+}
+
+function presentCompanySocialLinks(record: z.infer<typeof recordSchema>) {
   const entries = Object.entries(record).flatMap(([name, value]) => {
     const platform = companySocialFieldPlatform(name);
     if (!platform) return [];

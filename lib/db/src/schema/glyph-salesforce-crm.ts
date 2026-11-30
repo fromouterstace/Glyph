@@ -26,8 +26,9 @@ export const glyphSalesforceCrmRecords = pgTable(
     phone: text('phone'),
     companyName: text('company_name'),
     website: text('website'),
-    socialLinks: jsonb('social_links')
-      .$type<{ platform: string; url: string }[] | null>(),
+    socialLinks: jsonb('social_links').$type<
+      { platform: string; url: string }[] | null
+    >(),
     companyKey: text('company_key'),
     companyDomain: text('company_domain'),
     stage: text('stage'),

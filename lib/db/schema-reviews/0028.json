@@ -17,7 +17,7 @@
     "lib/db/src/schema/glyph-mcp.ts": "548887e858ab69c2e51f17607b2b396a8657b43ac57c55c80482cba365cca413",
     "lib/db/src/schema/glyph-message-attachments.ts": "c67c0d786979f25f698e4c4ac061c19f47bc623a7568f97fd7b7df0b9cee2f7f",
     "lib/db/src/schema/glyph-read-access.ts": "f60fd40d15200667a216c2b63872572a6b8a0ee44abf03efffcdb369cc725d55",
-    "lib/db/src/schema/glyph-salesforce-crm.ts": "dbf5f8417eefdfc5fcaa5962fdd048b628cdf66a664ad0c3a7d2cc107c0ba455",
+    "lib/db/src/schema/glyph-salesforce-crm.ts": "6cf86063152ba965e49afd81c0f4d4a5008cc9555611dbb38180bf121b8980fb",
     "lib/db/src/schema/glyph-salesforce.ts": "479d4ad90e90edf61e4ca839ee6ca4525d6f96f2d57adb2c51b7465bc461b3ef",
     "lib/db/src/schema/glyph-sequences.ts": "8a669154a530136e84c184142a47ece278ad35878d210b72336dae17738d51c0",
     "lib/db/src/schema/glyph-slack.ts": "c895795d1606ce5dfd02745a16cded6f00501fd634209d60a12b9740c7e086e3",

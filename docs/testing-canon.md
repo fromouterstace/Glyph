@@ -59,6 +59,13 @@ boundaries, not incorrectly treated as owner-only data readers.
 
 ### Audit evidence limits
 
+The API artifact build must type-check before esbuild runs. Esbuild transpiles
+TypeScript without checking undefined identifiers; a successful bundle alone
+does not establish that the server can start. The build gate has positive and
+negative controls that require a type error to stop bundling before the previous
+compiled output is removed. Keep real process liveness/readiness checks as
+separate runtime evidence.
+
 Passing these checks cannot establish absence of every regression. Selected
 source coverage is not whole-app branch coverage. Public smoke cannot verify
 signed-in UI interactions; simulated integration writes do not prove real

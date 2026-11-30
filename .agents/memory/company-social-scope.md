@@ -12,3 +12,11 @@ behavior to implement.
 **How to apply:** Keep company links external. Do not add feed APIs, account
 connections or embeds as part of ordinary company-page work unless the user
 changes this requirement.
+
+Company profiles created from synced Salesforce Leads must use Salesforce
+fields only for website and social links.
+
+**Why:** The user chose “Salesforce fields only” for this feature.
+
+**How to apply:** Do not add external research or enrichment when filling
+Salesforce-derived company links unless the user changes the source requirement.

@@ -625,6 +625,48 @@ test('every integration-stage failure prevents a green chained database gate', a
   }
 });
 
+test('API type errors block bundling before replacing the last compiled output', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'glyph-api-build-gate-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  for (const [name, body] of [
+    [
+      'pnpm',
+      'case "$*" in "--dir ../.. run typecheck:libs") stage=libs;; "run typecheck") stage=api;; *) exit 24;; esac; echo "$stage"; test "$stage" != "$FAIL_STAGE" || exit 23',
+    ],
+    ['node', 'echo bundle'],
+  ]) {
+    const executable = join(directory, name);
+    await writeFile(executable, `#!/bin/sh\n${body}\n`);
+    await chmod(executable, 0o755);
+  }
+  const { scripts } = JSON.parse(
+    await readFile(
+      new URL('../artifacts/api-server/package.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  for (const stage of ['none', 'libs', 'api']) {
+    const result = spawnSync('sh', ['-c', scripts['build:artifact']], {
+      env: {
+        ...process.env,
+        PATH: `${directory}:${process.env.PATH}`,
+        FAIL_STAGE: stage,
+      },
+      encoding: 'utf8',
+      timeout: 5_000,
+    });
+    assert.equal(result.status, stage === 'none' ? 0 : 23);
+    assert.deepEqual(
+      result.stdout.trim().split('\n'),
+      stage === 'none'
+        ? ['libs', 'api', 'bundle']
+        : stage === 'libs'
+          ? ['libs']
+          : ['libs', 'api'],
+    );
+  }
+});
+
 test('broken asset or production-header checks prevent a successful frontend artifact build', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'glyph-artifact-gate-'));
   t.after(() => rm(directory, { recursive: true, force: true }));

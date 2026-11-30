@@ -45,8 +45,7 @@ function provider(integration, path, options) {
   expect(options.method).toBe('GET');
   if (path.startsWith('/services/data/v66.0/queryAll?'))
     return json({
-      records:
-        mode === 'skipContacted' ? [] : [{ WhoId: source.Lead[0].Id }],
+      records: mode === 'skipContacted' ? [] : [{ WhoId: source.Lead[0].Id }],
       done: true,
     });
   if (path.includes('/sobjects/Lead/') && !path.endsWith('/describe'))
@@ -260,8 +259,7 @@ test('Salesforce company fields create read-only shared company profiles and Lea
       Title: 'Founder',
       Phone: '+1 555 0100',
       Website: 'https://www.acme-example.com/about',
-      Company_LinkedIn_URL__c:
-        'https://www.linkedin.com/company/acme-example',
+      Company_LinkedIn_URL__c: 'https://www.linkedin.com/company/acme-example',
     },
     {
       ...lead(2),
@@ -342,10 +340,9 @@ test('Salesforce company fields create read-only shared company profiles and Lea
   expect(detail.contacts).toEqual([]);
 
   const domainless = await (
-    await h.request(
-      '/companies?search=Private%20Domainless%20Company',
-      { user: 'reader' },
-    )
+    await h.request('/companies?search=Private%20Domainless%20Company', {
+      user: 'reader',
+    })
   ).json();
   expect(domainless.companies).toHaveLength(1);
   expect(domainless.companies[0]).toMatchObject({
@@ -356,10 +353,9 @@ test('Salesforce company fields create read-only shared company profiles and Lea
     contactCount: 1,
   });
   const domainlessDetail = await (
-    await h.request(
-      `/companies/${domainless.companies[0].id}`,
-      { user: 'reader' },
-    )
+    await h.request(`/companies/${domainless.companies[0].id}`, {
+      user: 'reader',
+    })
   ).json();
   expect(domainlessDetail.salesforceContacts[0]).toMatchObject({
     name: 'Morgan Owner',

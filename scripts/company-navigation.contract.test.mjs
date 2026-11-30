@@ -13,13 +13,15 @@ const shell = readFileSync(
 function assertCompanies(source, navigation) {
   for (const [component, path] of [
     ['Companies', '/companies'],
-    ['CompanyDetail', '/companies/:domain'],
+    ['CompanyDetail', '/companies/:companyId'],
   ]) {
     assert.ok(
       source.includes(`const ${component}Route = wrap(${component}Page)`),
     );
     assert.ok(
-      source.includes(`<Route path="${path}" component={${component}Route}`),
+      source
+        .replace(/\s+/g, ' ')
+        .includes(`<Route path="${path}" component={${component}Route}`),
     );
   }
   assert.match(source, /CompaniesPage = lazy\(/);
@@ -33,7 +35,7 @@ test('losing company routes, their protection or navigation fails the gate', () 
   for (const broken of [
     app.replace('wrap(CompaniesPage)', 'CompaniesPage'),
     app.replace('wrap(CompanyDetailPage)', 'CompanyDetailPage'),
-    app.replace('path="/companies/:domain"', 'path="/missing"'),
+    app.replace('path="/companies/:companyId"', 'path="/missing"'),
   ]) {
     assert.notEqual(broken, app);
     assert.throws(() => assertCompanies(broken, shell));

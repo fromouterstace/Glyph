@@ -174,9 +174,18 @@ test('company enrichment schema admits only nullable text/jsonb columns and an i
   ].join('\n');
   assert.doesNotThrow(() => assertSafePlan(plan, 28));
   for (const invalid of [
-    plan.replace('ADD COLUMN "social_links" jsonb', 'DROP COLUMN "social_links"'),
-    plan.replace('ADD COLUMN "company_name" text', "ADD COLUMN 'company_name' text"),
-    plan.replace('ADD COLUMN "company_name" text', 'ADD COLUMN "company_name" text DEFAULT'),
+    plan.replace(
+      'ADD COLUMN "social_links" jsonb',
+      'DROP COLUMN "social_links"',
+    ),
+    plan.replace(
+      'ADD COLUMN "company_name" text',
+      "ADD COLUMN 'company_name' text",
+    ),
+    plan.replace(
+      'ADD COLUMN "company_name" text',
+      'ADD COLUMN "company_name" text DEFAULT',
+    ),
     `${plan}\nDELETE FROM glyph_salesforce_crm_records;`,
   ])
     assert.throws(() => assertSafePlan(invalid, 28));

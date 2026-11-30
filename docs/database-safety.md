@@ -120,7 +120,7 @@ or the platform's production safeguards.
 
 ## Required expand-and-contract sequence
 
-Reviewed expansion plans may add nullable text/timestamptz columns or boolean
+Reviewed expansion plans may add nullable text/jsonb/timestamptz columns or boolean
 columns with constant true/false defaults (including NOT NULL with that default).
 Expression defaults, type changes, renames, removals and arbitrary ALTER remain
 blocked. New-table foreign keys may use ON DELETE CASCADE to preserve existing

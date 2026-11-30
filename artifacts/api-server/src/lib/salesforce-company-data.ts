@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
-import { businessDomain, PUBLIC_MAILBOX_DOMAINS, companyProfile } from './company-policy';
+import {
+  businessDomain,
+  PUBLIC_MAILBOX_DOMAINS,
+  companyProfile,
+} from './company-policy';
 
 export type CompanySocialPlatform =
-  | 'linkedin'
-  | 'x'
-  | 'facebook'
-  | 'instagram'
-  | 'youtube';
+  'linkedin' | 'x' | 'facebook' | 'instagram' | 'youtube';
 
 export function safeSalesforceWebsite(value: unknown) {
   if (typeof value !== 'string' || !value.trim()) return '';
@@ -60,16 +60,20 @@ export function salesforceCompanyIdentity(
     candidateDomain && !isPublicMailboxDomain(candidateDomain)
       ? candidateDomain
       : null;
-  const key =
-    domain ??
-    (companyName
-      ? `sf-${createHash('sha256').update(companyName.toLowerCase()).digest('hex').slice(0, 32)}`
-      : null);
   return {
-    key,
+    key: companyIdentityKey(domain, companyName),
     domain,
     name: companyName || domain || null,
   };
+}
+
+function companyIdentityKey(domain: string | null, companyName: string) {
+  return (
+    domain ??
+    (companyName
+      ? `sf-${createHash('sha256').update(companyName.toLowerCase()).digest('hex').slice(0, 32)}`
+      : null)
+  );
 }
 
 function isPublicMailboxDomain(domain: string) {

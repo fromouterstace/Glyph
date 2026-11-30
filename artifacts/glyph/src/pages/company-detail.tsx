@@ -9,6 +9,8 @@ import {
   useGetSettings,
   useUpdateCompany,
   type CompanyProfileInput,
+  type CompanyDetail,
+  type SalesforceCompanyContact,
 } from '@workspace/api-client-react';
 import { Avatar, EmptyState, ErrorState, ReadOnlyTag } from '@/components/bits';
 import { OffsetPager } from '@/components/contact-profile';
@@ -24,6 +26,37 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { errorText, stamp, usePoll, useSession } from '@/lib/glyph';
+
+function SalesforceContactRow({
+  contact: p,
+}: {
+  contact: SalesforceCompanyContact;
+}) {
+  return (
+    <li
+      data-testid={`row-salesforce-poc-${p.id}`}
+      className="flex items-start gap-3 px-4 py-3"
+    >
+      <Avatar name={p.name} email={p.email ?? ''} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">
+          {p.name || p.email || 'Unnamed Salesforce Lead'}
+        </span>
+        {[p.title, p.email, p.phone].map((value, index) =>
+          value ? (
+            <span
+              key={index}
+              className="block truncate text-xs text-muted-foreground"
+            >
+              {value}
+            </span>
+          ) : null,
+        )}
+      </span>
+      <ReadOnlyTag />
+    </li>
+  );
+}
 
 function companyAllowsEdits(
   data: { company: { canEdit?: boolean } } | undefined,
@@ -101,18 +134,8 @@ function useCompanyEditor(companyId: string) {
 }
 
 export function CompanyLoader({ companyId }: { companyId: string }) {
-  const {
-    setOffset,
-    edits,
-    setEdits,
-    saveError,
-    setSaveError,
-    q,
-    upd,
-    locked,
-    status,
-    loading,
-  } = useCompanyEditor(companyId);
+  const editor = useCompanyEditor(companyId);
+  const { q, status, loading } = editor;
   let body: ReactNode;
   if (loading)
     body = (
@@ -132,175 +155,7 @@ export function CompanyLoader({ companyId }: { companyId: string }) {
     body = (
       <ErrorState error={errorText(q.error)} onRetry={() => q.refetch()} />
     );
-  else {
-    const d = q.data;
-    const c = d.company;
-    body = (
-      <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
-        <div className="space-y-5">
-          <div>
-            <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-primary">
-              {c.domain ?? 'Salesforce company'}
-            </div>
-            <div className="mt-1 flex items-start gap-3">
-              <h1
-                className="font-display text-3xl font-extrabold leading-tight md:text-4xl"
-                data-testid="text-company-name"
-              >
-                {c.name}
-              </h1>
-              {!edits && c.domain && (
-                <button
-                  disabled={locked}
-                  onClick={() => {
-                    setSaveError(null);
-                    setEdits(companyToInput(c));
-                  }}
-                  data-testid="button-edit-company"
-                  aria-label="Edit company"
-                  title={locked ? 'Read-only' : 'Edit company'}
-                  className="mt-2 rounded-sm border border-border p-1.5 text-muted-foreground hover:border-foreground/40 hover:text-foreground disabled:opacity-40"
-                >
-                  <Pencil className="size-3.5" />
-                </button>
-              )}
-              {locked && <ReadOnlyTag className="mt-3" />}
-            </div>
-            <div
-              className="mt-1 font-mono text-xs text-primary"
-              data-testid="text-company-days"
-            >
-              {sinceLabel(c.daysSinceLastCommunication)}
-              {c.lastCommunicationAt && (
-                <span className="text-muted-foreground">
-                  {' '}
-                  · {stamp(c.lastCommunicationAt)}
-                </span>
-              )}
-            </div>
-            <div className="mt-2">
-              <CompanyLinks company={c} />
-            </div>
-          </div>
-          {edits && !locked && (
-            <CompanyEditor
-              company={c}
-              value={edits}
-              onChange={setEdits}
-              saving={upd.isPending}
-              error={saveError}
-              onCancel={() => {
-                setEdits(null);
-                setSaveError(null);
-              }}
-              onSave={() =>
-                upd.mutate({
-                  companyId: c.id,
-                  data: toPayload(edits),
-                })
-              }
-            />
-          )}
-          <CompanyCaveat />
-        </div>
-        <section className="border border-border bg-card self-start">
-          <h2 className="flex items-baseline justify-between border-b border-border px-4 py-2.5">
-            <span className="font-display text-lg font-bold">
-              Points of contact
-            </span>
-            <span
-              className="font-mono text-[11px] text-muted-foreground"
-              data-testid="text-company-contact-total"
-            >
-              {d.totalContacts} Glyph · {d.totalSalesforceContacts} Salesforce
-            </span>
-          </h2>
-          {d.contacts.length ? (
-            <ul className="divide-y divide-border">
-              {d.contacts.map((p) => {
-                const name = `${p.firstName} ${p.lastName}`.trim();
-                return (
-                  <li key={p.id}>
-                    <Link
-                      href={`/contacts/${p.id}`}
-                      data-testid={`link-poc-${p.id}`}
-                      className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/60 focus-visible:bg-secondary/60 outline-none"
-                    >
-                      <Avatar name={name} email={p.email} />
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">
-                          {name || p.email}
-                        </span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {p.email}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <EmptyState
-              title="No Glyph contacts on this page"
-              body="Salesforce Leads are listed separately below."
-            />
-          )}
-          <h3 className="border-y border-border px-4 py-2 font-display text-base font-bold">
-            Salesforce Lead contacts
-          </h3>
-          {d.salesforceContacts.length ? (
-            <ul className="divide-y divide-border">
-              {d.salesforceContacts.map((p) => (
-                <li
-                  key={p.id}
-                  data-testid={`row-salesforce-poc-${p.id}`}
-                  className="flex items-start gap-3 px-4 py-3"
-                >
-                  <Avatar name={p.name} email={p.email ?? ''} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">
-                      {p.name || p.email || 'Unnamed Salesforce Lead'}
-                    </span>
-                    {p.title && (
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {p.title}
-                      </span>
-                    )}
-                    {p.email && (
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {p.email}
-                      </span>
-                    )}
-                    {p.phone && (
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {p.phone}
-                      </span>
-                    )}
-                  </span>
-                  <ReadOnlyTag />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState
-              title="No Salesforce Leads on this page"
-              body="Only available Leads from the connected Salesforce organization appear here."
-            />
-          )}
-          <OffsetPager
-            scope="contacts"
-            offset={d.contactOffset}
-            limit={d.contactLimit}
-            total={Math.max(d.totalContacts, d.totalSalesforceContacts)}
-            shown={Math.max(d.contacts.length, d.salesforceContacts.length)}
-            busy={q.isFetching}
-            onOffset={setOffset}
-          />
-        </section>
-      </div>
-    );
-  }
+  else body = <CompanyContent data={q.data} editor={editor} />;
   return (
     <div className="rise space-y-5">
       <Link
@@ -311,6 +166,164 @@ export function CompanyLoader({ companyId }: { companyId: string }) {
         <ArrowLeft className="size-3.5" /> All companies
       </Link>
       {body}
+    </div>
+  );
+}
+
+function CompanyContent({
+  data: d,
+  editor,
+}: {
+  data: CompanyDetail;
+  editor: ReturnType<typeof useCompanyEditor>;
+}) {
+  const {
+    setOffset,
+    edits,
+    setEdits,
+    saveError,
+    setSaveError,
+    q,
+    upd,
+    locked,
+  } = editor;
+  const c = d.company;
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
+      <div className="space-y-5">
+        <div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-primary">
+            {c.domain ?? 'Salesforce company'}
+          </div>
+          <div className="mt-1 flex items-start gap-3">
+            <h1
+              className="font-display text-3xl font-extrabold leading-tight md:text-4xl"
+              data-testid="text-company-name"
+            >
+              {c.name}
+            </h1>
+            {!edits && c.domain && (
+              <button
+                disabled={locked}
+                onClick={() => {
+                  setSaveError(null);
+                  setEdits(companyToInput(c));
+                }}
+                data-testid="button-edit-company"
+                aria-label="Edit company"
+                title={locked ? 'Read-only' : 'Edit company'}
+                className="mt-2 rounded-sm border border-border p-1.5 text-muted-foreground hover:border-foreground/40 hover:text-foreground disabled:opacity-40"
+              >
+                <Pencil className="size-3.5" />
+              </button>
+            )}
+            {locked && <ReadOnlyTag className="mt-3" />}
+          </div>
+          <div
+            className="mt-1 font-mono text-xs text-primary"
+            data-testid="text-company-days"
+          >
+            {sinceLabel(c.daysSinceLastCommunication)}
+            {c.lastCommunicationAt && (
+              <span className="text-muted-foreground">
+                {' '}
+                · {stamp(c.lastCommunicationAt)}
+              </span>
+            )}
+          </div>
+          <div className="mt-2">
+            <CompanyLinks company={c} />
+          </div>
+        </div>
+        {edits && !locked && (
+          <CompanyEditor
+            company={c}
+            value={edits}
+            onChange={setEdits}
+            saving={upd.isPending}
+            error={saveError}
+            onCancel={() => {
+              setEdits(null);
+              setSaveError(null);
+            }}
+            onSave={() =>
+              upd.mutate({
+                companyId: c.id,
+                data: toPayload(edits),
+              })
+            }
+          />
+        )}
+        <CompanyCaveat />
+      </div>
+      <section className="border border-border bg-card self-start">
+        <h2 className="flex items-baseline justify-between border-b border-border px-4 py-2.5">
+          <span className="font-display text-lg font-bold">
+            Points of contact
+          </span>
+          <span
+            className="font-mono text-[11px] text-muted-foreground"
+            data-testid="text-company-contact-total"
+          >
+            {d.totalContacts} Glyph · {d.totalSalesforceContacts} Salesforce
+          </span>
+        </h2>
+        {d.contacts.length ? (
+          <ul className="divide-y divide-border">
+            {d.contacts.map((p) => {
+              const name = `${p.firstName} ${p.lastName}`.trim();
+              return (
+                <li key={p.id}>
+                  <Link
+                    href={`/contacts/${p.id}`}
+                    data-testid={`link-poc-${p.id}`}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/60 focus-visible:bg-secondary/60 outline-none"
+                  >
+                    <Avatar name={name} email={p.email} />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">
+                        {name || p.email}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {p.email}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <EmptyState
+            title="No Glyph contacts on this page"
+            body="Salesforce Leads are listed separately below."
+          />
+        )}
+        <h3 className="border-y border-border px-4 py-2 font-display text-base font-bold">
+          Salesforce Lead contacts
+        </h3>
+        {d.salesforceContacts.length ? (
+          <ul className="divide-y divide-border">
+            {d.salesforceContacts.map((p) => (
+              <SalesforceContactRow key={p.id} contact={p} />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            title="No Salesforce Leads on this page"
+            body="Only available Leads from the connected Salesforce organization appear here."
+          />
+        )}
+        <OffsetPager
+          scope="contacts"
+          offset={d.contactOffset}
+          limit={d.contactLimit}
+          total={Math.max(d.totalContacts, d.totalSalesforceContacts)}
+          shown={Math.max(d.contacts.length, d.salesforceContacts.length)}
+          busy={q.isFetching}
+          onOffset={setOffset}
+        />
+      </section>
     </div>
   );
 }

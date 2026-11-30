@@ -173,9 +173,9 @@ async function readCompanySummary(
   companyId: string,
   shared = false,
 ) {
-  const id = businessDomain(companyId) ?? (
-    /^sf-[a-f0-9]{32}$/.test(companyId) ? companyId : null
-  );
+  const id =
+    businessDomain(companyId) ??
+    (/^sf-[a-f0-9]{32}$/.test(companyId) ? companyId : null);
   if (!id) return null;
   const rows =
     await database.execute<CompanyRow>(sql`${companyProfiles(ownerId, shared)}
@@ -203,16 +203,19 @@ async function readCompanyDetail(
   offset: number,
   shared: boolean,
 ) {
-  const company = await readCompanySummary(database, ownerId, companyId, shared);
+  const company = await readCompanySummary(
+    database,
+    ownerId,
+    companyId,
+    shared,
+  );
   if (!company) return null;
   const contacts = await database
     .select()
     .from(glyphContacts)
     .where(
       and(
-        company.domain
-          ? undefined
-          : sql`false`,
+        company.domain ? undefined : sql`false`,
         shared ? undefined : eq(glyphContacts.ownerId, ownerId),
         sql`lower(${glyphContacts.emailSuffix}) = ${company.domain}`,
         sql`lower(split_part(${glyphContacts.email}, '@', 2)) = ${company.domain}`,

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "export NODE_ENV=development && pnpm run build:artifact && pnpm run start",
     "build": "pnpm --dir ../.. check && pnpm run build:artifact",
-    "build:artifact": "node ./build.mjs",
+    "build:artifact": "pnpm --dir ../.. run typecheck:libs && pnpm run typecheck && node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
