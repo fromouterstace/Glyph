@@ -112,6 +112,7 @@ const nativeRec = (o: Partial<CrmRecord> = {}): CrmRecord => ({
   name: 'Ada Byron',
   email: 'ada@analytic.test',
   company: 'Analytic',
+  salesforceLeadId: null,
   stage: 'Sales Opportunity',
   automaticStage: null,
   manual: true,

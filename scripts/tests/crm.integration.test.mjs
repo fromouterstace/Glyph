@@ -14,7 +14,7 @@ afterAll(async () => {
 // records left behind by an earlier test's different account.
 beforeEach(async () => {
   await h.sql(
-    'TRUNCATE glyph_contacts, glyph_messages, glyph_calendar_booking_offers CASCADE',
+    'TRUNCATE glyph_contacts, glyph_messages, glyph_calendar_booking_offers, glyph_salesforce_crm_records, glyph_salesforce_settings CASCADE',
   );
 });
 async function contact(owner, email = `${fixtureId()}@example.invalid`) {
@@ -99,6 +99,66 @@ test('individual lead creation persists a canonical Contact with no invented ema
   ]);
   const contacts = await (await h.request('/contacts', { user: owner })).json();
   expect(contacts.contacts.map((c) => c.id)).toContain(result.contactId);
+});
+
+test('Glyph Leads resolve one exact Salesforce Lead ID within only the owner’s Salesforce organization', async () => {
+  const owner = h.identity();
+  const lead = await contact(owner, 'synced@example.invalid');
+  const org = '00D000000000001AAA';
+  await h.sql(
+    `INSERT INTO glyph_salesforce_settings (owner_id,enabled,enabled_since,consent_id,organization_id,user_id)
+     VALUES ($1,true,now(),'fixture-consent',$2,'005000000000001AAA')`,
+    [owner, org],
+  );
+  const insertSource = (
+    organization,
+    id,
+    available = true,
+    email = lead.email,
+  ) =>
+    h.sql(
+      `INSERT INTO glyph_salesforce_crm_records (organization_id,object_type,salesforce_id,name,email,run_id,available)
+       VALUES ($1,'Lead',$2,'Synced Lead',$3,'fixture-run',$4)`,
+      [organization, id, email, available],
+    );
+  await insertSource(org, '00Q000000000001AAA');
+  expect((await list(owner)).items[0].salesforceLeadId).toBe(
+    '00Q000000000001AAA',
+  );
+
+  await insertSource('00D000000000002AAA', '00Q000000000002AAA');
+  expect((await list(owner)).items[0].salesforceLeadId).toBe(
+    '00Q000000000001AAA',
+  );
+
+  await insertSource(org, '00Q000000000003AAA');
+  expect((await list(owner)).items[0].salesforceLeadId).toBeNull();
+});
+
+test('Salesforce Lead ID stays null for unavailable, non-Lead, or unlinked Glyph records', async () => {
+  const owner = h.identity();
+  const synced = await contact(owner, 'not-available@example.invalid');
+  const unlinked = await contact(owner, 'no-salesforce-link@example.invalid');
+  const org = '00D000000000001AAA';
+  await h.sql(
+    `INSERT INTO glyph_salesforce_settings (owner_id,enabled,enabled_since,consent_id,organization_id,user_id)
+     VALUES ($1,true,now(),'fixture-consent',$2,'005000000000001AAA')`,
+    [owner, org],
+  );
+  await h.sql(
+    `INSERT INTO glyph_salesforce_crm_records (organization_id,object_type,salesforce_id,name,email,run_id,available)
+     VALUES ($1,'Lead','00Q000000000001AAA','Unavailable', $2,'fixture-run',false),
+            ($1,'Opportunity','006000000000001AAA','Not a lead', $2,'fixture-run',true)`,
+    [org, synced.email],
+  );
+  const result = await list(owner);
+  expect(
+    result.items.find((item) => item.contactId === synced.id).salesforceLeadId,
+  ).toBeNull();
+  expect(
+    result.items.find((item) => item.contactId === unlinked.id)
+      .salesforceLeadId,
+  ).toBeNull();
 });
 
 test('individual lead creation enforces input, session and same-origin boundaries', async () => {

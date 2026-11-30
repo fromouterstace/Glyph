@@ -2204,6 +2204,7 @@ components:
           name,
           email,
           company,
+          salesforceLeadId,
           stage,
           automaticStage,
           manual,
@@ -2223,6 +2224,7 @@ components:
         name: { type: string }
         email: { type: string }
         company: { type: string }
+        salesforceLeadId: { type: [string, 'null'] }
         stage:
           { allOf: [{ $ref: '#/components/schemas/CrmStage' }], nullable: true }
         automaticStage:

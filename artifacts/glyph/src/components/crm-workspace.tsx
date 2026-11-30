@@ -94,6 +94,14 @@ function Row({
             {r.email}
             {r.company ? ` · ${r.company}` : ''}
           </span>
+          {r.salesforceLeadId && (
+            <span
+              className="block truncate font-mono text-[10px] text-muted-foreground"
+              data-testid={`text-salesforce-lead-id-${r.contactId}`}
+            >
+              Salesforce Lead ID · {r.salesforceLeadId}
+            </span>
+          )}
         </span>
         <StageCell r={r} />
         <span className="hidden text-right font-mono text-[11px] text-muted-foreground md:block">

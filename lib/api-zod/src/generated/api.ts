@@ -1052,6 +1052,7 @@ export const ListCrmRecordsResponse = zod.object({
   "name": zod.string(),
   "email": zod.string(),
   "company": zod.string(),
+  "salesforceLeadId": zod.string().nullable(),
   "stage": zod.union([zod.enum(['GTM Lead', 'GTM Qualified Lead', 'Sales Lead', 'Sales Qualified Lead', 'Sales Opportunity', 'Sales Qualified Opportunity', 'Closed Opportunity', 'Sales Opportunity Nurture', 'Sales Opportunity Ghost', 'GTM Nurture', 'Marketing Qualified Lead', 'Marketing Qualified Opportunity', 'Marketing Lead', 'Marketing Opportunity']),zod.null()]),
   "automaticStage": zod.union([zod.enum(['GTM Lead', 'GTM Qualified Lead', 'Sales Lead', 'Sales Qualified Lead', 'Sales Opportunity', 'Sales Qualified Opportunity', 'Closed Opportunity', 'Sales Opportunity Nurture', 'Sales Opportunity Ghost', 'GTM Nurture', 'Marketing Qualified Lead', 'Marketing Qualified Opportunity', 'Marketing Lead', 'Marketing Opportunity']),zod.null()]),
   "manual": zod.boolean(),

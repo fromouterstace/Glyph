@@ -22,6 +22,7 @@ type EvidenceRow = {
   last_name: string;
   email: string;
   email_suffix: string;
+  salesforce_lead_id: string | null;
   stage: CrmRecord['stage'];
   closed_outcome: CrmRecord['closedOutcome'];
   notes: string | null;
@@ -43,6 +44,13 @@ export async function listCrmRecords(
   return read(ownerId, async (database) => {
     const rows = await database.execute<EvidenceRow>(sql`
       select c.id, c.owner_id, c.first_name, c.last_name, c.email, c.email_suffix,
+        (select case when count(distinct sf.salesforce_id) = 1
+          then min(sf.salesforce_id) else null end
+          from glyph_salesforce_crm_records sf
+          join glyph_salesforce_settings s
+            on s.owner_id=${ownerId} and s.organization_id=sf.organization_id
+          where sf.object_type='Lead' and sf.available=true
+            and lower(sf.email)=lower(c.email)) as salesforce_lead_id,
         r.stage, r.closed_outcome, r.notes, r.updated_at::text,
         coalesce(m.sent, 0)::int as sent, coalesce(m.opens, 0)::int as opens,
         coalesce(m.clicks, 0)::int as clicks, coalesce(m.replies, 0)::int as replies,
@@ -101,6 +109,7 @@ export async function listCrmRecords(
           canEdit: row.owner_id === ownerId,
           name: `${row.first_name} ${row.last_name}`.trim() || row.email,
           email: row.email,
+          salesforceLeadId: row.salesforce_lead_id,
           company: row.email_suffix,
           stage: row.stage ?? automaticStage,
           automaticStage,
@@ -117,7 +126,7 @@ export async function listCrmRecords(
           opportunityStages.has(row.stage ?? '') ===
             (filters.section === 'opportunities') &&
           (!filters.stage || row.stage === filters.stage) &&
-          `${row.name} ${row.email} ${row.company}`
+          `${row.name} ${row.email} ${row.company} ${row.salesforceLeadId ?? ''}`
             .toLowerCase()
             .includes(search),
       );

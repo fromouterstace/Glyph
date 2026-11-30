@@ -703,6 +703,8 @@ export interface CrmRecord {
   name: string;
   email: string;
   company: string;
+  /** @nullable */
+  salesforceLeadId: string | null;
   stage: CrmStage | null;
   automaticStage: CrmStage | null;
   manual: boolean;

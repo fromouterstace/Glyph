@@ -65,6 +65,7 @@ const rec = (o: Partial<CrmRecord> = {}): CrmRecord => ({
   name: 'Ada Byron',
   email: 'ada@analytic.test',
   company: 'Analytic',
+  salesforceLeadId: null,
   stage: 'GTM Lead',
   automaticStage: 'GTM Lead',
   manual: false,
@@ -113,6 +114,13 @@ it('shared leads are view-only and cannot be selected for enrollment', () => {
   expect(screen.queryByTestId('button-crm-save')).toBeNull();
   expect(h.mutate).not.toHaveBeenCalled();
   expect(h.enroll).not.toHaveBeenCalled();
+});
+it('shows the synced Salesforce Lead ID on the Glyph lead row', () => {
+  h.data = page([rec({ salesforceLeadId: '00Q000000000001AAA' })]);
+  view();
+  expect(
+    screen.getByTestId('text-salesforce-lead-id-c1').textContent,
+  ).toContain('00Q000000000001AAA');
 });
 afterEach(() => {
   cleanup();
