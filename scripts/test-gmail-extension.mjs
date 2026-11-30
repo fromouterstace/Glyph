@@ -184,7 +184,7 @@ test('manifest and popup enforce the exact trusted Glyph origin', async () => {
       'utf8',
     ),
   );
-  assert.equal(manifest.version, '0.7.3');
+  assert.equal(manifest.version, '0.7.4');
   assert.deepEqual(manifest.optional_host_permissions, [
     `${PUBLISHED_GLYPH_ORIGIN}/*`,
   ]);
@@ -843,6 +843,24 @@ test('editor-only M9 wrappers use the enclosing compose footer rather than the c
     f.body.parentElement.querySelector('.glyph-native-toolbar'),
     null,
   );
+  assert.equal(f.body.innerHTML, f.original);
+});
+
+test('a Gemini prompt editor inside the compose does not hide or capture Glyph controls', async (t) => {
+  const f = fixture(t);
+  const root = f.document.getElementById('compose0');
+  const prompt = f.document.createElement('div');
+  prompt.className = 'gemini-refine';
+  prompt.innerHTML =
+    '<div contenteditable="true" role="textbox" aria-label="Describe your change" id="prompt0"></div>';
+  root.querySelector('.send-controls').before(prompt);
+  f.window.eval(source);
+  await wait(300);
+  const toolbars = f.document.querySelectorAll('.glyph-native-toolbar');
+  assert.equal(toolbars.length, 1);
+  assert.equal(toolbars[0].closest('#compose0'), root);
+  assert.equal(prompt.querySelector('.glyph-native-toolbar'), null);
+  assert.equal(f.document.getElementById('prompt0').innerHTML, '');
   assert.equal(f.body.innerHTML, f.original);
 });
 

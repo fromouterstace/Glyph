@@ -521,9 +521,16 @@
   const sendSelector =
     '[role="button"][data-tooltip^="Send"], [role="button"][aria-label^="Send"], button[aria-label^="Send"]';
   function composeEditors(root) {
-    return [...root.querySelectorAll(editorSelector)].filter(
+    const editors = [...root.querySelectorAll(editorSelector)].filter(
       (node) => !node.closest('.gmail_quote, .glyph-native-toolbar'),
     );
+    // Gmail marks the message body with g_editable. Other editable boxes in a
+    // compose, such as Gemini's "Describe your change" prompt, are not the
+    // outgoing message and must not make the compose look ambiguous.
+    const bodies = editors.filter(
+      (node) => node.getAttribute('g_editable') === 'true',
+    );
+    return bodies.length ? bodies : editors;
   }
   function composeRoot(body) {
     const candidates = [];
@@ -541,6 +548,18 @@
       candidates.find((node) => node.querySelector(sendSelector)) ||
       candidates[0]
     );
+  }
+  // Only the outgoing message body gets controls, never helper editors such as
+  // Gemini prompts, and only inside a recognizable compose.
+  function messageRoot(body) {
+    const root = composeRoot(body);
+    if (!root || !composeEditors(root).includes(body)) return null;
+    if (
+      !body.hasAttribute('g_editable') &&
+      !root.querySelector('input[name="subjectbox"]')
+    )
+      return null;
+    return root;
   }
   function placeBeforeActionTable({ body, root, toolbar }, send) {
     // Real Gmail footers use table cells with constrained heights/widths.
@@ -763,14 +782,8 @@
         body.closest('.glyph-native-toolbar, .gmail_quote')
       )
         continue;
-      const root = composeRoot(body);
-      if (!root) continue;
-      if (
-        !body.hasAttribute('g_editable') &&
-        !root.querySelector('input[name="subjectbox"]')
-      )
-        continue;
-      attach(body, root);
+      const root = messageRoot(body);
+      if (root) attach(body, root);
     }
   }
   // Check synchronously before Gmail handles Send or a shortcut. Never cancel
