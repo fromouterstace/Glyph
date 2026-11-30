@@ -187,6 +187,147 @@ test('MCP intake creates no enrollment and queues exactly two notifications only
   await api.completeIndividualBatch('reviewer', completedBatch.id);
   expect((await counts()).notifications).toBe(2);
 });
+test('archive retains all copy, excludes unapproved drafts and preserves an approved sibling enrollment', async () => {
+  const { batch } = await stageBatch(2);
+  const [toApprove] = (
+    await h.sql(
+      'SELECT id FROM glyph_individual_drafts WHERE batch_id=$1 ORDER BY lead_id',
+      [batch.id],
+    )
+  ).rows;
+  const approved = await request(`/${toApprove.id}/approve`, {
+    method: 'POST',
+    body: { revision: 1, permissionConfirmed: true },
+  });
+  expect(approved.status).toBe(200);
+  const before = (await h.sql('SELECT * FROM glyph_sequence_enrollments')).rows;
+  const result = await request('/archive-unapproved', {
+    method: 'POST',
+    body: { confirm: true },
+  });
+  expect(result.status).toBe(200);
+  expect(await result.json()).toEqual({ archivedCount: 2 });
+  const queue = await (await request('')).json();
+  expect(queue.drafts).toEqual([]);
+  expect(queue.notifications).toEqual([]);
+  const retained = (
+    await h.sql(
+      'SELECT status, archived_at, steps FROM glyph_individual_drafts',
+    )
+  ).rows;
+  expect(retained).toHaveLength(3);
+  expect(retained.filter((row) => row.archived_at)).toHaveLength(2);
+  expect(retained.every((row) => row.steps[0].body)).toBe(true);
+  expect(
+    retained.find((row) => row.status === 'approved').archived_at,
+  ).toBeNull();
+  expect(
+    (await h.sql('SELECT * FROM glyph_sequence_enrollments')).rows,
+  ).toEqual(before);
+  const approvedQueue = await (await request('?status=approved')).json();
+  expect(approvedQueue.drafts).toHaveLength(1);
+  expect((await request(`/${toApprove.id}`)).status).toBe(200);
+  const repeated = await request('/archive-unapproved', {
+    method: 'POST',
+    body: { confirm: true },
+  });
+  expect(await repeated.json()).toEqual({ archivedCount: 0 });
+});
+test('archived drafts reject stale edits, approvals, intake retries, completion and unclaimed review alerts', async () => {
+  const staleAlerts = (
+    await h.sql('SELECT * FROM glyph_individual_notifications')
+  ).rows;
+  await request('/archive-unapproved', {
+    method: 'POST',
+    body: { confirm: true },
+  });
+  expect((await request(`/${pendingDraft.id}`)).status).toBe(404);
+  expect(
+    (
+      await request(`/${pendingDraft.id}`, {
+        method: 'PATCH',
+        body: { revision: 1, steps: pendingDraft.steps },
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await request(`/${pendingDraft.id}/approve`, {
+        method: 'POST',
+        body: { revision: 1, permissionConfirmed: true },
+      })
+    ).status,
+  ).toBe(404);
+  await expect(
+    api.startIndividualBatch('reviewer', {
+      externalId: completedBatch.externalId,
+      organizationId: org,
+      leadIds: [leadId(1)],
+    }),
+  ).rejects.toThrow(/archived/);
+  await expect(
+    api.stageIndividualDrafts('reviewer', {
+      batchId: completedBatch.id,
+      drafts: [
+        {
+          leadId: leadId(1),
+          steps: [{ subject: 'Retry', body: 'Retry', delayDays: 0 }],
+        },
+      ],
+    }),
+  ).rejects.toThrow(/archived/);
+  await expect(
+    api.completeIndividualBatch('reviewer', completedBatch.id),
+  ).rejects.toThrow(/archived/);
+  const { deliverIndividualReviewNotification } =
+    await import('../../artifacts/api-server/src/lib/individual-sequence-notifications.ts');
+  for (const row of staleAlerts) {
+    await deliverIndividualReviewNotification({
+      ...row,
+      ownerId: row.owner_id,
+      batchId: row.batch_id,
+    });
+  }
+  expect(mocked.send).not.toHaveBeenCalled();
+  expect(mocked.slack).not.toHaveBeenCalled();
+  expect((await counts()).enrollments).toBe(0);
+});
+test('archiving requires reviewer, browser origin and explicit confirmation', async () => {
+  for (const [options, status] of [
+    [{ user: null }, 401],
+    [{ user: 'other' }, 403],
+    [{ headers: { origin: 'https://evil.invalid' } }, 403],
+    [{ body: { confirm: false } }, 400],
+  ]) {
+    const response = await request('/archive-unapproved', {
+      method: 'POST',
+      body: { confirm: true },
+      ...options,
+    });
+    expect(response.status).toBe(status);
+  }
+  expect((await (await request('')).json()).drafts).toHaveLength(1);
+});
+test('archiving never updates another account drafts', async () => {
+  const otherBatch = randomUUID();
+  await h.sql(
+    'INSERT INTO glyph_individual_batches (id,owner_id,external_id,organization_id,lead_ids) VALUES ($1,$2,$3,$4,$5)',
+    [otherBatch, 'other', randomUUID(), org, JSON.stringify([leadId(1)])],
+  );
+  await h.sql(
+    'UPDATE glyph_individual_drafts SET owner_id=$2,batch_id=$3 WHERE id=$1',
+    [pendingDraft.id, 'other', otherBatch],
+  );
+  const result = await request('/archive-unapproved', {
+    method: 'POST',
+    body: { confirm: true },
+  });
+  expect(await result.json()).toEqual({ archivedCount: 0 });
+  expect(
+    (await h.sql('SELECT archived_at FROM glyph_individual_drafts')).rows[0]
+      .archived_at,
+  ).toBeNull();
+});
 test('batch and chunk retries remain idempotent across later days and after completion', async () => {
   const { batch, copies } = await stageBatch(2);
   edge.now += 86_400_000;

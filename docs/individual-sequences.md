@@ -67,6 +67,17 @@ Approved drafts remain read-only; use the enrollment's existing pause/cancel
 controls to stop future sends. Follow-ups retain the first message's subject
 for per-recipient Gmail threading and keep separate engagement tracking.
 
+### Archive unapproved copy
+
+The reviewer can choose **Archive all unapproved drafts** and confirm in the
+individual review screen. This applies only to that account and the current
+environment, across all pages of its queue. Draft copy and research are retained,
+but archived drafts disappear from review and cannot be edited or approved.
+Approved drafts, their enrollment snapshots, and already sent emails are unchanged.
+Archiving also closes affected batches to MCP replay; submit a new external batch
+key for future outreach. Pending, unclaimed review alerts are suppressed.
+Alerts already submitted cannot be recalled. Repeating archive is safe.
+
 ## Timezones and delivery limits
 
 Salesforce City, State and Country are matched against an offline location

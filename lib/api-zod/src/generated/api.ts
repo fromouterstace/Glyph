@@ -820,6 +820,19 @@ export const ListIndividualSequencesResponse = zod.object({
 })
 
 
+export const ArchiveUnapprovedIndividualSequencesBody = zod.object({
+  "confirm": zod.literal(true)
+})
+
+export const archiveUnapprovedIndividualSequencesResponseArchivedCountMin = 0;
+
+
+
+export const ArchiveUnapprovedIndividualSequencesResponse = zod.object({
+  "archivedCount": zod.int().min(archiveUnapprovedIndividualSequencesResponseArchivedCountMin)
+})
+
+
 export const GetIndividualSequenceParams = zod.object({
   "id": zod.uuid()
 })

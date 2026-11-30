@@ -31,6 +31,7 @@ export const glyphIndividualBatches = pgTable(
       .notNull()
       .defaultNow(),
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
   },
   (t) => [
     unique('glyph_individual_batches_owner_key').on(t.ownerId, t.id),
@@ -72,6 +73,7 @@ export const glyphIndividualDrafts = pgTable(
     enrollmentId: text('enrollment_id'),
     approvedBy: text('approved_by'),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -1,0 +1,30 @@
+{
+  "version": 30,
+  "phase": "expand",
+  "reason": "Retain unapproved individual sequence drafts while archiving them out of review and preventing replay or approval.",
+  "compatibility": "Adds nullable archive timestamps only. Existing drafts remain active, approved enrollments and sent emails are unchanged.",
+  "recovery": "Leave archived records and copy intact. Restore only through a separately authorized action; no physical deletion or startup schema changes.",
+  "schema": {
+    "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
+    "lib/db/src/schema/glyph-attachments.ts": "9f181fbe4566314e4d197eaaa2a1bb07e965526a210664bf18fd1461c0579611",
+    "lib/db/src/schema/glyph-calendar-confirmations.ts": "e12075c7588bd5d09f8ba97dd456e36224fd9aa084fee985e7a7a648121955f9",
+    "lib/db/src/schema/glyph-calendar-salesforce-conversions.ts": "73957b05c025471110f12b3c9d45470088c7fe66f56472932bc7f94670ac2d38",
+    "lib/db/src/schema/glyph-calendar.ts": "b9c83770f758348ab5a128f7f0c6bcec5e2e4f86e52a0bd559bfe522f0472556",
+    "lib/db/src/schema/glyph-companies.ts": "35b7d9cc0ae75109a6fa34b0acd1ce2a7482079303df8e1c17569ac4d1058172",
+    "lib/db/src/schema/glyph-contacts.ts": "c04239ad12ddb5befe0e945e0206911f6d918dff445332809e0322ab18718a1b",
+    "lib/db/src/schema/glyph-crm.ts": "8235a833c5cd298d8c6027f881501bb1299c3c1e0fd343853cd23e81a9e92ca8",
+    "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
+    "lib/db/src/schema/glyph-individual-sequences.ts": "2d37afb273cce76b366eda071f41e2627f9f01b468695064b2a138e3e8b3a6b1",
+    "lib/db/src/schema/glyph-mcp.ts": "548887e858ab69c2e51f17607b2b396a8657b43ac57c55c80482cba365cca413",
+    "lib/db/src/schema/glyph-message-attachments.ts": "c67c0d786979f25f698e4c4ac061c19f47bc623a7568f97fd7b7df0b9cee2f7f",
+    "lib/db/src/schema/glyph-read-access.ts": "f60fd40d15200667a216c2b63872572a6b8a0ee44abf03efffcdb369cc725d55",
+    "lib/db/src/schema/glyph-salesforce-crm.ts": "6cf86063152ba965e49afd81c0f4d4a5008cc9555611dbb38180bf121b8980fb",
+    "lib/db/src/schema/glyph-salesforce.ts": "479d4ad90e90edf61e4ca839ee6ca4525d6f96f2d57adb2c51b7465bc461b3ef",
+    "lib/db/src/schema/glyph-sequences.ts": "8a669154a530136e84c184142a47ece278ad35878d210b72336dae17738d51c0",
+    "lib/db/src/schema/glyph-slack.ts": "c895795d1606ce5dfd02745a16cded6f00501fd634209d60a12b9740c7e086e3",
+    "lib/db/src/schema/glyph-system.ts": "2122e4d97147fdf2e837af1c1acf85a760d134587e6abee9c4d1f9977c735c91",
+    "lib/db/src/schema/glyph.ts": "dafdb0df9defc38af6a1296aa06682171fb448fa5abbb4c9335eff839e243427",
+    "lib/db/src/schema/index.ts": "36eafd4c90a1dffd7586b916b17d43a43f2777435e3c58e31d127a01d323611c"
+  },
+  "planSha256": "3caceb60ec08d7e4b3deb5cfc105555799648c02f3ec5a31406bf3c4b1dba254"
+}

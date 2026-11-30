@@ -557,6 +557,28 @@ paths:
                         lastError: { type: [string, 'null'] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /glyph/individual-sequences/archive-unapproved:
+    post:
+      operationId: archiveUnapprovedIndividualSequences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndividualArchiveRequest'
+      responses:
+        '200':
+          description: Unapproved drafts archived; approved sequences and sent mail unchanged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [archivedCount]
+                properties:
+                  archivedCount: { type: integer, minimum: 0 }
+        '400': { description: Explicit confirmation required }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /glyph/individual-sequences/{id}:
     parameters:
       - in: path
@@ -1972,6 +1994,11 @@ components:
               step: { type: integer }
               messageId: { type: string }
               status: { type: string }
+    IndividualArchiveRequest:
+      type: object
+      required: [confirm]
+      properties:
+        confirm: { type: boolean, enum: [true] }
     IndividualDraftEditRequest:
       type: object
       additionalProperties: false

@@ -12,6 +12,7 @@ import {
 } from '@workspace/api-client-react';
 import { EmptyState, ErrorState, SectionHead } from '@/components/bits';
 import { IndividualReview } from '@/components/individual-review';
+import { IndividualArchive } from '@/components/individual-archive';
 import { errorText, stamp } from '@/lib/glyph';
 import {
   fullName,
@@ -280,6 +281,15 @@ export default function IndividualSequencesPage() {
         kicker="Drafted by Claude, approved by you"
         title="Individual lead review"
       />
+      {q.data && !q.isError && (
+        <IndividualArchive
+          onArchived={() => {
+            setOffsets([0]);
+            setStatus('pending_review');
+            go('/sequences/individual');
+          }}
+        />
+      )}
       <Notifications items={q.data?.notifications ?? []} />
       <div className="grid gap-5 lg:grid-cols-[20rem_1fr]">
         <aside className="border border-border bg-card lg:sticky lg:top-4 lg:self-start">

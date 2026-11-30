@@ -28,6 +28,7 @@ import type {
   ActionResult,
   ActivityPage,
   ApproveIndividualSequence200,
+  ArchiveUnapprovedIndividualSequences200,
   Attachment,
   AttachmentInput,
   AttachmentUpload,
@@ -65,6 +66,7 @@ import type {
   GetSequence200,
   GmailAuthorization,
   HealthStatus,
+  IndividualArchiveRequest,
   IndividualDraft,
   IndividualDraftApprovalRequest,
   IndividualDraftEditRequest,
@@ -2302,6 +2304,88 @@ export function useListIndividualSequences<TData = Awaited<ReturnType<typeof lis
 
 
 
+
+export const getArchiveUnapprovedIndividualSequencesUrl = () => {
+
+
+
+
+  return `/api/glyph/individual-sequences/archive-unapproved`
+}
+
+export const archiveUnapprovedIndividualSequences = async (individualArchiveRequest: IndividualArchiveRequest, options?: Parameters<typeof customFetch>[1]): Promise<ArchiveUnapprovedIndividualSequences200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ArchiveUnapprovedIndividualSequences200>(getArchiveUnapprovedIndividualSequencesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(individualArchiveRequest)
+  }
+);}
+
+
+
+
+
+export const getArchiveUnapprovedIndividualSequencesMutationKey = () => ['archiveUnapprovedIndividualSequences'] as const;
+
+export const getArchiveUnapprovedIndividualSequencesMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveUnapprovedIndividualSequences>>, TError,ArchiveUnapprovedIndividualSequencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof archiveUnapprovedIndividualSequences>>, TError,ArchiveUnapprovedIndividualSequencesMutationVariables, TContext> => {
+
+const mutationKey = getArchiveUnapprovedIndividualSequencesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveUnapprovedIndividualSequences>>, ArchiveUnapprovedIndividualSequencesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  archiveUnapprovedIndividualSequences(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveUnapprovedIndividualSequencesMutationResult = NonNullable<Awaited<ReturnType<typeof archiveUnapprovedIndividualSequences>>>
+    export type ArchiveUnapprovedIndividualSequencesMutationBody = BodyType<IndividualArchiveRequest>
+    export type ArchiveUnapprovedIndividualSequencesMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type ArchiveUnapprovedIndividualSequencesMutationVariables = {data: BodyType<IndividualArchiveRequest>}
+
+    export const useArchiveUnapprovedIndividualSequences = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveUnapprovedIndividualSequences>>, TError,ArchiveUnapprovedIndividualSequencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof archiveUnapprovedIndividualSequences>>,
+        TError,
+        ArchiveUnapprovedIndividualSequencesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getArchiveUnapprovedIndividualSequencesMutationOptions(options), queryClient);
+    }
 
 export const getGetIndividualSequenceUrl = (id: string,) => {
 

@@ -435,6 +435,10 @@ export interface SequenceEnrollment {
   attempts: SequenceEnrollmentAttemptsItem[];
 }
 
+export interface IndividualArchiveRequest {
+  confirm: true;
+}
+
 export interface IndividualDraftStep {
   /**
      * @minLength 1
@@ -1597,6 +1601,11 @@ export type ListIndividualSequences200 = {
   /** @nullable */
   nextOffset: number | null;
   notifications: ListIndividualSequences200NotificationsItem[];
+};
+
+export type ArchiveUnapprovedIndividualSequences200 = {
+  /** @minimum 0 */
+  archivedCount: number;
 };
 
 export type GetIndividualSequence200BatchStatus = typeof GetIndividualSequence200BatchStatus[keyof typeof GetIndividualSequence200BatchStatus];

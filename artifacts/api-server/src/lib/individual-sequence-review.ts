@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   glyphContacts,
   glyphIndividualBatches as batches,
@@ -50,7 +50,13 @@ export async function readIndividualDraft(
   const query = tx
     .select()
     .from(drafts)
-    .where(and(eq(drafts.ownerId, ownerId), eq(drafts.id, id)));
+    .where(
+      and(
+        eq(drafts.ownerId, ownerId),
+        eq(drafts.id, id),
+        isNull(drafts.archivedAt),
+      ),
+    );
   const [row] = await (lock ? query.for('update') : query);
   if (!row)
     throw new IndividualSequenceError(
@@ -79,7 +85,13 @@ export async function listIndividualDrafts(
     const rows = await tx
       .select()
       .from(drafts)
-      .where(and(eq(drafts.ownerId, ownerId), eq(drafts.status, status)))
+      .where(
+        and(
+          eq(drafts.ownerId, ownerId),
+          eq(drafts.status, status),
+          isNull(drafts.archivedAt),
+        ),
+      )
       .orderBy(desc(drafts.createdAt), desc(drafts.id))
       .limit(26)
       .offset(offset);
@@ -91,7 +103,14 @@ export async function listIndividualDrafts(
         lastError: notifications.lastError,
       })
       .from(notifications)
-      .where(eq(notifications.ownerId, ownerId))
+      .innerJoin(batches, eq(batches.id, notifications.batchId))
+      .where(
+        and(
+          eq(notifications.ownerId, ownerId),
+          eq(batches.ownerId, ownerId),
+          isNull(batches.archivedAt),
+        ),
+      )
       .orderBy(desc(notifications.updatedAt))
       .limit(50);
     return {

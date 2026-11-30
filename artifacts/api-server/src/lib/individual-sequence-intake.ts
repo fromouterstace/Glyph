@@ -42,7 +42,15 @@ export async function lockIndividualBatch(
       404,
       'Individual sequence batch not found.',
     );
+  assertActiveBatch(row);
   return row;
+}
+function assertActiveBatch(row: typeof batches.$inferSelect) {
+  if (row.archivedAt)
+    throw new IndividualSequenceError(
+      409,
+      'This batch was archived. Start a new batch with a new external key.',
+    );
 }
 export async function readIndividualBatch(ownerId: string, id: string) {
   return withOwnerTransaction(ownerId, async (tx) => {
@@ -55,6 +63,7 @@ export async function readIndividualBatch(ownerId: string, id: string) {
         404,
         'Individual sequence batch not found.',
       );
+    assertActiveBatch(row);
     return row;
   });
 }
@@ -83,6 +92,7 @@ export async function startIndividualBatch(ownerId: string, value: unknown) {
         ),
       );
     if (existing) {
+      assertActiveBatch(existing);
       if (
         existing.organizationId !== input.organizationId ||
         JSON.stringify(existing.leadIds) !== JSON.stringify(leadIds)

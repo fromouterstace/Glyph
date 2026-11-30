@@ -1,8 +1,10 @@
 import { and, eq, inArray, lt, or } from 'drizzle-orm';
 import {
   db,
+  glyphIndividualBatches as batches,
   glyphIndividualNotifications as notifications,
 } from '@workspace/db';
+import { withOwnerTransaction } from './owner-database';
 import { requireIndividualReviewer } from './individual-sequence-access';
 import { INDIVIDUAL_REVIEWER_EMAIL } from './individual-sequence-policy';
 import {
@@ -64,6 +66,31 @@ async function reconcile(row: Notification) {
   );
 }
 
+async function claimNotification(row: Notification) {
+  return withOwnerTransaction(row.ownerId, async (tx) => {
+    // Use the same batch lock as archiving. Once archive commits, even a
+    // worker holding an old pending row cannot claim an external alert send.
+    const [batch] = await tx
+      .select({ archivedAt: batches.archivedAt })
+      .from(batches)
+      .where(and(eq(batches.id, row.batchId), eq(batches.ownerId, row.ownerId)))
+      .for('update');
+    if (!batch || batch.archivedAt) return false;
+    const claimed = await tx
+      .update(notifications)
+      .set({ status: 'sending', updatedAt: new Date() })
+      .where(
+        and(
+          eq(notifications.id, row.id),
+          eq(notifications.ownerId, row.ownerId),
+          eq(notifications.status, 'pending'),
+        ),
+      )
+      .returning({ id: notifications.id });
+    return claimed.length > 0;
+  });
+}
+
 export async function deliverIndividualReviewNotification(row: Notification) {
   await requireIndividualReviewer(row.ownerId);
   if (row.status !== 'pending') {
@@ -107,18 +134,7 @@ export async function deliverIndividualReviewNotification(row: Notification) {
     send = () =>
       withinDeadline(postSlackActivity(destination.channelId, body, row.id));
   }
-  const claimed = await db
-    .update(notifications)
-    .set({ status: 'sending', updatedAt: new Date() })
-    .where(
-      and(
-        eq(notifications.id, row.id),
-        eq(notifications.ownerId, row.ownerId),
-        eq(notifications.status, 'pending'),
-      ),
-    )
-    .returning({ id: notifications.id });
-  if (!claimed.length) return;
+  if (!(await claimNotification(row))) return;
   let providerId: string;
   try {
     providerId = await send();

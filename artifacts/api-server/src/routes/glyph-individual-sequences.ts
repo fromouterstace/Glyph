@@ -7,7 +7,10 @@ import {
   GetIndividualSequenceResponse,
   EditIndividualSequenceResponse,
   ApproveIndividualSequenceResponse,
+  ArchiveUnapprovedIndividualSequencesBody,
+  ArchiveUnapprovedIndividualSequencesResponse,
 } from '@workspace/api-zod';
+import { archiveUnapprovedIndividualDrafts } from '../lib/individual-sequence-archive';
 import {
   getTrustedRequestOrigin,
   isSameTrustedOrigin,
@@ -72,6 +75,17 @@ function guarded(
   };
 }
 const id = (req: Request) => z.string().uuid().parse(req.params.id);
+router.post(
+  '/glyph/individual-sequences/archive-unapproved',
+  guarded(async (req, res, ownerId) => {
+    ArchiveUnapprovedIndividualSequencesBody.parse(req.body);
+    res.json(
+      ArchiveUnapprovedIndividualSequencesResponse.parse(
+        await archiveUnapprovedIndividualDrafts(ownerId),
+      ),
+    );
+  }),
+);
 router.get(
   '/glyph/individual-sequences',
   guarded(async (req, res, ownerId) => {
