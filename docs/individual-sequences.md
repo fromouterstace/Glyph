@@ -6,10 +6,10 @@ the separate company-research automation.
 
 ## Authorize Claude
 
-Connect to `https://glyph.rocks/api/mcp` using OAuth and request both
-`glyph:read` and `glyph:sequence:draft`. Add `glyph:activity:read` only when
-activity reads are also needed. Existing grants must be reauthorized; refresh
-cannot add scopes. The consenting Glyph account must be the designated
+Connect to `https://glyph.rocks/api/mcp` using OAuth. Every new authorization
+includes `glyph:read`, `glyph:activity:read`, and `glyph:sequence:draft`, with
+their permissions displayed for approval. Existing grants must be
+reauthorized; refresh cannot add scopes. The consenting Glyph account must be the designated
 verified reviewer and have Salesforce integration access.
 
 Draft tools never approve, enroll, select a sender, change Salesforce, or

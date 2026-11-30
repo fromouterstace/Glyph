@@ -934,9 +934,7 @@ test('new grants expose draft tools; legacy grants cannot acquire them by refres
      WHERE access_token_hash=$1`,
     [legacyHash],
   );
-  const pending = await beginAuthorization(owner, randomUUID(), [
-    'glyph:read',
-  ]);
+  const pending = await beginAuthorization(owner, randomUUID(), ['glyph:read']);
   expect(pending.html).toContain('<code>glyph:activity:read</code>');
   expect(pending.html).toContain('<code>glyph:sequence:draft</code>');
   expect(pending.html).toContain(
