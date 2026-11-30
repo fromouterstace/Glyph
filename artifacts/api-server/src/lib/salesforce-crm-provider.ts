@@ -84,7 +84,7 @@ function companySocialFieldPlatform(name: string) {
 function readableCompanySocialFields(
   fields: Awaited<ReturnType<typeof describedSalesforceObject>>['fields'],
 ) {
-  const selected = new Map<CompanySocialPlatform, string>();
+  const selected: { platform: CompanySocialPlatform; name: string }[] = [];
   for (const field of fields) {
     // The API name must carry the company/platform meaning so the checkpointed
     // field list remains sufficient to interpret values on later pages.
@@ -97,9 +97,9 @@ function readableCompanySocialFields(
         ))
     )
       continue;
-    if (platform && !selected.has(platform)) selected.set(platform, field.name);
+    selected.push({ platform, name: field.name });
   }
-  return [...selected].map(([platform, name]) => ({ platform, name }));
+  return selected.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function crmSourceFields(objectType: CrmObject) {
@@ -269,13 +269,19 @@ function presentCompanyFields(
 }
 
 function presentCompanySocialLinks(record: z.infer<typeof recordSchema>) {
-  const entries = Object.entries(record).flatMap(([name, value]) => {
+  const links = new Map<
+    CompanySocialPlatform,
+    { platform: string; url: string }
+  >();
+  for (const [name, value] of Object.entries(record).sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
     const platform = companySocialFieldPlatform(name);
-    if (!platform) return [];
+    if (!platform || links.has(platform)) continue;
     const link = safeSalesforceSocialLink(platform, value);
-    return link ? [link] : [];
-  });
-  return entries.slice(0, 5);
+    if (link) links.set(platform, link);
+  }
+  return [...links.values()];
 }
 
 function presentRelationship(

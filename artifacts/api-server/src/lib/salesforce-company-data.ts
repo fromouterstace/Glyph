@@ -54,7 +54,7 @@ export function salesforceCompanyIdentity(
     ? businessDomain(new URL(website).hostname.replace(/^www\./i, ''))
     : null;
   const emailDomain = businessDomain(email?.split('@')[1] ?? '');
-  const candidateDomain = websiteDomain ?? emailDomain;
+  const candidateDomain = emailDomain ?? websiteDomain;
   const companyName = company?.trim().replace(/\s+/g, ' ') ?? '';
   const domain =
     candidateDomain && !isPublicMailboxDomain(candidateDomain)

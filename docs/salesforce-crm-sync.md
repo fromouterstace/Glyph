@@ -22,9 +22,12 @@ imported opportunities. This is independent of opt-in email-activity exports.
   Opportunities remain visible. Source rows are not enrollment authorization.
 - IDs are keyed by organization, object type and Salesforce record ID, never by
   email or company. Multiple opportunities for one account remain distinct.
-- Only standard directory fields are cached, not arbitrary Salesforce objects or
-  every custom field. Personalization still fetches readable fields through its
-  existing permission-checked flow. Optional unreadable directory fields are
+- Standard directory fields and explicitly recognizable company social-profile
+  URL fields are cached, not arbitrary Salesforce objects or every custom field.
+  Company social fields must identify both the company and a supported platform
+  (LinkedIn, Facebook, Instagram, X/Twitter or YouTube). Personalization still
+  fetches readable fields through its existing permission-checked flow.
+  Optional unreadable directory fields are
   omitted and reported, never invented. Zero amounts and calendar close dates
   retain their meaning; no default currency is assumed.
 
@@ -75,6 +78,31 @@ and fences both object jobs before rescanning. Historical rows are retained.
 The UI shows partial progress, last complete sync, next scheduled check,
 permission omissions and safe errors. Retained rows remain visible after an
 ordinary sync failure; an error never means the directory is empty or complete.
+
+## Company directory
+
+Synced Leads populate the shared Companies directory without becoming sendable
+Glyph Contacts. A business email suffix is the primary grouping/matching key;
+the Salesforce website domain and, finally, a stable company-name identity are
+fallbacks when no business email domain is available. Existing mirror rows use
+the same email-first grouping on reads, so no data backfill is needed.
+
+The Salesforce Company value supplies the display name, with the domain as a
+fallback. Source website URLs take precedence over an explicitly labeled,
+unverified `https://<email-domain>` suggestion. Every website-suggestion flag
+must be a boolean, including Salesforce-only groups without a website.
+
+Collect company social platforms across all matching available Leads, choosing
+the newest nonblank profile per platform deterministically. A blank custom field
+must not hide a populated alternate company field for the same platform.
+Owner-authored profile links take precedence for their platform and do not hide
+other Salesforce platforms. Keep supported-host HTTPS validation; never guess
+social URLs, fetch external enrichment, or use personal social-profile fields.
+
+Regression tests exercise authenticated list/detail responses for null and empty
+websites, each list sort, email/website domain mismatches, older mirror keys,
+cross-Lead social links, and empty versus populated alternate source fields.
+Readiness and anonymous smoke alone cannot establish these signed-in responses.
 
 ## Schema and access provisioning
 

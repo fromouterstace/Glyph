@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import {
   glyphCompanies,
   glyphContacts,
@@ -14,6 +14,20 @@ import {
 } from './company-policy';
 
 const LIMIT = 50;
+
+function businessEmailDomain(email: SQL) {
+  const domain = sql`lower(split_part(coalesce(${email}, ''), '@', 2))`;
+  return sql`CASE WHEN length(${domain}) <= 253
+    AND ${domain} ~ ${DOMAIN_PATTERN.source}
+    AND ${domain} !~ '^[0-9]+([.][0-9]+)+$'
+    AND NOT EXISTS (
+      SELECT 1 FROM unnest(ARRAY[${sql.join(
+        PUBLIC_MAILBOX_DOMAINS.map((host) => sql`${host}`),
+        sql`, `,
+      )}]::text[]) p(host)
+      WHERE ${domain} = p.host OR ${domain} LIKE '%.' || p.host
+    ) THEN ${domain} ELSE NULL END`;
+}
 
 function companyProfiles(ownerId: string, shared = false) {
   return sql`WITH domains AS (
@@ -45,25 +59,36 @@ function companyProfiles(ownerId: string, shared = false) {
         AND ${shared ? sql`true` : sql`profile.owner_id = ${ownerId}`}
       ORDER BY (profile.owner_id = ${ownerId}) DESC, profile.owner_id LIMIT 1
     ) p ON true
+  ), salesforce_leads AS (
+    SELECT r.*,
+      coalesce(${businessEmailDomain(sql`r.email`)}, r.company_key) AS grouping_key,
+      coalesce(${businessEmailDomain(sql`r.email`)}, r.company_domain) AS grouping_domain
+    FROM glyph_salesforce_crm_records r
+    JOIN glyph_salesforce_crm_sync state
+      ON state.object_type = 'Lead'
+      AND state.organization_id = r.organization_id
+    WHERE r.object_type = 'Lead' AND r.available = true
+  ), salesforce_social_profiles AS (
+    SELECT DISTINCT ON (r.grouping_key, link->>'platform')
+      r.grouping_key, link->>'platform' AS platform, link
+    FROM salesforce_leads r
+    CROSS JOIN LATERAL jsonb_array_elements(coalesce(r.social_links, '[]'::jsonb)) link
+    ORDER BY r.grouping_key, link->>'platform', r.modified_at DESC NULLS LAST,
+      r.salesforce_id, link->>'url'
   ), salesforce AS (
-    SELECT r.company_key AS id, max(r.company_domain) AS domain,
+    SELECT r.grouping_key AS id, max(r.grouping_domain) AS domain,
       (array_agg(coalesce(r.company_name, r.company)
         ORDER BY r.modified_at DESC NULLS LAST, r.salesforce_id)
         FILTER (WHERE coalesce(r.company_name, r.company) IS NOT NULL))[1] AS name,
       (array_agg(nullif(r.website, '')
         ORDER BY r.modified_at DESC NULLS LAST, r.salesforce_id)
         FILTER (WHERE nullif(r.website, '') IS NOT NULL))[1] AS website,
-      (array_agg(r.social_links
-        ORDER BY r.modified_at DESC NULLS LAST, r.salesforce_id)
-        FILTER (WHERE jsonb_array_length(r.social_links) > 0))[1] AS social_links,
+      (SELECT jsonb_agg(profiles.link ORDER BY profiles.platform)
+        FROM salesforce_social_profiles profiles
+        WHERE profiles.grouping_key = r.grouping_key) AS social_links,
       count(*)::int AS contact_count
-    FROM glyph_salesforce_crm_records r
-    JOIN glyph_salesforce_crm_sync state
-      ON state.object_type = 'Lead'
-      AND state.organization_id = r.organization_id
-    WHERE r.object_type = 'Lead' AND r.available = true
-      AND r.company_key IS NOT NULL
-    GROUP BY r.company_key
+    FROM salesforce_leads r WHERE r.grouping_key IS NOT NULL
+    GROUP BY r.grouping_key
   ), company_rows AS (
     SELECT coalesce(c.id, s.id) AS id, coalesce(c.domain, s.domain) AS domain,
       CASE WHEN c.has_profile THEN c.name
@@ -73,11 +98,17 @@ function companyProfiles(ownerId: string, shared = false) {
         WHEN coalesce(c.domain, s.domain) IS NOT NULL
           THEN 'https://' || coalesce(c.domain, s.domain)
         ELSE '' END AS website,
-      coalesce(c.domain, s.domain) IS NOT NULL AND
-        NOT (c.has_profile AND c.profile_website <> '') AND s.website IS NULL
-        AS website_suggested,
-      CASE WHEN c.has_profile THEN c.social_links
-        ELSE coalesce(s.social_links, '[]'::jsonb) END AS social_links,
+      CASE WHEN coalesce(c.domain, s.domain) IS NULL THEN false
+        WHEN c.has_profile AND c.profile_website <> '' THEN false
+        ELSE s.website IS NULL END AS website_suggested,
+      (SELECT coalesce(jsonb_agg(profiles.link ORDER BY profiles.platform), '[]'::jsonb)
+        FROM (
+          SELECT DISTINCT ON (link->>'platform') link, link->>'platform' AS platform
+          FROM jsonb_array_elements(
+            coalesce(c.social_links, '[]'::jsonb) || coalesce(s.social_links, '[]'::jsonb)
+          ) WITH ORDINALITY AS links(link, position)
+          ORDER BY link->>'platform', position
+        ) profiles) AS social_links,
       coalesce(c.contact_count, 0) + coalesce(s.contact_count, 0) AS contact_count,
       coalesce(c.can_edit, false) AS can_edit
     FROM contact_profiles c FULL OUTER JOIN salesforce s ON s.id = c.id
@@ -236,7 +267,8 @@ async function readCompanyDetail(
   const sfFilter = and(
     eq(glyphSalesforceCrmRecords.objectType, 'Lead'),
     eq(glyphSalesforceCrmRecords.available, true),
-    eq(glyphSalesforceCrmRecords.companyKey, company.id),
+    sql`coalesce(${businessEmailDomain(sql`${glyphSalesforceCrmRecords.email}`)},
+      ${glyphSalesforceCrmRecords.companyKey}) = ${company.id}`,
     syncState?.organizationId
       ? eq(glyphSalesforceCrmRecords.organizationId, syncState.organizationId)
       : sql`false`,

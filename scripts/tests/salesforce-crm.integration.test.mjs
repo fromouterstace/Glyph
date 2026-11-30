@@ -21,6 +21,7 @@ const lead = (n) => ({
   Phone: `555-010${n % 10}`,
   Website: null,
   Company_LinkedIn_URL__c: null,
+  Company_LinkedIn_Secondary_URL__c: null,
   Status: n === 2 ? 'Converted' : 'Working',
   IsConverted: n === 2,
   HasOptedOutOfEmail: n === 3,
@@ -248,6 +249,40 @@ test('automatic pages resume and mirror every Lead and distinct Opportunity with
     ),
   ).toBe(true);
 });
+test('Salesforce company matching prefers email suffix and keeps a populated alternate social field', async () => {
+  mode = 'skipContacted';
+  source.Lead = [
+    {
+      ...lead(1),
+      Email: 'person@email-company.com',
+      Company: 'Email Company',
+      Website: 'https://different-website.com/',
+      Company_LinkedIn_URL__c: null,
+      Company_LinkedIn_Secondary_URL__c:
+        'https://www.linkedin.com/company/email-company',
+    },
+  ];
+  source.Opportunity = [];
+  await run();
+  const response = await h.request('/companies/email-company.com', {
+    user: 'reader',
+  });
+  expect(response.status).toBe(200);
+  const detail = await response.json();
+  expect(detail.company).toMatchObject({
+    domain: 'email-company.com',
+    name: 'Email Company',
+    website: 'https://different-website.com/',
+    socialLinks: [
+      {
+        platform: 'linkedin',
+        url: 'https://www.linkedin.com/company/email-company',
+      },
+    ],
+  });
+  expect(detail.salesforceContacts).toHaveLength(1);
+});
+
 test('Salesforce company fields create read-only shared company profiles and Lead points of contact', async () => {
   mode = 'skipContacted';
   source.Lead = [

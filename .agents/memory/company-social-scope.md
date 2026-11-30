@@ -20,3 +20,11 @@ fields only for website and social links.
 
 **How to apply:** Do not add external research or enrichment when filling
 Salesforce-derived company links unless the user changes the source requirement.
+
+Match Salesforce-derived companies using the Lead's business email suffix first.
+
+**Why:** The user requested that Companies populate the company name using the
+email suffix, with its website and Salesforce social links.
+
+**How to apply:** Website-domain fallback must not split business-email contacts
+away from their matching Salesforce company.

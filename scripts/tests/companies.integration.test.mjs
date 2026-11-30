@@ -13,7 +13,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await h.sql(
-    'TRUNCATE glyph_contacts, glyph_companies, glyph_messages CASCADE',
+    'TRUNCATE glyph_contacts, glyph_companies, glyph_messages, glyph_salesforce_crm_records, glyph_salesforce_crm_sync CASCADE',
   );
   edge.now += 180_000;
   edge.proxy.mockImplementation(defaultProvider);
@@ -41,6 +41,107 @@ const profile = {
     },
   ],
 };
+
+async function salesforceLead({ id, email, key, website, socialLinks }) {
+  await h.sql(
+    `INSERT INTO glyph_salesforce_crm_sync(object_type,organization_id)
+      VALUES('Lead','company-test-org') ON CONFLICT DO NOTHING`,
+  );
+  await h.sql(
+    `INSERT INTO glyph_salesforce_crm_records
+      (organization_id,object_type,salesforce_id,name,email,company,company_name,
+       company_key,company_domain,website,social_links,run_id)
+      VALUES('company-test-org','Lead',$1,'Source Person',$2,'Source Company',
+       'Source Company',$3,$3,$4,$5::jsonb,'company-test-run')`,
+    [id, email, key, website, JSON.stringify(socialLinks)],
+  );
+}
+
+test('Salesforce-only companies without websites load with non-null website flags on every sort', async () => {
+  const owner = h.identity();
+  for (const [id, website] of [
+    ['source-1', null],
+    ['source-2', ''],
+  ]) {
+    await salesforceLead({
+      id,
+      email: `${id}@source-company.com`,
+      key: 'source-company.com',
+      website,
+      socialLinks: [],
+    });
+  }
+  for (const sort of ['name', 'recent', 'days']) {
+    const response = await h.request(`/companies?sort=${sort}`, {
+      user: owner,
+    });
+    expect(response.status).toBe(200);
+    const page = await response.json();
+    expect(page.companies).toHaveLength(1);
+    expect(page.companies[0]).toMatchObject({
+      name: 'Source Company',
+      domain: 'source-company.com',
+      website: 'https://source-company.com',
+      websiteSuggested: true,
+      contactCount: 2,
+      canEdit: false,
+    });
+  }
+  const detail = await h.request('/companies/source-company.com', {
+    user: owner,
+  });
+  expect(detail.status).toBe(200);
+  expect((await detail.json()).salesforceContacts).toHaveLength(2);
+});
+
+test('email suffix joins existing contacts and all Salesforce company platforms without a backfill', async () => {
+  const owner = h.identity();
+  await contact(owner, 'glyph@source-company.com');
+  const socialLinks = [
+    {
+      platform: 'linkedin',
+      url: 'https://www.linkedin.com/company/source-company',
+    },
+    { platform: 'instagram', url: 'https://www.instagram.com/source-company' },
+  ];
+  for (const [index, link] of socialLinks.entries()) {
+    await salesforceLead({
+      id: `source-${index}`,
+      email: `person-${index}@source-company.com`,
+      key: 'different-website.com',
+      website: 'https://different-website.com/',
+      socialLinks: [link],
+    });
+  }
+  const response = await h.request('/companies?search=source-company.com', {
+    user: owner,
+  });
+  expect(response.status).toBe(200);
+  const page = await response.json();
+  expect(page.companies).toHaveLength(1);
+  expect(page.companies[0]).toMatchObject({
+    id: 'source-company.com',
+    name: 'Source Company',
+    website: 'https://different-website.com/',
+    websiteSuggested: false,
+    contactCount: 3,
+    socialLinks: expect.arrayContaining(socialLinks),
+  });
+  const detail = await h.request('/companies/source-company.com', {
+    user: owner,
+  });
+  expect(detail.status).toBe(200);
+  expect((await detail.json()).salesforceContacts).toHaveLength(2);
+  const saved = await h.request('/companies/source-company.com', {
+    user: owner,
+    method: 'PATCH',
+    body: { name: 'Custom company name', website: '', socialLinks: [] },
+  });
+  expect(saved.status).toBe(200);
+  expect((await saved.json()).socialLinks).toEqual(
+    expect.arrayContaining(socialLinks),
+  );
+});
 
 test('shared reads enforce database read-only mode and clear viewer context', async () => {
   const { withSharedReadTransaction } =
