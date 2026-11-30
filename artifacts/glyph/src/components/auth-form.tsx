@@ -1,5 +1,9 @@
-import { SignIn, SignUp } from '@clerk/react';
-import { safeAuthReturnPath } from '../lib/auth-redirect';
+import { useEffect } from 'react';
+import { SignIn, SignUp, useAuth } from '@clerk/react';
+import {
+  safeAuthReturnPath,
+  visitMcpAuthorization,
+} from '../lib/auth-redirect';
 
 /** Managed Clerk uses the app proxy, not hosted accounts-domain popups. */
 export function AuthForm({
@@ -9,7 +13,18 @@ export function AuthForm({
   mode: 'sign-in' | 'sign-up';
   basePath: string;
 }) {
-  if (window.self !== window.top) {
+  const { isSignedIn } = useAuth();
+  const embedded = window.self !== window.top;
+  const authReturnPath = safeAuthReturnPath(
+    window.location.search,
+    window.location.origin,
+  );
+  useEffect(() => {
+    if (isSignedIn && authReturnPath && !embedded) {
+      visitMcpAuthorization(authReturnPath);
+    }
+  }, [isSignedIn, authReturnPath, embedded]);
+  if (embedded) {
     return (
       <section className="w-full max-w-[420px] rounded-md border bg-card p-6 shadow-sm">
         <h1 className="font-display text-2xl font-extrabold">
@@ -35,10 +50,9 @@ export function AuthForm({
       </section>
     );
   }
-  const authReturnPath = safeAuthReturnPath(
-    window.location.search,
-    window.location.origin,
-  );
+  if (isSignedIn && authReturnPath) {
+    return <p role="status">Returning to Claude authorization…</p>;
+  }
   const signInTarget = authReturnPath
     ? `${window.location.origin}${authReturnPath}`
     : `${basePath}/gmail`;

@@ -1,7 +1,19 @@
+function hasUrlExtras(url: URL) {
+  return Boolean(url.username || url.password || url.search || url.hash);
+}
+
+function isLoopbackCallback(url: URL) {
+  return (
+    url.protocol === 'http:' &&
+    ['localhost', '127.0.0.1'].includes(url.hostname) &&
+    url.pathname === '/callback'
+  );
+}
+
 export function isAllowedMcpRedirectUri(value: string) {
   try {
     const url = new URL(value);
-    if (url.username || url.password || url.search || url.hash) return false;
+    if (hasUrlExtras(url)) return false;
     if (
       url.protocol === 'https:' &&
       url.hostname === 'claude.ai' &&
@@ -10,34 +22,23 @@ export function isAllowedMcpRedirectUri(value: string) {
     ) {
       return true;
     }
-    return (
-      url.protocol === 'http:' &&
-      (url.hostname === 'localhost' || url.hostname === '127.0.0.1') &&
-      url.pathname === '/callback'
-    );
+    return isLoopbackCallback(url);
   } catch {
     return false;
   }
 }
 
 export function mcpRedirectUriMatches(actual: string, registered: string) {
+  if (!isAllowedMcpRedirectUri(actual)) return false;
+  if (!isAllowedMcpRedirectUri(registered)) return false;
   if (actual === registered) return true;
   try {
     const given = new URL(actual);
     const expected = new URL(registered);
     return (
-      given.protocol === 'http:' &&
-      expected.protocol === 'http:' &&
-      (given.hostname === 'localhost' || given.hostname === '127.0.0.1') &&
-      given.hostname === expected.hostname &&
-      given.pathname === expected.pathname &&
-      given.search === expected.search &&
-      !given.username &&
-      !given.password &&
-      !given.hash &&
-      !expected.username &&
-      !expected.password &&
-      !expected.hash
+      isLoopbackCallback(given) &&
+      isLoopbackCallback(expected) &&
+      given.hostname === expected.hostname
     );
   } catch {
     return false;

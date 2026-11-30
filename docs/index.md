@@ -47,6 +47,10 @@ Start with the [README](../README.md) for product/setup and
 
 ## Evidence and outstanding work
 
+The [Claude MCP audit](claude-mcp-audit-2026-11-29.md) records the local OAuth
+implementation, explicit no-deletion rule, completed checks, and remaining
+publication/Claude verification.
+
 The [November 15 route/security audit](route-security-audit-2026-11-15.md)
 records API/path redundancy review, the OAuth HEAD fix, explicit mailbox-router
 ownership and duplicate-route negative controls.

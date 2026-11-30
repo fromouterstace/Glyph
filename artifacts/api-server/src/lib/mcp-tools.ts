@@ -9,6 +9,7 @@ import {
   or,
 } from 'drizzle-orm';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { glyphAttachments, glyphContacts, glyphSequences } from '@workspace/db';
 import type { SequenceSnapshotStep } from '@workspace/db';
@@ -30,6 +31,12 @@ const documentIdSchema = z.object({
 });
 const PAGE_SIZE = 50;
 const MAX_LIBRARY_TEXT_BYTES = 32 * 1024;
+const READ_ONLY = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
 
 function pageResult(value: unknown) {
   return {
@@ -39,6 +46,24 @@ function pageResult(value: unknown) {
         text: JSON.stringify(value),
       },
     ],
+  };
+}
+
+function safeRead<T>(handler: (input: T) => Promise<CallToolResult>) {
+  return async (input: T): Promise<CallToolResult> => {
+    try {
+      return await handler(input);
+    } catch {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: 'Glyph could not complete this read. Try again shortly.',
+          },
+        ],
+      };
+    }
   };
 }
 
@@ -113,11 +138,12 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
     'search_leads',
     {
       title: 'Search Glyph leads',
+      annotations: READ_ONLY,
       description:
         'Search shared Glyph lead records. Returns names, email, company domain, and stage only; never returns private Gmail correspondence.',
       inputSchema: querySchema,
     },
-    async ({ query, offset = 0 }) => {
+    safeRead(async ({ query, offset = 0 }) => {
       const result = await listCrmRecords(
         userId,
         { section: 'leads', search: boundedSearch(query), offset },
@@ -135,20 +161,21 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
           stage: item.stage,
         })),
       });
-    },
+    }),
   );
 
   server.registerTool(
     'get_lead',
     {
       title: 'Read a shared Glyph lead',
+      annotations: READ_ONLY,
       description:
         'Look up one shared Glyph lead by exact email address. Returns identity and stage fields, never private Gmail correspondence.',
       inputSchema: {
         email: z.string().trim().email().max(254),
       },
     },
-    async ({ email }) => {
+    safeRead(async ({ email }) => {
       const result = await listCrmRecords(
         userId,
         { section: 'leads', search: email, offset: 0 },
@@ -168,18 +195,19 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
             }
           : { error: 'Lead not found.' },
       );
-    },
+    }),
   );
 
   server.registerTool(
     'search_my_opportunities',
     {
       title: 'Search my opportunities',
+      annotations: READ_ONLY,
       description:
         'Search only the authenticated Glyph user’s owner-private opportunities. The user identity comes from OAuth, not tool arguments.',
       inputSchema: querySchema,
     },
-    async ({ query, offset = 0 }) => {
+    safeRead(async ({ query, offset = 0 }) => {
       const result = await listCrmRecords(
         userId,
         { section: 'opportunities', search: boundedSearch(query), offset },
@@ -198,18 +226,19 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
           closedOutcome: item.closedOutcome,
         })),
       });
-    },
+    }),
   );
 
   server.registerTool(
     'search_contacts',
     {
       title: 'Search Glyph contacts',
+      annotations: READ_ONLY,
       description:
         'Search shared Glyph contacts. Returns contact identity fields only, not message bodies, tracking histories, or mailbox data.',
       inputSchema: querySchema,
     },
-    async ({ query, offset = 0 }) => {
+    safeRead(async ({ query, offset = 0 }) => {
       const term = boundedSearch(query);
       const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
       const predicate = term
@@ -236,18 +265,19 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
           .offset(offset),
       );
       return pageResult({ offset, limit: PAGE_SIZE, items: contacts });
-    },
+    }),
   );
 
   server.registerTool(
     'get_contact',
     {
       title: 'Read a shared Glyph contact',
+      annotations: READ_ONLY,
       description:
         'Look up one shared contact by ID. Returns identity fields only, not message bodies, tracking histories, or mailbox data.',
       inputSchema: { id: z.string().uuid() },
     },
-    async ({ id }) => {
+    safeRead(async ({ id }) => {
       const [contact] = await withSharedReadTransaction(userId, (tx) =>
         tx
           .select({
@@ -262,18 +292,19 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
           .limit(1),
       );
       return pageResult(contact ?? { error: 'Contact not found.' });
-    },
+    }),
   );
 
   server.registerTool(
     'search_companies',
     {
       title: 'Search Glyph companies',
+      annotations: READ_ONLY,
       description:
         'Search shared Glyph company profiles. Does not return private correspondence or account credentials.',
       inputSchema: querySchema,
     },
-    async ({ query, offset = 0 }) => {
+    safeRead(async ({ query, offset = 0 }) => {
       const result = await listCompanies(
         userId,
         offset,
@@ -287,20 +318,21 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
         limit: Math.min(result.limit, PAGE_SIZE),
         companies: result.companies.map(safeCompany),
       });
-    },
+    }),
   );
 
   server.registerTool(
     'get_company',
     {
       title: 'Read a shared Glyph company',
+      annotations: READ_ONLY,
       description:
         'Read a shared company profile and contact identities for its domain. Does not return private correspondence.',
       inputSchema: {
         domain: z.string().trim().min(1).max(253),
       },
     },
-    async ({ domain }) => {
+    safeRead(async ({ domain }) => {
       const detail = await companyDetail(userId, domain, 0, true);
       return pageResult(
         detail
@@ -319,18 +351,19 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
             }
           : { error: 'Company not found.' },
       );
-    },
+    }),
   );
 
   server.registerTool(
     'list_sequences',
     {
       title: 'List shared Glyph sequences',
+      annotations: READ_ONLY,
       description:
         'List shared sequence names, status, and step counts. Never returns enrollments or recipient-specific personalization snapshots.',
       inputSchema: querySchema,
     },
-    async ({ query, offset = 0 }) => {
+    safeRead(async ({ query, offset = 0 }) => {
       const term = boundedSearch(query).toLowerCase();
       const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
       const sequences = await withSharedReadTransaction(userId, (tx) =>
@@ -359,18 +392,19 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
           createdAt: sequence.createdAt.toISOString(),
         })),
       });
-    },
+    }),
   );
 
   server.registerTool(
     'get_sequence_copy',
     {
       title: 'Read shared sequence copy',
+      annotations: READ_ONLY,
       description:
         'Read a shared sequence’s generic steps and copy. Recipient enrollments and resolved recipient-specific personalization remain private.',
       inputSchema: sequenceIdSchema,
     },
-    async ({ id }) => {
+    safeRead(async ({ id }) => {
       const [sequence] = await withSharedReadTransaction(userId, (tx) =>
         tx
           .select({
@@ -392,18 +426,19 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
           .slice(0, 12)
           .map(safeSequenceStep),
       });
-    },
+    }),
   );
 
   server.registerTool(
     'search_library_documents',
     {
       title: 'Search Glyph Library',
+      annotations: READ_ONLY,
       description:
         'Search shared Library document metadata. Only documents explicitly included in the Glyph Library are available, not ordinary email attachments.',
       inputSchema: querySchema,
     },
-    async ({ query, offset = 0 }) => {
+    safeRead(async ({ query, offset = 0 }) => {
       const term = boundedSearch(query);
       const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
       const documents = await withSharedReadTransaction(userId, (tx) =>
@@ -445,18 +480,19 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
           createdAt: createdAt.toISOString(),
         })),
       });
-    },
+    }),
   );
 
   server.registerTool(
     'read_library_document',
     {
       title: 'Read a text Library document',
+      annotations: READ_ONLY,
       description:
         'Read a shared Glyph Library document only when it is plain text and at most 32 KiB. Binary files and ordinary email attachments are not exposed.',
       inputSchema: documentIdSchema,
     },
-    async ({ id }) => {
+    safeRead(async ({ id }) => {
       const document = await sharedLibraryDocument(userId, id);
       if (!document)
         return pageResult({ error: 'Library document not found.' });
@@ -482,6 +518,6 @@ export function registerGlyphMcpTools(server: McpServer, userId: string) {
           file.content,
         ),
       });
-    },
+    }),
   );
 }

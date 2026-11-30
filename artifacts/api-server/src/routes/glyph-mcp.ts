@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { getAuth } from '@clerk/express';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -53,31 +53,36 @@ function redirectWithConsentResult(
   return target.href;
 }
 
-router.post('/mcp/consent', async (req, res): Promise<void> => {
-  res.set('Cache-Control', 'no-store');
+function consentSessionUser(req: Request) {
   const { userId, sessionId } = getAuth(req);
   const origin = getTrustedRequestOrigin(req);
-  if (
-    !userId ||
-    !sessionId ||
-    !origin ||
-    !isSameTrustedOrigin(req.get('origin'), origin)
-  ) {
+  if (!userId || !sessionId || !origin) return null;
+  return isSameTrustedOrigin(req.get('origin'), origin) ? userId : null;
+}
+
+function validConsentRequest(req: Request, userId: string) {
+  const consent = getConsentCookie(req);
+  if (!consent || consent.userId !== userId) return null;
+  const nonce = typeof req.body?.nonce === 'string' ? req.body.nonce : '';
+  if (!constantTimeMatches(consent.nonce, nonce)) return null;
+  const decision: unknown = req.body?.decision;
+  if (decision !== 'approve' && decision !== 'deny') return null;
+  return { consent, decision: decision as 'approve' | 'deny' };
+}
+
+router.post('/mcp/consent', async (req, res): Promise<void> => {
+  res.set('Cache-Control', 'no-store');
+  const userId = consentSessionUser(req);
+  if (!userId) {
     res.status(403).send('A signed-in, same-origin Glyph session is required.');
     return;
   }
-  const consent = getConsentCookie(req);
-  const nonce = typeof req.body?.nonce === 'string' ? req.body.nonce : '';
-  const decision = req.body?.decision;
-  if (
-    !consent ||
-    consent.userId !== userId ||
-    !constantTimeMatches(consent.nonce, nonce) ||
-    (decision !== 'approve' && decision !== 'deny')
-  ) {
+  const validated = validConsentRequest(req, userId);
+  if (!validated) {
     res.status(400).send('This authorization request expired or is invalid.');
     return;
   }
+  const { consent, decision } = validated;
 
   res.clearCookie(MCP_CONSENT_COOKIE, {
     httpOnly: true,
@@ -118,68 +123,80 @@ router.post('/mcp/consent', async (req, res): Promise<void> => {
   );
 });
 
-router.all(
-  '/mcp',
-  requireBearerAuth({
-    verifier: glyphMcpOAuthProvider,
-    requiredScopes: [MCP_SCOPE],
-    resourceMetadataUrl: protectedResourceMetadataUrl,
-  }),
-  async (req, res): Promise<void> => {
-    res.set('Cache-Control', 'no-store');
-    const userId = req.auth?.extra?.userId;
-    if (typeof userId !== 'string' || !userId) {
-      res.status(403).json({ error: 'The Glyph account binding is missing.' });
-      return;
-    }
-    if (getTrustedRequestOrigin(req) !== MCP_PUBLIC_ORIGIN) {
-      res
-        .status(401)
-        .set(
-          'WWW-Authenticate',
-          `Bearer resource_metadata="${protectedResourceMetadataUrl}"`,
-        )
-        .json({ error: 'This token is bound to another resource origin.' });
-      return;
-    }
-    if (!requestsByUser.take(userId)) {
-      res
-        .status(429)
-        .set('Retry-After', '60')
-        .json({ error: 'MCP request limit reached. Try again shortly.' });
-      return;
-    }
+const authenticateMcp = requireBearerAuth({
+  verifier: glyphMcpOAuthProvider,
+  requiredScopes: [MCP_SCOPE],
+  resourceMetadataUrl: protectedResourceMetadataUrl,
+});
 
-    const server = new McpServer({
-      name: 'Glyph',
-      version: '1.0.0',
-    });
-    registerGlyphMcpTools(server, userId);
-    const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-    });
-    let timeout: NodeJS.Timeout | undefined;
-    try {
-      await server.connect(transport);
-      await Promise.race([
-        transport.handleRequest(req, res, req.body),
-        new Promise<never>((_, reject) => {
-          timeout = setTimeout(
-            () => reject(new Error('MCP request deadline exceeded')),
-            REQUEST_TIMEOUT_MS,
-          );
-        }),
-      ]);
-    } catch {
-      if (!res.headersSent) {
-        res.status(504).json({ error: 'The MCP request timed out.' });
-      }
-    } finally {
-      if (timeout) clearTimeout(timeout);
-      await transport.close().catch(() => undefined);
-      await server.close().catch(() => undefined);
+async function handleMcp(req: Request, res: Response): Promise<void> {
+  res.set('Cache-Control', 'no-store');
+  const userId = req.auth?.extra?.userId;
+  if (typeof userId !== 'string' || !userId) {
+    res.status(403).json({ error: 'The Glyph account binding is missing.' });
+    return;
+  }
+  if (getTrustedRequestOrigin(req) !== MCP_PUBLIC_ORIGIN) {
+    res
+      .status(401)
+      .set(
+        'WWW-Authenticate',
+        `Bearer resource_metadata="${protectedResourceMetadataUrl}"`,
+      )
+      .json({ error: 'This token is bound to another resource origin.' });
+    return;
+  }
+  if (!requestsByUser.take(userId)) {
+    res
+      .status(429)
+      .set('Retry-After', '60')
+      .json({ error: 'MCP request limit reached. Try again shortly.' });
+    return;
+  }
+
+  const server = new McpServer({
+    name: 'Glyph',
+    version: '1.0.0',
+  });
+  registerGlyphMcpTools(server, userId);
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+  });
+  let timeout: NodeJS.Timeout | undefined;
+  try {
+    await server.connect(transport);
+    await Promise.race([
+      transport.handleRequest(req, res, req.body),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(
+          () => reject(new Error('MCP request deadline exceeded')),
+          REQUEST_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } catch {
+    if (!res.headersSent) {
+      res.status(504).json({ error: 'The MCP request timed out.' });
     }
-  },
-);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+    await transport.close().catch(() => undefined);
+    await server.close().catch(() => undefined);
+  }
+}
+
+// Stateless MCP has no session to terminate. Explicitly refuse DELETE without
+// handing it to any tool or data service; revocation retains grant records.
+router.post('/mcp', authenticateMcp, handleMcp);
+router.get('/mcp', authenticateMcp, handleMcp);
+router.delete('/mcp', authenticateMcp, (_req, res) => {
+  res
+    .status(405)
+    .set({
+      Allow: 'GET, HEAD, POST',
+      'Cache-Control': 'no-store',
+    })
+    .json({ error: 'Deletion is not supported by Glyph MCP.' });
+});
 
 export default router;

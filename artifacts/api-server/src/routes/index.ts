@@ -8,7 +8,6 @@ import glyphSequencesRouter from './glyph-sequences';
 import glyphSlackRouter from './glyph-slack';
 import glyphCrmRouter from './glyph-crm';
 import glyphSalesforceRouter from './glyph-salesforce';
-import glyphMcpRouter from './glyph-mcp';
 
 const router: IRouter = Router();
 
@@ -20,7 +19,6 @@ router.use(glyphSequencesRouter);
 router.use(glyphSlackRouter);
 router.use(glyphCrmRouter);
 router.use(glyphSalesforceRouter);
-router.use(glyphMcpRouter);
 router.use(glyphRouter);
 
 export default router;

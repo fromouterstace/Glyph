@@ -10,15 +10,9 @@ import { logger, logSafeError } from './lib/logger';
 import { GmailRateLimitError } from './lib/gmail-rate-limit';
 import { ComposerError } from './lib/composer-policy';
 import { serializeRequestLog, serializeResponseLog } from './lib/request-log';
-import { clerkMiddleware, getAuth } from '@clerk/express';
+import { clerkMiddleware } from '@clerk/express';
 import { publishableKeyFromHost } from '@clerk/shared/keys';
-import { mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js';
-import {
-  glyphMcpOAuthProvider,
-  MCP_PUBLIC_ORIGIN,
-  MCP_RESOURCE_URL,
-  MCP_SCOPE,
-} from './lib/mcp-oauth';
+import { installGlyphMcp } from './lib/mcp-setup';
 import {
   CLERK_PROXY_PATH,
   clerkProxyMiddleware,
@@ -77,38 +71,7 @@ app.use(
   })),
 );
 
-// Claude's OAuth browser redirect returns here after the normal Glyph sign-in.
-// The app-level auth provider validates the redirect URI and PKCE parameters
-// before displaying an explicit consent page.
-app.use('/authorize', (req, res, next) => {
-  if (req.method !== 'GET') {
-    next();
-    return;
-  }
-  if (req.originalUrl.length > 5_000) {
-    res.status(400).send('Authorization request is too large.');
-    return;
-  }
-  const { userId, sessionId } = getAuth(req);
-  if (!userId || !sessionId) {
-    res.redirect(
-      302,
-      `/sign-in?redirect_url=${encodeURIComponent(req.originalUrl)}`,
-    );
-    return;
-  }
-  res.locals.mcpOAuthUserId = userId;
-  next();
-});
-app.use(
-  mcpAuthRouter({
-    provider: glyphMcpOAuthProvider,
-    issuerUrl: new URL(MCP_PUBLIC_ORIGIN),
-    resourceServerUrl: MCP_RESOURCE_URL,
-    scopesSupported: [MCP_SCOPE],
-    resourceName: 'Glyph',
-  }),
-);
+await installGlyphMcp(app);
 
 app.use('/api', router);
 function requestBodyFailure(err: unknown) {

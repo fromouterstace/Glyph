@@ -34,3 +34,4 @@
 - [Shared business records](shared-record-access.md) — five sections and Library contents are globally readable to signed-in users; changes and sending remain owner-only.
 - [Salesforce rules](salesforce-activity.md) — native connection, all-opportunity activity, and full-directory Lead search separate from enrollment limits.
 - [OpenAPI parameter exports](openapi-parameters.md) — Orval path/query parameter names can collide across generated Zod and type barrels.
+- [Glyph-owned Claude MCP](claude-mcp-scope.md) — Glyph-hosted, separate from MCP-Rib; the user explicitly forbids MCP deletion of records or files.

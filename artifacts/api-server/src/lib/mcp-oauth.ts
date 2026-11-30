@@ -116,6 +116,42 @@ type ConsentState = {
   expiresAt: number;
 };
 
+function validConsentIdentity(parsed: ConsentState) {
+  return [
+    parsed.id,
+    parsed.nonce,
+    parsed.userId,
+    parsed.clientId,
+    parsed.redirectUri,
+    parsed.challenge,
+  ].every((value) => typeof value === 'string' && value.length > 0);
+}
+
+function validConsentScopeAndLifetime(parsed: ConsentState) {
+  return (
+    parsed.resource === MCP_RESOURCE_URL.href &&
+    Array.isArray(parsed.scopes) &&
+    parsed.scopes.length === 1 &&
+    parsed.scopes[0] === MCP_SCOPE &&
+    Number.isSafeInteger(parsed.expiresAt) &&
+    parsed.expiresAt > Date.now() &&
+    parsed.expiresAt <= Date.now() + CONSENT_TTL_SECONDS * 1000
+  );
+}
+
+function validConsentState(parsed: ConsentState) {
+  if (!parsed || typeof parsed !== 'object') return false;
+  const validState =
+    parsed.state === undefined ||
+    (typeof parsed.state === 'string' && parsed.state.length <= 1024);
+  return (
+    validConsentIdentity(parsed) &&
+    validConsentScopeAndLifetime(parsed) &&
+    isAllowedMcpRedirectUri(parsed.redirectUri) &&
+    validState
+  );
+}
+
 export function decodeConsent(value: string | undefined): ConsentState | null {
   if (!value || value.length > 4096) return null;
   const [payload, signature, ...extra] = value.split('.');
@@ -133,27 +169,7 @@ export function decodeConsent(value: string | undefined): ConsentState | null {
     const parsed = JSON.parse(
       Buffer.from(payload, 'base64url').toString('utf8'),
     ) as ConsentState;
-    if (
-      !parsed.id ||
-      !parsed.nonce ||
-      !parsed.userId ||
-      !parsed.clientId ||
-      !parsed.redirectUri ||
-      !parsed.challenge ||
-      parsed.resource !== MCP_RESOURCE_URL.href ||
-      !Array.isArray(parsed.scopes) ||
-      parsed.scopes.length !== 1 ||
-      parsed.scopes[0] !== MCP_SCOPE ||
-      !Number.isSafeInteger(parsed.expiresAt) ||
-      parsed.expiresAt <= Date.now() ||
-      parsed.expiresAt > Date.now() + CONSENT_TTL_SECONDS * 1000 ||
-      !isAllowedMcpRedirectUri(parsed.redirectUri) ||
-      (typeof parsed.state !== 'undefined' &&
-        (typeof parsed.state !== 'string' || parsed.state.length > 1024))
-    ) {
-      return null;
-    }
-    return parsed;
+    return validConsentState(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -226,11 +242,30 @@ function requestedScopes(scopes: string[] | undefined) {
   return values;
 }
 
-function clientIsSafe(client: OAuthClientInformationFull) {
+function clientIsSafe(
+  client: Pick<OAuthClientInformationFull, 'redirect_uris'>,
+) {
   return (
     client.redirect_uris.length > 0 &&
     client.redirect_uris.length <= 8 &&
     client.redirect_uris.every(isAllowedMcpRedirectUri)
+  );
+}
+
+function validClientProtocol(
+  client: Omit<OAuthClientInformationFull, 'client_id'>,
+) {
+  if (client.token_endpoint_auth_method !== 'none' || client.client_secret)
+    return false;
+  const grants = client.grant_types ?? [];
+  const responses = client.response_types ?? [];
+  const scopes = client.scope?.split(/\s+/) ?? [];
+  return (
+    grants.every((grant) =>
+      ['authorization_code', 'refresh_token'].includes(grant),
+    ) &&
+    responses.every((response) => response === 'code') &&
+    scopes.every((scope) => scope === MCP_SCOPE)
   );
 }
 
@@ -252,25 +287,7 @@ export const glyphMcpOAuthProvider: OAuthServerProvider = {
         : undefined;
     },
     async registerClient(client) {
-      if (
-        client.token_endpoint_auth_method !== 'none' ||
-        client.client_secret ||
-        !Array.isArray(client.redirect_uris) ||
-        client.redirect_uris.length === 0 ||
-        client.redirect_uris.length > 8 ||
-        !client.redirect_uris.every((uri) =>
-          isAllowedMcpRedirectUri(String(uri)),
-        ) ||
-        (client.grant_types &&
-          client.grant_types.some(
-            (grant) =>
-              grant !== 'authorization_code' && grant !== 'refresh_token',
-          )) ||
-        (client.response_types &&
-          client.response_types.some((response) => response !== 'code')) ||
-        (client.scope &&
-          client.scope.split(/\s+/).some((scope) => scope !== MCP_SCOPE))
-      ) {
+      if (!clientIsSafe(client) || !validClientProtocol(client)) {
         throw new InvalidClientMetadataError(
           'Only public clients with Claude or loopback redirect URLs are supported.',
         );

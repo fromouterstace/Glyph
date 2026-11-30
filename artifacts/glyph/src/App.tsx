@@ -25,6 +25,7 @@ import NotFound from '@/pages/not-found';
 import { ProtectedPage } from '@/components/protected-page';
 import { GlyphMark } from '@/components/bits';
 import { AuthForm } from '@/components/auth-form';
+import { mcpAuthorizationUrl } from '@/lib/auth-redirect';
 
 const Dashboard = lazy(() => import('@/pages/dashboard'));
 const Emails = lazy(() => import('@/pages/emails'));
@@ -286,6 +287,15 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
 
 function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
+  const navigate = (target: string, replace = false) => {
+    const authorization = mcpAuthorizationUrl(target, window.location.origin);
+    if (authorization) {
+      if (replace) window.location.replace(authorization);
+      else window.location.assign(authorization);
+      return;
+    }
+    setLocation(stripBase(target), { replace });
+  };
 
   return (
     <ClerkProvider
@@ -308,8 +318,8 @@ function ClerkProviderWithRoutes() {
           },
         },
       }}
-      routerPush={(to) => setLocation(stripBase(to))}
-      routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
+      routerPush={(to) => navigate(to)}
+      routerReplace={(to) => navigate(to, true)}
     >
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />

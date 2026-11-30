@@ -14,7 +14,7 @@
     "lib/db/src/schema/glyph-contacts.ts": "c04239ad12ddb5befe0e945e0206911f6d918dff445332809e0322ab18718a1b",
     "lib/db/src/schema/glyph-crm.ts": "8235a833c5cd298d8c6027f881501bb1299c3c1e0fd343853cd23e81a9e92ca8",
     "lib/db/src/schema/glyph-gmail.ts": "b1c5b54b114fb0943fc94edbfd9c2ea0565f65176dfd33e6d54de9966057c363",
-    "lib/db/src/schema/glyph-mcp.ts": "bbffd4c1c2ac4563984e66c07b0ccc0a42390b9c77ac551d31c2777af0167dfc",
+    "lib/db/src/schema/glyph-mcp.ts": "548887e858ab69c2e51f17607b2b396a8657b43ac57c55c80482cba365cca413",
     "lib/db/src/schema/glyph-message-attachments.ts": "c67c0d786979f25f698e4c4ac061c19f47bc623a7568f97fd7b7df0b9cee2f7f",
     "lib/db/src/schema/glyph-read-access.ts": "f60fd40d15200667a216c2b63872572a6b8a0ee44abf03efffcdb369cc725d55",
     "lib/db/src/schema/glyph-salesforce-crm.ts": "cbf93902d3d0fe1ef5da66df62e1b000823357101b2356e29a88dbdcd12c9fbf",

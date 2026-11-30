@@ -12,7 +12,6 @@ let bobLead;
 let aliceOpportunity;
 let bobOpportunity;
 let sequenceOne;
-let sequenceTwo;
 let pendingOne;
 let tokensOne;
 let tokensTwo;
@@ -239,11 +238,7 @@ beforeAll(async () => {
     'Alice shared sequence',
     'Generic Alice template',
   );
-  sequenceTwo = await insertSequence(
-    ownerTwo,
-    'Bob shared sequence',
-    'Generic Bob template',
-  );
+  await insertSequence(ownerTwo, 'Bob shared sequence', 'Generic Bob template');
   await h.sql(
     `INSERT INTO glyph_sequence_enrollments
       (id,owner_id,sequence_id,contact_email,contact_name,mailbox_email,origin,steps,status,next_step,next_at)
@@ -276,6 +271,8 @@ test('discovery, registration limits, and unauthenticated requests are guarded',
   const metadata = await discovery.json();
   expect(metadata.registration_endpoint).toBe('https://glyph.example/register');
   expect(metadata.code_challenge_methods_supported).toContain('S256');
+  expect(metadata.token_endpoint_auth_methods_supported).toEqual(['none']);
+  expect(metadata.revocation_endpoint_auth_methods_supported).toEqual(['none']);
 
   const protectedResource = await appRequest(
     '/.well-known/oauth-protected-resource/api/mcp',
@@ -300,6 +297,39 @@ test('discovery, registration limits, and unauthenticated requests are guarded',
   expect(denied.headers.get('www-authenticate')).toContain(
     '/.well-known/oauth-protected-resource/api/mcp',
   );
+});
+
+test('Streamable HTTP initializes and rejects malformed and oversized requests', async () => {
+  const initialized = await mcpRequest(
+    tokensTwo.access_token,
+    10,
+    'initialize',
+    {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'Glyph contract client', version: '1.0.0' },
+    },
+  );
+  expect(initialized.response.status).toBe(200);
+  expect(initialized.body.result.serverInfo.name).toBe('Glyph');
+  expect(initialized.body.result.capabilities.tools).toBeDefined();
+  expect(initialized.response.headers.get('mcp-session-id')).toBeNull();
+
+  const malformed = await appRequest('/api/mcp', {
+    method: 'POST',
+    body: { notJsonRpc: true },
+    headers: {
+      authorization: `Bearer ${tokensTwo.access_token}`,
+      accept: 'application/json, text/event-stream',
+    },
+  });
+  expect(malformed.status).toBe(400);
+  const oversized = await appRequest('/api/mcp', {
+    method: 'POST',
+    body: { payload: 'x'.repeat(513 * 1024) },
+    headers: { authorization: `Bearer ${tokensTwo.access_token}` },
+  });
+  expect(oversized.status).toBe(413);
 });
 
 test('PKCE consent binds two users and MCP tools retain shared/private boundaries', async () => {
@@ -335,6 +365,11 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   );
   expect(untrusted.response.status).toBe(200);
   const toolNames = untrusted.body.result.tools.map((tool) => tool.name);
+  expect(
+    untrusted.body.result.tools.every(
+      (tool) => tool.annotations?.readOnlyHint === true,
+    ),
+  ).toBe(true);
   expect(toolNames.sort()).toEqual(
     [
       'search_leads',
@@ -418,6 +453,127 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   expect(wrongOrigin.status).toBe(401);
 });
 
+test('shared contact identities are readable without revealing mailbox content', async () => {
+  const searched = await mcpRequest(tokensTwo.access_token, 11, 'tools/call', {
+    name: 'search_contacts',
+    arguments: { query: 'alice.lead' },
+  });
+  expect(searched.body.result.content[0].text).toContain(aliceLead.email);
+  const detail = await mcpRequest(tokensTwo.access_token, 12, 'tools/call', {
+    name: 'get_contact',
+    arguments: { id: aliceLead.id },
+  });
+  const contact = JSON.parse(detail.body.result.content[0].text);
+  expect(Object.keys(contact).sort()).toEqual(
+    ['id', 'firstName', 'lastName', 'email', 'company'].sort(),
+  );
+  expect(contact.email).toBe(aliceLead.email);
+});
+
+test('Library reads exclude private attachments and sanitize dependency failures', async () => {
+  const libraryId = randomUUID();
+  const privateId = randomUUID();
+  await h.sql(
+    `INSERT INTO glyph_attachments
+     (id,owner_id,name,size,content_type,object_path,generation,library_category)
+     VALUES ($1,$2,'Shared MCP guide',100,'text/plain','/fixture/shared','1','sales'),
+            ($3,$2,'Private email attachment',100,'text/plain','/fixture/private','1',null)`,
+    [libraryId, ownerOne, privateId],
+  );
+  const searched = await mcpRequest(tokensTwo.access_token, 13, 'tools/call', {
+    name: 'search_library_documents',
+    arguments: {},
+  });
+  expect(searched.body.result.content[0].text).toContain('Shared MCP guide');
+  expect(searched.body.result.content[0].text).not.toContain(
+    'Private email attachment',
+  );
+  const privateRead = await mcpRequest(
+    tokensTwo.access_token,
+    14,
+    'tools/call',
+    {
+      name: 'read_library_document',
+      arguments: { id: privateId },
+    },
+  );
+  expect(privateRead.body.result.content[0].text).toContain('not found');
+  const library = await import('../../artifacts/api-server/src/lib/library.ts');
+  const download = vi.spyOn(library, 'downloadSharedLibraryFile');
+  try {
+    download.mockResolvedValue({ content: Buffer.from('Shared MCP text') });
+    const readable = await mcpRequest(
+      tokensTwo.access_token,
+      15,
+      'tools/call',
+      {
+        name: 'read_library_document',
+        arguments: { id: libraryId },
+      },
+    );
+    expect(readable.body.result.content[0].text).toContain('Shared MCP text');
+    download.mockRejectedValue(
+      new Error('private dependency credential details'),
+    );
+    const unavailable = await mcpRequest(
+      tokensTwo.access_token,
+      16,
+      'tools/call',
+      {
+        name: 'read_library_document',
+        arguments: { id: libraryId },
+      },
+    );
+    expect(unavailable.body.result.isError).toBe(true);
+    expect(unavailable.body.result.content[0].text).not.toContain('credential');
+    expect(unavailable.body.result.content[0].text).toContain(
+      'Glyph could not complete this read',
+    );
+  } finally {
+    download.mockRestore();
+  }
+});
+
+test('MCP refuses deletion requests and leaves all fixture business records intact', async () => {
+  const snapshot = () =>
+    h.sql(`
+    SELECT
+      (SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM glyph_contacts c) AS contacts,
+      (SELECT jsonb_agg(to_jsonb(c) ORDER BY owner_id,contact_email) FROM glyph_crm_records c) AS crm,
+      (SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM glyph_sequences s) AS sequences,
+      (SELECT jsonb_agg(to_jsonb(e) ORDER BY id) FROM glyph_sequence_enrollments e) AS enrollments,
+      (SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM glyph_attachments a) AS attachments,
+      (SELECT jsonb_agg(to_jsonb(m) ORDER BY id) FROM glyph_messages m) AS messages`);
+  const before = await snapshot();
+  const denied = await appRequest('/api/mcp', {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${tokensTwo.access_token}` },
+  });
+  expect(denied.status).toBe(405);
+  expect(denied.headers.get('allow')).toBe('GET, HEAD, POST');
+  for (const name of [
+    'delete_contact',
+    'delete_sequence',
+    'delete_library_document',
+  ]) {
+    const attempt = await mcpRequest(
+      tokensTwo.access_token,
+      110,
+      'tools/call',
+      {
+        name,
+        arguments: { id: aliceLead.id },
+      },
+    );
+    expect(attempt.body.result.isError).toBe(true);
+    expect(attempt.body.result.content[0].text).toContain(
+      `Tool ${name} not found`,
+    );
+  }
+  const after = await snapshot();
+  expect(after.rows).toEqual(before.rows);
+});
+
 test('refresh rotates stored hashes and revocation immediately blocks access', async () => {
   const refreshed = await appRequest('/token', {
     method: 'POST',
@@ -432,6 +588,16 @@ test('refresh rotates stored hashes and revocation immediately blocks access', a
   const rotated = await refreshed.json();
   expect(rotated.refresh_token).not.toBe(tokensOne.refresh_token);
   expect(rotated.access_token).not.toBe(tokensOne.access_token);
+  const reusedRefresh = await appRequest('/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      client_id: clientId,
+      refresh_token: tokensOne.refresh_token,
+      resource,
+    }),
+  });
+  expect(reusedRefresh.status).toBe(400);
 
   const oldAccess = await mcpRequest(tokensOne.access_token, 6, 'tools/list');
   expect(oldAccess.response.status).toBe(401);
@@ -465,10 +631,34 @@ test('refresh rotates stored hashes and revocation immediately blocks access', a
     }),
   });
   expect(revoked.status).toBe(200);
+  const retainedGrant = await h.sql(
+    'SELECT revoked_at FROM glyph_mcp_tokens WHERE owner_id=$1',
+    [ownerOne],
+  );
+  expect(retainedGrant.rows).toHaveLength(1);
+  expect(retainedGrant.rows[0].revoked_at).not.toBeNull();
   const rejectedAfterRevoke = await mcpRequest(
     rotated.access_token,
     8,
     'tools/list',
   );
   expect(rejectedAfterRevoke.response.status).toBe(401);
+});
+
+test('authenticated requests stop at the account budget without sharing another account quota', async () => {
+  let limited;
+  for (let i = 0; i <= 60; i += 1) {
+    limited = await mcpRequest(tokensTwo.access_token, 20 + i, 'tools/list');
+    if (limited.response.status === 429) break;
+    expect(limited.response.status).toBe(200);
+  }
+  expect(limited.response.status).toBe(429);
+  expect(limited.response.headers.get('retry-after')).toBe('60');
+  const independentTokens = await issueTokens(h.identity());
+  const independent = await mcpRequest(
+    independentTokens.access_token,
+    100,
+    'tools/list',
+  );
+  expect(independent.response.status).toBe(200);
 });

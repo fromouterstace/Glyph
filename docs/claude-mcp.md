@@ -18,8 +18,9 @@ shared API key or accepts bearer tokens in URLs.
 
 ## Connect
 
-1. Publish the app with the reviewed MCP database schema. The project is not
-   ready for Claude until the production tables are present and readiness passes.
+1. Publish the app with the reviewed MCP database schema. The approved tables
+   have been applied to development only; Production is not ready for Claude
+   until Publish applies them and readiness passes.
 2. In Claude, add a custom remote connector using
    `https://glyph.rocks/api/mcp` and choose OAuth when prompted.
 3. Sign in to the intended Glyph account, review the read-only permission, and
@@ -53,6 +54,14 @@ copy only: enrollment identity, per-recipient rendered copy, message links and
 provider diagnostics stay private. Opportunities remain visible only to their
 owning Glyph account.
 
+**No deletion:** The user explicitly requires that the MCP server never delete
+Glyph records or files. No destructive tool or file-removal operation is exposed.
+An authenticated `DELETE /api/mcp` returns 405 without reaching a tool or data
+service; this stateless server has no MCP session to delete. OAuth revocation
+updates the grant's revocation timestamp and retains its row. Expiring an
+in-memory rate-limit entry or clearing a browser consent cookie does not remove
+stored business records or files.
+
 OAuth client registrations and token/code records store no raw credentials or
 tokens. Access and refresh tokens are stored as SHA-256 hashes; expired or
 revoked records remain as retained hashes/tombstones under the current
@@ -68,6 +77,14 @@ existing data or the app's shared-record policy. Do not run DDL manually against
 Production. Review and apply the development schema only through the approved
 development workflow; Production schema changes go through Replit Publish.
 
+Without a configured public origin and consent-signing secret, MCP endpoints
+return an explicit 503 while the rest of Glyph remains available. In development,
+the public origin defaults to the Preview origin; in Production it uses
+`GLYPH_MCP_PUBLIC_ORIGIN` when set, otherwise `GLYPH_GMAIL_OAUTH_ORIGIN`.
+
 Local protocol and database-fixture tests do not prove the published OAuth
 callback, a Claude account connection, production schema readiness, or
 cross-replica rate limiting. Verify those separately after publication.
+
+See the [implementation audit and remaining checks](claude-mcp-audit-2026-11-29.md)
+for the local verification handoff.

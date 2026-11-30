@@ -90,7 +90,9 @@ the read tools and access boundaries already granted by the
 [shared-record contract](shared-records.md); owner-private Opportunities stay
 private. MCP never grants mailbox access, Salesforce writes, sending, enrollment,
 booking or external MCP-Rib forwarding. Shared sequence tools must not expose
-recipient-specific resolved snapshots. Production connection instructions are
+recipient-specific resolved snapshots. MCP must never delete Glyph records or
+files; even OAuth revocation retains the grant row rather than removing it.
+Production connection instructions are
 not evidence that the current deployment or database schema is ready.
 
 ## Email conversation invariants

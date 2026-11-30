@@ -1,3 +1,25 @@
+export function mcpAuthorizationUrl(target: string, origin: string) {
+  try {
+    const url = new URL(target, origin);
+    if (
+      url.origin !== origin ||
+      url.pathname !== '/authorize' ||
+      url.hash ||
+      url.username ||
+      url.password
+    ) {
+      return null;
+    }
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+export function visitMcpAuthorization(path: string) {
+  window.location.assign(path);
+}
+
 export function safeAuthReturnPath(search: string, origin: string) {
   const candidate = new URLSearchParams(search).get('redirect_url');
   if (

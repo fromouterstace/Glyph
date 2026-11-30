@@ -1,9 +1,20 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { AuthForm } from '../src/components/auth-form';
+import { mcpAuthorizationUrl } from '../src/lib/auth-redirect';
 
-const forms = vi.hoisted(() => ({ signIn: vi.fn(), signUp: vi.fn() }));
+const forms = vi.hoisted(() => ({
+  signIn: vi.fn(),
+  signUp: vi.fn(),
+  visit: vi.fn(),
+  isSignedIn: false,
+}));
+vi.mock('../src/lib/auth-redirect', async (original) => ({
+  ...(await original<typeof import('../src/lib/auth-redirect')>()),
+  visitMcpAuthorization: forms.visit,
+}));
 vi.mock('@clerk/react', () => ({
+  useAuth: () => ({ isSignedIn: forms.isSignedIn }),
   SignIn: (props: unknown) => {
     forms.signIn(props);
     return <div>Sign in</div>;
@@ -17,6 +28,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
+  forms.isSignedIn = false;
+  window.history.replaceState({}, '', '/');
 });
 
 it.each(['', '/glyph'])(
@@ -83,6 +96,36 @@ it('does not accept external or non-authorization auth return paths', () => {
     cleanup();
     vi.clearAllMocks();
   }
+});
+
+it('returns existing signed-in users to server authorization instead of Gmail', () => {
+  forms.isSignedIn = true;
+  const target = '/authorize?client_id=client&state=state';
+  window.history.replaceState(
+    {},
+    '',
+    `/sign-in?redirect_url=${encodeURIComponent(target)}`,
+  );
+  render(<AuthForm mode="sign-in" basePath="" />);
+  expect(screen.getByRole('status').textContent).toContain(
+    'Returning to Claude',
+  );
+  expect(forms.visit).toHaveBeenCalledWith(target);
+  expect(forms.signIn).not.toHaveBeenCalled();
+});
+
+it('recognizes only same-origin server authorization navigation', () => {
+  const origin = 'https://glyph.example';
+  expect(mcpAuthorizationUrl('/authorize?state=one', origin)).toBe(
+    `${origin}/authorize?state=one`,
+  );
+  expect(mcpAuthorizationUrl(`${origin}/authorize?state=one`, origin)).toBe(
+    `${origin}/authorize?state=one`,
+  );
+  expect(
+    mcpAuthorizationUrl('https://evil.example/authorize', origin),
+  ).toBeNull();
+  expect(mcpAuthorizationUrl('/gmail', origin)).toBeNull();
 });
 
 it.each(['sign-in', 'sign-up'] as const)(
