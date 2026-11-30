@@ -32,6 +32,7 @@ import {
   previewSalesforceSequenceCopy,
 } from '../lib/salesforce-lead-enrollment';
 import { SequenceError } from '../lib/sequences';
+import { logEnrollmentRejection } from '../lib/sequence-enrollment-diagnostics';
 import fieldRouter from './glyph-salesforce-fields';
 import reportRouter from './glyph-salesforce-reports';
 
@@ -215,7 +216,7 @@ router.post('/glyph/salesforce/leads/enroll', async (req, res) => {
       ),
     );
   } catch (error) {
-    logSafeError(req.log, error, 'Salesforce lead enrollment unavailable');
+    logEnrollmentRejection(req.log, error, 'salesforce_leads');
     res
       .status(
         error instanceof SequenceError

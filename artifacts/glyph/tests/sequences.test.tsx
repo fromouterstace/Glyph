@@ -9,6 +9,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
+import type { SequenceStatus } from '@workspace/api-client-react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -43,6 +44,11 @@ const h = vi.hoisted(() => ({
       variantB: Record<string, number>;
     }>,
   },
+  published: true,
+}));
+vi.mock('@/lib/tracking-origin', async (orig) => ({
+  ...(await orig<object>()),
+  validTrackingOrigin: () => h.published,
 }));
 vi.mock('@workspace/api-client-react', async (orig) => ({
   ...(await orig<object>()),
@@ -72,6 +78,7 @@ import SequencesPage from '../src/pages/sequences';
 import { enrollmentActions, parseSteps, toDrafts } from '../src/lib/sequences';
 import { SequenceStepsEditor } from '../src/components/sequence-steps-editor';
 import { SequenceAnalytics } from '../src/components/sequence-analytics';
+import { SequenceAccess } from '../src/pages/sequence-detail';
 
 const stepEditor = (i: number) =>
   (
@@ -95,7 +102,51 @@ it('shared active sequences cannot be chosen for enrollment', () => {
   ).toBe(true);
   expect(h.enroll).not.toHaveBeenCalled();
 });
-const seq = (id: string, status: string) => ({
+it('explains why a paused sequence has no enrollment picker and how to enable it', () => {
+  wrap(<SequenceAccess sequence={seq('paused', 'paused')} />);
+  expect(screen.getByRole('status').textContent).toContain('Use Activate');
+  expect(screen.getByRole('status').textContent).toContain('resumes');
+  expect(screen.queryByTestId('sequence-add-recipients')).toBeNull();
+});
+it('explains that archived sequences cannot enroll and preserves shared read-only access', () => {
+  const view = wrap(<SequenceAccess sequence={seq('archived', 'archived')} />);
+  expect(screen.getByRole('status').textContent).toContain(
+    'Create a new sequence',
+  );
+  view.rerender(
+    <SequenceAccess
+      sequence={{ ...seq('shared', 'paused'), canEdit: false }}
+    />,
+  );
+  expect(screen.getByTestId('sequence-shared-readonly')).toBeTruthy();
+  expect(screen.queryByTestId('sequence-enrollment-unavailable')).toBeNull();
+});
+it('prevents contact enrollment in Preview and explains the published-app handoff', () => {
+  h.published = false;
+  h.sequences = [seq('s1', 'active')];
+  wrap(
+    <ContactEnrollBar
+      selected={['c1']}
+      onClear={vi.fn()}
+      targetSequenceId="s1"
+    />,
+  );
+  const button = screen.getByTestId(
+    'button-enroll-contacts',
+  ) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(h.enroll).not.toHaveBeenCalled();
+  expect(
+    screen
+      .getByRole('link', {
+        name: 'Open published Glyph sequences',
+      })
+      .getAttribute('href'),
+  ).toBe('https://glyph.rocks/sequences');
+  h.published = true;
+});
+const seq = (id: string, status: SequenceStatus) => ({
   id,
   name: `Seq ${id}`,
   status,
@@ -140,7 +191,9 @@ it('offers only active sequences and enrolls the selected contact ids', () => {
       data: { error: 'Unavailable in Preview.' },
     }),
   );
-  expect(screen.getByRole('alert').textContent).toContain('published app');
+  expect(screen.getByRole('alert').textContent).not.toContain(
+    'Automated mail runs only',
+  );
 });
 
 it('pins the sequence-detail picker to its active sequence and refreshes history', () => {

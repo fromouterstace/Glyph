@@ -154,6 +154,7 @@ export async function enrollSalesforceReport(
     throw new SequenceError(
       409,
       'Activate this sequence before enrolling report recipients.',
+      'inactive',
     );
   const prepared = await prepareSequenceEnrollment(ownerId, origin);
   const recipients = await withSalesforceRead(async () => {

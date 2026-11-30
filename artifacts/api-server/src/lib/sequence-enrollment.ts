@@ -63,6 +63,7 @@ export async function prepareSequenceEnrollment(
     throw new SequenceError(
       409,
       'Automatic enrollment sends real email and is unavailable in Preview. Use published Glyph; contacts and sequences do not transfer between environments.',
+      'preview',
     );
   }
   let mailboxEmail: string;
@@ -72,6 +73,7 @@ export async function prepareSequenceEnrollment(
     throw new SequenceError(
       409,
       'Connect or reconnect your own Gmail account before starting automatic email sequences.',
+      'mailbox',
     );
   }
   return { ownerId, mailboxEmail, publicOrigin };
@@ -106,11 +108,13 @@ export async function enrollPreparedSequenceContacts(
       throw new SequenceError(
         409,
         'Individual lead sequences can only be enrolled through their reviewed draft.',
+        'individual_review_required',
       );
     if (sequence.status !== 'active')
       throw new SequenceError(
         409,
         'Activate this sequence before enrolling contacts.',
+        'inactive',
       );
     const contactIds = [...new Set(ids)];
     const contacts = await tx
@@ -164,6 +168,7 @@ export async function enrollPreparedSequenceContacts(
       throw new SequenceError(
         409,
         'Each sequence supports at most 200 enrollments, including history.',
+        'capacity',
       );
     if (!eligible.length) return { enrolled: 0, skipped: contacts.length };
     const pick = balancedVariantPicker(sequence.steps, existing);
@@ -200,7 +205,7 @@ export async function enrollPreparedSequenceContacts(
       });
     } catch (error) {
       if (error instanceof PersonalizationError)
-        throw new SequenceError(409, error.message);
+        throw new SequenceError(409, error.message, 'personalization');
       throw error;
     }
     const inserted = await tx

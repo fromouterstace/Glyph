@@ -19,6 +19,7 @@ import { SalesforceError } from '../lib/salesforce-provider';
 import { SequenceError } from '../lib/sequences';
 import { getTrustedRequestOrigin } from '../middlewares/clerkProxyMiddleware';
 import { logSafeError } from '../lib/logger';
+import { logEnrollmentRejection } from '../lib/sequence-enrollment-diagnostics';
 
 // Mounted below glyph-salesforce's session and same-origin guards.
 const router = Router();
@@ -140,7 +141,7 @@ router.post('/glyph/salesforce/reports/:reportId/enroll', async (req, res) => {
       ),
     );
   } catch (error) {
-    logSafeError(req.log, error, 'Salesforce report enrollment unavailable');
+    logEnrollmentRejection(req.log, error, 'salesforce_report');
     res
       .status(
         error instanceof SequenceError

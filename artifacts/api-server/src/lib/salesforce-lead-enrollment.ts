@@ -43,6 +43,7 @@ export async function enrollSelectedSalesforceLeads(
     throw new SequenceError(
       409,
       'Salesforce browsing works in Preview, but automatic enrollment requires published Glyph.',
+      'preview',
     );
   }
   // Reject foreign or inactive sequences before accessing shared CRM records.
@@ -52,6 +53,7 @@ export async function enrollSelectedSalesforceLeads(
       throw new SequenceError(
         409,
         'Activate this sequence before enrolling leads.',
+        'inactive',
       );
     return sequence;
   });
@@ -98,6 +100,7 @@ export async function enrollFetchedSalesforceRecipients(
       throw new SequenceError(
         409,
         'Sequence copy changed while Salesforce was read. Refresh and try again.',
+        'changed_copy',
       );
     const fields = salesforceFieldsByEmail(leads, sequence.steps);
     const created = await tx

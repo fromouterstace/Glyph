@@ -287,7 +287,7 @@ function SequenceSaveActions({
   );
 }
 
-function SequenceAccess({
+export function SequenceAccess({
   sequence,
 }: {
   sequence: GetSequence200['sequence'];
@@ -303,7 +303,20 @@ function SequenceAccess({
         shared.
       </p>
     );
-  if (sequence.status !== 'active') return null;
+  if (sequence.status !== 'active')
+    return (
+      <section
+        className="space-y-2 border border-border bg-card p-4 text-sm"
+        data-testid="sequence-enrollment-unavailable"
+      >
+        <h2 className="font-semibold">Add contacts or leads</h2>
+        <p role="status">
+          {sequence.status === 'paused'
+            ? 'Enrollment is unavailable while this sequence is paused. Use Activate at the top of this page to enable enrollment. Activating also resumes existing active enrollments.'
+            : 'This sequence is archived and cannot accept new enrollments. Create a new sequence to enroll contacts or leads.'}
+        </p>
+      </section>
+    );
   return (
     <details
       className="border border-border bg-card"

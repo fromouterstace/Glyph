@@ -100,6 +100,8 @@ function ReportEnrollment({
             canGoBack={v.offsets.length > 1}
             onPage={on.page}
             toggle={on.toggle}
+            selectAll={on.selectAll}
+            clear={on.clearSelection}
           />
           <EnrollForm
             count={v.validSelected.length}

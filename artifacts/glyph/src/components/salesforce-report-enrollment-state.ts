@@ -245,6 +245,18 @@ export function useHandlers(
         : [...v.selected, id];
       v.setSelection({ scope: v.scope, confirmed: false, ids });
     },
+    selectAll() {
+      if (v.unavailable || v.enroll.isPending || !v.data) return;
+      const ids = [...eligibleIds(v.data.recipients)].slice(
+        0,
+        REPORT_BATCH_LIMIT,
+      );
+      v.setSelection({ scope: v.scope, confirmed: false, ids });
+    },
+    clearSelection() {
+      if (v.unavailable || v.enroll.isPending) return;
+      clear();
+    },
     confirm(value: boolean) {
       v.setSelection({ scope: v.scope, ids: v.selected, confirmed: value });
     },

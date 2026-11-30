@@ -174,6 +174,43 @@ it('does not fetch Salesforce until admin access is known', () => {
   expect(h.reportsQuery.mock.calls.at(-1)?.[1].query.enabled).toBe(false);
   expect(h.reportsQuery.mock.calls.at(-1)?.[1].query.queryKey).toContain('u1');
 });
+it('bulk selects eligible report rows but still requires permission before enrollment', () => {
+  openReport();
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Select all eligible report recipients on this page',
+    }),
+  );
+  expect(
+    (screen.getByLabelText('Select tal@x.io') as HTMLInputElement).checked,
+  ).toBe(false);
+  expect(h.mutate).not.toHaveBeenCalled();
+  expect(
+    (screen.getByTestId('button-report-enroll') as HTMLButtonElement).disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByTestId('checkbox-report-permission'));
+  fireEvent.click(screen.getByTestId('button-report-enroll'));
+  expect(h.mutate.mock.lastCall?.[0].data.recipientIds).toHaveLength(2);
+});
+it('clears report bulk selections and their permission confirmation', () => {
+  openReport();
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Select all eligible report recipients on this page',
+    }),
+  );
+  fireEvent.click(screen.getByTestId('checkbox-report-permission'));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Clear report selection' }),
+  );
+  expect(
+    screen.getByText('0/200 people selected for this enrollment batch'),
+  ).toBeTruthy();
+  expect(
+    (screen.getByTestId('checkbox-report-permission') as HTMLInputElement)
+      .checked,
+  ).toBe(false);
+});
 
 it('blocks enrollment in Preview and links to published sequences', () => {
   h.published = false;

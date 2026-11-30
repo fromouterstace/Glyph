@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, afterAll, expect, test } from 'vitest';
+import { beforeAll, beforeEach, afterAll, expect, test, vi } from 'vitest';
 import {
   serviceHarness,
   edge,
@@ -485,6 +485,50 @@ test('missing Salesforce company blocks the entire batch and rolls back new Cont
   expect(response.status).toBe(409);
   expect((await response.json()).error).toMatch(/missing company/i);
   expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});
+test('enrollment diagnostics classify blockers without logging copy or provider errors', async () => {
+  const { logEnrollmentRejection } =
+    await import('../../artifacts/api-server/src/lib/sequence-enrollment-diagnostics.ts');
+  const { SequenceError } =
+    await import('../../artifacts/api-server/src/lib/sequences.ts');
+  const { SalesforceError } =
+    await import('../../artifacts/api-server/src/lib/salesforce-provider.ts');
+  const warn = vi.fn();
+  const cases = [
+    [
+      new SequenceError(409, 'private copy', 'personalization'),
+      'personalization',
+    ],
+    [new SequenceError(409, 'private mailbox', 'mailbox'), 'mailbox'],
+    [new SalesforceError('field_not_readable'), 'salesforce_field_access'],
+    [new SalesforceError('private provider response'), 'salesforce_validation'],
+    [new Error('private SQL or provider response'), 'unknown'],
+  ];
+  for (const [error, category] of cases) {
+    logEnrollmentRejection({ warn }, error, 'salesforce_leads');
+    expect(warn.mock.lastCall).toEqual([
+      { source: 'salesforce_leads', category },
+      'Sequence enrollment rejected',
+    ]);
+  }
+});
+test('missing personalization logs a categorical reason while keeping the batch atomic', async () => {
+  const diagnostics =
+    await import('../../artifacts/api-server/src/lib/sequence-enrollment-diagnostics.ts');
+  const rejection = vi.spyOn(diagnostics, 'logEnrollmentRejection');
+  try {
+    rows = [record(1, { Company: null })];
+    await savePersonalizedSteps();
+    expect((await enroll()).status).toBe(409);
+    expect(rejection).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ reason: 'personalization' }),
+      'salesforce_leads',
+    );
+    expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+  } finally {
+    rejection.mockRestore();
+  }
 });
 test('ambiguous duplicate addresses cannot silently choose different Salesforce personalization', async () => {
   rows = [

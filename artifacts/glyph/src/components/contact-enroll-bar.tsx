@@ -11,6 +11,10 @@ import {
 } from '@workspace/api-client-react';
 import { errorText } from '@/lib/glyph';
 import { MAX_ENROLL } from '@/lib/sequences';
+import {
+  PUBLISHED_GLYPH_ORIGIN,
+  validTrackingOrigin,
+} from '@/lib/tracking-origin';
 
 type EnrollBarProps = {
   selected: string[];
@@ -58,14 +62,7 @@ function useContactEnrollment({
             queryKey: getGetSequenceAnalyticsQueryKey(chosen),
           });
         },
-        onError: (e) =>
-          setMsg({
-            ok: false,
-            text:
-              (e as { status?: number } | null)?.status === 409
-                ? `${errorText(e)} Automated mail runs only in the published app.`
-                : errorText(e),
-          }),
+        onError: (e) => setMsg({ ok: false, text: errorText(e) }),
       },
     );
   }
@@ -91,6 +88,8 @@ export function ContactEnrollBar(props: EnrollBarProps) {
   const { selected, onClear, targetSequenceId } = props;
   const { seqs, enroll, setSequenceId, msg, active, chosen, submit } =
     useContactEnrollment(props);
+  const origin = globalThis.location?.origin ?? '';
+  const preview = !validTrackingOrigin(origin, origin);
 
   return (
     <div
@@ -133,16 +132,14 @@ export function ContactEnrollBar(props: EnrollBarProps) {
             ))}
           </select>
         </label>
-        <button
-          data-testid="button-enroll-contacts"
-          disabled={!chosen || !selected.length || enroll.isPending}
-          onClick={submit}
-          className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-3 py-1.5 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-        >
-          <Send className="size-3.5" />{' '}
-          {enroll.isPending ? 'Enrolling' : 'Enroll contacts'}
-        </button>
+        <ContactEnrollAction
+          ready={!!chosen && selected.length > 0}
+          pending={enroll.isPending}
+          preview={preview}
+          submit={submit}
+        />
       </div>
+      <ContactEnrollmentNotice preview={preview} />
       {!seqs.isLoading && !active.length && (
         <p className="mt-1.5 text-muted-foreground">
           Activate a sequence on the{' '}
@@ -171,5 +168,49 @@ export function ContactEnrollBar(props: EnrollBarProps) {
         </p>
       )}
     </div>
+  );
+}
+function ContactEnrollAction({
+  ready,
+  pending,
+  preview,
+  submit,
+}: {
+  ready: boolean;
+  pending: boolean;
+  preview: boolean;
+  submit: () => void;
+}) {
+  const disabled = !ready || pending || preview;
+  return (
+    <button
+      data-testid="button-enroll-contacts"
+      disabled={disabled}
+      aria-describedby={preview ? 'contact-enrollment-preview' : undefined}
+      onClick={() => {
+        if (!disabled) submit();
+      }}
+      className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-3 py-1.5 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+    >
+      <Send className="size-3.5" /> {pending ? 'Enrolling' : 'Enroll contacts'}
+    </button>
+  );
+}
+function ContactEnrollmentNotice({ preview }: { preview: boolean }) {
+  if (!preview) return null;
+  return (
+    <p id="contact-enrollment-preview" role="status" className="mt-2">
+      Enrollment schedules real emails and is unavailable in Preview.{' '}
+      <a
+        href={`${PUBLISHED_GLYPH_ORIGIN}/sequences`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary underline"
+      >
+        Open published Glyph sequences
+      </a>
+      . Choose an active sequence you own there; Preview records and selections
+      do not transfer.
+    </p>
   );
 }

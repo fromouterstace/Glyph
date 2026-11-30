@@ -20,6 +20,8 @@ export function RecipientPanel({
   canGoBack,
   onPage,
   toggle,
+  selectAll,
+  clear,
 }: {
   report: ChosenReport;
   query: QueryView<SalesforceReportPage>;
@@ -30,6 +32,8 @@ export function RecipientPanel({
   canGoBack: boolean;
   onPage: (next: number | null) => void;
   toggle: (id: string) => void;
+  selectAll: () => void;
+  clear: () => void;
 }) {
   const locked = busy || query.isFetching;
   return (
@@ -38,6 +42,15 @@ export function RecipientPanel({
       data-testid="report-recipients"
     >
       <h3 className="font-semibold">{data?.name ?? report.name}</h3>
+      {data && !query.isError && (
+        <ReportSelectionActions
+          rows={data.recipients}
+          selected={selected}
+          disabled={locked}
+          selectAll={selectAll}
+          clear={clear}
+        />
+      )}
       <RecipientBody
         query={query}
         data={query.isFetching ? undefined : data}
@@ -69,6 +82,48 @@ export function RecipientPanel({
         )}
       </div>
     </section>
+  );
+}
+function ReportSelectionActions({
+  rows,
+  selected,
+  disabled,
+  selectAll,
+  clear,
+}: {
+  rows: SalesforceReportRecipient[];
+  selected: string[];
+  disabled: boolean;
+  selectAll: () => void;
+  clear: () => void;
+}) {
+  const eligible = rows.filter((row) => !row.disabledReason && row.email);
+  const allSelected = eligible.every((row) => selected.includes(row.id));
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        className="border border-border px-3 py-1 disabled:opacity-40"
+        disabled={
+          disabled || allSelected || selected.length >= REPORT_BATCH_LIMIT
+        }
+        onClick={selectAll}
+      >
+        Select all eligible report recipients on this page
+      </button>
+      <button
+        type="button"
+        className="underline disabled:opacity-40"
+        disabled={disabled || !selected.length}
+        onClick={clear}
+      >
+        Clear report selection
+      </button>
+      <p className="text-xs text-muted-foreground">
+        Selects up to {REPORT_BATCH_LIMIT} eligible people on this report page
+        only. Changing report pages resets the selection for review.
+      </p>
+    </div>
   );
 }
 

@@ -146,6 +146,61 @@ it('requires selection and explicit consent and sends only IDs, organization and
   );
   expect(screen.getByText(/visible to all signed-in/)).toBeTruthy();
 });
+const selectPage = () =>
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Select all eligible leads on this page',
+    }),
+  );
+it('selects all eligible page leads without submitting or retaining prior consent', () => {
+  h.rows = [lead(1), lead(2), lead(3, 'Opted out')];
+  render(<SalesforceLeadPicker sequenceId="s" />);
+  pick();
+  confirm();
+  selectPage();
+  expect(submit().disabled).toBe(true);
+  expect(screen.getByText(/2\/50 Salesforce leads selected/)).toBeTruthy();
+  expect(h.mutate).not.toHaveBeenCalled();
+  confirm();
+  fireEvent.click(submit());
+  expect(h.mutate.mock.lastCall?.[0].data.leadIds).toEqual([
+    'lead-1',
+    'lead-2',
+  ]);
+});
+it('preserves selections across pages and caps select all at the batch limit', () => {
+  h.rows = Array.from({ length: 25 }, (_, i) => lead(i + 1));
+  h.nextAfter = 'page-2';
+  const view = render(<SalesforceLeadPicker sequenceId="s" />);
+  selectPage();
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  h.rows = Array.from({ length: 26 }, (_, i) => lead(i + 26));
+  view.rerender(<SalesforceLeadPicker sequenceId="s" />);
+  selectPage();
+  expect(screen.getByText(/50\/50 Salesforce leads selected/)).toBeTruthy();
+  expect(
+    (
+      screen.getByRole('checkbox', {
+        name: 'Select lead-51@example.invalid',
+      }) as HTMLInputElement
+    ).checked,
+  ).toBe(false);
+  confirm();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+  expect(screen.getByText(/0\/50 Salesforce leads selected/)).toBeTruthy();
+  expect(submit().disabled).toBe(true);
+});
+it('blocks bulk selection while results refresh or enrollment is pending', () => {
+  h.fetching = true;
+  const view = render(<SalesforceLeadPicker sequenceId="s" />);
+  selectPage();
+  expect(screen.getByText(/0\/50 Salesforce leads selected/)).toBeTruthy();
+  h.fetching = false;
+  h.mutationPending = true;
+  view.rerender(<SalesforceLeadPicker sequenceId="s" />);
+  selectPage();
+  expect(screen.getByText(/0\/50 Salesforce leads selected/)).toBeTruthy();
+});
 it('never queries Salesforce when administrator access is denied, pending or failed', () => {
   h.admin = false;
   const view = render(<SalesforceLeadPicker sequenceId="s" />);

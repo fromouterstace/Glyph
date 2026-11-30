@@ -275,6 +275,14 @@ function LeadPicker(props: { userId: string; sequenceId: string }) {
               : [...selected, id],
           })
         }
+        selectAll={(ids) =>
+          setSelection({
+            scope,
+            confirmed: false,
+            ids: [...new Set([...selected, ...ids])].slice(0, 50),
+          })
+        }
+        clear={() => setSelection({ scope, confirmed: false, ids: [] })}
       />
       <SelectionForm
         count={selected.length}
@@ -287,13 +295,6 @@ function LeadPicker(props: { userId: string; sequenceId: string }) {
           setSelection({ scope, ids: selected, confirmed: value })
         }
       />
-      <SalesforceCopyPreviewPage
-        pageKey={JSON.stringify(page)}
-        sequenceId={sequenceId}
-        data={leads.data}
-        busy={busy}
-        unavailable={unavailable}
-      />
       {enroll.isError && (
         <p role="alert">
           {errorText(enroll.error)} Refresh sequence history before retrying if
@@ -301,6 +302,13 @@ function LeadPicker(props: { userId: string; sequenceId: string }) {
         </p>
       )}
       {message && <p role="status">{message}</p>}
+      <SalesforceCopyPreviewPage
+        pageKey={JSON.stringify(page)}
+        sequenceId={sequenceId}
+        data={leads.data}
+        busy={busy}
+        unavailable={unavailable}
+      />
     </div>
   );
 }
@@ -311,6 +319,8 @@ function SearchResults({
   after,
   onPage,
   toggle,
+  selectAll,
+  clear,
 }: {
   query: {
     data?: SalesforceLeadPage;
@@ -325,6 +335,8 @@ function SearchResults({
   after?: string;
   onPage: (after?: string) => void;
   toggle: (id: string) => void;
+  selectAll: (ids: string[]) => void;
+  clear: () => void;
 }) {
   const pagingDisabled = busy || query.isFetching;
   const nextDisabled = pagingDisabled || query.isError;
@@ -351,6 +363,13 @@ function SearchResults({
             {query.data.nextAfter &&
               ' More results are available on the next page.'}
           </p>
+          <LeadSelectionActions
+            leads={query.data.leads}
+            selected={selected}
+            disabled={pagingDisabled}
+            selectAll={selectAll}
+            clear={clear}
+          />
           <LeadRows
             leads={query.data.leads}
             selected={selected}
@@ -380,6 +399,46 @@ function SearchResults({
         )}
       </div>
     </>
+  );
+}
+function LeadSelectionActions({
+  leads,
+  selected,
+  disabled,
+  selectAll,
+  clear,
+}: {
+  leads: SalesforceLead[];
+  selected: string[];
+  disabled: boolean;
+  selectAll: (ids: string[]) => void;
+  clear: () => void;
+}) {
+  const eligible = leads.filter((lead) => !lead.disabledReason);
+  const remaining = eligible.filter((lead) => !selected.includes(lead.id));
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        className="border border-border px-3 py-1 disabled:opacity-40"
+        disabled={disabled || selected.length >= 50 || !remaining.length}
+        onClick={() => selectAll(eligible.map((lead) => lead.id))}
+      >
+        Select all eligible leads on this page
+      </button>
+      <button
+        type="button"
+        className="underline disabled:opacity-40"
+        disabled={disabled || !selected.length}
+        onClick={clear}
+      >
+        Clear selection
+      </button>
+      <p className="text-xs text-muted-foreground">
+        Select all adds this page only, up to 50 total. Existing selections on
+        other pages are kept. Unavailable leads are excluded.
+      </p>
+    </div>
   );
 }
 function SelectionForm({

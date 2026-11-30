@@ -182,6 +182,31 @@ filters and does not create ongoing report-triggered enrollment.
   holds a database transaction open. Pixel tokens and link tokens remain distinct
   per message even within a shared conversation.
 
+## Enrollment selection and blockers
+
+The sequence detail page explains paused, archived and shared-view restrictions
+instead of silently omitting enrollment. **Activate** is an explicit owner action:
+it also resumes sending for existing active enrollments. Preview permits browsing
+and copy review, but all enrollment controls require the published environment.
+Preview records and selections do not transfer.
+
+Salesforce lead search includes **Select all eligible leads on this page** and
+**Clear selection**. Selection persists across search-result pages, up to 50
+leads per batch; a new search clears it. Salesforce report enrollment has its own
+page-scoped select-all control, up to 200 recipients. Report page changes reset
+selection because report membership and the page fingerprint must be reviewed.
+Bulk selection excludes ineligible rows and never grants permission or submits
+enrollment; explicit permission confirmation is still required afterward.
+
+An HTTP 409 is a rejected enrollment, not necessarily a paused sequence or
+Preview restriction. Required personalization values, mailbox verification,
+changed Salesforce membership, capacity and duplicate-address ambiguity can
+also block it. Read the error beside enrollment and review saved-copy previews;
+correct missing fields or configure an explicit copy fallback instead of
+silently skipping recipients or sending unresolved placeholders.
+Enrollment rejection logs retain fixed categories only, never recipient
+identities, email copy, raw provider responses or exception messages.
+
 ## Hosting requirement
 
 The worker polls once per minute while the API is running and checks persisted

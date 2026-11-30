@@ -38,12 +38,13 @@ export function salesforceFieldsByEmail(
         throw new SequenceError(
           409,
           'Selected Salesforce records share an email but have different personalized copy. Select one record for that address.',
+          'duplicate_recipient',
         );
       result.set(lead.email, fields);
     }
   } catch (error) {
     if (error instanceof PersonalizationError)
-      throw new SequenceError(409, error.message);
+      throw new SequenceError(409, error.message, 'personalization');
     throw error;
   }
   return result;

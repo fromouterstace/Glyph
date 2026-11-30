@@ -118,6 +118,16 @@ export class SequenceError extends Error {
   constructor(
     public status: 400 | 404 | 409,
     message: string,
+    public reason:
+      | 'validation'
+      | 'preview'
+      | 'mailbox'
+      | 'inactive'
+      | 'personalization'
+      | 'capacity'
+      | 'changed_copy'
+      | 'duplicate_recipient'
+      | 'individual_review_required' = 'validation',
   ) {
     super(message);
   }
