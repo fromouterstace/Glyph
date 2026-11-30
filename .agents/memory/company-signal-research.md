@@ -28,10 +28,8 @@ integration scope.
 
 **How to apply:** Preserve this full scope when planning and implementing the
 integration. Automatic research and drafting are not authorization to send.
-These are requested product requirements, not a claim that the replacement or
-SDR functionality has already been implemented.
 
-Use Claude and Apollo for the planned research replacement: Apollo for authorized
+Use Claude and Apollo for company research: Apollo for authorized
 company enrichment and Claude for evidence analysis and drafting.
 
 **Why:** The user explicitly requested Claude and Apollo for researching.

@@ -3,6 +3,7 @@ import { and, eq, desc, sql, gte, or, inArray } from 'drizzle-orm';
 import {
   glyphCompanyMonitoring as monitoring,
   glyphCompanyResearch as jobs,
+  glyphSdrDiscoveries as discoveries,
 } from '@workspace/db';
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { withSharedReadTransaction } from './shared-read-database';
@@ -109,6 +110,7 @@ export async function enqueueResearch(
   tx: OwnerTransaction,
   ownerId: string,
   domain: string,
+  automation = false,
 ) {
   await lockResearchOwner(tx, ownerId);
   const now = new Date();
@@ -133,7 +135,14 @@ export async function enqueueResearch(
     (row) =>
       row.domain === domain && ['queued', 'running'].includes(row.status),
   );
-  if (active) return;
+  if (active) {
+    if (!automation && active.automation)
+      await tx
+        .update(jobs)
+        .set({ automation: false })
+        .where(eq(jobs.id, active.id));
+    return active.id;
+  }
   if (recent.filter((row) => row.createdAt >= dayStart).length >= 10)
     throw new ResearchError(
       429,
@@ -150,7 +159,9 @@ export async function enqueueResearch(
       429,
       'Wait 15 minutes between checks for this company.',
     );
-  await tx.insert(jobs).values({ id: randomUUID(), ownerId, domain });
+  const id = randomUUID();
+  await tx.insert(jobs).values({ id, ownerId, domain, automation });
+  return id;
 }
 
 export async function requestResearch(ownerId: string, domain: string) {
@@ -161,7 +172,14 @@ export async function requestResearch(ownerId: string, domain: string) {
       .insert(monitoring)
       .values({ ownerId, domain })
       .onConflictDoNothing();
-    await enqueueResearch(tx, ownerId, domain);
+    const researchId = await enqueueResearch(tx, ownerId, domain);
+    await tx
+      .insert(discoveries)
+      .values({ ownerId, domain, state: 'manual', researchId })
+      .onConflictDoUpdate({
+        target: [discoveries.ownerId, discoveries.domain],
+        set: { state: 'manual', researchId },
+      });
   });
 }
 

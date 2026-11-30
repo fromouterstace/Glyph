@@ -6,6 +6,12 @@ bounded workers and no external action tools. Catalog/policy unit tests and SDR
 integration tests cover these boundaries; they do not certify model truthfulness
 or prove production schema/grant activation.
 
+The separate [company outreach](anthropic-sdr.md#company-outreach) boundary adds
+owner-consented new-company discovery, attributed Apollo/native-page evidence,
+private three-email drafts, server-signed recipient/copy previews, revision-bound
+human approval and explicit enrollment. Approval alone never enrolls or sends;
+generic endpoints and each tracked dispatch must preserve that restriction.
+
 This register maps maintained rules to checked-in enforcement. It is not a
 security certification, a new authorization, or a claim about current production.
 Use [safeguard status](safety-status.md) for evidence boundaries and

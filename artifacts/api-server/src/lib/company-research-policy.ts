@@ -14,12 +14,26 @@ export const evidenceSchema = z.object({
   url: z.string().max(2048),
   title: z.string().max(300),
   text: z.string().max(12000),
-  verification: z.literal('page_verified').optional(),
-  sourceKind: z.enum(['official', 'third_party']).optional(),
+  verification: z.enum(['page_verified', 'provider_reported']).optional(),
+  sourceKind: z.enum(['official', 'third_party', 'apollo']).optional(),
   verifiedAt: z.string().optional(),
   hiringStatus: z.enum(['official_listing', 'unconfirmed']).optional(),
 });
 export type ResearchEvidence = z.infer<typeof evidenceSchema>;
+export function isAttributedEvidence(source: ResearchEvidence) {
+  return source.sourceKind === 'apollo'
+    ? source.verification === 'provider_reported'
+    : source.verification === 'page_verified';
+}
+function signalAttribution(
+  source: ResearchEvidence,
+  summary: string,
+  confidence: 'low' | 'medium' | 'high',
+) {
+  return source.sourceKind === 'apollo'
+    ? { summary: `Apollo reports: ${summary}`, confidence: 'low' as const }
+    : { summary, confidence };
+}
 export const modelSignalSchema = z
   .object({
     category: z.enum(signalCategories),
@@ -71,7 +85,7 @@ export function researchSignals(
       const url = source && publicEvidenceUrl(source.url);
       if (!source || !url || !source.text.includes(signal.quote))
         throw new Error('unsupported_research_evidence');
-      if (source.verification !== 'page_verified')
+      if (!isAttributedEvidence(source))
         throw new Error('unsupported_unverified_page');
       validateHiring(signal, source);
       // A source mention is never proof of adoption or a private metric.
@@ -82,8 +96,7 @@ export function researchSignals(
       unique.add(key);
       return {
         category: signal.category,
-        summary: signal.summary,
-        confidence: signal.confidence,
+        ...signalAttribution(source, signal.summary, signal.confidence),
         sourceUrl: url,
         sourceTitle: source.title,
         quote: signal.quote,
@@ -140,7 +153,7 @@ function validateHiring(
 }
 
 export const researchNotice =
-  'New findings quote retrieved pages, not just search snippets. Page retrieval verifies attribution, not every claim or buying intent. Competitor findings require a named tracked vendor in the quote; launches require an explicit event, not routine duties or existing regional coverage. These filters apply to current and historical views without deleting stored history. Official listings can change; undated and third-party hiring remains unconfirmed. Legacy findings are not page-verified. Observation dates are not publication dates. Social access, competitor adoption, full technology stacks and private campaign metrics may be unavailable. No Salesforce updates or emails are sent. Last 10 successful checks are shown; stored history is retained.';
+  'Claude retrieves public pages and analyzes evidence; Apollo supplies attributed company enrichment. Apollo data is provider-reported, not independently page-verified. Search and news snippets only identify candidate pages; failed retrievals are not verified evidence. Each check may use up to three Apollo credits plus Claude search/fetch and AI usage per attempt, with at most three attempts. Page retrieval verifies attribution, not every claim or buying intent. Named competitors and concrete launch events are required; routine duties and existing coverage are not launches. Official listings can change; undated and third-party hiring remains unconfirmed. Current and historical filters apply without deleting stored history. Observation dates are not publication dates. Social access, competitor adoption, full technology stacks and private metrics may be unavailable. Research may create a private three-email draft for review; it never approves, enrolls or sends. No Salesforce updates are made. Last 10 successful checks are shown.';
 
 export class ResearchError extends Error {
   constructor(

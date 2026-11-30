@@ -31,6 +31,8 @@ export const glyphCompanyResearch = pgTable(
     domain: text('domain').notNull(),
     status: text('status').notNull().default('queued'),
     signals: jsonb('signals').$type<unknown[]>().notNull().default([]),
+    evidence: text('evidence'),
+    automation: boolean('automation').notNull().default(false),
     error: text('error'),
     attempts: integer('attempts').notNull().default(0),
     leaseToken: text('lease_token'),

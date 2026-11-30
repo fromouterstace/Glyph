@@ -85,7 +85,7 @@ describe('research panel', () => {
     fireEvent.click(screen.getByTestId('button-request-research'));
     expect(h.req).not.toHaveBeenCalled();
     expect(screen.getByTestId('confirm-research').textContent).toContain(
-      'Firecrawl',
+      'Apollo',
     );
     fireEvent.click(screen.getByTestId('button-confirm-research'));
     expect(h.req).toHaveBeenCalledWith({
@@ -260,4 +260,28 @@ describe('safeHref', () => {
     expect(safeHref('javascript:alert(1)')).toBeNull();
     expect(safeHref('not a url')).toBeNull();
   });
+});
+
+it('labels Apollo findings as provider reported, not page verified', async () => {
+  const { render: r, screen: s } = await import('@testing-library/react');
+  const { Provenance } = await import('@/components/company-research');
+  r(
+    <Provenance
+      id="ap"
+      s={{
+        category: 'technology',
+        summary: 'Uses a CMS',
+        confidence: 'medium',
+        sourceUrl: 'https://apollo.io/x',
+        sourceTitle: 'Apollo',
+        quote: '',
+        observedAt: '2025-01-01T00:00:00Z',
+        verification: 'provider_reported',
+        sourceKind: 'apollo',
+      }}
+    />,
+  );
+  expect(s.getByTestId('text-verification-ap').textContent).toBe(
+    'Reported by Apollo, not independently page verified',
+  );
 });

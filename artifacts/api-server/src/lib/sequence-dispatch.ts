@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { renderSequenceSteps } from './sequence-personalization';
 import { and, eq, inArray } from 'drizzle-orm';
+import { assertSdrDispatchApproved } from './sdr-sequence-guard';
 import {
   glyphMessages,
   glyphSequenceAttempts,
@@ -94,6 +95,13 @@ async function createStepMessage(
       )
       .for('update');
     if (!current) return undefined;
+    await assertSdrDispatchApproved(
+      tx,
+      ownerId,
+      sequenceId,
+      current.contactEmail,
+      current.steps,
+    );
     // Optional HTML extends the existing JSON step format; legacy rows omit it.
     const savedStep: import('@workspace/api-zod').SequenceStep | undefined =
       current.steps[nextStep];

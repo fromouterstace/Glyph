@@ -15,6 +15,12 @@ import {
   renderSequenceSteps,
   type SequenceFields,
 } from './sequence-personalization';
+import {
+  prepareSdrEnrollment,
+  assertSdrResolvedCopies,
+  markSdrEnrolled,
+  type SdrEnrollmentIntent,
+} from './sdr-sequence-guard';
 
 export function assignExperimentVariant(
   steps: ApiSequenceStep[],
@@ -82,6 +88,7 @@ export async function enrollPreparedSequenceContacts(
   ids: string[],
   prepared: Awaited<ReturnType<typeof prepareSequenceEnrollment>>,
   recipientFields: ReadonlyMap<string, SequenceFields> = new Map(),
+  sdrIntent?: SdrEnrollmentIntent,
 ) {
   if (prepared.ownerId !== ownerId)
     throw new SequenceError(
@@ -91,7 +98,7 @@ export async function enrollPreparedSequenceContacts(
   const { mailboxEmail, publicOrigin } = prepared;
   return withOwnerTransaction(ownerId, async (tx) => {
     const sequence = await ownSequence(tx, ownerId, sequenceId);
-    if (sequence.status !== 'active')
+    if (sequence.status !== 'active' && !sdrIntent)
       throw new SequenceError(
         409,
         'Activate this sequence before enrolling contacts.',
@@ -111,6 +118,15 @@ export async function enrollPreparedSequenceContacts(
         404,
         'One or more contacts were not found in your account.',
       );
+    const sdrDraft = await prepareSdrEnrollment(
+      tx,
+      ownerId,
+      sequence,
+      contacts,
+      sdrIntent,
+    );
+    if (sdrDraft?.status === 'enrolled')
+      return { enrolled: 0, skipped: contacts.length };
     if (
       contacts.some((c) => c.email.toLowerCase() === mailboxEmail.toLowerCase())
     )
@@ -187,11 +203,13 @@ export async function enrollPreparedSequenceContacts(
         throw new SequenceError(409, error.message);
       throw error;
     }
+    assertSdrResolvedCopies(sdrDraft, values);
     const inserted = await tx
       .insert(glyphSequenceEnrollments)
       .values(values)
       .onConflictDoNothing()
       .returning({ id: glyphSequenceEnrollments.id });
+    await markSdrEnrolled(tx, sdrDraft, inserted.length);
     return {
       enrolled: inserted.length,
       skipped: contacts.length - inserted.length,

@@ -1,4 +1,5 @@
 export const criticalModules = [
+  'sdr-outreach-policy',
   'skill-routing',
   'skill-run-policy',
   'company-research-policy',
@@ -34,6 +35,7 @@ export const criticalModules = [
 // Discovery is a separate invariant from coverage percentages: absent tests
 // must not silently reduce the suite that produces a green report.
 export const requiredUnitSuites = [
+  'test-sdr-outreach-policy.mjs',
   'test-anthropic-skills.mjs',
   'test-company-research.mjs',
   'test-suite-declarations.mjs',

@@ -10,6 +10,10 @@ import {
 
 const LIMIT = 50;
 
+export function ownedCompanyDomainsQuery(ownerId: string) {
+  return sql`${domains(ownerId)} SELECT domain FROM domains`;
+}
+
 function domains(ownerId: string, shared = false) {
   return sql`WITH contact_domains AS (
     SELECT lower(c.email_suffix) AS domain, count(*)::int AS contact_count

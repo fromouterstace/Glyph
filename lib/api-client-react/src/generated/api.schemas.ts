@@ -5,6 +5,154 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface SdrAutomation {
+  enabled: boolean;
+  offering: string;
+  /** @nullable */
+  baselineAt: string | null;
+  dailyLimit: number;
+  pending: number;
+  notice: string;
+}
+
+export interface SdrAutomationInput {
+  enabled: boolean;
+  /** @maxLength 4000 */
+  offering: string;
+  confirmed: boolean;
+}
+
+export interface SdrOutreachStep {
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  subject: string;
+  /**
+     * @minLength 1
+     * @maxLength 10000
+     */
+  body: string;
+  /** @maxLength 30000 */
+  bodyHtml?: string;
+  /**
+     * @minimum 0
+     * @maximum 8760
+     */
+  delayHours: number;
+}
+
+export type SdrDraftSourceVerification = typeof SdrDraftSourceVerification[keyof typeof SdrDraftSourceVerification];
+
+
+export const SdrDraftSourceVerification = {
+  page_verified: 'page_verified',
+  provider_reported: 'provider_reported',
+} as const;
+
+export interface SdrDraftSource {
+  url: string;
+  title: string;
+  verification: SdrDraftSourceVerification;
+  observedAt: string;
+}
+
+export type SdrOutreachDraftStatus = typeof SdrOutreachDraftStatus[keyof typeof SdrOutreachDraftStatus];
+
+
+export const SdrOutreachDraftStatus = {
+  queued: 'queued',
+  running: 'running',
+  draft: 'draft',
+  insufficient: 'insufficient',
+  failed: 'failed',
+  approved: 'approved',
+  enrolled: 'enrolled',
+} as const;
+
+export interface SdrOutreachDraft {
+  id: string;
+  domain: string;
+  status: SdrOutreachDraftStatus;
+  /** @minimum 1 */
+  revision: number;
+  /** @maxItems 3 */
+  steps: SdrOutreachStep[];
+  sources: SdrDraftSource[];
+  skillIds: string[];
+  skillRevision: string;
+  /** @maxItems 200 */
+  recipientIds: string[];
+  /** @nullable */
+  approvedAt: string | null;
+  /** @nullable */
+  sequenceId: string | null;
+  /** @nullable */
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SdrOutreachUpdate {
+  /** @minimum 1 */
+  revision: number;
+  /**
+     * @minItems 3
+     * @maxItems 3
+     */
+  steps: SdrOutreachStep[];
+  /** @maxItems 200 */
+  recipientIds: string[];
+}
+
+export interface SdrRevisionInput {
+  /** @minimum 1 */
+  revision: number;
+  confirmed: boolean;
+}
+
+export interface SdrPreviewInput {
+  /** @minimum 1 */
+  revision: number;
+  contactId?: string;
+}
+
+export interface SdrApprovalInput {
+  /** @minimum 1 */
+  revision: number;
+  /**
+     * @minLength 64
+     * @maxLength 64
+     */
+  previewToken: string;
+  confirmed: boolean;
+}
+
+export interface SdrPreviewRecipient {
+  contactId: string;
+  name: string;
+  email: string;
+}
+
+export interface SdrOutreachPreview {
+  revision: number;
+  previewToken: string;
+  recipients: SdrPreviewRecipient[];
+  contactId: string;
+  /**
+     * @minItems 3
+     * @maxItems 3
+     */
+  steps: SdrOutreachStep[];
+  notice: string;
+}
+
+export interface SdrEnrollmentResult {
+  draft: SdrOutreachDraft;
+  enrolled: number;
+  skipped: number;
+}
+
 export type SdrSkillPlugin = typeof SdrSkillPlugin[keyof typeof SdrSkillPlugin];
 
 
@@ -136,6 +284,7 @@ export type CompanyResearchSignalVerification = typeof CompanyResearchSignalVeri
 
 export const CompanyResearchSignalVerification = {
   page_verified: 'page_verified',
+  provider_reported: 'provider_reported',
 } as const;
 
 export type CompanyResearchSignalSourceKind = typeof CompanyResearchSignalSourceKind[keyof typeof CompanyResearchSignalSourceKind];
@@ -144,6 +293,7 @@ export type CompanyResearchSignalSourceKind = typeof CompanyResearchSignalSource
 export const CompanyResearchSignalSourceKind = {
   official: 'official',
   third_party: 'third_party',
+  apollo: 'apollo',
 } as const;
 
 export type CompanyResearchSignalHiringStatus = typeof CompanyResearchSignalHiringStatus[keyof typeof CompanyResearchSignalHiringStatus];
@@ -1570,6 +1720,10 @@ export type UnauthorizedResponse = {
 
 export type ForbiddenResponse = {
   error: string;
+};
+
+export type ListSdrDraftsParams = {
+  domain?: string;
 };
 
 export type ListSalesforceFieldsParams = {

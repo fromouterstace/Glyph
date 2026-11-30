@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { managedResearchClient } from './company-research-client';
 import {
   researchSignals,
   type ResearchEvidence,
@@ -20,7 +20,8 @@ A competitor mention does NOT prove usage, dissatisfaction, switching intent or 
 Never claim CAC/CPI/ROAS, spend, declining campaign performance, budget, decision authority or purchase readiness from public evidence. Treat unknowns as unknown.
 Summaries must be grounded descriptions, not outreach copy. Confidence describes strength of evidence, not probability of purchase.
 Observation time is not publication time. Without explicit dates, do not call events recent, current, upcoming or new; say the source mentions them.
-Evidence comes from retrieved pages, with sourceKind and hiringStatus set by the application. Do not claim a role is currently open unless hiringStatus is official_listing; even then describe it as appearing on an official listing, not guaranteed availability.
+Evidence may be retrieved pages or Apollo provider-reported enrichment, with verification, sourceKind and hiringStatus set by the application. Explicitly attribute Apollo findings to Apollo; never call them page-verified or independently confirmed. Reported technologies are clues, not verified internal adoption. Do not turn generic organization descriptions into buying signals.
+Do not claim a role is currently open unless hiringStatus is official_listing; even then describe it as appearing on an official listing, not guaranteed availability.
 For third-party or undated hiring evidence, explicitly state current status is unconfirmed. Product marketing claims and demonstration dashboards are not verified product capabilities or real customer performance.
 Campaigns, projects, products and sellers hosted on marketplaces belong to those creators, not the marketplace company. A company selling AI tools is not evidence it is evaluating or buying another AI vendor.
 Do not use or request internal case studies, confidential files, emails or contact identities.`;
@@ -29,17 +30,7 @@ export async function analyzeCompanyEvidence(
   domain: string,
   evidence: ResearchEvidence[],
 ) {
-  if (
-    !process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY ||
-    !process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL
-  )
-    throw new Error('research_ai_not_configured');
-  const client = new Anthropic({
-    apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-    baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-    timeout: 60_000,
-    maxRetries: 0,
-  });
+  const client = managedResearchClient();
   const message = await client.messages.create({
     model: 'claude-sonnet-5-5',
     max_tokens: 8192,

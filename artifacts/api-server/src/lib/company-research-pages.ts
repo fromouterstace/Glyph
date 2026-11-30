@@ -1,4 +1,3 @@
-import { ReplitConnectors } from '@replit/connectors-sdk';
 import { publicEvidenceUrl } from './company-research-policy';
 
 export async function sourceJson(response: Response) {
@@ -19,21 +18,6 @@ export async function sourceJson(response: Response) {
     await reader.cancel();
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
-}
-
-export function sourceRequest(
-  path: '/search' | '/scrape',
-  body: unknown,
-  signal: AbortSignal,
-) {
-  return new ReplitConnectors()
-    .createProxyFetch('firecrawl')(path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-    })
-    .then(sourceJson);
 }
 
 export function officialHost(url: string, domain: string) {

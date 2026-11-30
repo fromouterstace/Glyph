@@ -42,3 +42,13 @@ silently changing the intended credential/billing route.
 **How to apply:** Missing managed configuration must fail closed, never select the
 personal route implicitly. Cover removal of configuration after enqueue as well
 as missing configuration on new requests.
+
+Probe native-tool capability before assuming a separate crawler is necessary.
+
+**Why:** Bounded live checks established that native search and fetch work through
+the managed Anthropic route; SDK integration status alone did not establish this.
+
+**How to apply:** Verify the exact endpoint/model/tool combination when changing
+source providers or upgrading that configuration. Do not repeatedly spend credits
+on unchanged capability checks, or change credential/billing routes based on an
+untested assumption.

@@ -8,6 +8,430 @@
 import * as zod from 'zod';
 
 
+export const GetSdrAutomationResponse = zod.object({
+  "enabled": zod.boolean(),
+  "offering": zod.string(),
+  "baselineAt": zod.string().nullable(),
+  "dailyLimit": zod.int(),
+  "pending": zod.int(),
+  "notice": zod.string()
+})
+
+
+export const updateSdrAutomationBodyOfferingMax = 4000;
+
+
+
+export const UpdateSdrAutomationBody = zod.object({
+  "enabled": zod.boolean(),
+  "offering": zod.string().max(updateSdrAutomationBodyOfferingMax),
+  "confirmed": zod.boolean()
+})
+
+export const UpdateSdrAutomationResponse = zod.object({
+  "enabled": zod.boolean(),
+  "offering": zod.string(),
+  "baselineAt": zod.string().nullable(),
+  "dailyLimit": zod.int(),
+  "pending": zod.int(),
+  "notice": zod.string()
+})
+
+
+export const ListSdrDraftsQueryParams = zod.object({
+  "domain": zod.coerce.string().optional()
+})
+
+
+export const listSdrDraftsResponseStepsItemSubjectMax = 500;
+
+export const listSdrDraftsResponseStepsItemBodyMax = 10000;
+
+export const listSdrDraftsResponseStepsItemBodyHtmlMax = 30000;
+
+export const listSdrDraftsResponseStepsItemDelayHoursMin = 0;
+export const listSdrDraftsResponseStepsItemDelayHoursMax = 8760;
+
+export const listSdrDraftsResponseStepsMax = 3;
+
+export const listSdrDraftsResponseRecipientIdsMax = 200;
+
+
+
+export const ListSdrDraftsResponseItem = zod.object({
+  "id": zod.uuid(),
+  "domain": zod.string(),
+  "status": zod.enum(['queued', 'running', 'draft', 'insufficient', 'failed', 'approved', 'enrolled']),
+  "revision": zod.int().min(1),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(listSdrDraftsResponseStepsItemSubjectMax),
+  "body": zod.string().min(1).max(listSdrDraftsResponseStepsItemBodyMax),
+  "bodyHtml": zod.string().max(listSdrDraftsResponseStepsItemBodyHtmlMax).optional(),
+  "delayHours": zod.number().min(listSdrDraftsResponseStepsItemDelayHoursMin).max(listSdrDraftsResponseStepsItemDelayHoursMax)
+})).max(listSdrDraftsResponseStepsMax),
+  "sources": zod.array(zod.object({
+  "url": zod.string(),
+  "title": zod.string(),
+  "verification": zod.enum(['page_verified', 'provider_reported']),
+  "observedAt": zod.string()
+})),
+  "skillIds": zod.array(zod.string()),
+  "skillRevision": zod.string(),
+  "recipientIds": zod.array(zod.string()).max(listSdrDraftsResponseRecipientIdsMax),
+  "approvedAt": zod.string().nullable(),
+  "sequenceId": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+export const ListSdrDraftsResponse = zod.array(ListSdrDraftsResponseItem)
+
+
+export const GetSdrDraftParams = zod.object({
+  "id": zod.uuid()
+})
+
+
+export const getSdrDraftResponseStepsItemSubjectMax = 500;
+
+export const getSdrDraftResponseStepsItemBodyMax = 10000;
+
+export const getSdrDraftResponseStepsItemBodyHtmlMax = 30000;
+
+export const getSdrDraftResponseStepsItemDelayHoursMin = 0;
+export const getSdrDraftResponseStepsItemDelayHoursMax = 8760;
+
+export const getSdrDraftResponseStepsMax = 3;
+
+export const getSdrDraftResponseRecipientIdsMax = 200;
+
+
+
+export const GetSdrDraftResponse = zod.object({
+  "id": zod.uuid(),
+  "domain": zod.string(),
+  "status": zod.enum(['queued', 'running', 'draft', 'insufficient', 'failed', 'approved', 'enrolled']),
+  "revision": zod.int().min(1),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(getSdrDraftResponseStepsItemSubjectMax),
+  "body": zod.string().min(1).max(getSdrDraftResponseStepsItemBodyMax),
+  "bodyHtml": zod.string().max(getSdrDraftResponseStepsItemBodyHtmlMax).optional(),
+  "delayHours": zod.number().min(getSdrDraftResponseStepsItemDelayHoursMin).max(getSdrDraftResponseStepsItemDelayHoursMax)
+})).max(getSdrDraftResponseStepsMax),
+  "sources": zod.array(zod.object({
+  "url": zod.string(),
+  "title": zod.string(),
+  "verification": zod.enum(['page_verified', 'provider_reported']),
+  "observedAt": zod.string()
+})),
+  "skillIds": zod.array(zod.string()),
+  "skillRevision": zod.string(),
+  "recipientIds": zod.array(zod.string()).max(getSdrDraftResponseRecipientIdsMax),
+  "approvedAt": zod.string().nullable(),
+  "sequenceId": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+export const UpdateSdrDraftParams = zod.object({
+  "id": zod.uuid()
+})
+
+
+export const updateSdrDraftBodyStepsItemSubjectMax = 500;
+
+export const updateSdrDraftBodyStepsItemBodyMax = 10000;
+
+export const updateSdrDraftBodyStepsItemBodyHtmlMax = 30000;
+
+export const updateSdrDraftBodyStepsItemDelayHoursMin = 0;
+export const updateSdrDraftBodyStepsItemDelayHoursMax = 8760;
+
+export const updateSdrDraftBodyStepsMin = 3;
+export const updateSdrDraftBodyStepsMax = 3;
+
+export const updateSdrDraftBodyRecipientIdsMax = 200;
+
+
+
+export const UpdateSdrDraftBody = zod.object({
+  "revision": zod.int().min(1),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(updateSdrDraftBodyStepsItemSubjectMax),
+  "body": zod.string().min(1).max(updateSdrDraftBodyStepsItemBodyMax),
+  "bodyHtml": zod.string().max(updateSdrDraftBodyStepsItemBodyHtmlMax).optional(),
+  "delayHours": zod.number().min(updateSdrDraftBodyStepsItemDelayHoursMin).max(updateSdrDraftBodyStepsItemDelayHoursMax)
+})).min(updateSdrDraftBodyStepsMin).max(updateSdrDraftBodyStepsMax),
+  "recipientIds": zod.array(zod.string()).max(updateSdrDraftBodyRecipientIdsMax)
+})
+
+
+export const updateSdrDraftResponseStepsItemSubjectMax = 500;
+
+export const updateSdrDraftResponseStepsItemBodyMax = 10000;
+
+export const updateSdrDraftResponseStepsItemBodyHtmlMax = 30000;
+
+export const updateSdrDraftResponseStepsItemDelayHoursMin = 0;
+export const updateSdrDraftResponseStepsItemDelayHoursMax = 8760;
+
+export const updateSdrDraftResponseStepsMax = 3;
+
+export const updateSdrDraftResponseRecipientIdsMax = 200;
+
+
+
+export const UpdateSdrDraftResponse = zod.object({
+  "id": zod.uuid(),
+  "domain": zod.string(),
+  "status": zod.enum(['queued', 'running', 'draft', 'insufficient', 'failed', 'approved', 'enrolled']),
+  "revision": zod.int().min(1),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(updateSdrDraftResponseStepsItemSubjectMax),
+  "body": zod.string().min(1).max(updateSdrDraftResponseStepsItemBodyMax),
+  "bodyHtml": zod.string().max(updateSdrDraftResponseStepsItemBodyHtmlMax).optional(),
+  "delayHours": zod.number().min(updateSdrDraftResponseStepsItemDelayHoursMin).max(updateSdrDraftResponseStepsItemDelayHoursMax)
+})).max(updateSdrDraftResponseStepsMax),
+  "sources": zod.array(zod.object({
+  "url": zod.string(),
+  "title": zod.string(),
+  "verification": zod.enum(['page_verified', 'provider_reported']),
+  "observedAt": zod.string()
+})),
+  "skillIds": zod.array(zod.string()),
+  "skillRevision": zod.string(),
+  "recipientIds": zod.array(zod.string()).max(updateSdrDraftResponseRecipientIdsMax),
+  "approvedAt": zod.string().nullable(),
+  "sequenceId": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+export const RetrySdrDraftParams = zod.object({
+  "id": zod.uuid()
+})
+
+
+
+
+export const RetrySdrDraftBody = zod.object({
+  "revision": zod.int().min(1),
+  "confirmed": zod.boolean()
+})
+
+
+export const retrySdrDraftResponseStepsItemSubjectMax = 500;
+
+export const retrySdrDraftResponseStepsItemBodyMax = 10000;
+
+export const retrySdrDraftResponseStepsItemBodyHtmlMax = 30000;
+
+export const retrySdrDraftResponseStepsItemDelayHoursMin = 0;
+export const retrySdrDraftResponseStepsItemDelayHoursMax = 8760;
+
+export const retrySdrDraftResponseStepsMax = 3;
+
+export const retrySdrDraftResponseRecipientIdsMax = 200;
+
+
+
+export const RetrySdrDraftResponse = zod.object({
+  "id": zod.uuid(),
+  "domain": zod.string(),
+  "status": zod.enum(['queued', 'running', 'draft', 'insufficient', 'failed', 'approved', 'enrolled']),
+  "revision": zod.int().min(1),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(retrySdrDraftResponseStepsItemSubjectMax),
+  "body": zod.string().min(1).max(retrySdrDraftResponseStepsItemBodyMax),
+  "bodyHtml": zod.string().max(retrySdrDraftResponseStepsItemBodyHtmlMax).optional(),
+  "delayHours": zod.number().min(retrySdrDraftResponseStepsItemDelayHoursMin).max(retrySdrDraftResponseStepsItemDelayHoursMax)
+})).max(retrySdrDraftResponseStepsMax),
+  "sources": zod.array(zod.object({
+  "url": zod.string(),
+  "title": zod.string(),
+  "verification": zod.enum(['page_verified', 'provider_reported']),
+  "observedAt": zod.string()
+})),
+  "skillIds": zod.array(zod.string()),
+  "skillRevision": zod.string(),
+  "recipientIds": zod.array(zod.string()).max(retrySdrDraftResponseRecipientIdsMax),
+  "approvedAt": zod.string().nullable(),
+  "sequenceId": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+export const PreviewSdrDraftParams = zod.object({
+  "id": zod.uuid()
+})
+
+
+
+
+export const PreviewSdrDraftBody = zod.object({
+  "revision": zod.int().min(1),
+  "contactId": zod.string().optional()
+})
+
+export const previewSdrDraftResponseStepsItemSubjectMax = 500;
+
+export const previewSdrDraftResponseStepsItemBodyMax = 10000;
+
+export const previewSdrDraftResponseStepsItemBodyHtmlMax = 30000;
+
+export const previewSdrDraftResponseStepsItemDelayHoursMin = 0;
+export const previewSdrDraftResponseStepsItemDelayHoursMax = 8760;
+
+export const previewSdrDraftResponseStepsMin = 3;
+export const previewSdrDraftResponseStepsMax = 3;
+
+
+
+export const PreviewSdrDraftResponse = zod.object({
+  "revision": zod.int(),
+  "previewToken": zod.string(),
+  "recipients": zod.array(zod.object({
+  "contactId": zod.string(),
+  "name": zod.string(),
+  "email": zod.string()
+})),
+  "contactId": zod.string(),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(previewSdrDraftResponseStepsItemSubjectMax),
+  "body": zod.string().min(1).max(previewSdrDraftResponseStepsItemBodyMax),
+  "bodyHtml": zod.string().max(previewSdrDraftResponseStepsItemBodyHtmlMax).optional(),
+  "delayHours": zod.number().min(previewSdrDraftResponseStepsItemDelayHoursMin).max(previewSdrDraftResponseStepsItemDelayHoursMax)
+})).min(previewSdrDraftResponseStepsMin).max(previewSdrDraftResponseStepsMax),
+  "notice": zod.string()
+})
+
+
+export const ApproveSdrDraftParams = zod.object({
+  "id": zod.uuid()
+})
+
+
+export const approveSdrDraftBodyPreviewTokenMin = 64;
+export const approveSdrDraftBodyPreviewTokenMax = 64;
+
+
+
+export const ApproveSdrDraftBody = zod.object({
+  "revision": zod.int().min(1),
+  "previewToken": zod.string().min(approveSdrDraftBodyPreviewTokenMin).max(approveSdrDraftBodyPreviewTokenMax),
+  "confirmed": zod.boolean()
+})
+
+
+export const approveSdrDraftResponseStepsItemSubjectMax = 500;
+
+export const approveSdrDraftResponseStepsItemBodyMax = 10000;
+
+export const approveSdrDraftResponseStepsItemBodyHtmlMax = 30000;
+
+export const approveSdrDraftResponseStepsItemDelayHoursMin = 0;
+export const approveSdrDraftResponseStepsItemDelayHoursMax = 8760;
+
+export const approveSdrDraftResponseStepsMax = 3;
+
+export const approveSdrDraftResponseRecipientIdsMax = 200;
+
+
+
+export const ApproveSdrDraftResponse = zod.object({
+  "id": zod.uuid(),
+  "domain": zod.string(),
+  "status": zod.enum(['queued', 'running', 'draft', 'insufficient', 'failed', 'approved', 'enrolled']),
+  "revision": zod.int().min(1),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(approveSdrDraftResponseStepsItemSubjectMax),
+  "body": zod.string().min(1).max(approveSdrDraftResponseStepsItemBodyMax),
+  "bodyHtml": zod.string().max(approveSdrDraftResponseStepsItemBodyHtmlMax).optional(),
+  "delayHours": zod.number().min(approveSdrDraftResponseStepsItemDelayHoursMin).max(approveSdrDraftResponseStepsItemDelayHoursMax)
+})).max(approveSdrDraftResponseStepsMax),
+  "sources": zod.array(zod.object({
+  "url": zod.string(),
+  "title": zod.string(),
+  "verification": zod.enum(['page_verified', 'provider_reported']),
+  "observedAt": zod.string()
+})),
+  "skillIds": zod.array(zod.string()),
+  "skillRevision": zod.string(),
+  "recipientIds": zod.array(zod.string()).max(approveSdrDraftResponseRecipientIdsMax),
+  "approvedAt": zod.string().nullable(),
+  "sequenceId": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+export const EnrollSdrDraftParams = zod.object({
+  "id": zod.uuid()
+})
+
+
+
+
+export const EnrollSdrDraftBody = zod.object({
+  "revision": zod.int().min(1),
+  "confirmed": zod.boolean()
+})
+
+
+export const enrollSdrDraftResponseDraftStepsItemSubjectMax = 500;
+
+export const enrollSdrDraftResponseDraftStepsItemBodyMax = 10000;
+
+export const enrollSdrDraftResponseDraftStepsItemBodyHtmlMax = 30000;
+
+export const enrollSdrDraftResponseDraftStepsItemDelayHoursMin = 0;
+export const enrollSdrDraftResponseDraftStepsItemDelayHoursMax = 8760;
+
+export const enrollSdrDraftResponseDraftStepsMax = 3;
+
+export const enrollSdrDraftResponseDraftRecipientIdsMax = 200;
+
+
+
+export const EnrollSdrDraftResponse = zod.object({
+  "draft": zod.object({
+  "id": zod.uuid(),
+  "domain": zod.string(),
+  "status": zod.enum(['queued', 'running', 'draft', 'insufficient', 'failed', 'approved', 'enrolled']),
+  "revision": zod.int().min(1),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(enrollSdrDraftResponseDraftStepsItemSubjectMax),
+  "body": zod.string().min(1).max(enrollSdrDraftResponseDraftStepsItemBodyMax),
+  "bodyHtml": zod.string().max(enrollSdrDraftResponseDraftStepsItemBodyHtmlMax).optional(),
+  "delayHours": zod.number().min(enrollSdrDraftResponseDraftStepsItemDelayHoursMin).max(enrollSdrDraftResponseDraftStepsItemDelayHoursMax)
+})).max(enrollSdrDraftResponseDraftStepsMax),
+  "sources": zod.array(zod.object({
+  "url": zod.string(),
+  "title": zod.string(),
+  "verification": zod.enum(['page_verified', 'provider_reported']),
+  "observedAt": zod.string()
+})),
+  "skillIds": zod.array(zod.string()),
+  "skillRevision": zod.string(),
+  "recipientIds": zod.array(zod.string()).max(enrollSdrDraftResponseDraftRecipientIdsMax),
+  "approvedAt": zod.string().nullable(),
+  "sequenceId": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+}),
+  "enrolled": zod.int(),
+  "skipped": zod.int()
+})
+
+
 export const ListSdrSkillsResponse = zod.object({
   "skills": zod.array(zod.object({
   "id": zod.string(),
@@ -2438,8 +2862,8 @@ export const GetCompanyResearchResponse = zod.object({
   "sourceTitle": zod.string(),
   "quote": zod.string(),
   "observedAt": zod.string(),
-  "verification": zod.enum(['page_verified']).optional(),
-  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verification": zod.enum(['page_verified', 'provider_reported']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party', 'apollo']).optional(),
   "verifiedAt": zod.string().optional(),
   "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 })),
@@ -2453,8 +2877,8 @@ export const GetCompanyResearchResponse = zod.object({
   "sourceTitle": zod.string(),
   "quote": zod.string(),
   "observedAt": zod.string(),
-  "verification": zod.enum(['page_verified']).optional(),
-  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verification": zod.enum(['page_verified', 'provider_reported']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party', 'apollo']).optional(),
   "verifiedAt": zod.string().optional(),
   "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 }))
@@ -2496,8 +2920,8 @@ export const RequestCompanyResearchResponse = zod.object({
   "sourceTitle": zod.string(),
   "quote": zod.string(),
   "observedAt": zod.string(),
-  "verification": zod.enum(['page_verified']).optional(),
-  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verification": zod.enum(['page_verified', 'provider_reported']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party', 'apollo']).optional(),
   "verifiedAt": zod.string().optional(),
   "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 })),
@@ -2511,8 +2935,8 @@ export const RequestCompanyResearchResponse = zod.object({
   "sourceTitle": zod.string(),
   "quote": zod.string(),
   "observedAt": zod.string(),
-  "verification": zod.enum(['page_verified']).optional(),
-  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verification": zod.enum(['page_verified', 'provider_reported']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party', 'apollo']).optional(),
   "verifiedAt": zod.string().optional(),
   "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 }))
@@ -2554,8 +2978,8 @@ export const UpdateCompanyMonitoringResponse = zod.object({
   "sourceTitle": zod.string(),
   "quote": zod.string(),
   "observedAt": zod.string(),
-  "verification": zod.enum(['page_verified']).optional(),
-  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verification": zod.enum(['page_verified', 'provider_reported']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party', 'apollo']).optional(),
   "verifiedAt": zod.string().optional(),
   "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 })),
@@ -2569,8 +2993,8 @@ export const UpdateCompanyMonitoringResponse = zod.object({
   "sourceTitle": zod.string(),
   "quote": zod.string(),
   "observedAt": zod.string(),
-  "verification": zod.enum(['page_verified']).optional(),
-  "sourceKind": zod.enum(['official', 'third_party']).optional(),
+  "verification": zod.enum(['page_verified', 'provider_reported']).optional(),
+  "sourceKind": zod.enum(['official', 'third_party', 'apollo']).optional(),
   "verifiedAt": zod.string().optional(),
   "hiringStatus": zod.enum(['official_listing', 'unconfirmed']).optional()
 }))

@@ -22,6 +22,7 @@ import {
   toPayload,
 } from '@/components/company-profile';
 import { CompanyResearchPanel } from '@/components/company-research';
+import { CompanySdrDrafts } from '@/components/company-sdr-drafts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { errorText, stamp, usePoll, useSession } from '@/lib/glyph';
@@ -209,6 +210,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
             domain={c.domain}
             accountLocked={accountLocked}
           />
+          <CompanySdrDrafts domain={c.domain} />
         </div>
         <section className="border border-border bg-card self-start">
           <h2 className="flex items-baseline justify-between border-b border-border px-4 py-2.5">

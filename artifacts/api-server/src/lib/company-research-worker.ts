@@ -4,6 +4,7 @@ import {
   db,
   glyphCompanyMonitoring as monitoring,
   glyphCompanyResearch as jobs,
+  glyphSdrAutomation as sdrSettings,
 } from '@workspace/db';
 import { withOwnerTransaction } from './owner-database';
 import {
@@ -17,6 +18,13 @@ import {
   analyzeCompanyEvidence,
 } from './company-research-provider';
 import { logger } from './logger';
+import {
+  evidenceSchema,
+  type ResearchEvidence,
+} from './company-research-policy';
+import { discoverNewCompanies } from './sdr-automation-discovery';
+import { enqueueResearchDraft } from './sdr-draft-generation';
+import { runSdrDraftBatch } from './sdr-draft-worker';
 
 export async function scheduleCompanyResearch() {
   const due = await db
@@ -42,7 +50,9 @@ export async function scheduleCompanyResearch() {
               eq(monitoring.ownerId, row.ownerId),
               eq(monitoring.domain, row.domain),
               eq(monitoring.enabled, true),
-              eq(monitoring.nextAt, row.nextAt),
+              // pg dates lose PostgreSQL microseconds. Under the owner lock,
+              // a due-state predicate safely rejects a scheduler's stale read.
+              lte(monitoring.nextAt, new Date()),
             ),
           )
           .returning();
@@ -81,14 +91,26 @@ export async function claimCompanyResearch() {
       .from(jobs)
       .where(and(eq(jobs.status, 'running'), sql`${jobs.leaseUntil} > now()`))
       .limit(2);
-    if (running.length >= 2) return null;
+    const drafting = await tx.execute<{
+      count: number;
+    }>(sql`SELECT count(*)::int AS count
+      FROM glyph_sdr_drafts WHERE status='running' AND lease_until>now()`);
+    if (running.length + drafting.rows[0].count >= 2) return null;
     const [row] = await tx
       .select()
       .from(jobs)
       .where(
-        or(
-          and(eq(jobs.status, 'queued'), lte(jobs.nextAt, new Date())),
-          and(eq(jobs.status, 'running'), lte(jobs.leaseUntil, new Date())),
+        and(
+          or(
+            and(eq(jobs.status, 'queued'), lte(jobs.nextAt, new Date())),
+            and(eq(jobs.status, 'running'), lte(jobs.leaseUntil, new Date())),
+          ),
+          or(
+            eq(jobs.automation, false),
+            sql`EXISTS(
+          SELECT 1 FROM ${sdrSettings} WHERE ${sdrSettings.ownerId}=${jobs.ownerId} AND ${sdrSettings.enabled}=true
+        )`,
+          ),
         ),
       )
       .orderBy(asc(jobs.createdAt))
@@ -119,8 +141,8 @@ export async function finishCompanyResearch(
   signals: unknown[] | null,
 ) {
   const retry = !signals && job.attempts < 3;
-  return withOwnerTransaction(job.ownerId, (tx) =>
-    tx
+  return withOwnerTransaction(job.ownerId, async (tx) => {
+    const updated = await tx
       .update(jobs)
       .set({
         status: signals ? 'completed' : retry ? 'queued' : 'failed',
@@ -141,18 +163,52 @@ export async function finishCompanyResearch(
           eq(jobs.status, 'running'),
           eq(jobs.leaseToken, job.leaseToken!),
         ),
-      ),
+      )
+      .returning();
+    if (signals && updated[0]) await enqueueResearchDraft(tx, updated[0]);
+    return updated;
+  });
+}
+
+export async function saveResearchEvidence(
+  job: NonNullable<Awaited<ReturnType<typeof claimCompanyResearch>>>,
+  evidence: ResearchEvidence[],
+) {
+  const rows = await withOwnerTransaction(job.ownerId, (tx) =>
+    tx
+      .update(jobs)
+      .set({ evidence: JSON.stringify(evidence) })
+      .where(
+        and(
+          eq(jobs.id, job.id),
+          eq(jobs.ownerId, job.ownerId),
+          eq(jobs.status, 'running'),
+          eq(jobs.leaseToken, job.leaseToken!),
+        ),
+      )
+      .returning({ id: jobs.id }),
   );
+  return rows.length > 0;
 }
 
 export async function runCompanyResearchBatch() {
+  await discoverNewCompanies();
   await scheduleCompanyResearch();
   const job = await claimCompanyResearch();
-  if (!job) return;
+  if (!job) {
+    await runSdrDraftBatch();
+    return;
+  }
   try {
     // Recheck ownership after claim and never include contacts, messages or internal files.
     await researchCompany(job.ownerId, job.domain, true);
-    const evidence = await gatherCompanyEvidence(job.domain);
+    const cached = job.evidence
+      ? evidenceSchema.array().max(12).parse(JSON.parse(job.evidence))
+      : [];
+    const evidence = cached.length
+      ? cached
+      : await gatherCompanyEvidence(job.domain);
+    if (!(await saveResearchEvidence(job, evidence))) return;
     const signals = await analyzeCompanyEvidence(job.domain, evidence);
     await finishCompanyResearch(job, signals);
   } catch {
@@ -162,6 +218,8 @@ export async function runCompanyResearchBatch() {
       'Company research held without publishing unsupported findings',
     );
   }
+  // Drafting must not starve behind a continuous stream of research jobs.
+  await runSdrDraftBatch();
 }
 
 export function startCompanyResearchWorker() {

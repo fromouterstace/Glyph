@@ -11,4 +11,5 @@ export type CompanyResearchSignalVerification = typeof CompanyResearchSignalVeri
 
 export const CompanyResearchSignalVerification = {
   page_verified: 'page_verified',
+  provider_reported: 'provider_reported',
 } as const;

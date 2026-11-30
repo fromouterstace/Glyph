@@ -1,7 +1,9 @@
 import { RefreshCcw } from 'lucide-react';
+import { Link, useSearch } from 'wouter';
 import type { SdrCatalog } from '@workspace/api-client-react';
 import { Caveat, SectionHead } from '@/components/bits';
 import { SdrRunDetail } from '@/components/sdr-run-detail';
+import { SdrOutreachWorkspace } from '@/components/sdr-outreach-workspace';
 import {
   ComposerPane,
   HistoryPane,
@@ -56,16 +58,66 @@ function LibraryNotice({ notice }: { notice: string | undefined }) {
   );
 }
 
+type View = 'library' | 'outreach';
+
+function ViewTabs({ view }: { view: View }) {
+  const tabs: [View, string, string][] = [
+    ['library', 'Skill library', '/anthropic-sdr'],
+    ['outreach', 'Company outreach', '/anthropic-sdr?view=outreach'],
+  ];
+  return (
+    <nav className="flex gap-1 border-b border-border" aria-label="SDR views">
+      {tabs.map(([v, label, href]) => (
+        <Link
+          key={v}
+          href={href}
+          data-testid={`tab-sdr-${v}`}
+          aria-current={view === v ? 'page' : undefined}
+          className={cn(
+            '-mb-px border-b-2 px-3 py-2 text-sm',
+            view === v
+              ? 'border-primary font-semibold text-foreground'
+              : 'border-transparent text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export default function AnthropicSdrPage() {
   const w = useSdrWorkspace();
-  const skill = w.skillsById.get(w.draft.skillId);
+  const params = new URLSearchParams(useSearch());
+  const draftId = params.get('draft');
+  const view: View =
+    params.get('view') === 'outreach' || draftId ? 'outreach' : 'library';
   return (
     <div className="space-y-5">
       <SectionHead
         kicker={kicker(w.skills.length, w.skillsQ.data)}
-        title="Draft with the skill library"
+        title={
+          view === 'library'
+            ? 'Draft with the skill library'
+            : 'Researched company outreach'
+        }
         right={<RefreshButton fetching={w.fetching} onClick={w.refreshAll} />}
       />
+      <ViewTabs view={view} />
+      {view === 'outreach' ? (
+        <SdrOutreachWorkspace draftId={draftId} />
+      ) : (
+        <LibraryView w={w} />
+      )}
+    </div>
+  );
+}
+
+function LibraryView({ w }: { w: ReturnType<typeof useSdrWorkspace> }) {
+  const skill = w.skillsById.get(w.draft.skillId);
+  return (
+    <>
       <LibraryNotice notice={w.skillsQ.data?.notice} />
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
         <SkillPane
@@ -99,6 +151,6 @@ export default function AnthropicSdrPage() {
           />
         </div>
       </div>
-    </div>
+    </>
   );
 }

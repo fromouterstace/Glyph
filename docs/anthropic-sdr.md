@@ -23,7 +23,7 @@ SHA-256 hashes, the reviewed revision, skill counts and local Markdown links are
 checked offline. An upstream update requires explicit source and policy review;
 there is no runtime GitHub fetch, executable plugin install or auto-update.
 
-The original instructions target Cowork/Claude Code. Glyph adapts them into
+The original instructions target Cowork/Claude Code. Generic skill runs adapt them into
 supplied-data analysis and plain-text drafts, not a desktop agent. Missing
 connectors, live browsing, file creation and external actions remain unavailable.
 Skills needing spreadsheets, decks or connected systems return clearly labeled
@@ -81,6 +81,89 @@ skill to its exact upstream revision.
 not a runtime command. Run completeness, policy and integration suites after
 reviewing any change. Ordinary regression gates never contact Anthropic.
 
-Automatic new-company research, Apollo enrichment, approval-bound email
-sequences and removal of Firecrawl are a separate feature. This workspace
-does not enable them or authorize sending.
+## Company outreach
+
+The **Company outreach** tab and each company's private outreach panel are
+separate from generic skill runs. Research uses
+[Apollo and Claude native tools](company-research.md), not Firecrawl. Generic
+skill requests still cannot execute tools, approve drafts, enroll or send.
+All 88 catalog descriptions are considered when selecting the most pertinent
+instructions for the three-email drafting task; the loaded skill IDs and pinned
+revision are retained with the result.
+
+### Consent, discovery and usage
+
+New-company automation defaults off, is owner-specific and requires offering
+context plus explicit usage consent. Enabling atomically baselines the owner's
+current profile/contact-derived company domains without paid backfill.
+Discovery uses the same owned-domain union as Companies, covering manual
+profiles and every import/sync that materializes contacts. Persisted domain
+identity prevents duplicate work on refresh/re-import/restart. Paused-period
+additions are baselined on re-enable; previously consented pending work remains.
+Recently completed research can be reused rather than paying to research the
+same newly discovered company twice.
+
+Limits are ten research requests and twenty outreach-generation requests per
+owner per UTC day, with at most three attempts and lease-fenced backoff.
+Each source attempt can use three Apollo credits, one native search and three
+fetches; analysis, skill routing and drafting also use managed AI credits.
+Source snapshots are retained before analysis so analysis retries can reuse them.
+Research and outreach generation share a two-job cross-instance concurrency
+limit; drafting is not starved behind the research queue.
+
+Pausing stops future automatic work, not already-submitted or explicitly
+requested manual work, separately enabled daily monitoring, or enrolled emails.
+Manual research confirmation discloses possible private draft generation when
+offering context exists. Ordinary periodic monitoring does not itself authorize
+additional outreach drafting. Missing context/evidence or exhausted usage limits
+produce explicit insufficient/failed states, never a silently ready draft.
+No confidential internal files or private contact identities go to the model.
+
+### Review, approval and explicit enrollment
+
+Each ready draft has exactly three editable email bodies/delays and one shared
+thread subject. Follow-ups keep the first subject, matching actual Gmail delivery.
+Recipients are selected from the authenticated owner's real contacts, up to 200.
+The preview resolves every recipient's copy server-side and lets the human
+inspect individual recipients, formatted HTML and the plain-text fallback.
+Body edits remove an obsolete HTML alternative. Polling and stale-response
+refreshes must not discard unsaved edits.
+
+A server-HMAC preview token binds owner, draft, revision, copy, all recipient
+identities/resolved-copy hashes and delays. Approval requires explicit confirmation
+and a matching current token; changing contact data also invalidates a stale
+preview. Approval creates only a paused sequence and zero enrollments. Editing
+or regenerating clears approval and pauses its bound sequence. Sequence/draft
+locks use a consistent order to avoid concurrent review/enrollment deadlocks.
+
+Enrollment is a separate explicit action that rechecks the current approved
+revision atomically. Generic sequence enrollment cannot bypass the SDR review
+path; a client `approved` flag is not authority. Direct sequence copy edits are
+rejected in favor of the SDR review editor. Enrolled drafts are immutable;
+replaying enrollment is idempotent and cannot resume a later human pause.
+Archived sequences are never resurrected by approval or enrollment.
+
+Actual sending reuses Glyph's Gmail ownership, tracking, per-recipient thread,
+reply-stop, pacing and uncertainty paths. Every step's recipient/copy snapshot
+is checked against the saved approval before creating its tracked message.
+Last-known Salesforce Lead email opt-outs in the connected organization block
+preview, approval, enrollment and dispatch. This is not a live-freshness guarantee
+or a new global one-click unsubscribe registry; opt-out replies stop follow-ups
+through existing reply handling. Pixel loads do not prove human reading.
+Preview/development enrollment remains intentionally unavailable because it
+would send real mail; the published-origin and own-Gmail checks are not bypassed.
+
+### Storage and regression boundaries
+
+Review 29 adds three empty private tables, six queue/identity indexes and two
+research columns. State/approval rules are application-enforced; this does not
+certify production RLS, grants or migration activation. Existing histories are
+retained. No schema changes run at startup, no production DDL is performed, and
+publishing remains a separate user action.
+
+`test-sdr-outreach-policy.mjs`, `sdr-outreach.integration.test.mjs` and
+`sdr-outreach.test.tsx` cover signed previews, ownership, consent, discovery,
+leases, exact approval, invalidation, bypass denial and review state. They are
+pinned in discovery inventories. Provider mocks are not evidence of live
+service access; bounded real-data checks and one focused no-send browser pass
+are separate verification layers. Keep the 50/100/150/200-line test budgets.

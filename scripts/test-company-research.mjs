@@ -8,6 +8,40 @@ import {
 } from '../artifacts/api-server/src/lib/company-research-policy.ts';
 
 const text = 'The company is hiring a performance marketing manager in London.';
+test('keeps Apollo evidence attributed and low-confidence rather than page-verified', () => {
+  const quote = 'The organization technology profile lists Google Analytics 4.';
+  const source = {
+    id: 'apollo',
+    url: 'https://api.apollo.io/api/v1/organizations/enrich?domain=company.com',
+    title: 'Apollo enrichment',
+    text: quote,
+    verification: 'provider_reported',
+    sourceKind: 'apollo',
+  };
+  const result = {
+    signals: [
+      {
+        category: 'technology',
+        summary: 'A reported technology tag.',
+        confidence: 'high',
+        evidenceId: 'apollo',
+        quote,
+      },
+    ],
+  };
+  const [found] = researchSignals(result, [source]);
+  assert.equal(found.verification, 'provider_reported');
+  assert.equal(found.confidence, 'low');
+  assert.match(found.summary, /^Apollo reports:/);
+  for (const invalid of [
+    { ...source, verification: 'page_verified' },
+    { ...source, sourceKind: 'third_party' },
+  ])
+    assert.throws(
+      () => researchSignals(result, [invalid]),
+      /unsupported_unverified_page/,
+    );
+});
 const evidence = [
   {
     id: 'e1',

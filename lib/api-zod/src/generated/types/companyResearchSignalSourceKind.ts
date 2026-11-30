@@ -12,4 +12,5 @@ export type CompanyResearchSignalSourceKind = typeof CompanyResearchSignalSource
 export const CompanyResearchSignalSourceKind = {
   official: 'official',
   third_party: 'third_party',
+  apollo: 'apollo',
 } as const;

@@ -117,6 +117,15 @@ export function Provenance({
   s: CompanyResearchSignal;
   id: string;
 }) {
+  if (s.verification === 'provider_reported')
+    return (
+      <span
+        className={`${TAG} border-dashed border-border text-muted-foreground`}
+        data-testid={`text-verification-${id}`}
+      >
+        Reported by Apollo, not independently page verified
+      </span>
+    );
   if (s.verification !== 'page_verified')
     return (
       <span
@@ -245,10 +254,12 @@ function ConfirmBox({ ctl, domain }: { ctl: Ctl; domain: string }) {
         {monitor ? 'Enable daily monitoring?' : 'Run research now?'}
       </p>
       <p className="text-muted-foreground">
-        This sends {domain} and public evidence to Firecrawl and Claude. Usage
-        is billed in credits{monitor ? ' on every daily run' : ''}. Findings are
-        shared with all signed-in users. Nothing is emailed and no CRM records
-        are written.
+        This sends {domain} and public evidence to Claude (with native web
+        search) and Apollo. Usage is billed in AI, web search and Apollo credits
+        {monitor ? ' on every daily run' : ''}. Findings are shared with all
+        signed-in users. Nothing is emailed and no CRM records are written.
+        {!monitor &&
+          ' When you have saved offering context in Anthropic SDR, this manual request may also use AI credits to create a private three-email draft. It never approves or enrolls recipients.'}
       </p>
       <div className="flex gap-2">
         <button
@@ -411,6 +422,11 @@ function Caveat({ notice }: { notice?: string }) {
         Social access, tech stack, and private campaign performance may be
         unavailable. A mention of a competitor is not proof they use it.
         Internal case studies are excluded.
+      </p>
+      <p>
+        Research uses Claude with native web search and Apollo. Apollo data is
+        provider reported and is not independently verified against a page.
+        Earlier findings keep the labels they were recorded with.
       </p>
       <p>
         Confidence is the model's own rating, not a certification that a claim

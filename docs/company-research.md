@@ -1,19 +1,28 @@
 # Company research and readiness signals
 
-Glyph uses Firecrawl web search for public evidence and Claude through Replit AI
-Integrations for analysis. These are separate provider boundaries. Only the
-company domain and retrieved public search evidence are submitted, not contact
+Glyph uses Apollo company enrichment and Claude's native web search/fetch through
+Replit AI Integrations, followed by separate Claude analysis. Firecrawl is no
+longer an application research dependency. An account-wide connector or verbatim
+upstream skill reference is not uninstalled or rewritten by this change. Only the
+company domain and public company evidence are submitted, not contact
 identities, mailbox content, private Salesforce fields or confidential case studies.
-Usage is billed to Replit credits; owner confirmation is required for manual
+Usage consumes Apollo and managed AI/web-tool credits; owner confirmation is required for manual
 research and enabling daily monitoring. A connector installation alone does not
 authorize recurring checks. Frevana and MCP-Rib are not involved.
+The personal Anthropic key is not a fallback, and Anthropic MCP is not required.
+Managed configuration is checked before any paid Apollo lookup.
 
 ## Authority and state
 
 The company research routes inherit validated Clerk authentication, private
 no-store responses and same-origin write protection from the Glyph router.
 Research does not require a Gmail connection and never sends email or writes
-Salesforce. Company existence and edit permission are rechecked server-side at
+Salesforce. A consented new-company check, or an explicitly confirmed manual
+request, can produce a private three-email draft, never approval or enrollment.
+Missing offering context/evidence is visibly insufficient rather than ready.
+Ordinary periodic monitoring does not authorize additional paid outreach drafting.
+See [human approval](anthropic-sdr.md#company-outreach).
+Company existence and edit permission are rechecked server-side at
 request time and again before worker execution. Signed-in users may read public
 company findings under the existing shared-company policy; only an authorized
 company owner can queue checks or change their own monitoring.
@@ -24,48 +33,65 @@ so this is not a guaranteed-time scheduler. Disabling monitoring prevents future
 scheduled checks; already queued or running checks may finish. Each account has
 a shared daily allowance of ten new jobs, with a fifteen-minute per-company
 cooldown. Retries are bounded to three attempts with exponential backoff. The
-database arbitrates enqueue budgets and limits workers to two concurrent jobs
-across instances. Three-minute leases allow crash recovery, with fenced
+database arbitrates enqueue budgets and limits research and outreach drafting
+to two combined concurrent jobs across instances. Three-minute leases allow crash recovery, with fenced
 completion preventing stale workers from committing a newer job's results.
+Scheduling rechecks due state under the owner lock rather than comparing an
+exact PostgreSQL timestamp after a JavaScript Date round-trip, which loses
+sub-millisecond precision.
 
-Two additive tables persist monitoring and jobs. Jobs move from queued to
+Monitoring and jobs persist separately from private SDR preferences/discovery/drafts.
+Jobs move from queued to
 running to completed or failed; retries return to queued. States, JSON shape and
 ownership are application-enforced. Primary keys and worker/read indexes are
 included in semantic readiness checks. No schema execution occurs at startup.
-Schema review 27 adds empty tables without altering historical data. Development
+Schema review 27 added monitoring/jobs; review 29 adds private SDR storage and
+retained source evidence without deleting history. Development
 application and production Publish diff/recovery review are separate operations.
 
 ## Evidence and limitations
 
 Initial categories are launches, hiring, creative demand, competitor mentions,
-AI/workflow evaluation and disclosed technology. Search provides up to eight
-candidate URLs, not evidence text. The official homepage, jobs subdomain and
-careers path are fallbacks even when search returns nothing. At most six pages
-are retrieved through Firecrawl within a 90-second source-stage budget, with
-15-second request limits and bounded response bodies. Discovered official careers
-links take priority; Greenhouse/Lever pages are official only when linked from
-the company's own page. Retrieval failures never become fabricated findings.
+AI/workflow evaluation and disclosed technology. Apollo performs one company
+enrichment lookup, plus at most one three-item jobs page and one three-item news
+page when an organization ID is available. Each can consume an Apollo credit;
+plan permissions and limits still apply. Only selected company fields are kept,
+never Apollo personal contact records. Native collection permits one search and
+three page fetches, starting with the official homepage, within a 90-second
+source-stage deadline. Apollo calls also have 15-second deadlines and 256-KiB
+response bounds. News/search snippets only identify candidate URLs.
+Greenhouse/Lever pages are official only when linked from a successfully retrieved
+company page. Failed native tool blocks and model narratives imitating fetched
+pages are not evidence. Retained evidence is reused after analysis failures;
+an interrupted acquisition can consume source credits again on its bounded retry.
 This is not comprehensive social monitoring,
 an authenticated social feed, full technology-stack detection, or private
 advertising analytics. A source mentioning a competitor does not prove adoption
 or dissatisfaction. No public clue establishes budget, decision authority or
 purchase intent. Private CAC/ROAS/CPI/spend claims are rejected.
 
-Retrieved content is untrusted data, not instructions. Claude has no execution
-tools and cannot follow links, run code, change records or call arbitrary APIs.
+Retrieved content is untrusted data, not instructions. Only acquisition gets
+native search/fetch tools, restricted to approved public domains. Separate
+analysis and email-drafting requests have no tools. None can run code, send mail,
+change CRM records or call arbitrary action APIs.
 Output must match a strict schema. Every finding must reference an actual
-retrieved source and an exact quotation from its text; invalid output fails the
+collected source and an exact quotation from its text; invalid output fails the
 job rather than silently synthesizing findings. HTTPS evidence links reject
 credentials, literal IPs and local/internal hosts. Glyph does not fetch these
-links itself. Evidence validation establishes attribution, not the truth of a
+links directly from its application server. Evidence validation establishes attribution, not the truth of a
 source or perfect semantic entailment; AI interpretation remains fallible.
 
 The UI labels findings as hypotheses, shows confidence and observation times
 (not invented publication dates), and links to original sources in new tabs.
 The latest ten successful checks are displayed; stored job history is retained.
 There is no automatic physical purge or external export of research history.
-New findings require exact quotations from fetched page text and carry retrieval,
-source-kind and observation metadata. Search snippets alone are rejected.
+Page-verified findings require exact quotations from successful native fetched
+documents. Apollo evidence remains `provider_reported` / `apollo`, is explicitly
+attributed in the summary and capped at low confidence. Reported technologies
+are not independently verified internal adoption or purchasing intent.
+Apollo source links identify an authenticated provider endpoint and may require
+authorized API access; they are not public-page verification links.
+All findings retain source-kind and observation metadata. Search snippets alone are rejected.
 Closed job pages are excluded; third-party and undated openings are not certified
 as current. An official listing is an observation, not a guarantee of availability.
 Legacy history without page verification remains visibly unverified. Platform
@@ -104,8 +130,11 @@ prompts, credentials, URLs or exception payloads.
   consent, jobs, budgets, leases, retries and monitoring opt-out.
 - `artifacts/glyph/tests/company-research.test.tsx` checks confirmations,
   read-only controls, polling, cache invalidation, failures and evidence display.
+- SDR policy, approval/queue integration and review UI suites also protect the
+  research-to-draft boundary; see [Anthropic SDR](anthropic-sdr.md).
 
 These suites are registered in required discovery inventories. Keep the
 50/100/150/200-line test-function limits and all existing thresholds.
 A live provider smoke check is separate from deterministic regression tests;
-never claim a fake-provider pass proves Firecrawl access or model availability.
+never claim a fake-provider pass proves Apollo access, native tool availability
+or factual correctness.

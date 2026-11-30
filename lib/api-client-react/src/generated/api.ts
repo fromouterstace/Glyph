@@ -80,6 +80,7 @@ import type {
   ListSalesforceLeadsParams,
   ListSalesforceRecordsParams,
   ListSalesforceReportsParams,
+  ListSdrDraftsParams,
   ListSequences200,
   Message,
   MessageDetail,
@@ -112,7 +113,16 @@ import type {
   SalesforceSettingsState,
   SalesforceSubscription,
   SalesforceVerification,
+  SdrApprovalInput,
+  SdrAutomation,
+  SdrAutomationInput,
   SdrCatalog,
+  SdrEnrollmentResult,
+  SdrOutreachDraft,
+  SdrOutreachPreview,
+  SdrOutreachUpdate,
+  SdrPreviewInput,
+  SdrRevisionInput,
   SdrRun,
   SdrRunInput,
   Sequence,
@@ -157,6 +167,795 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetSdrAutomationUrl = () => {
+
+
+
+
+  return `/api/glyph/sdr/automation`
+}
+
+export const getSdrAutomation = async ( options?: Parameters<typeof customFetch>[1]): Promise<SdrAutomation> => {
+
+  return customFetch<SdrAutomation>(getGetSdrAutomationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSdrAutomationQueryKey = () => {
+    return [
+    `/api/glyph/sdr/automation`
+    ] as const;
+    }
+
+
+export const getGetSdrAutomationQueryOptions = <TData = Awaited<ReturnType<typeof getSdrAutomation>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrAutomation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSdrAutomationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSdrAutomation>>> = ({ signal }) => getSdrAutomation({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSdrAutomation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSdrAutomationQueryResult = NonNullable<Awaited<ReturnType<typeof getSdrAutomation>>>
+export type GetSdrAutomationQueryError = ErrorType<unknown>
+
+
+export function useGetSdrAutomation<TData = Awaited<ReturnType<typeof getSdrAutomation>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrAutomation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSdrAutomation>>,
+          TError,
+          Awaited<ReturnType<typeof getSdrAutomation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSdrAutomation<TData = Awaited<ReturnType<typeof getSdrAutomation>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrAutomation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSdrAutomation>>,
+          TError,
+          Awaited<ReturnType<typeof getSdrAutomation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSdrAutomation<TData = Awaited<ReturnType<typeof getSdrAutomation>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrAutomation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetSdrAutomation<TData = Awaited<ReturnType<typeof getSdrAutomation>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrAutomation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSdrAutomationQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateSdrAutomationUrl = () => {
+
+
+
+
+  return `/api/glyph/sdr/automation`
+}
+
+export const updateSdrAutomation = async (sdrAutomationInput: SdrAutomationInput, options?: Parameters<typeof customFetch>[1]): Promise<SdrAutomation> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SdrAutomation>(getUpdateSdrAutomationUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sdrAutomationInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateSdrAutomationMutationKey = () => ['updateSdrAutomation'] as const;
+
+export const getUpdateSdrAutomationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSdrAutomation>>, TError,UpdateSdrAutomationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSdrAutomation>>, TError,UpdateSdrAutomationMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSdrAutomationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSdrAutomation>>, UpdateSdrAutomationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateSdrAutomation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSdrAutomationMutationResult = NonNullable<Awaited<ReturnType<typeof updateSdrAutomation>>>
+    export type UpdateSdrAutomationMutationBody = BodyType<SdrAutomationInput>
+    export type UpdateSdrAutomationMutationError = ErrorType<unknown>
+    export type UpdateSdrAutomationMutationVariables = {data: BodyType<SdrAutomationInput>}
+
+    export const useUpdateSdrAutomation = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSdrAutomation>>, TError,UpdateSdrAutomationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSdrAutomation>>,
+        TError,
+        UpdateSdrAutomationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSdrAutomationMutationOptions(options), queryClient);
+    }
+
+export const getListSdrDraftsUrl = (params?: ListSdrDraftsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/glyph/sdr/drafts?${stringifiedParams}` : `/api/glyph/sdr/drafts`
+}
+
+export const listSdrDrafts = async (params?: ListSdrDraftsParams, options?: Parameters<typeof customFetch>[1]): Promise<SdrOutreachDraft[]> => {
+
+  return customFetch<SdrOutreachDraft[]>(getListSdrDraftsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSdrDraftsQueryKey = (params?: ListSdrDraftsParams,) => {
+    return [
+    `/api/glyph/sdr/drafts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSdrDraftsQueryOptions = <TData = Awaited<ReturnType<typeof listSdrDrafts>>, TError = ErrorType<unknown>>(params?: ListSdrDraftsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSdrDraftsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSdrDrafts>>> = ({ signal }) => listSdrDrafts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSdrDrafts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSdrDraftsQueryResult = NonNullable<Awaited<ReturnType<typeof listSdrDrafts>>>
+export type ListSdrDraftsQueryError = ErrorType<unknown>
+
+
+export function useListSdrDrafts<TData = Awaited<ReturnType<typeof listSdrDrafts>>, TError = ErrorType<unknown>>(
+ params: undefined |  ListSdrDraftsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrDrafts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSdrDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listSdrDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSdrDrafts<TData = Awaited<ReturnType<typeof listSdrDrafts>>, TError = ErrorType<unknown>>(
+ params?: ListSdrDraftsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrDrafts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSdrDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listSdrDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSdrDrafts<TData = Awaited<ReturnType<typeof listSdrDrafts>>, TError = ErrorType<unknown>>(
+ params?: ListSdrDraftsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListSdrDrafts<TData = Awaited<ReturnType<typeof listSdrDrafts>>, TError = ErrorType<unknown>>(
+ params?: ListSdrDraftsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdrDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSdrDraftsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSdrDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sdr/drafts/${id}`
+}
+
+export const getSdrDraft = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<SdrOutreachDraft> => {
+
+  return customFetch<SdrOutreachDraft>(getGetSdrDraftUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSdrDraftQueryKey = (id: string,) => {
+    return [
+    `/api/glyph/sdr/drafts/${id}`
+    ] as const;
+    }
+
+
+export const getGetSdrDraftQueryOptions = <TData = Awaited<ReturnType<typeof getSdrDraft>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrDraft>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSdrDraftQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSdrDraft>>> = ({ signal }) => getSdrDraft(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSdrDraft>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSdrDraftQueryResult = NonNullable<Awaited<ReturnType<typeof getSdrDraft>>>
+export type GetSdrDraftQueryError = ErrorType<unknown>
+
+
+export function useGetSdrDraft<TData = Awaited<ReturnType<typeof getSdrDraft>>, TError = ErrorType<unknown>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrDraft>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSdrDraft>>,
+          TError,
+          Awaited<ReturnType<typeof getSdrDraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSdrDraft<TData = Awaited<ReturnType<typeof getSdrDraft>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrDraft>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSdrDraft>>,
+          TError,
+          Awaited<ReturnType<typeof getSdrDraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSdrDraft<TData = Awaited<ReturnType<typeof getSdrDraft>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrDraft>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetSdrDraft<TData = Awaited<ReturnType<typeof getSdrDraft>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSdrDraft>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSdrDraftQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateSdrDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sdr/drafts/${id}`
+}
+
+export const updateSdrDraft = async (id: string,
+    sdrOutreachUpdate: SdrOutreachUpdate, options?: Parameters<typeof customFetch>[1]): Promise<SdrOutreachDraft> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SdrOutreachDraft>(getUpdateSdrDraftUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sdrOutreachUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateSdrDraftMutationKey = () => ['updateSdrDraft'] as const;
+
+export const getUpdateSdrDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSdrDraft>>, TError,UpdateSdrDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSdrDraft>>, TError,UpdateSdrDraftMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSdrDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSdrDraft>>, UpdateSdrDraftMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateSdrDraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSdrDraftMutationResult = NonNullable<Awaited<ReturnType<typeof updateSdrDraft>>>
+    export type UpdateSdrDraftMutationBody = BodyType<SdrOutreachUpdate>
+    export type UpdateSdrDraftMutationError = ErrorType<unknown>
+    export type UpdateSdrDraftMutationVariables = {id: string;data: BodyType<SdrOutreachUpdate>}
+
+    export const useUpdateSdrDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSdrDraft>>, TError,UpdateSdrDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSdrDraft>>,
+        TError,
+        UpdateSdrDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSdrDraftMutationOptions(options), queryClient);
+    }
+
+export const getRetrySdrDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sdr/drafts/${id}/retry`
+}
+
+export const retrySdrDraft = async (id: string,
+    sdrRevisionInput: SdrRevisionInput, options?: Parameters<typeof customFetch>[1]): Promise<SdrOutreachDraft> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SdrOutreachDraft>(getRetrySdrDraftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sdrRevisionInput)
+  }
+);}
+
+
+
+
+
+export const getRetrySdrDraftMutationKey = () => ['retrySdrDraft'] as const;
+
+export const getRetrySdrDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retrySdrDraft>>, TError,RetrySdrDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retrySdrDraft>>, TError,RetrySdrDraftMutationVariables, TContext> => {
+
+const mutationKey = getRetrySdrDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retrySdrDraft>>, RetrySdrDraftMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  retrySdrDraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetrySdrDraftMutationResult = NonNullable<Awaited<ReturnType<typeof retrySdrDraft>>>
+    export type RetrySdrDraftMutationBody = BodyType<SdrRevisionInput>
+    export type RetrySdrDraftMutationError = ErrorType<unknown>
+    export type RetrySdrDraftMutationVariables = {id: string;data: BodyType<SdrRevisionInput>}
+
+    export const useRetrySdrDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retrySdrDraft>>, TError,RetrySdrDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retrySdrDraft>>,
+        TError,
+        RetrySdrDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRetrySdrDraftMutationOptions(options), queryClient);
+    }
+
+export const getPreviewSdrDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sdr/drafts/${id}/preview`
+}
+
+export const previewSdrDraft = async (id: string,
+    sdrPreviewInput: SdrPreviewInput, options?: Parameters<typeof customFetch>[1]): Promise<SdrOutreachPreview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SdrOutreachPreview>(getPreviewSdrDraftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sdrPreviewInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewSdrDraftMutationKey = () => ['previewSdrDraft'] as const;
+
+export const getPreviewSdrDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSdrDraft>>, TError,PreviewSdrDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewSdrDraft>>, TError,PreviewSdrDraftMutationVariables, TContext> => {
+
+const mutationKey = getPreviewSdrDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewSdrDraft>>, PreviewSdrDraftMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  previewSdrDraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewSdrDraftMutationResult = NonNullable<Awaited<ReturnType<typeof previewSdrDraft>>>
+    export type PreviewSdrDraftMutationBody = BodyType<SdrPreviewInput>
+    export type PreviewSdrDraftMutationError = ErrorType<unknown>
+    export type PreviewSdrDraftMutationVariables = {id: string;data: BodyType<SdrPreviewInput>}
+
+    export const usePreviewSdrDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSdrDraft>>, TError,PreviewSdrDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewSdrDraft>>,
+        TError,
+        PreviewSdrDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewSdrDraftMutationOptions(options), queryClient);
+    }
+
+export const getApproveSdrDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sdr/drafts/${id}/approve`
+}
+
+export const approveSdrDraft = async (id: string,
+    sdrApprovalInput: SdrApprovalInput, options?: Parameters<typeof customFetch>[1]): Promise<SdrOutreachDraft> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SdrOutreachDraft>(getApproveSdrDraftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sdrApprovalInput)
+  }
+);}
+
+
+
+
+
+export const getApproveSdrDraftMutationKey = () => ['approveSdrDraft'] as const;
+
+export const getApproveSdrDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveSdrDraft>>, TError,ApproveSdrDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveSdrDraft>>, TError,ApproveSdrDraftMutationVariables, TContext> => {
+
+const mutationKey = getApproveSdrDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveSdrDraft>>, ApproveSdrDraftMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approveSdrDraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveSdrDraftMutationResult = NonNullable<Awaited<ReturnType<typeof approveSdrDraft>>>
+    export type ApproveSdrDraftMutationBody = BodyType<SdrApprovalInput>
+    export type ApproveSdrDraftMutationError = ErrorType<unknown>
+    export type ApproveSdrDraftMutationVariables = {id: string;data: BodyType<SdrApprovalInput>}
+
+    export const useApproveSdrDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveSdrDraft>>, TError,ApproveSdrDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveSdrDraft>>,
+        TError,
+        ApproveSdrDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveSdrDraftMutationOptions(options), queryClient);
+    }
+
+export const getEnrollSdrDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sdr/drafts/${id}/enroll`
+}
+
+export const enrollSdrDraft = async (id: string,
+    sdrRevisionInput: SdrRevisionInput, options?: Parameters<typeof customFetch>[1]): Promise<SdrEnrollmentResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SdrEnrollmentResult>(getEnrollSdrDraftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sdrRevisionInput)
+  }
+);}
+
+
+
+
+
+export const getEnrollSdrDraftMutationKey = () => ['enrollSdrDraft'] as const;
+
+export const getEnrollSdrDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollSdrDraft>>, TError,EnrollSdrDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof enrollSdrDraft>>, TError,EnrollSdrDraftMutationVariables, TContext> => {
+
+const mutationKey = getEnrollSdrDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof enrollSdrDraft>>, EnrollSdrDraftMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  enrollSdrDraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnrollSdrDraftMutationResult = NonNullable<Awaited<ReturnType<typeof enrollSdrDraft>>>
+    export type EnrollSdrDraftMutationBody = BodyType<SdrRevisionInput>
+    export type EnrollSdrDraftMutationError = ErrorType<unknown>
+    export type EnrollSdrDraftMutationVariables = {id: string;data: BodyType<SdrRevisionInput>}
+
+    export const useEnrollSdrDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollSdrDraft>>, TError,EnrollSdrDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof enrollSdrDraft>>,
+        TError,
+        EnrollSdrDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEnrollSdrDraftMutationOptions(options), queryClient);
+    }
 
 export const getListSdrSkillsUrl = () => {
 
