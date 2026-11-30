@@ -140,3 +140,17 @@ Salesforce report enrollment must allow selecting up to 200 recipients per batch
 **How to apply:** Keep the interface and API limits aligned. Fetch source records
 in bounded provider batches, preserving atomic enrollment, eligibility checks,
 and the sequence's separate lifetime enrollment and sending-rate limits.
+
+For Frevana's Claude workflow, each Salesforce Lead gets a separate sequence
+draft pushed into Glyph through a draft-only MCP permission. Claude performs
+Apollo research; Glyph stages the attributed copy for Stacy to review, edit and
+approve before it can enroll or send.
+
+**Why:** The user explicitly requested per-lead Claude-to-Glyph drafts with a
+named human review step before any sequence sends.
+
+**How to apply:** Keep MCP staging separate from approval, enrollment and
+sending. Default every step to 7:31 a.m. in the lead's resolved location
+timezone, allow the reviewer to edit each step's date/time, send any calendar
+day, and use 7:31 a.m. PST when the location cannot be mapped. Alert Stacy by
+email and the existing Slack channel only after the submitted batch completes.
