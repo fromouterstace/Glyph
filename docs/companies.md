@@ -1,18 +1,14 @@
 # Companies and points of contact
 
-Companies are shared with signed-in users and combine contact-derived business
-domains with explicitly saved company profiles. `/companies/:domain` shows the
-company summary and paginated contacts linking to their existing histories.
+Companies are an owner-local view of existing contacts, not an external company
+directory. `/companies` groups contacts by their normalized, exact business email
+suffix. `/companies/:domain` shows the company summary and paginated points of
+contact linking to their existing contact histories.
 
 ## Identity and accuracy
 
 - A company appears automatically when an imported contact has a valid business
   domain. Grouping is derived at read time; there is no data-copy backfill.
-- An authenticated user may also save a domain and display name directly, with
-  zero contacts. This creates no contact, enrollment, email, monitoring opt-in or
-  verified identity. Profiles persist independently of contact membership.
-  Creation is same-origin and owner-bound, refuses duplicate-owner overwrites,
-  rejects public mailbox domains, and allows at most 500 saved profiles per owner.
 - Recognized shared-mailbox providers, such as Gmail, Outlook, Yahoo and Proton,
   are excluded, including their subdomains. The maintained provider list is not
   a universal classifier: an unfamiliar shared provider can still require a

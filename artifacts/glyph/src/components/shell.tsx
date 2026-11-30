@@ -18,7 +18,6 @@ import {
   ListOrdered,
   Target,
   Handshake,
-  Sparkles,
 } from 'lucide-react';
 import {
   useListActivity,
@@ -134,7 +133,6 @@ const nav = [
   { href: '/opportunities', label: 'Opportunities', icon: Handshake },
   { href: '/sequences', label: 'Sequences', icon: ListOrdered },
   { href: '/library', label: 'Library', icon: Library },
-  { href: '/anthropic-sdr', label: 'Anthropic SDR', icon: Sparkles },
   { href: '/activity', label: 'Activity', icon: Radio, badge: true },
   { href: '/availability', label: 'Availability', icon: CalendarDays },
   { href: '/settings', label: 'Settings', icon: Settings2 },

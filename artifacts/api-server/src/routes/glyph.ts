@@ -67,9 +67,6 @@ import glyphAttachmentsRouter from './glyph-attachments';
 import glyphNativeRouter from './glyph-native';
 import glyphContactsRouter from './glyph-contacts';
 import glyphCompaniesRouter from './glyph-companies';
-import glyphCompanyResearchRouter from './glyph-company-research';
-import glyphSdrRouter from './glyph-sdr';
-import glyphSdrOutreachRouter from './glyph-sdr-outreach';
 import { resolveTrackingOrigin } from '../lib/tracking-origin';
 import { logSafeError } from '../lib/logger';
 import { operationTiming } from '../lib/operation-timing';
@@ -129,17 +126,6 @@ const responseMessage = async (id: string, ownerId: string) => {
 };
 
 async function checkWriteMailbox(req: Request, ownerId: string) {
-  // Company research has separate explicit consent and never touches a mailbox.
-  if (
-    (req.method === 'POST' && /^\/sdr\/runs\/?$/.test(req.path)) ||
-    /^\/sdr\/automation\/?$/.test(req.path) ||
-    /^\/sdr\/drafts\/[^/]+(?:\/(?:retry|preview|approve))?\/?$/.test(
-      req.path,
-    ) ||
-    (req.method === 'POST' && /^\/companies\/?$/.test(req.path)) ||
-    /^\/companies\/[^/]+\/research(?:\/monitoring)?\/?$/.test(req.path)
-  )
-    return true;
   if (req.method !== 'POST' || !/^\/native\/sync\/?$/.test(req.path))
     return safeMailboxOwnership(ownerId);
   const timing = operationTiming('native_sync_ownership', (fields) =>
@@ -661,8 +647,5 @@ router.get('/glyph/connection', async (req, res): Promise<void> => {
 router.use(glyphNativeRouter);
 router.use(glyphContactsRouter);
 router.use(glyphCompaniesRouter);
-router.use(glyphCompanyResearchRouter);
-router.use(glyphSdrRouter);
-router.use(glyphSdrOutreachRouter);
 
 export default router;

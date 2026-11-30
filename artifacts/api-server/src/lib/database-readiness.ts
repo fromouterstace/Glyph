@@ -66,28 +66,7 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   sfcrms.object_type, sfcrms.organization_id, sfcrms.user_id, sfcrms.run_id, sfcrms.cursor,
   sfcrms.fields, sfcrms.omitted_fields, sfcrms.seen_cursors, sfcrms.processed, sfcrms.expected,
   sfcrms.last_success_at, sfcrms.next_at, sfcrms.lease_until, sfcrms.lease_token, sfcrms.error_code
-  , cm.owner_id, cm.domain, cm.enabled, cm.next_at,
-  cr.id, cr.owner_id, cr.domain, cr.status, cr.signals, cr.error, cr.attempts,
-  cr.lease_token, cr.lease_until, cr.next_at, cr.created_at, cr.updated_at, cr.completed_at,
-  sr.id, sr.owner_id, sr.request_key, sr.skill_id, sr.revision, sr.prompt,
-  sr.company_domain, sr.status, sr.result, sr.error, sr.attempts,
-  sr.lease_token, sr.lease_until, sr.next_at, sr.created_at, sr.updated_at,
-  cr.evidence, cr.automation,
-  sdr_auto.owner_id, sdr_auto.enabled, sdr_auto.offering, sdr_auto.generation_day, sdr_auto.generation_requests,
-  sdr_auto.baseline_at, sdr_auto.next_at, sdr_auto.updated_at,
-  sdr_seen.owner_id, sdr_seen.domain, sdr_seen.state, sdr_seen.research_id, sdr_seen.next_at, sdr_seen.created_at,
-  sdr_draft.id, sdr_draft.owner_id, sdr_draft.domain, sdr_draft.research_id, sdr_draft.offering, sdr_draft.automatic,
-  sdr_draft.status, sdr_draft.revision, sdr_draft.steps, sdr_draft.sources, sdr_draft.skill_ids, sdr_draft.skill_revision,
-  sdr_draft.recipient_ids, sdr_draft.approved_recipients, sdr_draft.approval_hash, sdr_draft.approved_at,
-  sdr_draft.sequence_id, sdr_draft.error, sdr_draft.attempts, sdr_draft.lease_token, sdr_draft.lease_until,
-  sdr_draft.next_at, sdr_draft.created_at, sdr_draft.updated_at
   FROM glyph_messages m LEFT JOIN glyph_events e ON false
-  LEFT JOIN glyph_company_monitoring cm ON false
-  LEFT JOIN glyph_company_research cr ON false
-  LEFT JOIN glyph_skill_runs sr ON false
-  LEFT JOIN glyph_sdr_automation sdr_auto ON false
-  LEFT JOIN glyph_sdr_discoveries sdr_seen ON false
-  LEFT JOIN glyph_sdr_drafts sdr_draft ON false
   LEFT JOIN glyph_links l ON false LEFT JOIN glyph_system_events s ON false
   LEFT JOIN glyph_gmail_connections g ON false
   LEFT JOIN glyph_gmail_oauth_states o ON false

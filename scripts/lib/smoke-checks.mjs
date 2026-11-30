@@ -14,7 +14,6 @@ import {
 } from './document-security.mjs';
 
 export const pages = [
-  '/anthropic-sdr',
   '/',
   '/app',
   '/email',
@@ -41,12 +40,6 @@ export const pages = [
 ];
 export const sensitivePublicPaths = ['/.env', '/.git/config', '/package.json'];
 const protectedReads = [
-  '/sdr/automation',
-  '/sdr/drafts',
-  '/sdr/drafts/00000000-0000-4000-8000-000000000000',
-  '/sdr/skills',
-  '/sdr/runs',
-  '/sdr/runs/00000000-0000-4000-8000-000000000000',
   '/overview',
   '/messages',
   '/activity',
@@ -92,10 +85,6 @@ function spoofedCredentials() {
 async function checkSpoofedIdentity(read) {
   for (const headers of spoofedCredentials()) {
     for (const path of [
-      '/sdr/automation',
-      '/sdr/drafts',
-      '/sdr/drafts/00000000-0000-4000-8000-000000000000',
-      '/sdr/runs',
       '/messages',
       '/settings',
       '/contacts',
@@ -259,17 +248,6 @@ async function checkSmokePages(read, origin, fetchImpl) {
 async function checkProtectedWrites(read) {
   for (const credentials of [{}, ...spoofedCredentials()]) {
     for (const probe of [
-      { path: '/api/glyph/sdr/automation', method: 'PATCH', body: {} },
-      {
-        path: '/api/glyph/sdr/drafts/00000000-0000-4000-8000-000000000000',
-        method: 'PATCH',
-        body: {},
-      },
-      ...['retry', 'preview', 'approve', 'enroll'].map((action) => ({
-        path: `/api/glyph/sdr/drafts/00000000-0000-4000-8000-000000000000/${action}`,
-        method: 'POST',
-        body: {},
-      })),
       {
         path: '/api/glyph/crm/salesforce/sync',
         method: 'POST',

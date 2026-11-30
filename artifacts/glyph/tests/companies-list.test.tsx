@@ -34,7 +34,6 @@ vi.mock('@/lib/glyph', async (orig) => ({
   useSession: () => ({ isSignedIn: true }),
   usePoll: () => 10000,
 }));
-vi.mock('@/components/company-create', () => ({ CreateCompany: () => null }));
 import CompaniesPage from '../src/pages/companies';
 
 function page(total = 1): CompanyPage {

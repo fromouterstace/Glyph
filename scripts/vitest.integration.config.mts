@@ -8,7 +8,6 @@ const apiRequire = createRequire(
 export default defineConfig({
   resolve: {
     alias: {
-      '@anthropic-ai/sdk': apiRequire.resolve('@anthropic-ai/sdk'),
       '@clerk/express': apiRequire.resolve('@clerk/express'),
       '@replit/connectors-sdk': apiRequire.resolve('@replit/connectors-sdk'),
     },

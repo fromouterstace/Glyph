@@ -6,7 +6,6 @@ import {
   useGetSystemAccess,
 } from '@workspace/api-client-react';
 import { useSession } from '@/lib/glyph';
-import { McpRibSettings } from '@/components/mcp-rib-settings';
 
 export function AdminSettings() {
   const { isSignedIn } = useSession();
@@ -40,7 +39,6 @@ export function AdminSettings() {
       >
         Open admin dashboard
       </Link>
-      <McpRibSettings />
     </section>
   );
 }

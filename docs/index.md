@@ -1,8 +1,5 @@
 # Glyph documentation map
 
-Company readiness research: [public evidence and Claude analysis](company-research.md).
-Anthropic SDR: [complete skill library and human-approved company outreach](anthropic-sdr.md).
-
 ## Authority and change control
 
 1. [Product and safety canon](glyph-canon.md) governs intended behavior.

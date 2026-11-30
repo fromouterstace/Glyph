@@ -445,22 +445,6 @@ function primaryKey(
 
 export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] =
   [
-    primaryKey(
-      'glyph_company_monitoring_owner_id_domain_pk',
-      'glyph_company_monitoring',
-      ['owner_id', 'domain'],
-    ),
-    primaryKey('glyph_company_research_pkey', 'glyph_company_research', ['id']),
-    primaryKey('glyph_skill_runs_pkey', 'glyph_skill_runs', ['id']),
-    primaryKey('glyph_sdr_automation_pkey', 'glyph_sdr_automation', [
-      'owner_id',
-    ]),
-    primaryKey(
-      'glyph_sdr_discoveries_owner_id_domain_pk',
-      'glyph_sdr_discoveries',
-      ['owner_id', 'domain'],
-    ),
-    primaryKey('glyph_sdr_drafts_pkey', 'glyph_sdr_drafts', ['id']),
     ...sequencePrimaryKeyContracts,
     ...slackPrimaryKeyContracts,
     ...crmPrimaryKeyContracts,
@@ -555,53 +539,6 @@ function index(
 // Names are diagnostic labels only. Readiness matches the index's table,
 // ordered key columns, access method, uniqueness and predicate semantics.
 export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
-  index('glyph_sdr_automation_due_idx', 'glyph_sdr_automation', [
-    'enabled',
-    'next_at',
-  ]),
-  index('glyph_sdr_discoveries_due_idx', 'glyph_sdr_discoveries', [
-    'owner_id',
-    'state',
-    'next_at',
-  ]),
-  index(
-    'glyph_sdr_drafts_research_idx',
-    'glyph_sdr_drafts',
-    ['owner_id', 'research_id'],
-    { unique: true },
-  ),
-  index('glyph_sdr_drafts_sequence_idx', 'glyph_sdr_drafts', ['sequence_id'], {
-    unique: true,
-  }),
-  index('glyph_sdr_drafts_owner_idx', 'glyph_sdr_drafts', [
-    'owner_id',
-    'created_at',
-  ]),
-  index('glyph_sdr_drafts_due_idx', 'glyph_sdr_drafts', ['status', 'next_at']),
-  index(
-    'glyph_skill_runs_request_idx',
-    'glyph_skill_runs',
-    ['owner_id', 'request_key'],
-    { unique: true },
-  ),
-  index('glyph_skill_runs_owner_idx', 'glyph_skill_runs', [
-    'owner_id',
-    'created_at',
-  ]),
-  index('glyph_skill_runs_due_idx', 'glyph_skill_runs', ['status', 'next_at']),
-  index('glyph_company_monitoring_due_idx', 'glyph_company_monitoring', [
-    'enabled',
-    'next_at',
-  ]),
-  index('glyph_company_research_due_idx', 'glyph_company_research', [
-    'status',
-    'next_at',
-  ]),
-  index('glyph_company_research_owner_idx', 'glyph_company_research', [
-    'owner_id',
-    'domain',
-    'created_at',
-  ]),
   ...sequenceIndexContracts,
   ...slackIndexContracts,
   ...salesforceIndexContracts,

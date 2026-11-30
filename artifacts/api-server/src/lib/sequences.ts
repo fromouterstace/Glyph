@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { assertSdrSequenceEditAllowed } from './sdr-sequence-guard';
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   glyphSequences,
@@ -228,7 +227,6 @@ export async function updateSequence(
 ) {
   return withOwnerTransaction(ownerId, async (tx) => {
     const current = await ownSequence(tx, ownerId, id);
-    if (input.steps) await assertSdrSequenceEditAllowed(tx, ownerId, id);
     if (current.status === 'archived')
       throw new SequenceError(409, 'Archived sequences are read-only.');
     validateSequenceCopy(

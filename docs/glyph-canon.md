@@ -1,25 +1,11 @@
 # Glyph product, engineering, and safety canon
 
-Anthropic SDR follows the [skill-workspace contract](anthropic-sdr.md):
-the entire pinned plugin library is available in supplied-data draft/analysis
-mode, not as permission to operate every upstream connector. Runs and their
-inputs/results stay owner-private even when they reference shared public company
-findings. No skill instruction, model output or connector description grants
-permission to send, post, pay, book or write business records.
-
 Use the [documentation map](index.md) to locate maintained contracts and
 [safeguard status](safety-status.md) to distinguish policy from proven enforcement.
 Use the [guardrail register](guardrail-register.md) to identify affected contracts,
 tests, authority boundaries and release stop conditions before a change.
 
 ## CRM terminology and evidence
-
-Company readiness research follows the [company research contract](company-research.md).
-Use approved public evidence retrieval separately from Claude analysis. Require
-explicit owner consent for paid checks and recurring monitoring; never submit
-private correspondence or confidential case studies. Findings are evidence-linked
-hypotheses, not verified intent, competitor adoption or private campaign metrics.
-Research does not authorize Salesforce writes, enrollment or sending.
 
 The [CRM contract](crm.md) preserves the user's exact Leads and Opportunities
 terms, including the distinct marketing aliases. Automatic email/booking
@@ -661,9 +647,8 @@ without an explicitly designed and authorized processing boundary.
 ## Companies and social profiles
 
 Company views follow [the Companies contract](companies.md): derive exact
-business-domain groups from shared contacts and explicitly saved owner-bound
-profiles, exclude recognized public mailbox providers, label suggested websites,
-and never invent company identities
+business-domain groups from the owner's contacts, exclude recognized public
+mailbox providers, label suggested websites, and never invent company identities
 or social profiles. Last-contact dates use stored communication, not engagement.
 Social links open the saved external profile in a new tab; no feed is embedded.
 Links are manually supplied and are not independently verified. No automatic

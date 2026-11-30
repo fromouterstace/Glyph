@@ -1,17 +1,5 @@
 # Guardrail register and change checklist
 
-Anthropic SDR's [draft-only contract](anthropic-sdr.md) requires pinned complete
-sources, private owner-scoped run reads, confirmed AI usage, idempotent enqueue,
-bounded workers and no external action tools. Catalog/policy unit tests and SDR
-integration tests cover these boundaries; they do not certify model truthfulness
-or prove production schema/grant activation.
-
-The separate [company outreach](anthropic-sdr.md#company-outreach) boundary adds
-owner-consented new-company discovery, attributed Apollo/native-page evidence,
-private three-email drafts, server-signed recipient/copy previews, revision-bound
-human approval and explicit enrollment. Approval alone never enrolls or sends;
-generic endpoints and each tracked dispatch must preserve that restriction.
-
 This register maps maintained rules to checked-in enforcement. It is not a
 security certification, a new authorization, or a claim about current production.
 Use [safeguard status](safety-status.md) for evidence boundaries and
@@ -35,11 +23,6 @@ Use [safeguard status](safety-status.md) for evidence boundaries and
 | Privacy and compliance claims                 | [Safeguard status](safety-status.md), [product canon](glyph-canon.md)                                | Data minimization, sanitized logs, private storage, retained-state rules and no invented erasure guarantees                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Legal applicability, notices, agreements, subject-rights process, retention and operational evidence require separate review                                                        |
 
 ## Required change questions
-
-Company research adds two external read/analysis providers and a consented worker.
-The [company research contract](company-research.md) defines the source, privacy,
-cost, ownership, retry and evidence boundaries. Missing source evidence, malformed
-model output or lost company ownership must not publish unsupported findings.
 
 CRM lead intake follows the [CRM contract](crm.md). Preserve
 [CSV validation tests](../scripts/test-crm-lead-csv.mjs),

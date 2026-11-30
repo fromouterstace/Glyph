@@ -21,8 +21,6 @@ import {
   sinceLabel,
   toPayload,
 } from '@/components/company-profile';
-import { CompanyResearchPanel } from '@/components/company-research';
-import { CompanySdrDrafts } from '@/components/company-sdr-drafts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { errorText, stamp, usePoll, useSession } from '@/lib/glyph';
@@ -99,7 +97,6 @@ function useCompanyEditor(domain: string) {
     locked,
     status,
     loading,
-    accountLocked,
   };
 }
 
@@ -115,7 +112,6 @@ export function CompanyLoader({ domain }: { domain: string }) {
     locked,
     status,
     loading,
-    accountLocked,
   } = useCompanyEditor(domain);
   let body: ReactNode;
   if (loading)
@@ -129,7 +125,7 @@ export function CompanyLoader({ domain }: { domain: string }) {
     body = (
       <EmptyState
         title="Company not found"
-        body="No company record exists for this domain. Public mailbox providers are not grouped as companies."
+        body="No business contacts use this domain. Public mailbox providers are not grouped as companies."
       />
     );
   else if (q.isError || !q.data)
@@ -206,11 +202,6 @@ export function CompanyLoader({ domain }: { domain: string }) {
             />
           )}
           <CompanyCaveat />
-          <CompanyResearchPanel
-            domain={c.domain}
-            accountLocked={accountLocked}
-          />
-          <CompanySdrDrafts domain={c.domain} />
         </div>
         <section className="border border-border bg-card self-start">
           <h2 className="flex items-baseline justify-between border-b border-border px-4 py-2.5">
@@ -250,7 +241,10 @@ export function CompanyLoader({ domain }: { domain: string }) {
               })}
             </ul>
           ) : (
-            <NoContacts total={d.totalContacts} />
+            <EmptyState
+              title="No contacts on this page"
+              body="Try the previous page."
+            />
           )}
           <OffsetPager
             scope="contacts"
@@ -276,21 +270,5 @@ export function CompanyLoader({ domain }: { domain: string }) {
       </Link>
       {body}
     </div>
-  );
-}
-
-function NoContacts({ total }: { total: number }) {
-  if (total === 0)
-    return (
-      <EmptyState
-        title="No contacts yet"
-        body="This company exists but has no stored contacts. That is expected for companies added directly; it does not mean the company is missing."
-      />
-    );
-  return (
-    <EmptyState
-      title="No contacts on this page"
-      body="Try the previous page."
-    />
   );
 }

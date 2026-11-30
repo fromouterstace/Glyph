@@ -15,9 +15,6 @@ const publishedHeaders = {
 };
 
 for (const suffix of [
-  '/sdr/automation',
-  '/sdr/drafts',
-  '/sdr/drafts/00000000-0000-4000-8000-000000000000',
   '/slack/settings',
   '/salesforce/settings',
   '/crm/salesforce?section=leads',
@@ -44,9 +41,6 @@ for (const suffix of [
 }
 
 for (const suffix of [
-  '/sdr/automation',
-  '/sdr/drafts',
-  '/sdr/drafts/00000000-0000-4000-8000-000000000000',
   '/slack/settings',
   '/salesforce/settings',
   '/crm/salesforce?section=leads',
@@ -75,38 +69,6 @@ for (const suffix of [
     );
     assert.ok(calls.includes(`/api/glyph${suffix}`));
   });
-}
-
-for (const [suffix, method] of [
-  ['/sdr/automation', 'PATCH'],
-  ['/sdr/drafts/00000000-0000-4000-8000-000000000000', 'PATCH'],
-  ...['retry', 'preview', 'approve', 'enroll'].map((action) => [
-    `/sdr/drafts/00000000-0000-4000-8000-000000000000/${action}`,
-    'POST',
-  ]),
-]) {
-  for (const forged of [false, true]) {
-    test(`smoke rejects ${forged ? 'forged' : 'anonymous'} ${method} ${suffix}`, async () => {
-      await assert.rejects(
-        runSmoke({
-          base: 'http://localhost',
-          fetchImpl: fixture(
-            new Map([
-              [
-                `/api/glyph${suffix}`,
-                (options) =>
-                  options.method === method &&
-                  (!forged || options.headers?.['x-owner-id'])
-                    ? Response.json({ unsafe: true })
-                    : Response.json({ error: 'Sign in' }, { status: 401 }),
-              ],
-            ]),
-          ),
-        }),
-        /unexpected HTTP status/,
-      );
-    });
-  }
 }
 
 for (const suffix of ['/crm/leads', '/crm/leads/import']) {
