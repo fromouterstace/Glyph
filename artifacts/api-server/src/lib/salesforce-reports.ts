@@ -17,6 +17,7 @@ import { ownSequence, SequenceError } from './sequences';
 import { prepareSequenceEnrollment } from './sequence-enrollment';
 import { enrollFetchedSalesforceRecipients } from './salesforce-lead-enrollment';
 import { referencedSalesforceFields } from './sequence-personalization';
+import { SalesforceTextError } from './salesforce-text-safety';
 
 const reportSchema = z.object({
   Id: z.string().regex(reportIdPattern),
@@ -65,36 +66,79 @@ async function reportRecipients(
     const result: (SalesforceReportRecipient & {
       salesforceFields?: Record<string, string | null>;
     })[] = [];
+    const unsafe: string[] = [];
     // Keep individual provider reads bounded while accepting a full 200-person batch.
     for (let offset = 0; offset < ids.length; offset += 50) {
       const batch = ids.slice(offset, offset + 50);
-      const leads = batch.filter((id) => id.startsWith('00Q'));
-      const contacts = batch.filter((id) => id.startsWith('003'));
-      result.push(
-        ...(leads.length
-          ? (
-              await selectedSalesforceLeads(
-                leads,
-                organizationId,
-                fields,
-                allowIneligible,
-              )
-            ).map((lead) => ({ ...lead, objectName: 'Lead' as const }))
-          : []),
-        ...(contacts.length
-          ? (
-              await selectedSalesforceContacts(
-                contacts,
-                organizationId,
-                fields,
-                allowIneligible,
-              )
-            ).map((contact) => ({ ...contact, objectName: 'Contact' as const }))
-          : []),
-      );
+      try {
+        result.push(
+          ...(await reportBatch(
+            batch,
+            organizationId,
+            fields,
+            allowIneligible,
+          )),
+        );
+      } catch (error) {
+        // Report every affected record across batches, not just the first batch.
+        if (!(error instanceof SalesforceTextError)) throw error;
+        unsafe.push(...error.values);
+      }
     }
+    if (unsafe.length) throw new SalesforceTextError(unsafe);
     return result;
   }, organizationId);
+}
+
+async function reportBatch(
+  batch: string[],
+  organizationId: string,
+  fields: string[],
+  allowIneligible: boolean,
+) {
+  const leadIds = batch.filter((id) => id.startsWith('00Q'));
+  const contactIds = batch.filter((id) => id.startsWith('003'));
+  // Read both object types even if one has unsafe text, so all are reported.
+  const [leads, contacts] = await Promise.allSettled([
+    leadIds.length
+      ? selectedSalesforceLeads(
+          leadIds,
+          organizationId,
+          fields,
+          allowIneligible,
+        )
+      : [],
+    contactIds.length
+      ? selectedSalesforceContacts(
+          contactIds,
+          organizationId,
+          fields,
+          allowIneligible,
+        )
+      : [],
+  ]);
+  const unsafe = [leads, contacts].flatMap((outcome) =>
+    outcome.status === 'rejected' &&
+    outcome.reason instanceof SalesforceTextError
+      ? outcome.reason.values
+      : [],
+  );
+  for (const outcome of [leads, contacts])
+    if (
+      outcome.status === 'rejected' &&
+      !(outcome.reason instanceof SalesforceTextError)
+    )
+      throw outcome.reason;
+  if (unsafe.length) throw new SalesforceTextError(unsafe);
+  return [
+    ...(leads.status === 'fulfilled' ? leads.value : []).map((lead) => ({
+      ...lead,
+      objectName: 'Lead' as const,
+    })),
+    ...(contacts.status === 'fulfilled' ? contacts.value : []).map(
+      (contact) => ({ ...contact, objectName: 'Contact' as const }),
+    ),
+  ];
 }
 
 export async function salesforceReportPage(

@@ -4,13 +4,17 @@ import { normalizeLead } from './crm-lead-validation';
 import {
   describedSalesforceObject,
   selectSalesforceFields,
-  formatSalesforceValue,
 } from './salesforce-field-metadata';
 import {
   SalesforceError,
   salesforceIdentity,
   salesforceRequest,
 } from './salesforce-provider';
+import {
+  SalesforceTextError,
+  collectSafeValue,
+  recordLabel,
+} from './salesforce-text-safety';
 
 const fields =
   'Id, FirstName, LastName, Email, Company, IsConverted, HasOptedOutOfEmail';
@@ -64,6 +68,25 @@ function presentLead(value: unknown): SalesforceLead {
   }
   return lead;
 }
+function leadFieldValues(
+  record: Record<string, unknown>,
+  extras: string[],
+  lead: SalesforceLead,
+  unsafe: string[],
+) {
+  const values: Record<string, string | null> = {};
+  for (const name of extras) {
+    if (!Object.hasOwn(record, name))
+      throw new SalesforceError('field_not_readable');
+    values[name.toLowerCase()] = collectSafeValue(
+      record[name],
+      recordLabel(lead),
+      name,
+      unsafe,
+    );
+  }
+  return values;
+}
 async function readLeads(
   conditions: string,
   expectedOrganization?: string,
@@ -87,18 +110,14 @@ async function readLeads(
   );
   if (!result.records || result.done !== true || result.records.length > 50)
     throw new SalesforceError('incomplete_lead_results');
+  const unsafe: string[] = [];
   const leads = result.records.map((record) => {
     const lead = presentLead(record);
     if (extras.length)
-      lead.salesforceFields = Object.fromEntries(
-        extras.map((name) => {
-          if (!Object.hasOwn(record, name))
-            throw new SalesforceError('field_not_readable');
-          return [name.toLowerCase(), formatSalesforceValue(record[name])];
-        }),
-      );
+      lead.salesforceFields = leadFieldValues(record, extras, lead, unsafe);
     return lead;
   });
+  if (unsafe.length) throw new SalesforceTextError(unsafe);
   const after = await salesforceIdentity();
   if (
     after.organizationId !== identity.organizationId ||

@@ -399,6 +399,24 @@ test('rejects 201 selections before provider reads and fails a later invalid chu
   expect(await counts()).toEqual({ contacts: 0, enrollments: 0 });
 });
 
+test('mis-encoded personalization text in any batch names every affected record without enrolling', async () => {
+  const recipientIds = fillReport(200);
+  // UTF-8 em dash decoded as Latin-1, as produced by a mis-encoded CSV import.
+  const garbled = 'Flipper One \u00e2\u0080\u0094 Multi-tool';
+  Object.assign(leads[0], { Company: 'First Co', Title: garbled });
+  Object.assign(leads[60], { Company: 'Second Co', Title: garbled });
+  contacts[10].Title = garbled;
+  const response = await enroll({ ...payload(), recipientIds });
+  expect(response.status).toBe(409);
+  const { error } = await response.json();
+  expect(error).toMatch(/^Nothing was enrolled\. 3 selected Salesforce values/);
+  expect(error).toContain('First Co (Title)');
+  expect(error).toContain('Second Co (Title)');
+  expect(error).toContain('Contact company (Title)');
+  expect(error).not.toContain('\u0080');
+  expect(await counts()).toEqual({ contacts: 0, enrollments: 0 });
+});
+
 test('Contact company fields resolve from Account and 15-character report IDs bind to authoritative records', async () => {
   const changed = await request(`/sequences/${sequence.id}`, {
     method: 'PATCH',

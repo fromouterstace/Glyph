@@ -3,10 +3,13 @@ import { normalizeLead } from './crm-lead-validation';
 import {
   describedSalesforceObject,
   selectSalesforceFields,
-  formatSalesforceValue,
   withSalesforceRead,
 } from './salesforce-field-metadata';
 import { salesforceRequest, SalesforceError } from './salesforce-provider';
+import {
+  SalesforceTextError,
+  collectSafeValue,
+} from './salesforce-text-safety';
 
 const contactSchema = z.object({
   Id: z.string().regex(/^003[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/),
@@ -59,6 +62,7 @@ export async function selectedSalesforceContacts(
     )
       throw new SalesforceError('selected_contact_missing');
     const expected = new Set(ids.map((id) => id.slice(0, 15)));
+    const unsafe: string[] = [];
     const contacts = result.records.map((value) => {
       const record = contactSchema.parse(value);
       if (!expected.delete(record.Id.slice(0, 15)))
@@ -81,7 +85,16 @@ export async function selectedSalesforceContacts(
             )!;
             if (!Object.hasOwn(value, actual))
               throw new SalesforceError('field_value_missing');
-            return [actual.toLowerCase(), formatSalesforceValue(value[actual])];
+            return [
+              actual.toLowerCase(),
+              collectSafeValue(
+                value[actual],
+                record.Account?.Name ||
+                  [record.FirstName, record.LastName].filter(Boolean).join(' '),
+                actual,
+                unsafe,
+              ),
+            ];
           }),
         ),
       };
@@ -103,6 +116,7 @@ export async function selectedSalesforceContacts(
       }
       return contact;
     });
+    if (unsafe.length) throw new SalesforceTextError(unsafe);
     if (!allowIneligible && contacts.some((contact) => contact.disabledReason))
       throw new SalesforceError('selected_contact_ineligible');
     return contacts;

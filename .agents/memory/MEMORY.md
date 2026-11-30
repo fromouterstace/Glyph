@@ -35,3 +35,4 @@
 - [Salesforce rules](salesforce-activity.md) — native connection, all-opportunity activity, and full-directory Lead search separate from enrollment limits.
 - [OpenAPI parameter exports](openapi-parameters.md) — Orval path/query parameter names can collide across generated Zod and type barrels.
 - [Glyph-owned Claude MCP](claude-mcp-scope.md) — Glyph-hosted, separate from MCP-Rib; the user explicitly forbids MCP deletion of records or files.
+- [Salesforce mis-encoded text](salesforce-text-encoding.md) — CSV mojibake control chars block enrollment; list all affected records, never auto-strip.

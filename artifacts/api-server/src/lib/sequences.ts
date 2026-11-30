@@ -127,6 +127,7 @@ export class SequenceError extends Error {
       | 'capacity'
       | 'changed_copy'
       | 'duplicate_recipient'
+      | 'salesforce_text'
       | 'individual_review_required' = 'validation',
   ) {
     super(message);
