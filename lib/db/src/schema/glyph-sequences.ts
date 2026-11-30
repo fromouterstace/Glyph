@@ -19,6 +19,7 @@ export type SequenceStep = {
   subject: string;
   body: string;
   delayHours: number;
+  scheduledAt?: string;
 };
 
 export const glyphSequences = pgTable(
