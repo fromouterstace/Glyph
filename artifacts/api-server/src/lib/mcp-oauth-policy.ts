@@ -32,15 +32,11 @@ export function mcpRedirectUriMatches(actual: string, registered: string) {
   if (!isAllowedMcpRedirectUri(actual)) return false;
   if (!isAllowedMcpRedirectUri(registered)) return false;
   if (actual === registered) return true;
-  try {
-    const given = new URL(actual);
-    const expected = new URL(registered);
-    return (
-      isLoopbackCallback(given) &&
-      isLoopbackCallback(expected) &&
-      given.hostname === expected.hostname
-    );
-  } catch {
-    return false;
-  }
+  const given = new URL(actual);
+  const expected = new URL(registered);
+  return (
+    isLoopbackCallback(given) &&
+    isLoopbackCallback(expected) &&
+    given.hostname === expected.hostname
+  );
 }

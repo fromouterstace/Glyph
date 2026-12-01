@@ -187,6 +187,38 @@ async function insertSequence(owner, name, body) {
   return id;
 }
 
+async function insertSequenceEnrollees(owner, sequenceId, count) {
+  const emails = Array.from(
+    { length: count },
+    (_, index) => `mcp-page-${index}@example.invalid`,
+  );
+  const names = emails.map((_, index) => `Paged ${index}`);
+  const contactIds = emails.map(() => randomUUID());
+  const enrollmentIds = emails.map(() => randomUUID());
+  await h.sql(
+    `INSERT INTO glyph_contacts
+      (id,owner_id,first_name,last_name,email,email_suffix)
+     SELECT rows.id,$1,rows.name,'Recipient',rows.email,'example.invalid'
+     FROM unnest($2::text[],$3::text[],$4::text[]) AS rows(id,name,email)`,
+    [owner, contactIds, names, emails],
+  );
+  await h.sql(
+    `INSERT INTO glyph_sequence_enrollments
+      (id,owner_id,sequence_id,contact_email,contact_name,mailbox_email,origin,steps,status,next_step,next_at)
+     SELECT rows.id,$1,$2,rows.email,rows.name,'sender@acme.example','manual',
+       $6::jsonb,'active',0,now()
+     FROM unnest($3::text[],$4::text[],$5::text[]) AS rows(id,email,name)`,
+    [
+      owner,
+      sequenceId,
+      enrollmentIds,
+      emails,
+      names,
+      JSON.stringify([{ delayHours: 0, subject: 'Generic', body: 'Generic' }]),
+    ],
+  );
+}
+
 async function insertBookedMeeting(owner, email) {
   const id = randomUUID();
   const startsAt = new Date(Date.now() + 2 * 86_400_000);
@@ -425,7 +457,7 @@ test('Streamable HTTP initializes and rejects malformed and oversized requests',
   expect(oversized.status).toBe(413);
 });
 
-test('PKCE consent binds two users and MCP tools retain shared/private boundaries', async () => {
+test('PKCE consent binds users and scoped MCP tools remain discoverable', async () => {
   const stolen = await approveAuthorization(ownerTwo, pendingOne);
   expect(stolen.status).toBe(400);
   const badOrigin = await approveAuthorization(
@@ -508,8 +540,20 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   expect(explicitReadOnlyNames).toContain('complete_individual_sequence_batch');
   expect(explicitReadOnlyNames).toContain('list_sequence_enrollments');
 
+  const wrongOrigin = await appRequest('/api/mcp', {
+    method: 'POST',
+    body: { jsonrpc: '2.0', id: 9, method: 'tools/list', params: {} },
+    headers: {
+      authorization: `Bearer ${ownerOneTokens.access_token}`,
+      'x-forwarded-host': 'glyph-mail.example',
+    },
+  });
+  expect(wrongOrigin.status).toBe(401);
+});
+
+test('Shared MCP business reads preserve private opportunity and sequence boundaries', async () => {
   const sharedLeads = await mcpRequest(
-    ownerOneTokens.access_token,
+    tokensOne.access_token,
     2,
     'tools/call',
     {
@@ -524,7 +568,7 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   expect(leadText).not.toContain('Fixture body');
 
   const privateOpportunities = await mcpRequest(
-    ownerOneTokens.access_token,
+    tokensOne.access_token,
     3,
     'tools/call',
     {
@@ -537,7 +581,7 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   expect(opportunityText).not.toContain(bobOpportunity.email);
 
   const sharedSequences = await mcpRequest(
-    ownerOneTokens.access_token,
+    tokensOne.access_token,
     4,
     'tools/call',
     {
@@ -552,7 +596,7 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   expect(sequenceText).not.toContain('PRIVATE SNAPSHOT BODY');
 
   const sequenceCopy = await mcpRequest(
-    ownerOneTokens.access_token,
+    tokensOne.access_token,
     5,
     'tools/call',
     { name: 'get_sequence_copy', arguments: { id: sequenceOne } },
@@ -563,7 +607,9 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   expect(sequenceCopy.body.result.content[0].text).not.toContain(
     'PRIVATE SNAPSHOT BODY',
   );
+});
 
+test('MCP enrollee reads expose only shared identity to scoped clients', async () => {
   const sequenceEnrollees = await mcpRequest(
     tokensTwo.access_token,
     40,
@@ -579,16 +625,38 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   expect(enrollmentText).toContain('"status":"active"');
   expect(enrollmentText).not.toContain('sender@acme.example');
   expect(enrollmentText).not.toContain('PRIVATE SNAPSHOT BODY');
+});
 
-  const wrongOrigin = await appRequest('/api/mcp', {
-    method: 'POST',
-    body: { jsonrpc: '2.0', id: 9, method: 'tools/list', params: {} },
-    headers: {
-      authorization: `Bearer ${ownerOneTokens.access_token}`,
-      'x-forwarded-host': 'glyph-mail.example',
-    },
+test('MCP enrollee pages stay bounded and do not repeat rows', async () => {
+  const sequence = await insertSequence(
+    ownerOne,
+    'MCP paged sequence',
+    'Generic',
+  );
+  await insertSequenceEnrollees(ownerOne, sequence, 51);
+  const firstPage = await mcpRequest(tokensTwo.access_token, 41, 'tools/call', {
+    name: 'list_sequence_enrollments',
+    arguments: { sequenceId: sequence },
   });
-  expect(wrongOrigin.status).toBe(401);
+  const first = JSON.parse(firstPage.body.result.content[0].text);
+  expect(first.enrollments).toHaveLength(50);
+  expect(first.hasMore).toBe(true);
+
+  const secondPage = await mcpRequest(
+    tokensTwo.access_token,
+    42,
+    'tools/call',
+    {
+      name: 'list_sequence_enrollments',
+      arguments: { sequenceId: sequence, offset: 50 },
+    },
+  );
+  const second = JSON.parse(secondPage.body.result.content[0].text);
+  expect(second.enrollments).toHaveLength(1);
+  expect(second.hasMore).toBe(false);
+  expect(first.enrollments.map((row) => row.email)).not.toContain(
+    second.enrollments[0].email,
+  );
 });
 
 test('new OAuth requests receive every scope; already-issued grants stay unchanged', async () => {
@@ -649,6 +717,16 @@ test('new OAuth requests receive every scope; already-issued grants stay unchang
   expect(legacyNames).not.toContain('stage_individual_sequences');
   expect(legacyNames).not.toContain('complete_individual_sequence_batch');
   expect(legacyNames).not.toContain('list_sequence_enrollments');
+  const deniedEnrollmentRead = await mcpRequest(
+    tokensTwoReadOnly.access_token,
+    43,
+    'tools/call',
+    {
+      name: 'list_sequence_enrollments',
+      arguments: { sequenceId: sequenceOne },
+    },
+  );
+  expect(deniedEnrollmentRead.body.result.isError).toBe(true);
 });
 
 test('shared contact identities are readable without revealing mailbox content', async () => {

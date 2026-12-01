@@ -130,6 +130,81 @@ async function checkPublicBooking(read) {
   result.done();
 }
 
+async function checkMcpDiscovery(read) {
+  const authorizationResult = await read(
+    '/.well-known/oauth-authorization-server',
+    200,
+  );
+  const authorization = JSON.parse(authorizationResult.body.toString());
+  const issuer = new URL(authorization.issuer);
+  assert.equal(
+    new URL(authorization.authorization_endpoint).origin,
+    issuer.origin,
+  );
+  assert.equal(
+    new URL(authorization.authorization_endpoint).pathname,
+    '/authorize',
+  );
+  assert.equal(new URL(authorization.token_endpoint).origin, issuer.origin);
+  assert.equal(new URL(authorization.token_endpoint).pathname, '/token');
+  assert.equal(
+    new URL(authorization.registration_endpoint).origin,
+    issuer.origin,
+  );
+  assert.equal(
+    new URL(authorization.registration_endpoint).pathname,
+    '/register',
+  );
+  assert.deepEqual(authorization.token_endpoint_auth_methods_supported, [
+    'none',
+  ]);
+  assert.deepEqual(authorization.revocation_endpoint_auth_methods_supported, [
+    'none',
+  ]);
+  for (const scope of [
+    'glyph:read',
+    'glyph:activity:read',
+    'glyph:sequence:draft',
+    'glyph:sequence:enrollments:read',
+  ])
+    assert.ok(
+      authorization.scopes_supported?.includes(scope),
+      `MCP discovery is missing required scope ${scope}`,
+    );
+  authorizationResult.done();
+
+  const resourceResult = await read(
+    '/.well-known/oauth-protected-resource/api/mcp',
+    200,
+  );
+  const protectedResource = JSON.parse(resourceResult.body.toString());
+  const resource = new URL(protectedResource.resource);
+  assert.equal(resource.pathname, '/api/mcp');
+  assert.ok(
+    protectedResource.authorization_servers?.some(
+      (server) => new URL(server).origin === issuer.origin,
+    ),
+    'MCP resource metadata must point to its authorization server',
+  );
+  resourceResult.done();
+
+  const denied = await read('/api/mcp', 401, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list',
+      params: {},
+    }),
+  });
+  assert.match(
+    denied.response.headers.get('www-authenticate') ?? '',
+    /oauth-protected-resource\/api\/mcp/,
+  );
+  denied.done();
+}
+
 function assertHealthResponse(result, status) {
   assert.match(
     result.response.headers.get('content-type') ?? '',
@@ -184,6 +259,7 @@ export async function runSmoke({
   const readiness = await read('/api/readyz', 200);
   assertHealthResponse(readiness, 'ready');
   readiness.done();
+  await checkMcpDiscovery(read);
   if (requireWebHealth) {
     const webHealth = await read('/healthz', 200);
     assertHealthResponse(webHealth, 'ok');

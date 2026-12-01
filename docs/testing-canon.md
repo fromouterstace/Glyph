@@ -515,12 +515,21 @@ Google consent grant or real delivered mail; verify that separately after publis
 
 Claude MCP OAuth and read-boundary coverage is in
 `scripts/tests/mcp-server.integration.test.mjs`; the database-backed service
-runner discovers it through `pnpm check:integration`. Redirect allowlisting and
-the bounded request-window behavior are also covered by
-`scripts/mcp-security.contract.test.mjs` in `pnpm check`. These suites exercise
-two Glyph identities, PKCE, consent replay protection, owner-private
-Opportunities, shared business records, scoped shared sequence enrollee
-identities, legacy-grant isolation, token rotation/revocation and omission of
+runner discovers it through `pnpm check:integration`. `pnpm check:mcp` runs the
+focused MCP unit, contract and database-backed integration suites. Redirect
+allowlisting and bounded-window rate limits are unit-covered and included in
+selected-source coverage; a bounded-key eviction edge has a regression test.
+A case inventory pins the important auth, privacy, enrollee-scope, pagination,
+revocation and no-deletion tests to their runners.
+
+The local `pnpm check:http` gate verifies public OAuth metadata and rejects
+anonymous or forged-identity MCP requests. The fresh runtime and published
+smokes also require the supported scopes, protected-resource metadata and an
+unauthenticated MCP challenge; negative controls reject missing scope metadata
+or a successful anonymous request. These suites exercise two Glyph identities,
+PKCE, consent replay protection, owner-private Opportunities, shared business
+records, scoped shared sequence enrollee identities, stable bounded paging,
+legacy-grant isolation, token rotation/revocation and omission of
 recipient-specific sequence snapshots. They do not replace a real Claude
 connection or production readiness check.
 
@@ -609,7 +618,8 @@ acceptance.
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `pnpm check`                       | Zero-warning lint, verified formatting, strict TypeScript, unit/CLI checks, local source-contract tests, mocked UI tests, critical coverage and build-gate negative-controls | Installed packages; no Gmail, database, or running app         |
 | `pnpm check:integration`           | Actual PostgreSQL constraints and production tracking router                                                                                                                 | Development/test PostgreSQL; schema create/drop permission     |
-| `pnpm check:http`                  | Anonymous access, image responses, authentication/write boundary checks                                                                                                      | Running local app/proxy on port 80                             |
+| `pnpm check:mcp`                   | Focused MCP unit, contract and PostgreSQL integration suites                                                                                                                 | Development/test PostgreSQL; schema create/drop permission     |
+| `pnpm check:http`                  | Anonymous access, image responses, authentication/write boundaries, MCP OAuth metadata and anonymous endpoint challenge                                                      | Running local app/proxy on port 80                             |
 | `pnpm check:smoke`                 | Read-only page, entry-asset, extension-download, anonymous API and invalid-token delivery checks                                                                             | Running local app/proxy; bounded startup-health preflight      |
 | `pnpm check:all`                   | Fast checks, database contracts and the fresh production runtime harness, including HTTP and smoke                                                                           | Test database and Clerk test keys; no running Preview required |
 | `PORT=3000 BASE_PATH=/ pnpm build` | Fast checks followed by both production artifact bundles                                                                                                                     | Installed packages                                             |

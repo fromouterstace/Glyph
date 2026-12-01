@@ -9,6 +9,62 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const origins = [CANONICAL_PUBLISHED_ORIGIN, 'https://alias.example'];
+const publishedSmokePreload = `
+  globalThis.fetch = async (input) => {
+    const path = new URL(input).pathname;
+    const securityHeaders = {
+      'x-content-type-options': 'nosniff',
+      'strict-transport-security': 'max-age=63072000',
+    };
+    const mcpOrigin = 'https://glyph.rocks';
+    if (path === '/api/healthz')
+      return Response.json(
+        { status: 'ok' },
+        { headers: securityHeaders },
+      );
+    if (path === '/api/readyz') return Response.json(
+      { status: 'ready' }, { headers: {
+        'cache-control': 'no-store',
+        ...securityHeaders,
+      } });
+    if (path === '/.well-known/oauth-authorization-server')
+      return Response.json({
+        issuer: mcpOrigin,
+        authorization_endpoint: mcpOrigin + '/authorize',
+        token_endpoint: mcpOrigin + '/token',
+        registration_endpoint: mcpOrigin + '/register',
+        token_endpoint_auth_methods_supported: ['none'],
+        revocation_endpoint_auth_methods_supported: ['none'],
+        scopes_supported: [
+          'glyph:read',
+          'glyph:activity:read',
+          'glyph:sequence:draft',
+          'glyph:sequence:enrollments:read',
+        ],
+      }, { headers: securityHeaders });
+    if (path === '/.well-known/oauth-protected-resource/api/mcp')
+      return Response.json({
+        resource: mcpOrigin + '/api/mcp',
+        authorization_servers: [mcpOrigin],
+      }, { headers: securityHeaders });
+    if (path === '/api/mcp')
+      return Response.json(
+        { error: 'Unauthorized' },
+        { status: 401, headers: {
+          ...securityHeaders,
+          'www-authenticate':
+            'Bearer resource_metadata="' +
+            mcpOrigin +
+            '/.well-known/oauth-protected-resource/api/mcp"',
+        } },
+      );
+    return new Response('<html><div id="root"></div></html>',
+      { headers: {
+        'content-type': 'text/html',
+        ...securityHeaders,
+      } });
+  };
+`;
 
 test('published checks require distinct bare HTTPS primary and alias origins', () => {
   assert.deepEqual(publishedOrigins(origins.map((v) => v + '/')), origins);
@@ -118,34 +174,10 @@ test('the real published CLI fails closed without an alias, before any network r
 
 test('the real CLI probes both origins and exits nonzero for headerless documents', () => {
   // Child-only transport fixture: no network, credentials or application bypass.
-  const preload = `
-    globalThis.fetch = async (input) => {
-      const path = new URL(input).pathname;
-      const securityHeaders = {
-        'x-content-type-options': 'nosniff',
-        'strict-transport-security': 'max-age=63072000',
-      };
-      if (path === '/api/healthz')
-        return Response.json(
-          { status: 'ok' },
-          { headers: securityHeaders },
-        );
-      if (path === '/api/readyz') return Response.json(
-        { status: 'ready' }, { headers: {
-          'cache-control': 'no-store',
-          ...securityHeaders,
-        } });
-      return new Response('<html><div id="root"></div></html>',
-        { headers: {
-          'content-type': 'text/html',
-          ...securityHeaders,
-        } });
-    };
-  `;
   const result = spawnSync(
     process.execPath,
     [
-      `--import=data:text/javascript,${encodeURIComponent(preload)}`,
+      `--import=data:text/javascript,${encodeURIComponent(publishedSmokePreload)}`,
       fileURLToPath(new URL('./published-smoke.mjs', import.meta.url)),
       ...origins,
     ],

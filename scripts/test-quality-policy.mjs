@@ -87,6 +87,10 @@ test('unit discovery excludes contract, integration, and end-to-end suites', () 
   );
 });
 
+test('live MCP HTTP checks require the HTTP runner, not the offline unit suite', () => {
+  assert.deepEqual(unitFiles(['test-mcp-http.mjs']), []);
+});
+
 test('origin canonicalization is idempotent over the fixed host domain', () => {
   for (let n = 0; n < 32; n++) {
     const host = `GLYPH-${n}.Example`;

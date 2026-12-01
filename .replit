@@ -61,6 +61,10 @@ args = "release"
 task = "workflow.run"
 args = "composer"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "mcp"
+
 [[workflows.workflow]]
 name = "quality"
 author = "agent"
@@ -112,6 +116,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "pnpm check:composer && pnpm --filter @workspace/glyph test"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "mcp"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm check:mcp"
 
 [workflows.workflow.metadata]
 isValidation = true

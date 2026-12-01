@@ -109,6 +109,7 @@ export const requiredRunners = {
     'runtime-gates.contract.test.mjs',
     'calendar-booking-inventory.contract.test.mjs',
     'mcp-security.contract.test.mjs',
+    'mcp-inventory.contract.test.mjs',
     'source-structure.contract.test.mjs',
     'regression-inventory.contract.test.mjs',
   ],
@@ -124,7 +125,13 @@ export const requiredRunners = {
   'test:alert-queue': ['test-alert-queue.integration.test.mjs'],
   'test:process': ['server-process.integration.test.mjs'],
   'test:services': ['vitest.integration.config.mts'],
-  'test:tracking-http': ['test-tracking-http.mjs'],
+  'test:tracking-http': ['test-tracking-http.mjs', 'test-mcp-http.mjs'],
+  'test:mcp': [
+    'test-mcp-security.mjs',
+    'mcp-security.contract.test.mjs',
+    'mcp-inventory.contract.test.mjs',
+    'tests/mcp-server.integration.test.mjs',
+  ],
   'test:runtime': ['runtime-check.mjs'],
   'test:gates': ['quality-gates.integration.test.mjs'],
   'test:gmail-extension': [

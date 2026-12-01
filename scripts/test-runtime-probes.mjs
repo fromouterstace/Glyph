@@ -1,8 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isApiProxyRoute } from './lib/api-proxy-routes.mjs';
 import { runRuntimeProbes } from './lib/runtime-probes.mjs';
 
 const base = 'http://127.0.0.1:43210';
+
+test('runtime proxy forwards MCP OAuth endpoints and metadata to the API', () => {
+  for (const path of [
+    '/authorize',
+    '/token',
+    '/register',
+    '/revoke',
+    '/.well-known/oauth-authorization-server',
+    '/.well-known/oauth-protected-resource/api/mcp',
+    '/api/mcp',
+  ])
+    assert.equal(isApiProxyRoute(path), true, path);
+});
+
+test('runtime proxy does not capture frontend routes with similar prefixes', () => {
+  for (const path of [
+    '/',
+    '/sequences',
+    '/authorize-extra',
+    '/tokenize',
+    '/.well-known/oauth-protected-resource-fake',
+  ])
+    assert.equal(isApiProxyRoute(path), false, path);
+});
+
 function fixture() {
   const calls = [];
   const response = new Response('<html><div id="root"></div></html>', {

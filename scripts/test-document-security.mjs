@@ -17,6 +17,52 @@ const valid = {
   'cache-control': 'no-store',
 };
 
+function mcpResponse(path) {
+  const origin = 'https://glyph.example';
+  const headers = {
+    'x-content-type-options': 'nosniff',
+    'strict-transport-security': 'max-age=63072000; includeSubDomains',
+  };
+  if (path === '/.well-known/oauth-authorization-server')
+    return Response.json(
+      {
+        issuer: origin,
+        authorization_endpoint: `${origin}/authorize`,
+        token_endpoint: `${origin}/token`,
+        registration_endpoint: `${origin}/register`,
+        token_endpoint_auth_methods_supported: ['none'],
+        revocation_endpoint_auth_methods_supported: ['none'],
+        scopes_supported: [
+          'glyph:read',
+          'glyph:activity:read',
+          'glyph:sequence:draft',
+          'glyph:sequence:enrollments:read',
+        ],
+      },
+      { headers },
+    );
+  if (path === '/.well-known/oauth-protected-resource/api/mcp')
+    return Response.json(
+      {
+        resource: `${origin}/api/mcp`,
+        authorization_servers: [origin],
+      },
+      { headers },
+    );
+  if (path === '/api/mcp')
+    return Response.json(
+      { error: 'Unauthorized' },
+      {
+        status: 401,
+        headers: {
+          ...headers,
+          'www-authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp"`,
+        },
+      },
+    );
+  return null;
+}
+
 test('booking documents require no-referrer on GET, query URLs and HEAD without weakening other pages', () => {
   const path = `/book/${'A'.repeat(43)}`;
   const booking = new Headers({
@@ -69,6 +115,8 @@ test('the document oracle requires actual response headers, not HTML metadata or
 test('production HTTPS smoke fails immediately when HTML lacks its policies', async () => {
   const fetchImpl = async (input) => {
     const path = new URL(input).pathname;
+    const mcp = mcpResponse(path);
+    if (mcp) return mcp;
     if (path === '/api/healthz')
       return Response.json(
         { status: 'ok' },

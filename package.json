@@ -16,6 +16,7 @@
     "check:composer": "node scripts/check-composer-tests.mjs",
     "check:gates": "pnpm --filter @workspace/scripts test:gates",
     "check:integration": "pnpm --filter @workspace/scripts test:integration",
+    "check:mcp": "pnpm --filter @workspace/scripts test:mcp",
     "check:http": "pnpm --filter @workspace/scripts test:tracking-http",
     "check:smoke": "node scripts/smoke-check.mjs",
     "check:runtime": "pnpm --filter @workspace/scripts test:runtime",

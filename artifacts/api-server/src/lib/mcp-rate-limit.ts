@@ -29,7 +29,7 @@ export class BoundedWindowRateLimit {
     }
     while (this.entries.size > this.maximumKeys) {
       const oldestKey = this.entries.keys().next().value;
-      if (!oldestKey) break;
+      if (oldestKey === undefined) break;
       this.entries.delete(oldestKey);
     }
   }

@@ -341,7 +341,44 @@ function secureFixtureResponse(response, published) {
   });
 }
 
+function mcpFixture(pathname) {
+  const mcpOrigin = 'https://glyph.example';
+  if (pathname === '/.well-known/oauth-authorization-server')
+    return Response.json({
+      issuer: mcpOrigin,
+      authorization_endpoint: `${mcpOrigin}/authorize`,
+      token_endpoint: `${mcpOrigin}/token`,
+      registration_endpoint: `${mcpOrigin}/register`,
+      token_endpoint_auth_methods_supported: ['none'],
+      revocation_endpoint_auth_methods_supported: ['none'],
+      scopes_supported: [
+        'glyph:read',
+        'glyph:activity:read',
+        'glyph:sequence:draft',
+        'glyph:sequence:enrollments:read',
+      ],
+    });
+  if (pathname === '/.well-known/oauth-protected-resource/api/mcp')
+    return Response.json({
+      resource: `${mcpOrigin}/api/mcp`,
+      authorization_servers: [mcpOrigin],
+    });
+  if (pathname === '/api/mcp')
+    return Response.json(
+      { error: 'Unauthorized' },
+      {
+        status: 401,
+        headers: {
+          'www-authenticate': `Bearer resource_metadata="${mcpOrigin}/.well-known/oauth-protected-resource/api/mcp"`,
+        },
+      },
+    );
+  return null;
+}
+
 function apiFixture(pathname) {
+  const mcp = mcpFixture(pathname);
+  if (mcp) return mcp;
   if (pathname === '/api/healthz') return Response.json({ status: 'ok' });
   if (pathname === '/api/readyz')
     return Response.json(
@@ -377,7 +414,11 @@ function resourceFixture(pathname, options, published) {
     return new Response(options.method === 'HEAD' ? null : 'Not found', {
       status: 404,
     });
-  if (pathname.startsWith('/api/')) return apiFixture(pathname);
+  if (
+    pathname.startsWith('/api/') ||
+    pathname.startsWith('/.well-known/oauth-')
+  )
+    return apiFixture(pathname);
   if (pathname === '/glyph-extension.zip') return new Response(extensionZip());
   if (pathname === '/assets/app.js')
     return new Response('console.log("fixture")', {
@@ -602,6 +643,48 @@ test('smoke checks pages, assets, download and denies anonymous mailbox access',
   }
   assert.equal(calls.filter((path) => path.includes('/t/')).length, 1);
   assert.ok(calls.includes('/api/glyph/t/smoke-invalid-token.gif'));
+});
+
+test('MCP smoke discovers scopes and rejects anonymous requests', async () => {
+  const calls = [];
+  await runSmoke({
+    base: 'http://localhost',
+    fetchImpl: fixture(new Map(), calls),
+  });
+  for (const path of [
+    '/.well-known/oauth-authorization-server',
+    '/.well-known/oauth-protected-resource/api/mcp',
+    '/api/mcp',
+  ])
+    assert.ok(calls.includes(path), `MCP smoke did not probe ${path}`);
+});
+
+test('MCP smoke fails when discovery omits the enrollee-read scope', async () => {
+  const path = '/.well-known/oauth-authorization-server';
+  const valid = apiFixture(path);
+  const metadata = await valid.json();
+  metadata.scopes_supported = metadata.scopes_supported.filter(
+    (scope) => scope !== 'glyph:sequence:enrollments:read',
+  );
+  await assert.rejects(
+    runSmoke({
+      base: 'http://localhost',
+      fetchImpl: fixture(new Map([[path, () => Response.json(metadata)]])),
+    }),
+    /missing required scope glyph:sequence:enrollments:read/,
+  );
+});
+
+test('MCP smoke fails when an anonymous request is accepted', async () => {
+  await assert.rejects(
+    runSmoke({
+      base: 'http://localhost',
+      fetchImpl: fixture(
+        new Map([['/api/mcp', () => Response.json({ accepted: true })]]),
+      ),
+    }),
+    /\/api\/mcp: unexpected HTTP status/,
+  );
 });
 
 for (const resource of ['messages', 'attachments']) {

@@ -26,6 +26,8 @@ export const criticalModules = [
   'web-reply-headers',
   'system-admin',
   'gmail-label-parser',
+  'mcp-oauth-policy',
+  'mcp-rate-limit',
 ];
 
 // Discovery is a separate invariant from coverage percentages: absent tests
@@ -87,6 +89,7 @@ export const requiredUnitSuites = [
   'test-tracking-pixel.mjs',
   'test-web-recipients.mjs',
   'test-web-replies.mjs',
+  'test-mcp-security.mjs',
 ];
 
 export const requiredQualityChains = {
@@ -145,6 +148,7 @@ export function unitFiles(names) {
         !name.includes('.contract.') &&
         !name.includes('.e2e.') &&
         name !== 'test-tracking-http.mjs' &&
+        name !== 'test-mcp-http.mjs' &&
         !['test-gmail-background.mjs', 'test-gmail-extension.mjs'].includes(
           name,
         ),

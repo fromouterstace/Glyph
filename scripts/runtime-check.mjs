@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { createServer, request } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { isolatedDatabase } from './lib/database-fixture.mjs';
+import { isApiProxyRoute } from './lib/api-proxy-routes.mjs';
 import { startProcess } from './tests/helpers/process-harness.mjs';
 import { createProductionApp } from '../artifacts/glyph/server/app.mjs';
 import { runRuntimeProbes } from './lib/runtime-probes.mjs';
@@ -17,7 +18,7 @@ async function command(args, overrides = {}) {
 
 function proxy(api, web) {
   return createServer((req, res) => {
-    if (!req.url.startsWith('/api/')) return web(req, res);
+    if (!isApiProxyRoute(req.url)) return web(req, res);
     const upstream = request(
       new URL(req.url, api),
       {

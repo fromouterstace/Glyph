@@ -1,5 +1,6 @@
 import {
   and,
+  asc,
   desc,
   eq,
   ilike,
@@ -175,7 +176,10 @@ function registerSequenceEnrollmentReadTool(server: McpServer, userId: string) {
           })
           .from(glyphSequenceEnrollments)
           .where(eq(glyphSequenceEnrollments.sequenceId, sequenceId))
-          .orderBy(desc(glyphSequenceEnrollments.createdAt))
+          .orderBy(
+            desc(glyphSequenceEnrollments.createdAt),
+            asc(glyphSequenceEnrollments.id),
+          )
           .limit(PAGE_SIZE + 1)
           .offset(offset);
         return { sequence, enrollments };
