@@ -229,7 +229,8 @@ beforeAll(async () => {
       token_endpoint_auth_method: 'none',
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
-      scope: 'glyph:read glyph:activity:read glyph:sequence:draft',
+      scope:
+        'glyph:read glyph:activity:read glyph:sequence:draft glyph:sequence:enrollments:read',
     },
   });
   expect(registration.status).toBe(201);
@@ -467,6 +468,7 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
       'get_company',
       'list_sequences',
       'get_sequence_copy',
+      'list_sequence_enrollments',
       'search_library_documents',
       'read_library_document',
       'search_my_opportunities',
@@ -490,6 +492,7 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   expect(defaultToolNames).toContain('start_individual_sequence_batch');
   expect(defaultToolNames).toContain('stage_individual_sequences');
   expect(defaultToolNames).toContain('complete_individual_sequence_batch');
+  expect(defaultToolNames).toContain('list_sequence_enrollments');
   const explicitReadOnlyTools = await mcpRequest(
     tokensTwoReadOnly.access_token,
     37,
@@ -503,6 +506,7 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
   expect(explicitReadOnlyNames).toContain('start_individual_sequence_batch');
   expect(explicitReadOnlyNames).toContain('stage_individual_sequences');
   expect(explicitReadOnlyNames).toContain('complete_individual_sequence_batch');
+  expect(explicitReadOnlyNames).toContain('list_sequence_enrollments');
 
   const sharedLeads = await mcpRequest(
     ownerOneTokens.access_token,
@@ -560,6 +564,22 @@ test('PKCE consent binds two users and MCP tools retain shared/private boundarie
     'PRIVATE SNAPSHOT BODY',
   );
 
+  const sequenceEnrollees = await mcpRequest(
+    tokensTwo.access_token,
+    40,
+    'tools/call',
+    {
+      name: 'list_sequence_enrollments',
+      arguments: { sequenceId: sequenceOne },
+    },
+  );
+  const enrollmentText = sequenceEnrollees.body.result.content[0].text;
+  expect(enrollmentText).toContain('Private Snapshot');
+  expect(enrollmentText).toContain('private.snapshot@secret.example');
+  expect(enrollmentText).toContain('"status":"active"');
+  expect(enrollmentText).not.toContain('sender@acme.example');
+  expect(enrollmentText).not.toContain('PRIVATE SNAPSHOT BODY');
+
   const wrongOrigin = await appRequest('/api/mcp', {
     method: 'POST',
     body: { jsonrpc: '2.0', id: 9, method: 'tools/list', params: {} },
@@ -578,6 +598,12 @@ test('new OAuth requests receive every scope; already-issued grants stay unchang
   expect(pending.html).toContain('<code>glyph:read</code>');
   expect(pending.html).toContain('<code>glyph:activity:read</code>');
   expect(pending.html).toContain('<code>glyph:sequence:draft</code>');
+  expect(pending.html).toContain(
+    '<code>glyph:sequence:enrollments:read</code>',
+  );
+  expect(pending.html).toContain(
+    'names, email addresses, and enrollment status',
+  );
   expect(pending.html).toContain('confirmed meeting times');
   expect(pending.html).toContain(
     'stage private, personalized Salesforce Lead sequence drafts',
@@ -593,6 +619,7 @@ test('new OAuth requests receive every scope; already-issued grants stay unchang
   const token = await issued.json();
   expect(token.scope).toContain('glyph:activity:read');
   expect(token.scope).toContain('glyph:sequence:draft');
+  expect(token.scope).toContain('glyph:sequence:enrollments:read');
   const available = await mcpRequest(token.access_token, 38, 'tools/list');
   const names = available.body.result.tools.map((tool) => tool.name);
   expect(names).toContain('search_my_email_activity');
@@ -600,6 +627,7 @@ test('new OAuth requests receive every scope; already-issued grants stay unchang
   expect(names).toContain('start_individual_sequence_batch');
   expect(names).toContain('stage_individual_sequences');
   expect(names).toContain('complete_individual_sequence_batch');
+  expect(names).toContain('list_sequence_enrollments');
 
   const legacyHash = createHash('sha256')
     .update(tokensTwoReadOnly.access_token)
@@ -620,6 +648,7 @@ test('new OAuth requests receive every scope; already-issued grants stay unchang
   expect(legacyNames).not.toContain('start_individual_sequence_batch');
   expect(legacyNames).not.toContain('stage_individual_sequences');
   expect(legacyNames).not.toContain('complete_individual_sequence_batch');
+  expect(legacyNames).not.toContain('list_sequence_enrollments');
 });
 
 test('shared contact identities are readable without revealing mailbox content', async () => {
@@ -993,6 +1022,9 @@ test('new grants expose draft tools; legacy grants cannot acquire them by refres
   expect(pending.html).toContain('<code>glyph:activity:read</code>');
   expect(pending.html).toContain('<code>glyph:sequence:draft</code>');
   expect(pending.html).toContain(
+    '<code>glyph:sequence:enrollments:read</code>',
+  );
+  expect(pending.html).toContain(
     'stage private, personalized Salesforce Lead sequence drafts',
   );
   const scoped = await issueTokens(owner, ['glyph:read']);
@@ -1002,7 +1034,17 @@ test('new grants expose draft tools; legacy grants cannot acquire them by refres
       (tool) => tool.name === 'stage_individual_sequences',
     ),
   ).toBe(false);
+  expect(
+    baseList.body.result.tools.some(
+      (tool) => tool.name === 'list_sequence_enrollments',
+    ),
+  ).toBe(false);
   const draftList = await mcpRequest(scoped.access_token, 202, 'tools/list');
+  expect(
+    draftList.body.result.tools.some(
+      (tool) => tool.name === 'list_sequence_enrollments',
+    ),
+  ).toBe(true);
   const writes = draftList.body.result.tools.filter(
     (tool) => !tool.annotations.readOnlyHint,
   );
@@ -1020,7 +1062,7 @@ test('new grants expose draft tools; legacy grants cannot acquire them by refres
   ).toBe(true);
   expect(
     draftList.body.result.tools.some((tool) =>
-      /approve|delete|send_email|enroll/.test(tool.name),
+      /approve|delete|send_email|(^|_)enroll(_|$)/.test(tool.name),
     ),
   ).toBe(false);
   const deniedCall = await mcpRequest(

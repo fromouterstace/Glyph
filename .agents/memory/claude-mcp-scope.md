@@ -22,19 +22,22 @@ server. Revoking access must invalidate the grant while retaining its database
 record, not remove business data or files.
 
 Every new MCP authorization must include `glyph:read`,
-`glyph:activity:read`, and `glyph:sequence:draft`, even when the client requests
-only the base read scope. List all names and their data/action limits on consent.
-Existing grants remain unchanged until renewed consent.
+`glyph:activity:read`, `glyph:sequence:draft`, and
+`glyph:sequence:enrollments:read`, even when the client requests only the base
+read scope. The enrollee scope exposes names, email addresses and enrollment
+statuses for shared sequences, but not personalized copy or sender details.
+List all names and their data/action limits on consent. Existing grants remain
+unchanged until renewed consent.
 
-**Why:** The user asked that Frevana always see both read scopes and the
-individual-sequence draft tools, while retaining explicit consent and not
-silently changing previously issued read-only grants.
+**Why:** The user asked Frevana to see activity, draft tools, and who is
+enrolled in each sequence, while retaining explicit consent and not silently
+changing previously issued grants.
 
-**How to apply:** Normalize new authorization requests to include activity and
-draft intake, register tools only for tokens containing their scope, and require
-clients with old grants to reconnect and approve them. Keep activity limited to
-the authenticated owner's event metadata and confirmed meetings; draft tools may
-stage only and must not approve, enroll, send, or delete.
+**How to apply:** Normalize new authorization requests to include activity,
+draft intake and enrollee reads; register scoped tools only for tokens
+containing their permission, and require old grants to reconnect and approve
+them. Keep activity owner-private; enrollee reads limited to shared identity and
+status; draft tools may stage only and must not approve, enroll, send, or delete.
 
 Keep MCP connection/discovery budgets separate from tool-execution budgets.
 

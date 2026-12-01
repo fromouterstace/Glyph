@@ -11,7 +11,12 @@ import {
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { glyphAttachments, glyphContacts, glyphSequences } from '@workspace/db';
+import {
+  glyphAttachments,
+  glyphContacts,
+  glyphSequenceEnrollments,
+  glyphSequences,
+} from '@workspace/db';
 import type { SequenceSnapshotStep } from '@workspace/db';
 import { downloadSharedLibraryFile } from './library';
 import { companyDetail, listCompanies } from './companies';
@@ -137,14 +142,72 @@ async function sharedLibraryDocument(userId: string, id: string) {
   });
 }
 
+function registerSequenceEnrollmentReadTool(server: McpServer, userId: string) {
+  server.registerTool(
+    'list_sequence_enrollments',
+    {
+      title: 'List shared sequence enrollees',
+      annotations: READ_ONLY,
+      description:
+        'List names, email addresses, and enrollment statuses for one shared sequence. Does not return personalized message copy, sender mailbox details, or provider diagnostics.',
+      inputSchema: {
+        sequenceId: z.string().uuid(),
+        offset: z.number().int().min(0).max(100_000).optional(),
+      },
+    },
+    safeRead(async ({ sequenceId, offset = 0 }) => {
+      const result = await withSharedReadTransaction(userId, async (tx) => {
+        const [sequence] = await tx
+          .select({
+            id: glyphSequences.id,
+            name: glyphSequences.name,
+          })
+          .from(glyphSequences)
+          .where(eq(glyphSequences.id, sequenceId))
+          .limit(1);
+        if (!sequence) return null;
+
+        const enrollments = await tx
+          .select({
+            name: glyphSequenceEnrollments.contactName,
+            email: glyphSequenceEnrollments.contactEmail,
+            status: glyphSequenceEnrollments.status,
+          })
+          .from(glyphSequenceEnrollments)
+          .where(eq(glyphSequenceEnrollments.sequenceId, sequenceId))
+          .orderBy(desc(glyphSequenceEnrollments.createdAt))
+          .limit(PAGE_SIZE + 1)
+          .offset(offset);
+        return { sequence, enrollments };
+      });
+
+      if (!result) return pageResult({ error: 'Sequence not found.' });
+      const hasMore = result.enrollments.length > PAGE_SIZE;
+      return pageResult({
+        sequenceId: result.sequence.id,
+        sequenceName: result.sequence.name,
+        offset,
+        limit: PAGE_SIZE,
+        hasMore,
+        enrollments: result.enrollments
+          .slice(0, PAGE_SIZE)
+          .map(({ name, email, status }) => ({ name, email, status })),
+      });
+    }),
+  );
+}
+
 export function registerGlyphMcpTools(
   server: McpServer,
   userId: string,
   activityAccess = false,
   individualDraftAccess = false,
+  sequenceEnrollmentReadAccess = false,
 ) {
   if (activityAccess) registerGlyphActivityMcpTools(server, userId);
   if (individualDraftAccess) registerIndividualSequenceTools(server, userId);
+  if (sequenceEnrollmentReadAccess)
+    registerSequenceEnrollmentReadTool(server, userId);
   server.registerTool(
     'search_leads',
     {
@@ -416,7 +479,7 @@ export function registerGlyphMcpTools(
       title: 'Read shared sequence copy',
       annotations: READ_ONLY,
       description:
-        'Read a shared sequence’s generic steps and copy. Recipient enrollments and resolved recipient-specific personalization remain private.',
+        'Read a shared sequence’s generic steps and copy. This tool never returns enrollment identities or resolved recipient-specific personalization.',
       inputSchema: sequenceIdSchema,
     },
     safeRead(async ({ id }) => {

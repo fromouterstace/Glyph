@@ -15,6 +15,7 @@ import {
   MCP_SCOPE,
   MCP_ACTIVITY_SCOPE,
   MCP_SEQUENCE_DRAFT_SCOPE,
+  MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE,
 } from '../lib/mcp-oauth';
 import { registerGlyphMcpTools } from '../lib/mcp-tools';
 import {
@@ -56,6 +57,11 @@ function hasActivityReadScope(req: Request) {
 }
 function hasSequenceDraftScope(req: Request) {
   return req.auth?.scopes?.includes(MCP_SEQUENCE_DRAFT_SCOPE) ?? false;
+}
+function hasSequenceEnrollmentReadScope(req: Request) {
+  return (
+    req.auth?.scopes?.includes(MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE) ?? false
+  );
 }
 
 function constantTimeMatches(left: string, right: string) {
@@ -215,6 +221,7 @@ async function handleMcp(req: Request, res: Response): Promise<void> {
     userId,
     hasActivityReadScope(req),
     hasSequenceDraftScope(req),
+    hasSequenceEnrollmentReadScope(req),
   );
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,

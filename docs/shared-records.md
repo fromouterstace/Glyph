@@ -31,10 +31,12 @@ publicly accessible.
   private sent-message links and provider diagnostic errors are not shared.
 - Opportunities, Emails, Signals, Activity, drafts, mailbox connections and
   credentials are not shared by this change.
-- Claude MCP reads follow the same signed-in sharing boundary. It returns generic
-  sequence templates but never enrollment identity or resolved personalization
-  snapshots; its opportunity search is restricted to the account bound to the
-  OAuth token. It does not expose mailbox contents or credentials.
+- Claude MCP reads follow the same signed-in sharing boundary. Its separate
+  `glyph:sequence:enrollments:read` permission returns enrollee names, email
+  addresses and statuses for shared sequences, but never resolved
+  personalization snapshots. Opportunity, email activity and booking tools
+  remain restricted to the account bound to the OAuth token. MCP does not
+  expose mailbox contents or credentials.
 
 The later [automatic Salesforce CRM import](salesforce-crm-sync.md) deliberately
 adds signed-in read access to imported Salesforce Leads and Opportunities.

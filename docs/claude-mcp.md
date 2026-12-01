@@ -26,18 +26,26 @@ shared API key or accepts bearer tokens in URLs.
 3. Sign in to the intended Glyph account, review the requested permissions,
    and approve them. Each Claude client receives a separate account-bound
    grant. Every new authorization includes `glyph:read`,
-   `glyph:activity:read`, and `glyph:sequence:draft`, even if the client asks
-   only for `glyph:read`. The consent screen lists all scope names and describes
-   the owner-private activity data and draft-staging limits before approval.
+   `glyph:activity:read`, `glyph:sequence:draft`, and
+   `glyph:sequence:enrollments:read`, even if the client asks only for
+   `glyph:read`. The consent screen lists all scope names and describes the
+   owner-private activity data, shared-sequence enrollee identities, and
+   draft-staging limits before approval.
 
-Existing grants do not gain activity or draft access on refresh. Reconnect the
-client and approve the expanded consent to enable those tools.
+Existing grants do not gain activity, draft, or enrollee identity access on
+refresh. Reconnect the client and approve the expanded consent to enable those
+tools.
 
 Individual lead sequence intake uses the `glyph:sequence:draft` scope. Only the
 designated reviewer can invoke the draft tools; approval, enrollment and sending
 remain unavailable through MCP. Reconnect the client and approve the consent
 describing private draft intake and review alerts. See
 [Individual lead sequences](individual-sequences.md) for payloads and limits.
+
+Enrollee reads use the separate `glyph:sequence:enrollments:read` scope. The
+tool returns names, email addresses and enrollment statuses for a selected
+shared sequence. It does not return recipient-specific copy, sender mailbox
+details, or provider diagnostics.
 
 The development Preview is not the production connector endpoint. OAuth tokens
 are bound to the Glyph account that approved the request; signing in to Preview
@@ -51,6 +59,8 @@ The base and activity tools are read-only:
 - Shared Contacts: `search_contacts`, `get_contact`
 - Shared Companies: `search_companies`, `get_company`
 - Shared Sequences: `list_sequences`, `get_sequence_copy`
+- With `glyph:sequence:enrollments:read`, shared sequence enrollee identities:
+  `list_sequence_enrollments`
 - Shared Library: `search_library_documents`, `read_library_document`
 - Owner-private Opportunities: `search_my_opportunities`
 - With `glyph:activity:read`, owner-private email event metadata:
@@ -85,12 +95,13 @@ private drafts: `start_individual_sequence_batch`,
 Completing a full batch queues review notifications, not outreach emails.
 Approval and enrollment remain browser-only, reviewer-authorized actions.
 
-The MCP server cannot send outreach email, enroll recipients, change CRM records, book
-meetings, connect to Gmail, read private mailbox content or credentials, or
-forward tool calls to MCP-Rib. Shared sequence tools return generic template
-copy only: enrollment identity, per-recipient rendered copy, message links and
-provider diagnostics stay private. Opportunities, email activity and bookings
-remain limited to the owning Glyph account.
+The MCP server cannot send outreach email, enroll recipients, change CRM
+records, book meetings, connect to Gmail, read private mailbox content or
+credentials, or forward tool calls to MCP-Rib. Shared sequence tools return
+generic template copy; the separately scoped enrollee tool returns identity
+and status only. Per-recipient rendered copy, message links and provider
+diagnostics stay private. Opportunities, email activity and bookings remain
+limited to the owning Glyph account.
 
 **No deletion:** The user explicitly requires that the MCP server never delete
 Glyph records or files. No destructive tool or file-removal operation is exposed.

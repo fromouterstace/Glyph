@@ -519,8 +519,9 @@ runner discovers it through `pnpm check:integration`. Redirect allowlisting and
 the bounded request-window behavior are also covered by
 `scripts/mcp-security.contract.test.mjs` in `pnpm check`. These suites exercise
 two Glyph identities, PKCE, consent replay protection, owner-private
-Opportunities, shared business records, token rotation/revocation and omission
-of recipient-specific sequence snapshots. They do not replace a real Claude
+Opportunities, shared business records, scoped shared sequence enrollee
+identities, legacy-grant isolation, token rotation/revocation and omission of
+recipient-specific sequence snapshots. They do not replace a real Claude
 connection or production readiness check.
 
 The complete product, privacy, safety, release, and supplied meaningful-test

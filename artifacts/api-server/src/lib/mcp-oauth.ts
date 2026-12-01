@@ -36,10 +36,13 @@ import {
 export const MCP_SCOPE = 'glyph:read';
 export const MCP_ACTIVITY_SCOPE = 'glyph:activity:read';
 export const MCP_SEQUENCE_DRAFT_SCOPE = 'glyph:sequence:draft';
+export const MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE =
+  'glyph:sequence:enrollments:read';
 export const MCP_SUPPORTED_SCOPES = [
   MCP_SCOPE,
   MCP_ACTIVITY_SCOPE,
   MCP_SEQUENCE_DRAFT_SCOPE,
+  MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE,
 ] as const;
 export const MCP_CONSENT_COOKIE = 'glyph_mcp_consent';
 const CODE_TTL_MS = 5 * 60_000;
@@ -218,6 +221,7 @@ export function renderMcpConsent(response: Response, state: ConsentState) {
 <p>Allow this Claude client to read shared Glyph business records, sequences, and Library documents, plus your own opportunities.</p>
 <p>Scopes requested: ${state.scopes.map((scope) => `<code>${escapeHtml(scope)}</code>`).join(', ')}.</p>
 ${state.scopes.includes(MCP_ACTIVITY_SCOPE) ? '<p>This client can also read activity metadata from your own sent messages (including approximate opens and clicks) and your confirmed meeting times. It cannot read message content or clicked links.</p>' : ''}
+${state.scopes.includes(MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE) ? '<p>This client can read names, email addresses, and enrollment status for people enrolled in shared sequences. It cannot read personalized message copy, sender mailbox details, or provider diagnostics.</p>' : ''}
 ${state.scopes.includes(MCP_SEQUENCE_DRAFT_SCOPE) ? '<p>This client can stage private, personalized Salesforce Lead sequence drafts and request a batch-complete review notification. Only the designated reviewer can approve them in Glyph. This permission cannot approve, enroll, send sequence emails, change the sender, or delete anything.</p>' : ''}
 <p>This client cannot send outreach email, enroll recipients, change CRM data, book meetings, access your Gmail mailbox or read credentials.</p>
 <p>Redirecting to: <strong>${escapedHost}</strong></p>
@@ -256,9 +260,11 @@ function requestedScopes(scopes: string[] | undefined) {
   const requested = scopes?.length ? scopes : [MCP_SCOPE];
   const values = [
     ...requested,
-    ...[MCP_ACTIVITY_SCOPE, MCP_SEQUENCE_DRAFT_SCOPE].filter(
-      (scope) => !requested.includes(scope),
-    ),
+    ...[
+      MCP_ACTIVITY_SCOPE,
+      MCP_SEQUENCE_DRAFT_SCOPE,
+      MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE,
+    ].filter((scope) => !requested.includes(scope)),
   ];
   if (
     values.length < 1 ||
@@ -272,7 +278,7 @@ function requestedScopes(scopes: string[] | undefined) {
     )
   )
     throw new InvalidScopeError(
-      'Supported scopes are glyph:read, glyph:activity:read and glyph:sequence:draft.',
+      'Supported scopes are glyph:read, glyph:activity:read, glyph:sequence:draft and glyph:sequence:enrollments:read.',
     );
   return values;
 }
