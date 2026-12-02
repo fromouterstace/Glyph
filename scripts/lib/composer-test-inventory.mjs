@@ -56,6 +56,7 @@ export const composerSuites = {
     'artifacts/glyph/tests/composer-delivery.test.tsx',
     'artifacts/glyph/tests/individual-review.test.tsx',
     'artifacts/glyph/tests/individual-archive.test.tsx',
+    'artifacts/glyph/tests/individual-bulk-schedule.test.tsx',
   ],
   integration: [
     'scripts/tests/gmail-connector-sdk.integration.test.mjs',

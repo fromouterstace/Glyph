@@ -115,6 +115,36 @@ async function stageBatch(count = 1, finish = true) {
   if (finish) await api.completeIndividualBatch('reviewer', batch.id);
   return { batch, copies };
 }
+async function stageLeadForReview(id, stepCount = 3) {
+  const batch = await api.startIndividualBatch('reviewer', {
+    externalId: randomUUID(),
+    organizationId: org,
+    leadIds: [id],
+  });
+  await api.stageIndividualDrafts('reviewer', {
+    batchId: batch.id,
+    drafts: [
+      {
+        leadId: id,
+        steps: Array.from({ length: stepCount }, (_, index) => ({
+          subject: `Step ${index + 1}`,
+          body: `Copy ${index + 1}`,
+          delayDays: index === 0 ? 0 : 2,
+        })),
+      },
+    ],
+  });
+  await api.completeIndividualBatch('reviewer', batch.id);
+  const [row] = (
+    await h.sql('SELECT id FROM glyph_individual_drafts WHERE lead_id=$1', [id])
+  ).rows;
+  return row.id;
+}
+const requestedSchedule = [
+  { sendDate: '2027-01-10', sendTime: '07:31' },
+  { sendDate: '2027-01-14', sendTime: '07:31' },
+  { sendDate: '2027-01-16', sendTime: '07:31' },
+];
 const request = (path, options = {}) =>
   h.request(`/individual-sequences${path}`, { user: 'reviewer', ...options });
 const counts = async () =>
@@ -442,6 +472,127 @@ test('copy edits increment revision, preserve calendar dates, and invalidate sta
   });
   expect(stale.status).toBe(409);
   expect((await counts()).enrollments).toBe(0);
+});
+test('bulk schedule saves every pending three-step draft without approving or sending', async () => {
+  const firstSteps = requestedSchedule.map((schedule, index) => ({
+    subject: `First ${index + 1}`,
+    body: `Original copy ${index + 1}`,
+    sendDate: pendingDraft.steps[0].sendDate,
+    sendTime: pendingDraft.steps[0].sendTime,
+  }));
+  await h.sql(
+    'UPDATE glyph_individual_drafts SET steps=$2::jsonb WHERE id=$1',
+    [pendingDraft.id, JSON.stringify(firstSteps)],
+  );
+  const secondId = await stageLeadForReview(leadId(2));
+  const secondBefore = (await (await request(`/${secondId}`)).json()).draft
+    .steps;
+  const response = await request('/bulk-schedule', {
+    method: 'POST',
+    body: { confirm: true, steps: requestedSchedule },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ updatedCount: 2 });
+  for (const id of [pendingDraft.id, secondId]) {
+    const saved = await (await request(`/${id}`)).json();
+    expect(saved.draft.revision).toBe(2);
+    expect(
+      saved.draft.steps.map(({ sendDate, sendTime }) => ({
+        sendDate,
+        sendTime,
+      })),
+    ).toEqual(requestedSchedule);
+    expect(
+      saved.draft.steps.map(({ subject, body }) => ({ subject, body })),
+    ).toEqual(
+      id === pendingDraft.id
+        ? firstSteps.map(({ subject, body }) => ({ subject, body }))
+        : secondBefore.map(({ subject, body }) => ({ subject, body })),
+    );
+  }
+  expect((await counts()).enrollments).toBe(0);
+  expect(mocked.send).not.toHaveBeenCalled();
+});
+test('bulk schedule rejects mixed step counts without changing any draft', async () => {
+  const before = pendingDraft.steps;
+  const response = await request('/bulk-schedule', {
+    method: 'POST',
+    body: { confirm: true, steps: requestedSchedule },
+  });
+  expect(response.status).toBe(409);
+  expect((await response.json()).error).toMatch(/exactly three/);
+  const saved = await (await request(`/${pendingDraft.id}`)).json();
+  expect(saved.draft.revision).toBe(1);
+  expect(saved.draft.steps).toEqual(before);
+});
+test('bulk schedule rejects invalid order atomically', async () => {
+  const firstSteps = requestedSchedule.map((schedule, index) => ({
+    subject: `Step ${index + 1}`,
+    body: `Copy ${index + 1}`,
+    sendDate: pendingDraft.steps[0].sendDate,
+    sendTime: pendingDraft.steps[0].sendTime,
+  }));
+  await h.sql(
+    'UPDATE glyph_individual_drafts SET steps=$2::jsonb WHERE id=$1',
+    [pendingDraft.id, JSON.stringify(firstSteps)],
+  );
+  const response = await request('/bulk-schedule', {
+    method: 'POST',
+    body: {
+      confirm: true,
+      steps: [requestedSchedule[0], requestedSchedule[2], requestedSchedule[1]],
+    },
+  });
+  expect(response.status).toBe(409);
+  const saved = await (await request(`/${pendingDraft.id}`)).json();
+  expect(saved.draft.revision).toBe(1);
+  expect(saved.draft.steps).toHaveLength(3);
+});
+test('bulk schedule requires reviewer auth, same origin and explicit confirmation', async () => {
+  const options = {
+    method: 'POST',
+    body: { confirm: true, steps: requestedSchedule },
+  };
+  expect(
+    (await request('/bulk-schedule', { ...options, user: null })).status,
+  ).toBe(401);
+  expect(
+    (await request('/bulk-schedule', { ...options, user: 'other' })).status,
+  ).toBe(403);
+  expect(
+    (
+      await request('/bulk-schedule', {
+        ...options,
+        headers: { origin: 'https://evil.invalid' },
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await request('/bulk-schedule', {
+        method: 'POST',
+        body: { confirm: false, steps: requestedSchedule },
+      })
+    ).status,
+  ).toBe(400);
+  expect((await request(`/${pendingDraft.id}`)).status).toBe(200);
+});
+test('bulk scheduling leaves approved drafts and their enrollment snapshot unchanged', async () => {
+  const approved = await request(`/${pendingDraft.id}/approve`, {
+    method: 'POST',
+    body: { revision: 1, permissionConfirmed: true },
+  });
+  expect(approved.status).toBe(200);
+  const before = (await (await request(`/${pendingDraft.id}`)).json()).draft;
+  const result = await request('/bulk-schedule', {
+    method: 'POST',
+    body: { confirm: true, steps: requestedSchedule },
+  });
+  expect(await result.json()).toEqual({ updatedCount: 0 });
+  const after = (await (await request(`/${pendingDraft.id}`)).json()).draft;
+  expect(after.revision).toBe(before.revision);
+  expect(after.steps).toEqual(before.steps);
+  expect((await counts()).enrollments).toBe(1);
 });
 test('approval of current revision creates one exact scheduled enrollment and is retry-safe', async () => {
   const send = () =>

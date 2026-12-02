@@ -439,6 +439,27 @@ export interface IndividualArchiveRequest {
   confirm: true;
 }
 
+export interface IndividualLocalSchedule {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  sendDate: string;
+  /** @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$ */
+  sendTime: string;
+}
+
+export interface IndividualBulkScheduleInput {
+  confirm: true;
+  /**
+     * @minItems 3
+     * @maxItems 3
+     */
+  steps: IndividualLocalSchedule[];
+}
+
+export interface IndividualBulkScheduleResult {
+  /** @minimum 0 */
+  updatedCount: number;
+}
+
 export interface IndividualDraftStep {
   /**
      * @minLength 1

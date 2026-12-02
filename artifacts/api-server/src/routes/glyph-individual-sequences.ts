@@ -9,8 +9,11 @@ import {
   ApproveIndividualSequenceResponse,
   ArchiveUnapprovedIndividualSequencesBody,
   ArchiveUnapprovedIndividualSequencesResponse,
+  BulkScheduleIndividualSequencesBody,
+  BulkScheduleIndividualSequencesResponse,
 } from '@workspace/api-zod';
 import { archiveUnapprovedIndividualDrafts } from '../lib/individual-sequence-archive';
+import { bulkScheduleIndividualDrafts } from '../lib/individual-sequence-bulk-schedule';
 import {
   getTrustedRequestOrigin,
   isSameTrustedOrigin,
@@ -75,6 +78,17 @@ function guarded(
   };
 }
 const id = (req: Request) => z.string().uuid().parse(req.params.id);
+router.post(
+  '/glyph/individual-sequences/bulk-schedule',
+  guarded(async (req, res, ownerId) => {
+    BulkScheduleIndividualSequencesBody.parse(req.body);
+    res.json(
+      BulkScheduleIndividualSequencesResponse.parse(
+        await bulkScheduleIndividualDrafts(ownerId, req.body),
+      ),
+    );
+  }),
+);
 router.post(
   '/glyph/individual-sequences/archive-unapproved',
   guarded(async (req, res, ownerId) => {

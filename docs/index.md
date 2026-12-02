@@ -39,6 +39,7 @@ Start with the [README](../README.md) for product/setup and
 - [Calendar availability sharing](calendar-availability.md)
 - [Private document library and safe previews](library.md)
 - [Automatic email sequences and scheduling safeguards](sequences.md)
+- [Individual lead sequence review and scheduling](individual-sequences.md)
 - [Slack activity forwarding and consent safeguards](slack-alerts.md)
 - [Salesforce activity, sequence personalization and copy safeguards](salesforce-activity.md)
 - [Automatic Salesforce CRM sync and Contacted status](salesforce-crm-sync.md)

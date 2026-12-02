@@ -93,6 +93,21 @@ export const individualEditInput = z
       .max(12),
   })
   .strict();
+export const individualBulkScheduleInput = z
+  .object({
+    confirm: z.literal(true),
+    steps: z
+      .array(
+        z
+          .object({
+            sendDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            sendTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+          })
+          .strict(),
+      )
+      .length(3),
+  })
+  .strict();
 export const individualApproveInput = z
   .object({
     revision: z.number().int().positive(),

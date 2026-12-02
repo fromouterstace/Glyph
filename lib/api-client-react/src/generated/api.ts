@@ -67,6 +67,8 @@ import type {
   GmailAuthorization,
   HealthStatus,
   IndividualArchiveRequest,
+  IndividualBulkScheduleInput,
+  IndividualBulkScheduleResult,
   IndividualDraft,
   IndividualDraftApprovalRequest,
   IndividualDraftEditRequest,
@@ -2304,6 +2306,88 @@ export function useListIndividualSequences<TData = Awaited<ReturnType<typeof lis
 
 
 
+
+export const getBulkScheduleIndividualSequencesUrl = () => {
+
+
+
+
+  return `/api/glyph/individual-sequences/bulk-schedule`
+}
+
+export const bulkScheduleIndividualSequences = async (individualBulkScheduleInput: IndividualBulkScheduleInput, options?: Parameters<typeof customFetch>[1]): Promise<IndividualBulkScheduleResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<IndividualBulkScheduleResult>(getBulkScheduleIndividualSequencesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(individualBulkScheduleInput)
+  }
+);}
+
+
+
+
+
+export const getBulkScheduleIndividualSequencesMutationKey = () => ['bulkScheduleIndividualSequences'] as const;
+
+export const getBulkScheduleIndividualSequencesMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkScheduleIndividualSequences>>, TError,BulkScheduleIndividualSequencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkScheduleIndividualSequences>>, TError,BulkScheduleIndividualSequencesMutationVariables, TContext> => {
+
+const mutationKey = getBulkScheduleIndividualSequencesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkScheduleIndividualSequences>>, BulkScheduleIndividualSequencesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkScheduleIndividualSequences(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkScheduleIndividualSequencesMutationResult = NonNullable<Awaited<ReturnType<typeof bulkScheduleIndividualSequences>>>
+    export type BulkScheduleIndividualSequencesMutationBody = BodyType<IndividualBulkScheduleInput>
+    export type BulkScheduleIndividualSequencesMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type BulkScheduleIndividualSequencesMutationVariables = {data: BodyType<IndividualBulkScheduleInput>}
+
+    export const useBulkScheduleIndividualSequences = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkScheduleIndividualSequences>>, TError,BulkScheduleIndividualSequencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bulkScheduleIndividualSequences>>,
+        TError,
+        BulkScheduleIndividualSequencesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBulkScheduleIndividualSequencesMutationOptions(options), queryClient);
+    }
 
 export const getArchiveUnapprovedIndividualSequencesUrl = () => {
 

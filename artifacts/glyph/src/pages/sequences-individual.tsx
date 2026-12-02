@@ -13,6 +13,7 @@ import {
 import { EmptyState, ErrorState, SectionHead } from '@/components/bits';
 import { IndividualReview } from '@/components/individual-review';
 import { IndividualArchive } from '@/components/individual-archive';
+import { IndividualBulkSchedule } from '@/components/individual-bulk-schedule';
 import { errorText, stamp } from '@/lib/glyph';
 import {
   fullName,
@@ -289,6 +290,9 @@ export default function IndividualSequencesPage() {
             go('/sequences/individual');
           }}
         />
+      )}
+      {status === 'pending_review' && q.data && !q.isError && (
+        <IndividualBulkSchedule />
       )}
       <Notifications items={q.data?.notifications ?? []} />
       <div className="grid gap-5 lg:grid-cols-[20rem_1fr]">

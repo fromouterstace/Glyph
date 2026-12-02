@@ -67,6 +67,9 @@ Leads. The
 Gmail-native compose remains the primary manual workflow. Saving copy does not
 send. Enrollment is explicit authorization, matched replies stop later steps,
 and uncertain sends must never be automatically repeated.
+The designated reviewer may bulk-save schedules only for pending three-step
+individual drafts; the owner-scoped update is atomic, increments each revision,
+and cannot approve or send. Approved drafts remain unchanged.
 
 ## Authentication is not mailbox authorization
 

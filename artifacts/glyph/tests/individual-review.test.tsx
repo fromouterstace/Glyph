@@ -128,3 +128,42 @@ it('keeps edits through refetches and resets for a different draft', () => {
     (screen.getByTestId('input-body-0') as HTMLTextAreaElement).value,
   ).toBe('Other');
 });
+it('loads a newer saved revision when the current draft has no local edits', async () => {
+  h.approve.mockResolvedValue({
+    draft: draft({ revision: 4, status: 'approved' }),
+    alreadyApproved: false,
+  });
+  const { rerender } = render(ui());
+  fireEvent.click(screen.getByTestId('checkbox-permission'));
+  rerender(
+    ui(
+      draft({
+        revision: 4,
+        steps: [{ ...step, sendDate: '2026-12-03' }],
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId('input-date-0')).toHaveProperty(
+      'value',
+      '2026-12-03',
+    ),
+  );
+  expect(
+    (screen.getByTestId('checkbox-permission') as HTMLInputElement).checked,
+  ).toBe(false);
+  expect(screen.getByTestId('text-review-note').textContent).toContain(
+    'newer saved revision',
+  );
+  fireEvent.click(screen.getByTestId('checkbox-permission'));
+  expect(
+    (screen.getByTestId('checkbox-permission') as HTMLInputElement).checked,
+  ).toBe(true);
+  fireEvent.click(screen.getByTestId('button-approve-draft'));
+  await waitFor(() =>
+    expect(h.approve).toHaveBeenCalledWith({
+      id: 'd1',
+      data: { revision: 4, permissionConfirmed: true },
+    }),
+  );
+});

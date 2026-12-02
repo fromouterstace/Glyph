@@ -820,6 +820,30 @@ export const ListIndividualSequencesResponse = zod.object({
 })
 
 
+export const bulkScheduleIndividualSequencesBodyStepsItemSendDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const bulkScheduleIndividualSequencesBodyStepsItemSendTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const bulkScheduleIndividualSequencesBodyStepsMin = 3;
+export const bulkScheduleIndividualSequencesBodyStepsMax = 3;
+
+
+
+export const BulkScheduleIndividualSequencesBody = zod.object({
+  "confirm": zod.literal(true),
+  "steps": zod.array(zod.object({
+  "sendDate": zod.string().regex(bulkScheduleIndividualSequencesBodyStepsItemSendDateRegExp),
+  "sendTime": zod.string().regex(bulkScheduleIndividualSequencesBodyStepsItemSendTimeRegExp)
+})).min(bulkScheduleIndividualSequencesBodyStepsMin).max(bulkScheduleIndividualSequencesBodyStepsMax)
+})
+
+export const bulkScheduleIndividualSequencesResponseUpdatedCountMin = 0;
+
+
+
+export const BulkScheduleIndividualSequencesResponse = zod.object({
+  "updatedCount": zod.int().min(bulkScheduleIndividualSequencesResponseUpdatedCountMin)
+})
+
+
 export const ArchiveUnapprovedIndividualSequencesBody = zod.object({
   "confirm": zod.literal(true)
 })

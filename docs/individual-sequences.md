@@ -54,6 +54,14 @@ different revision. All dates must be future calendar dates and every step
 must follow the previous one. Permission to contact the Lead must be explicitly
 confirmed. Preview supports review and editing, but never real enrollment.
 
+The reviewer can also bulk-save a three-step schedule across all currently
+pending drafts in that account and environment, across every queue page. This
+changes only send dates and times, advances each affected revision, and never
+approves or sends. All pending drafts must have exactly three steps; every local
+date/time is validated against that Lead's time zone. Any incompatible draft or
+invalid schedule rejects the whole operation without partial updates. Approved
+and archived drafts are unchanged.
+
 Approval rechecks Salesforce organization, email, opt-out, conversion and
 resolved timezone, and resolves the authorized owner's sending mailbox before
 opening the database transaction. It creates one independent enrollment using
@@ -125,6 +133,6 @@ changes use the normal Publish flow, not build/startup DDL.
 Regression coverage includes bounded input, batch/chunk retries, completion,
 reviewer/owner boundaries, cross-origin writes, exact approval revision,
 concurrent approvals, Salesforce opt-outs, timezone fallback/DST, calendar
-date preservation, notifications and uncertain delivery, and MCP scope
-isolation. Verification uses isolated data and mocked providers; it never
-sends customer email.
+date preservation, atomic bulk schedule saves, approved-draft isolation,
+notifications and uncertain delivery, and MCP scope isolation. Verification
+uses isolated data and mocked providers; it never sends customer email.

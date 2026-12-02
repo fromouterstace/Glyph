@@ -94,6 +94,13 @@ export function IndividualReview({ data }: { data: GetIndividualSequence200 }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const forId = useRef(draft.id);
+  const locallyDirty = !sameSteps(steps, saved.steps);
+  const showingLatest = draft.revision > saved.revision && !locallyDirty;
+  const visibleSteps = showingLatest ? draft.steps : steps;
+  const visibleRevision = showingLatest ? draft.revision : saved.revision;
+  const visibleSavedSteps = showingLatest ? draft.steps : saved.steps;
+  const dirty = !sameSteps(visibleSteps, visibleSavedSteps);
+  const stale = draft.revision > visibleRevision;
 
   // Reset only when the draft identity changes; background refetches never clobber edits.
   useEffect(() => {
@@ -107,13 +114,29 @@ export function IndividualReview({ data }: { data: GetIndividualSequence200 }) {
     }
   }, [draft]);
 
-  const dirty = !sameSteps(steps, saved.steps);
-  const stale = draft.revision > saved.revision;
   const approved = draft.status === 'approved';
   const busy = edit.isPending || approve.isPending;
+  const visibleNote = showingLatest
+    ? 'A newer saved revision is now shown.'
+    : note;
+  const visibleConsent = showingLatest ? false : consent;
+
+  function updateConsent(value: boolean) {
+    if (showingLatest) {
+      setSaved({ revision: draft.revision, steps: draft.steps });
+      setSteps(draft.steps);
+    }
+    setConsent(value);
+  }
 
   function change(i: number, patch: Partial<IndividualDraftStep>) {
-    setSteps((s) => s.map((st, j) => (j === i ? { ...st, ...patch } : st)));
+    if (showingLatest)
+      setSaved({ revision: draft.revision, steps: draft.steps });
+    setSteps((s) =>
+      (showingLatest ? draft.steps : s).map((st, j) =>
+        j === i ? { ...st, ...patch } : st,
+      ),
+    );
     setConsent(false);
     setNote(null);
   }
@@ -125,13 +148,13 @@ export function IndividualReview({ data }: { data: GetIndividualSequence200 }) {
   }
 
   async function save() {
-    const p = stepProblem(steps);
+    const p = stepProblem(visibleSteps);
     if (p) return setProblem(p);
     setProblem(null);
     try {
       const next = await edit.mutateAsync({
         id: draft.id,
-        data: { revision: saved.revision, steps },
+        data: { revision: visibleRevision, steps: visibleSteps },
       });
       setSaved({ revision: next.revision, steps: next.steps });
       setSteps(next.steps);
@@ -154,7 +177,7 @@ export function IndividualReview({ data }: { data: GetIndividualSequence200 }) {
     try {
       const res = await approve.mutateAsync({
         id: draft.id,
-        data: { revision: saved.revision, permissionConfirmed: true },
+        data: { revision: visibleRevision, permissionConfirmed: true },
       });
       qc.setQueryData(
         getGetIndividualSequenceQueryKey(draft.id),
@@ -177,7 +200,8 @@ export function IndividualReview({ data }: { data: GetIndividualSequence200 }) {
     preview,
     batchComplete: batchStatus === 'complete',
     dirty,
-    consent,
+    consent: visibleConsent,
+    stale,
   });
   const locked = approved || busy;
 
@@ -186,7 +210,7 @@ export function IndividualReview({ data }: { data: GetIndividualSequence200 }) {
       <ReviewHeader
         draft={draft}
         batchStatus={batchStatus}
-        revision={saved.revision}
+        revision={visibleRevision}
       />
       <Research draft={draft} />
       <Caveat>
@@ -205,7 +229,7 @@ export function IndividualReview({ data }: { data: GetIndividualSequence200 }) {
         </p>
       )}
       <ol className="space-y-3">
-        {steps.map((s, i) => (
+        {visibleSteps.map((s, i) => (
           <StepCard
             key={i}
             index={i}
@@ -215,15 +239,15 @@ export function IndividualReview({ data }: { data: GetIndividualSequence200 }) {
           />
         ))}
       </ol>
-      <Messages problem={problem} note={note} />
+      <Messages problem={problem} note={visibleNote} />
       {approved ? (
         <ApprovedNotice draft={draft} />
       ) : (
         <ApprovalBar
           name={fullName(draft)}
-          revision={saved.revision}
-          consent={consent}
-          setConsent={setConsent}
+          revision={visibleRevision}
+          consent={visibleConsent}
+          setConsent={updateConsent}
           dirty={dirty}
           busy={busy}
           saving={edit.isPending}
@@ -243,12 +267,15 @@ function approvalBlocker(v: {
   batchComplete: boolean;
   dirty: boolean;
   consent: boolean;
+  stale: boolean;
 }): string | null {
   if (v.approved) return null;
   if (v.preview)
     return 'Approval is disabled in Preview. Open published Glyph to approve; you can still edit and save here.';
   if (!v.batchComplete)
     return 'Claude is still submitting this batch. Approval unlocks once the batch is complete.';
+  if (v.stale)
+    return 'A newer revision was saved. Reload the latest draft before approving.';
   if (v.dirty)
     return 'Save your edits first. Approval applies only to the exact saved revision.';
   if (!v.consent) return 'Confirm permission to email this lead.';
