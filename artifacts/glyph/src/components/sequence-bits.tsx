@@ -39,8 +39,8 @@ export function AutomationNotice() {
         running.
       </li>
       <li data-testid="text-sequence-pacing">
-        Safety pacing: at most 1 email per minute and 100 per rolling day per
-        sender, so sends may queue later than scheduled.
+        Safety pacing: at most 1 email per minute and 300 per rolling 24 hours
+        per sender, so sends may queue later than scheduled.
       </li>
       <li>
         Limits: 100 sequences per account and 200 lifetime enrollments per

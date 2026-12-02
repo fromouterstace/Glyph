@@ -96,7 +96,7 @@ enrollment; legacy reusable sequences keep their relative delays.
 
 The existing Autoscale hosting and sequence worker are retained. Autoscale can
 sleep, and the worker wakes at most once a minute while running. Existing
-one-message-per-minute and 100-per-rolling-day sender limits still apply.
+one-message-per-minute and 300-per-rolling-24-hours sender limits still apply.
 Requested times are not exact delivery guarantees. Late sends remain paced.
 The worker rechecks current Salesforce eligibility before each individual
 message and retains existing reply suppression, original-sender checks,

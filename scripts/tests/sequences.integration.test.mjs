@@ -38,12 +38,12 @@ const copy = [
   },
 ];
 
-test('sequence pacing allows 200 rolling-day attempts without relaxing minute guards', () => {
-  expect(MAX_SEQUENCE_SENDS_PER_ROLLING_DAY).toBe(200);
-  expect(sequenceSendPacingDelay(199, 0, 0)).toBe(0);
-  expect(sequenceSendPacingDelay(200, 0, 0)).toBe(3_600_000);
-  expect(sequenceSendPacingDelay(199, 1, 0)).toBe(60_000);
-  expect(sequenceSendPacingDelay(199, 0, 1)).toBe(60_000);
+test('sequence pacing allows 300 rolling-day attempts without relaxing minute guards', () => {
+  expect(MAX_SEQUENCE_SENDS_PER_ROLLING_DAY).toBe(300);
+  expect(sequenceSendPacingDelay(299, 0, 0)).toBe(0);
+  expect(sequenceSendPacingDelay(300, 0, 0)).toBe(3_600_000);
+  expect(sequenceSendPacingDelay(299, 1, 0)).toBe(60_000);
+  expect(sequenceSendPacingDelay(299, 0, 1)).toBe(60_000);
 });
 
 beforeAll(async () => {
