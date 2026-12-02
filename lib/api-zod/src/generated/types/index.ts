@@ -71,6 +71,8 @@ export * from './healthStatus';
 export * from './individualArchiveRequest';
 export * from './individualBulkScheduleInput';
 export * from './individualBulkScheduleResult';
+export * from './individualBulkSignatureInput';
+export * from './individualBulkSignatureResult';
 export * from './individualDraft';
 export * from './individualDraftApprovalRequest';
 export * from './individualDraftEditRequest';

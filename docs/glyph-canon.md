@@ -70,6 +70,9 @@ and uncertain sends must never be automatically repeated.
 The designated reviewer may bulk-save schedules only for pending three-step
 individual drafts; the owner-scoped update is atomic, increments each revision,
 and cannot approve or send. Approved drafts remain unchanged.
+The reviewer may also append the fixed Frevana signature to pending individual
+draft emails only. This preserves existing copy, is idempotent, increments
+affected revisions, and never approves, enrolls or sends.
 
 ## Authentication is not mailbox authorization
 

@@ -11,9 +11,12 @@ import {
   ArchiveUnapprovedIndividualSequencesResponse,
   BulkScheduleIndividualSequencesBody,
   BulkScheduleIndividualSequencesResponse,
+  AppendSignatureToIndividualSequencesBody,
+  AppendSignatureToIndividualSequencesResponse,
 } from '@workspace/api-zod';
 import { archiveUnapprovedIndividualDrafts } from '../lib/individual-sequence-archive';
 import { bulkScheduleIndividualDrafts } from '../lib/individual-sequence-bulk-schedule';
+import { appendSignatureToIndividualDrafts } from '../lib/individual-sequence-bulk-signature';
 import {
   getTrustedRequestOrigin,
   isSameTrustedOrigin,
@@ -85,6 +88,17 @@ router.post(
     res.json(
       BulkScheduleIndividualSequencesResponse.parse(
         await bulkScheduleIndividualDrafts(ownerId, req.body),
+      ),
+    );
+  }),
+);
+router.post(
+  '/glyph/individual-sequences/bulk-signature',
+  guarded(async (req, res, ownerId) => {
+    AppendSignatureToIndividualSequencesBody.parse(req.body);
+    res.json(
+      AppendSignatureToIndividualSequencesResponse.parse(
+        await appendSignatureToIndividualDrafts(ownerId, req.body),
       ),
     );
   }),

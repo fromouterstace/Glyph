@@ -460,6 +460,17 @@ export interface IndividualBulkScheduleResult {
   updatedCount: number;
 }
 
+export interface IndividualBulkSignatureInput {
+  confirm: true;
+}
+
+export interface IndividualBulkSignatureResult {
+  /** @minimum 0 */
+  updatedDraftCount: number;
+  /** @minimum 0 */
+  updatedEmailCount: number;
+}
+
 export interface IndividualDraftStep {
   /**
      * @minLength 1

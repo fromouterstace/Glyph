@@ -844,6 +844,22 @@ export const BulkScheduleIndividualSequencesResponse = zod.object({
 })
 
 
+export const AppendSignatureToIndividualSequencesBody = zod.object({
+  "confirm": zod.literal(true)
+})
+
+export const appendSignatureToIndividualSequencesResponseUpdatedDraftCountMin = 0;
+
+export const appendSignatureToIndividualSequencesResponseUpdatedEmailCountMin = 0;
+
+
+
+export const AppendSignatureToIndividualSequencesResponse = zod.object({
+  "updatedDraftCount": zod.int().min(appendSignatureToIndividualSequencesResponseUpdatedDraftCountMin),
+  "updatedEmailCount": zod.int().min(appendSignatureToIndividualSequencesResponseUpdatedEmailCountMin)
+})
+
+
 export const ArchiveUnapprovedIndividualSequencesBody = zod.object({
   "confirm": zod.literal(true)
 })

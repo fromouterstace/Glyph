@@ -108,6 +108,9 @@ export const individualBulkScheduleInput = z
       .length(3),
   })
   .strict();
+export const individualBulkSignatureInput = z
+  .object({ confirm: z.literal(true) })
+  .strict();
 export const individualApproveInput = z
   .object({
     revision: z.number().int().positive(),

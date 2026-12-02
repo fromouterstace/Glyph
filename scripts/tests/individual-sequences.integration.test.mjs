@@ -548,6 +548,105 @@ test('bulk schedule rejects invalid order atomically', async () => {
   expect(saved.draft.revision).toBe(1);
   expect(saved.draft.steps).toHaveLength(3);
 });
+test('bulk signature appends once to every pending email and advances revisions', async () => {
+  const secondId = await stageLeadForReview(leadId(2), 1);
+  const before = (await (await request(`/${pendingDraft.id}`)).json()).draft;
+  const signature = '🚀,\nStacy Bradford\nFounding GTM at Frevana';
+  const first = await request('/bulk-signature', {
+    method: 'POST',
+    body: { confirm: true },
+  });
+  expect(first.status).toBe(200);
+  expect(await first.json()).toEqual({
+    updatedDraftCount: 2,
+    updatedEmailCount: 3,
+  });
+  for (const id of [pendingDraft.id, secondId]) {
+    const saved = (await (await request(`/${id}`)).json()).draft;
+    expect(saved.revision).toBe(2);
+    for (const step of saved.steps)
+      expect(step.body.endsWith(signature)).toBe(true);
+    expect(
+      saved.steps.map((step) => step.body.replace(`\n\n${signature}`, '')),
+    ).toEqual(
+      id === pendingDraft.id
+        ? before.steps.map((step) => step.body)
+        : ['Copy 1'],
+    );
+  }
+  const retry = await request('/bulk-signature', {
+    method: 'POST',
+    body: { confirm: true },
+  });
+  expect(await retry.json()).toEqual({
+    updatedDraftCount: 0,
+    updatedEmailCount: 0,
+  });
+  expect((await counts()).enrollments).toBe(0);
+  expect(mocked.send).not.toHaveBeenCalled();
+});
+test('bulk signature leaves approved drafts unchanged', async () => {
+  const approved = await request(`/${pendingDraft.id}/approve`, {
+    method: 'POST',
+    body: { revision: 1, permissionConfirmed: true },
+  });
+  expect(approved.status).toBe(200);
+  const before = (await (await request(`/${pendingDraft.id}`)).json()).draft;
+  const result = await request('/bulk-signature', {
+    method: 'POST',
+    body: { confirm: true },
+  });
+  expect(await result.json()).toEqual({
+    updatedDraftCount: 0,
+    updatedEmailCount: 0,
+  });
+  const after = (await (await request(`/${pendingDraft.id}`)).json()).draft;
+  expect(after.revision).toBe(before.revision);
+  expect(after.steps).toEqual(before.steps);
+  expect((await counts()).enrollments).toBe(1);
+});
+test('bulk signature is reviewer-only and rolls back when any email exceeds the limit', async () => {
+  const secondId = await stageLeadForReview(leadId(2), 1);
+  const [second] = (
+    await h.sql('SELECT steps FROM glyph_individual_drafts WHERE id=$1', [
+      secondId,
+    ])
+  ).rows;
+  second.steps[0].body = 'x'.repeat(20_000);
+  await h.sql(
+    'UPDATE glyph_individual_drafts SET steps=$2::jsonb WHERE id=$1',
+    [secondId, JSON.stringify(second.steps)],
+  );
+  const options = { method: 'POST', body: { confirm: true } };
+  expect(
+    (await request('/bulk-signature', { ...options, user: null })).status,
+  ).toBe(401);
+  expect(
+    (await request('/bulk-signature', { ...options, user: 'other' })).status,
+  ).toBe(403);
+  expect(
+    (
+      await request('/bulk-signature', {
+        ...options,
+        headers: { origin: 'https://evil.invalid' },
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await request('/bulk-signature', {
+        method: 'POST',
+        body: { confirm: false },
+      })
+    ).status,
+  ).toBe(400);
+  const response = await request('/bulk-signature', options);
+  expect(response.status).toBe(409);
+  expect((await response.json()).error).toMatch(/too long/);
+  expect(
+    (await (await request(`/${pendingDraft.id}`)).json()).draft.revision,
+  ).toBe(1);
+});
 test('bulk schedule requires reviewer auth, same origin and explicit confirmation', async () => {
   const options = {
     method: 'POST',

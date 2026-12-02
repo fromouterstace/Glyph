@@ -62,6 +62,13 @@ date/time is validated against that Lead's time zone. Any incompatible draft or
 invalid schedule rejects the whole operation without partial updates. Approved
 and archived drafts are unchanged.
 
+The reviewer can append the fixed Frevana signature to every email in all
+pending drafts, across every queue page. The action preserves existing copy,
+adds the signature only once, and advances each changed draft's revision.
+Approved and archived drafts remain unchanged; the operation never approves,
+enrolls or sends. If any pending email cannot fit the signature within the
+copy limit, the whole operation rolls back.
+
 Approval rechecks Salesforce organization, email, opt-out, conversion and
 resolved timezone, and resolves the authorized owner's sending mailbox before
 opening the database transaction. It creates one independent enrollment using
