@@ -154,3 +154,12 @@ sending. Default every step to 7:31 a.m. in the lead's resolved location
 timezone, allow the reviewer to edit each step's date/time, send any calendar
 day, and use 7:31 a.m. PST when the location cannot be mapped. Alert Stacy by
 email and the existing Slack channel only after the submitted batch completes.
+
+Frevana offers crowdfunding campaign owners creative and paid-ad support, plus
+post-campaign ecommerce support.
+
+**Why:** The user confirmed this offer on December 2, 2026.
+
+**How to apply:** Tailor sequence copy to public company evidence and these
+services. Do not imply a company has buying intent, budget, or a need for help
+unless public evidence directly supports that claim.

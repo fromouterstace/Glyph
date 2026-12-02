@@ -98,3 +98,17 @@ mtime_ms = 1796063720134
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/d7657f96-94dc-413b-be15-23a44d65b2f3/c73c642d-0052-4db6-90b4-aa245893aaf0"
 storage_version_token = "1796065484869024"
 content_type = "image/png"
+
+[[outputs]]
+id = "eBxwbnB137kWoHi_ZKKig"
+uri = "file://.agents/outputs/frevana-batch2-researched-copy.csv"
+type = "table"
+title = "Researched Batch 2 email copy"
+description = "200 campaign rows with verified public company signals and refreshed copy for 179 send-eligible records. The 21 no-send rows and their copy remain unchanged."
+logical_id = "58093e8d-45ee-4899-bb61-a88e0d24093c"
+content_hash = "sha256:fcb123f10ed8b58050058e585ede15b10f18e15a0bcb12d14b1893052790528b"
+size = 669200
+mtime_ms = 1796241527654
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/58093e8d-45ee-4899-bb61-a88e0d24093c/10e6eb8b-0207-435d-b242-2f8293931f88"
+storage_version_token = "1796241528372069"
+content_type = "text/csv"

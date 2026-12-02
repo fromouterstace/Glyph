@@ -53,4 +53,5 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+.agents/outputs/
 /artifacts/glyph/public/glyph-extension.zip
