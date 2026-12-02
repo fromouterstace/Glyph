@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, SectionHead } from '@/components/bits';
 import { IndividualReview } from '@/components/individual-review';
 import { IndividualArchive } from '@/components/individual-archive';
 import { IndividualBulkSchedule } from '@/components/individual-bulk-schedule';
+import { IndividualStepTwoSchedule } from '@/components/individual-step-two-schedule';
 import { IndividualBulkSignature } from '@/components/individual-bulk-signature';
 import { errorText, stamp } from '@/lib/glyph';
 import {
@@ -295,6 +296,7 @@ export default function IndividualSequencesPage() {
       {status === 'pending_review' && q.data && !q.isError && (
         <>
           <IndividualBulkSignature />
+          <IndividualStepTwoSchedule />
           <IndividualBulkSchedule />
         </>
       )}

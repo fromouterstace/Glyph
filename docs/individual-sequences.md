@@ -62,6 +62,12 @@ date/time is validated against that Lead's time zone. Any incompatible draft or
 invalid schedule rejects the whole operation without partial updates. Approved
 and archived drafts are unchanged.
 
+The reviewer can separately set only the step 2 date across every pending
+three-step draft. Each Lead keeps that step's existing local send time, and
+steps 1 and 3 are preserved. Every resulting schedule must remain future-dated
+and in order for its Lead; otherwise the atomic save rejects without changes.
+This action also advances affected revisions and never approves or sends.
+
 The reviewer can append the fixed Frevana signature to every email in all
 pending drafts, across every queue page. The action preserves existing copy,
 adds the signature only once, and advances each changed draft's revision.

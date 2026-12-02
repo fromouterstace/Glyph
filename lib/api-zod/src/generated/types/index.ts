@@ -80,6 +80,8 @@ export * from './individualDraftStatus';
 export * from './individualDraftStep';
 export * from './individualDraftTimeZoneSource';
 export * from './individualLocalSchedule';
+export * from './individualStepTwoScheduleInput';
+export * from './individualStepTwoScheduleResult';
 export * from './labelImportStatus';
 export * from './labelImportStatusStatus';
 export * from './libraryDocument';

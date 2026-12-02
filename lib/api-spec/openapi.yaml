@@ -583,6 +583,32 @@ paths:
           {
             description: A pending draft is incompatible or a schedule is not valid for every lead,
           }
+  /glyph/individual-sequences/bulk-step-two-schedule:
+    post:
+      operationId: bulkScheduleIndividualStepTwo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndividualStepTwoScheduleInput'
+      responses:
+        '200':
+          description: Updated only step 2 dates for all pending three-step drafts; local send times remain unchanged and no drafts are approved or sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndividualStepTwoScheduleResult'
+        '400':
+          {
+            description: Explicit confirmation or a valid calendar date is required,
+          }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          {
+            description: A pending draft is incompatible or the date is invalid for any lead's existing schedule,
+          }
   /glyph/individual-sequences/bulk-signature:
     post:
       operationId: appendSignatureToIndividualSequences
@@ -2060,6 +2086,19 @@ components:
           maxItems: 3
           items: { $ref: '#/components/schemas/IndividualLocalSchedule' }
     IndividualBulkScheduleResult:
+      type: object
+      additionalProperties: false
+      required: [updatedCount]
+      properties:
+        updatedCount: { type: integer, minimum: 0 }
+    IndividualStepTwoScheduleInput:
+      type: object
+      additionalProperties: false
+      required: [confirm, sendDate]
+      properties:
+        confirm: { type: boolean, enum: [true] }
+        sendDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    IndividualStepTwoScheduleResult:
       type: object
       additionalProperties: false
       required: [updatedCount]

@@ -548,6 +548,118 @@ test('bulk schedule rejects invalid order atomically', async () => {
   expect(saved.draft.revision).toBe(1);
   expect(saved.draft.steps).toHaveLength(3);
 });
+test('bulk step 2 schedule changes only its date across pending drafts', async () => {
+  const secondId = await stageLeadForReview(leadId(2));
+  for (const id of [pendingDraft.id, secondId]) {
+    const current = (await (await request(`/${id}`)).json()).draft.steps;
+    const schedule = requestedSchedule.map((item, index) => ({
+      ...(current[index] ?? {
+        subject: `Added step ${index + 1}`,
+        body: `Added copy ${index + 1}`,
+      }),
+      ...item,
+    }));
+    await h.sql(
+      'UPDATE glyph_individual_drafts SET steps=$2::jsonb WHERE id=$1',
+      [id, JSON.stringify(schedule)],
+    );
+  }
+  const before = new Map(
+    await Promise.all(
+      [pendingDraft.id, secondId].map(async (id) => {
+        const value = (await (await request(`/${id}`)).json()).draft;
+        return [id, value];
+      }),
+    ),
+  );
+  const response = await request('/bulk-step-two-schedule', {
+    method: 'POST',
+    body: { confirm: true, sendDate: '2027-01-15' },
+  });
+  expect(response.status, await response.clone().text()).toBe(200);
+  expect(await response.json()).toEqual({ updatedCount: 2 });
+  for (const id of [pendingDraft.id, secondId]) {
+    const saved = (await (await request(`/${id}`)).json()).draft;
+    const previous = before.get(id);
+    expect(saved.revision).toBe(previous.revision + 1);
+    expect(saved.steps[0]).toEqual(previous.steps[0]);
+    expect(saved.steps[1]).toEqual({
+      ...previous.steps[1],
+      sendDate: '2027-01-15',
+    });
+    expect(saved.steps[2]).toEqual(previous.steps[2]);
+  }
+  expect((await counts()).enrollments).toBe(0);
+  expect(mocked.send).not.toHaveBeenCalled();
+});
+test('bulk step 2 schedule rejects incompatible drafts atomically', async () => {
+  const twoStepId = await stageLeadForReview(leadId(2), 2);
+  const beforeFirst = (await (await request(`/${pendingDraft.id}`)).json())
+    .draft;
+  const response = await request('/bulk-step-two-schedule', {
+    method: 'POST',
+    body: { confirm: true, sendDate: '2027-01-05' },
+  });
+  expect(response.status).toBe(409);
+  expect((await response.json()).error).toMatch(/exactly three/);
+  const afterFirst = (await (await request(`/${pendingDraft.id}`)).json())
+    .draft;
+  const afterTwoStep = (await (await request(`/${twoStepId}`)).json()).draft;
+  expect(afterFirst).toEqual(beforeFirst);
+  expect(afterTwoStep.revision).toBe(1);
+  expect(afterTwoStep.steps).toHaveLength(2);
+});
+test('bulk step 2 schedule requires reviewer, same origin and confirmation', async () => {
+  const options = {
+    method: 'POST',
+    body: { confirm: true, sendDate: '2027-01-05' },
+  };
+  expect(
+    (await request('/bulk-step-two-schedule', { ...options, user: null }))
+      .status,
+  ).toBe(401);
+  expect(
+    (
+      await request('/bulk-step-two-schedule', {
+        ...options,
+        user: 'other',
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await request('/bulk-step-two-schedule', {
+        ...options,
+        headers: { origin: 'https://evil.invalid' },
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await request('/bulk-step-two-schedule', {
+        method: 'POST',
+        body: { confirm: false, sendDate: '2027-01-05' },
+      })
+    ).status,
+  ).toBe(400);
+  expect((await request(`/${pendingDraft.id}`)).status).toBe(200);
+});
+test('bulk step 2 schedule leaves approved drafts and enrollments unchanged', async () => {
+  const approved = await request(`/${pendingDraft.id}/approve`, {
+    method: 'POST',
+    body: { revision: 1, permissionConfirmed: true },
+  });
+  expect(approved.status).toBe(200);
+  const before = (await (await request(`/${pendingDraft.id}`)).json()).draft;
+  const response = await request('/bulk-step-two-schedule', {
+    method: 'POST',
+    body: { confirm: true, sendDate: '2027-01-05' },
+  });
+  expect(await response.json()).toEqual({ updatedCount: 0 });
+  const after = (await (await request(`/${pendingDraft.id}`)).json()).draft;
+  expect(after).toEqual(before);
+  expect((await counts()).enrollments).toBe(1);
+});
 test('bulk signature appends once to every pending email and advances revisions', async () => {
   const secondId = await stageLeadForReview(leadId(2), 1);
   const before = (await (await request(`/${pendingDraft.id}`)).json()).draft;

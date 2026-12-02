@@ -460,6 +460,17 @@ export interface IndividualBulkScheduleResult {
   updatedCount: number;
 }
 
+export interface IndividualStepTwoScheduleInput {
+  confirm: true;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  sendDate: string;
+}
+
+export interface IndividualStepTwoScheduleResult {
+  /** @minimum 0 */
+  updatedCount: number;
+}
+
 export interface IndividualBulkSignatureInput {
   confirm: true;
 }

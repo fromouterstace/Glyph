@@ -844,6 +844,23 @@ export const BulkScheduleIndividualSequencesResponse = zod.object({
 })
 
 
+export const bulkScheduleIndividualStepTwoBodySendDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const BulkScheduleIndividualStepTwoBody = zod.object({
+  "confirm": zod.literal(true),
+  "sendDate": zod.string().regex(bulkScheduleIndividualStepTwoBodySendDateRegExp)
+})
+
+export const bulkScheduleIndividualStepTwoResponseUpdatedCountMin = 0;
+
+
+
+export const BulkScheduleIndividualStepTwoResponse = zod.object({
+  "updatedCount": zod.int().min(bulkScheduleIndividualStepTwoResponseUpdatedCountMin)
+})
+
+
 export const AppendSignatureToIndividualSequencesBody = zod.object({
   "confirm": zod.literal(true)
 })

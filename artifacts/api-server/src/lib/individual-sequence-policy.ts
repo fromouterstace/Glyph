@@ -108,6 +108,12 @@ export const individualBulkScheduleInput = z
       .length(3),
   })
   .strict();
+export const individualStepTwoScheduleInput = z
+  .object({
+    confirm: z.literal(true),
+    sendDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  })
+  .strict();
 export const individualBulkSignatureInput = z
   .object({ confirm: z.literal(true) })
   .strict();

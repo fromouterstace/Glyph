@@ -69,7 +69,9 @@ send. Enrollment is explicit authorization, matched replies stop later steps,
 and uncertain sends must never be automatically repeated.
 The designated reviewer may bulk-save schedules only for pending three-step
 individual drafts; the owner-scoped update is atomic, increments each revision,
-and cannot approve or send. Approved drafts remain unchanged.
+and cannot approve or send. The reviewer may also set only step 2's date across
+those pending drafts while preserving its local time and every other step.
+Approved drafts remain unchanged.
 The reviewer may also append the fixed Frevana signature to pending individual
 draft emails only. This preserves existing copy, is idempotent, increments
 affected revisions, and never approves, enrolls or sends.
