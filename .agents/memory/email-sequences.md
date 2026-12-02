@@ -163,3 +163,15 @@ post-campaign ecommerce support.
 **How to apply:** Tailor sequence copy to public company evidence and these
 services. Do not imply a company has buying intent, budget, or a need for help
 unless public evidence directly supports that claim.
+
+Every individual sequence email ends with:
+
+🚀,
+Stacy Bradford
+Founding GTM at Frevana
+
+**Why:** The user explicitly requested this exact signature for sequence emails
+on December 2, 2026.
+
+**How to apply:** Keep the signature as the final three lines of every updated
+email body, without adding a sign-off after it.
