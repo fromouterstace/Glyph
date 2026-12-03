@@ -77,7 +77,13 @@ copy limit, the whole operation rolls back.
 
 Approval rechecks Salesforce organization, email, opt-out, conversion and
 resolved timezone, and resolves the authorized owner's sending mailbox before
-opening the database transaction. It creates one independent enrollment using
+opening the database transaction. After authorizing the reviewer and checking
+the saved revision, it rejects invalid schedules before external preflights.
+Independent Salesforce and mailbox reads run concurrently; both must succeed.
+The schedule and revision are checked again under the enrollment lock, including
+when they expire or change while provider reads are in flight. Reviewer and
+draft/batch reads are not repeated within the same approval preflight.
+It creates one independent enrollment using
 the exact saved copy and schedule. Concurrent/retried approvals create at most
 one enrollment. Recipients with unfinished enrollments are held for review.
 Existing Glyph Contact identities are preserved.
@@ -97,12 +103,18 @@ owner-scoped, same-origin approval route and its exact revision, Salesforce,
 mailbox, future-schedule and duplicate-enrollment checks. Preview is disabled;
 the server independently blocks Preview enrollment.
 
-Approvals run one at a time with progress and no automatic retries. Stop or
-leaving the page stops subsequent requests; an in-flight approval cannot be
-recalled. The first failure stops the run and identifies the affected lead.
-Earlier successful approvals remain active and may send while the run continues.
-If a response is lost, the failed request may have committed; reload the queue
-before starting again. This is not an all-or-nothing group transaction.
+Approvals run one at a time with progress and no automatic retries. Each draft
+is attempted once; an individual failure for any reason is recorded and does not
+block later drafts. Stop or leaving the page stops subsequent requests; an
+in-flight approval cannot be recalled. Results distinguish newly approved,
+already approved, failed/unconfirmed and unattempted drafts, with the recipient
+and reason for each issue. Failed attempts advance progress but are never counted
+as successful approvals.
+Successful approvals remain active and may send while the run continues.
+Definitive client/validation rejections are shown without a lost-response warning.
+For transport errors, timeouts and server errors, approval may have committed;
+reload the queue before manually trying those drafts again.
+This is not an all-or-nothing group transaction.
 Existing sending pacing, reply suppression and uncertain-send holds are unchanged.
 
 The shared parent sequence contains generic placeholder copy only; the real

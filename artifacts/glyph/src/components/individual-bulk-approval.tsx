@@ -2,6 +2,7 @@ import { Link } from 'wouter';
 import { isPreview } from '@/components/salesforce-report-enrollment-state';
 import { useIndividualBulkApproval } from '@/hooks/use-individual-bulk-approval';
 import { errorText } from '@/lib/glyph';
+import { approvalOutcomeUncertain } from '@/lib/individual-bulk-approval';
 
 type ApprovalState = ReturnType<typeof useIndividualBulkApproval>;
 
@@ -11,17 +12,42 @@ function ApprovalOutcome({ result }: Pick<ApprovalState, 'result'>) {
     <div role="status" className="space-y-1 text-xs">
       <p>
         Approved {result.approved}; already approved {result.alreadyApproved};
-        not confirmed approved {result.remaining}.
+        failed or unconfirmed {result.failures.length}; not attempted{' '}
+        {result.remaining}.
       </p>
-      {result.failed && (
-        <p role="alert">
-          Stopped at {result.failed.company}: {errorText(result.error)}. Earlier
-          approvals remain active. The failed request may have succeeded if its
-          response was lost; refresh the queue before retrying. Nothing was
-          automatically retried.
-        </p>
+      {result.failures.length > 0 && (
+        <div className="space-y-2">
+          <p role="alert">
+            Some drafts could not be confirmed approved. Other drafts were still
+            attempted unless you stopped the run. Completed approvals remain
+            active. No failed request was automatically retried.
+          </p>
+          <ul
+            aria-label="Approval issues"
+            className="max-h-64 space-y-2 overflow-auto"
+          >
+            {result.failures.map(({ candidate, error }) => (
+              <li key={candidate.id}>
+                <Link
+                  href={`/sequences/individual?draft=${encodeURIComponent(candidate.id)}`}
+                  className="underline"
+                >
+                  {candidate.company} — {candidate.email}
+                </Link>
+                : {errorText(error)}
+                {approvalOutcomeUncertain(error) && (
+                  <span>
+                    {' '}
+                    This request may have succeeded if its response was lost.
+                    Refresh the queue before trying this draft again.
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-      {!result.failed && result.remaining > 0 && (
+      {result.remaining > 0 && (
         <p>Stopped. Completed approvals remain active.</p>
       )}
     </div>
@@ -106,7 +132,8 @@ export function IndividualBulkApproval() {
         every queue page. Unsaved edits and downloaded CSV revisions are not
         included. Approval creates active enrollments: emails may send
         automatically as their scheduled times arrive, subject to sending limits
-        and reply stops.
+        and reply stops. A failed draft does not block the rest; each draft is
+        attempted once and any issues are listed afterward.
       </p>
       {preview && (
         <p className="text-xs text-muted-foreground">

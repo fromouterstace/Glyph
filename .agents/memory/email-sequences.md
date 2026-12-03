@@ -175,3 +175,13 @@ on December 2, 2026.
 
 **How to apply:** Keep the signature as the final three lines of every updated
 email body, without adding a sign-off after it.
+
+Bulk approval should continue approving even if it cannot approve individual
+sequences for any reason.
+
+**Why:** The user explicitly requested this after an expired schedule in the
+first draft blocked the rest of a bulk approval run.
+
+**How to apply:** Keep per-draft approval and sending safeguards. Record each
+failure and continue to the next draft without automatically retrying the failed
+request. Preserve explicit user stop and navigation cancellation.

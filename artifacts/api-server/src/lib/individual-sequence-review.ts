@@ -173,13 +173,12 @@ export async function editIndividualDraft(
   });
 }
 
-async function approvalContext(ownerId: string, id: string, origin: string) {
-  const { draft, batchStatus } = await getIndividualDraft(ownerId, id);
-  if (batchStatus !== 'complete')
-    throw new IndividualSequenceError(
-      409,
-      'Claude must finish the entire batch before you can approve.',
-    );
+async function approvalContext(
+  ownerId: string,
+  draft: Awaited<ReturnType<typeof readIndividualDraft>>,
+  origin: string,
+) {
+  // The entrypoint already authorized this reviewer and read this revision.
   const batch = await withOwnerTransaction(ownerId, async (tx) => {
     const [row] = await tx
       .select()
@@ -187,11 +186,19 @@ async function approvalContext(ownerId: string, id: string, origin: string) {
       .where(and(eq(batches.id, draft.batchId), eq(batches.ownerId, ownerId)));
     return row;
   });
-  const [lead] = await selectedSalesforceLeads(
-    [draft.leadId],
-    batch.organizationId,
-    await individualLocationFields(),
-  );
+  if (!batch || batch.status !== 'complete')
+    throw new IndividualSequenceError(
+      409,
+      'Claude must finish the entire batch before you can approve.',
+    );
+  // Both preflights are read-only and independent. Keep network I/O outside
+  // the enrollment transaction; neither result alone authorizes enrollment.
+  const [[lead], sender] = await Promise.all([
+    individualLocationFields().then((fields) =>
+      selectedSalesforceLeads([draft.leadId], batch.organizationId, fields),
+    ),
+    prepareSequenceEnrollment(ownerId, origin),
+  ]);
   if (lead.email !== draft.email)
     throw new IndividualSequenceError(
       409,
@@ -207,7 +214,6 @@ async function approvalContext(ownerId: string, id: string, origin: string) {
       409,
       'The Lead location changed in Salesforce. Submit a new draft to review its updated timezone.',
     );
-  const sender = await prepareSequenceEnrollment(ownerId, origin);
   if (sender.mailboxEmail.toLowerCase() === lead.email.toLowerCase())
     throw new IndividualSequenceError(
       400,
@@ -231,7 +237,10 @@ export async function approveIndividualDraft(
   if (current.status === 'approved')
     return { draft: current, alreadyApproved: true };
   assertIndividualRevision(current, input.revision);
-  const { lead, sender } = await approvalContext(ownerId, id, origin);
+  // Reject already-invalid schedules before slow external preflights. The
+  // locked check below is still authoritative if time or the revision changes.
+  reviewedSchedules(current.steps, current.timeZone);
+  const { lead, sender } = await approvalContext(ownerId, current, origin);
   return withOwnerTransaction(ownerId, async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`${ownerId}:individual-email:${lead.email}`}, 0))`,

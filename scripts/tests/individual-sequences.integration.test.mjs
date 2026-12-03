@@ -828,6 +828,104 @@ test('approval of current revision creates one exact scheduled enrollment and is
     ).status,
   ).toBe(409);
 });
+test.each(['expired', 'out-of-order'])(
+  'approval rejects an %s schedule before Salesforce or mailbox preflight',
+  async (scenario) => {
+    if (scenario === 'expired') edge.now = Date.UTC(2027, 0, 2, 13);
+    else {
+      const steps = pendingDraft.steps.map((step) => ({ ...step }));
+      steps[1].sendDate = steps[0].sendDate;
+      steps[1].sendTime = '07:30';
+      await h.sql('UPDATE glyph_individual_drafts SET steps=$1 WHERE id=$2', [
+        JSON.stringify(steps),
+        pendingDraft.id,
+      ]);
+    }
+    edge.proxy.mockClear();
+    mocked.prepare.mockClear();
+    const response = await request(`/${pendingDraft.id}/approve`, {
+      method: 'POST',
+      body: { revision: 1, permissionConfirmed: true },
+    });
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toMatch(/future and in step order/);
+    expect(edge.proxy).not.toHaveBeenCalled();
+    expect(mocked.prepare).not.toHaveBeenCalled();
+    expect((await counts()).enrollments).toBe(0);
+  },
+);
+test('valid approval overlaps independent preflights without reauthorizing the same reviewer', async () => {
+  let mailboxStarted = false;
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  mocked.prepare.mockImplementationOnce(async (ownerId) => {
+    mailboxStarted = true;
+    await gate;
+    return {
+      ownerId,
+      mailboxEmail: reviewer,
+      publicOrigin: 'https://glyph.example',
+    };
+  });
+  edge.proxy.mockImplementation(async (integration, path, options) => {
+    if (integration === 'salesforce' && path.includes('/query?')) {
+      expect(mailboxStarted).toBe(true);
+      expect((await counts()).enrollments).toBe(0);
+      release();
+    }
+    return provider(integration, path, options);
+  });
+  edge.getUser.mockClear();
+  try {
+    const response = await request(`/${pendingDraft.id}/approve`, {
+      method: 'POST',
+      body: { revision: 1, permissionConfirmed: true },
+    });
+    expect(response.status).toBe(200);
+    expect(edge.getUser).toHaveBeenCalledTimes(2);
+    expect((await counts()).enrollments).toBe(1);
+  } finally {
+    release();
+  }
+});
+test('a schedule expiring during provider preflight still rejects under the enrollment lock', async () => {
+  mocked.prepare.mockImplementationOnce(async (ownerId) => {
+    edge.now = Date.UTC(2027, 0, 2, 13);
+    return {
+      ownerId,
+      mailboxEmail: reviewer,
+      publicOrigin: 'https://glyph.example',
+    };
+  });
+  const response = await request(`/${pendingDraft.id}/approve`, {
+    method: 'POST',
+    body: { revision: 1, permissionConfirmed: true },
+  });
+  expect(response.status).toBe(409);
+  expect((await response.json()).error).toMatch(/future and in step order/);
+  expect((await counts()).enrollments).toBe(0);
+});
+test('a revision changed during provider preflight cannot enroll the earlier snapshot', async () => {
+  mocked.prepare.mockImplementationOnce(async (ownerId) => {
+    await h.sql(
+      'UPDATE glyph_individual_drafts SET revision=revision+1 WHERE id=$1',
+      [pendingDraft.id],
+    );
+    return {
+      ownerId,
+      mailboxEmail: reviewer,
+      publicOrigin: 'https://glyph.example',
+    };
+  });
+  const response = await request(`/${pendingDraft.id}/approve`, {
+    method: 'POST',
+    body: { revision: 1, permissionConfirmed: true },
+  });
+  expect(response.status).toBe(409);
+  expect((await counts()).enrollments).toBe(0);
+});
 test('approval revalidates Salesforce opt-out, email and timezone and requires consent', async () => {
   expect(
     (

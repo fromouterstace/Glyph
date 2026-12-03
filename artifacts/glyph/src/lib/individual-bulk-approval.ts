@@ -12,9 +12,14 @@ export type BulkApprovalResult = {
   approved: number;
   alreadyApproved: number;
   remaining: number;
-  failed?: ApprovalCandidate;
-  error?: unknown;
+  failures: { candidate: ApprovalCandidate; error: unknown }[];
 };
+
+/** A rejection response differs from a request that may have committed. */
+export function approvalOutcomeUncertain(error: unknown) {
+  const status = (error as { status?: number } | null)?.status;
+  return !(status && status >= 400 && status < 500 && status !== 408);
+}
 
 /** Read every page before requesting consent. Never authorize unseen revisions. */
 export async function loadApprovalCandidates(signal: AbortSignal) {
@@ -45,8 +50,8 @@ export async function loadApprovalCandidates(signal: AbortSignal) {
   }
 }
 
-/** Sequential existing approvals retain all server guards; no mutation retries.
- * Stop applies between requests: an in-flight approval cannot be recalled. */
+/** Attempt every saved candidate once, recording failures without blocking later
+ * drafts. Manual stop applies between requests; in-flight work cannot be recalled. */
 export async function approveCandidateSnapshot(
   candidates: ApprovalCandidate[],
   stopped: () => boolean,
@@ -56,6 +61,7 @@ export async function approveCandidateSnapshot(
     approved: 0,
     alreadyApproved: 0,
     remaining: candidates.length,
+    failures: [],
   };
   for (const candidate of candidates) {
     if (stopped()) break;
@@ -66,13 +72,11 @@ export async function approveCandidateSnapshot(
       });
       if (response.alreadyApproved) result.alreadyApproved++;
       else result.approved++;
-      result.remaining--;
-      onProgress(candidates.length - result.remaining);
     } catch (error) {
-      result.failed = candidate;
-      result.error = error;
-      break;
+      result.failures.push({ candidate, error });
     }
+    result.remaining--;
+    onProgress(candidates.length - result.remaining);
   }
   return result;
 }

@@ -66,7 +66,7 @@ export function useIndividualBulkApproval() {
         if (mounted.current) setCompleted(count);
       },
     );
-    if (outcome.error) sessionHealth.reject(outcome.error);
+    outcome.failures.forEach(({ error }) => sessionHealth.reject(error));
     running.current = false;
     if (mounted.current) {
       setResult(outcome);
