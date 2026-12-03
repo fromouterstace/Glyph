@@ -126,3 +126,17 @@ mtime_ms = 1796258122361
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/874fb56f-c105-4bc1-abb2-cfbe822b8958/e5a8af80-869d-4e46-bb41-b3899f4e19bc"
 storage_version_token = "1796258135319427"
 content_type = "text/csv"
+
+[[outputs]]
+id = "7ZHf_3H4Zi3GRipj523iT"
+uri = "file://docs/individual-bulk-approval-audit-2026-12-02.md"
+type = "text"
+title = "Bulk approval audit and handoff"
+description = "Records the exact DeliOne rejection, live schedule evidence, implementation gaps, relevant files, and safe next steps. No drafts were changed, approved or sent."
+logical_id = "8518880e-1f05-4b9b-87f3-769a1740c65e"
+content_hash = "sha256:5b549742f3e14231aef961cf93af741354e586795beb0d6ee0f1956b1ef25655"
+size = 8849
+mtime_ms = 1796260109449
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/8518880e-1f05-4b9b-87f3-769a1740c65e/6dd9eec1-c40e-4f19-abd5-6c6c6c12a616"
+storage_version_token = "1796260127255041"
+content_type = "text/markdown"

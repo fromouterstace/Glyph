@@ -48,6 +48,10 @@ Start with the [README](../README.md) for product/setup and
 
 ## Evidence and outstanding work
 
+The [individual bulk-approval schedule audit](individual-bulk-approval-audit-2026-12-02.md)
+records the DeliOne validation rejection, dated live schedule evidence, and
+preflight/error-message/test gaps for the next implementation pass.
+
 The [Claude MCP audit](claude-mcp-audit-2026-11-29.md) records the local OAuth
 implementation, explicit no-deletion rule, completed checks, and remaining
 publication/Claude verification.
