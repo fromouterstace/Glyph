@@ -112,3 +112,17 @@ mtime_ms = 1796246949429
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/58093e8d-45ee-4899-bb61-a88e0d24093c/2e65a8c6-6f20-4247-8ba4-a2e2d61ae444"
 storage_version_token = "1796246954324336"
 content_type = "text/csv"
+
+[[outputs]]
+id = "UpJ7kmwQdyegrPoJVooco"
+uri = "file://.agents/outputs/revised_individual_sequence_copy.csv"
+type = "table"
+title = "Rewritten individual email sequences"
+description = "179 Send=Yes rows rewritten across all three email steps (537 emails), each with the requested booking CTA and rocketship signature. All 21 Send=No rows and non-copy fields are unchanged. CSV only; no production edits, approvals, or sends."
+logical_id = "874fb56f-c105-4bc1-abb2-cfbe822b8958"
+content_hash = "sha256:a2f77d3d51e6fcd7e9abc14a6872a4872865866ffc13bcbf347c3a63ae5be1ae"
+size = 451109
+mtime_ms = 1796258122361
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/874fb56f-c105-4bc1-abb2-cfbe822b8958/e5a8af80-869d-4e46-bb41-b3899f4e19bc"
+storage_version_token = "1796258135319427"
+content_type = "text/csv"
