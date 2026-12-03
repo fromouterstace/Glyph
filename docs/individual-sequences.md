@@ -82,6 +82,29 @@ the exact saved copy and schedule. Concurrent/retried approvals create at most
 one enrollment. Recipients with unfinished enrollments are held for review.
 Existing Glyph Contact identities are preserved.
 
+### Bulk approve pending drafts
+
+In the published app, choose **Review all pending for approval**. This loads all
+pages before displaying the recipient/company, saved revision, and email-step
+count for each pending draft. Save individual edits first: downloaded CSV edits
+and unsaved editor changes are not included. Newly submitted drafts after the
+snapshot are not silently added. Cancel and reload to update the snapshot.
+
+Confirm that you reviewed the saved copy/schedules, have permission to contact
+all listed leads, and authorize automatic sending, then choose **Approve drafts
+and activate sending**. Each request uses the existing reviewer-only,
+owner-scoped, same-origin approval route and its exact revision, Salesforce,
+mailbox, future-schedule and duplicate-enrollment checks. Preview is disabled;
+the server independently blocks Preview enrollment.
+
+Approvals run one at a time with progress and no automatic retries. Stop or
+leaving the page stops subsequent requests; an in-flight approval cannot be
+recalled. The first failure stops the run and identifies the affected lead.
+Earlier successful approvals remain active and may send while the run continues.
+If a response is lost, the failed request may have committed; reload the queue
+before starting again. This is not an all-or-nothing group transaction.
+Existing sending pacing, reply suppression and uncertain-send holds are unchanged.
+
 The shared parent sequence contains generic placeholder copy only; the real
 personalized content stays in the private review record and enrollment.
 Generic contact enrollment cannot add recipients to an individual parent.

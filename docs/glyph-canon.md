@@ -75,6 +75,11 @@ Approved drafts remain unchanged.
 The reviewer may also append the fixed Frevana signature to pending individual
 draft emails only. This preserves existing copy, is idempotent, increments
 affected revisions, and never approves, enrolls or sends.
+The reviewer may bulk-approve a displayed snapshot of pending drafts in the
+published app after confirming review and permission to contact every listed
+lead. Approval uses each saved revision and the existing per-draft checks.
+Approvals are sequential, stop at the first error, never automatically retry,
+and are not atomic as a group; completed enrollments remain active.
 
 ## Authentication is not mailbox authorization
 
