@@ -58,6 +58,11 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
     isError: false,
   }),
   useCreateSequence: () => ({ mutate: h.create, isPending: false }),
+  useListSequenceGroups: () => ({
+    data: { groups: [] },
+    isSuccess: true,
+    isError: false,
+  }),
   useEnrollSequenceContacts: () => ({ mutate: h.enroll, isPending: false }),
   useUpdateSequence: () => ({ mutate: h.update, isPending: false }),
   useUpdateSequenceEnrollment: () => ({

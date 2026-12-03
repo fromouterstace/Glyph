@@ -31,6 +31,14 @@ Prisma solely to apply this guidance to an existing Drizzle app.
 
 ## Automated guardrails
 
+Schema review 31 expands reporting with `glyph_sequence_groups` and
+`glyph_sequence_group_members` only. Composite foreign keys enforce same-owner
+membership, and a partial unique index permits one current group per sequence
+while retaining removed memberships. Existing sequence, enrollment and message
+tables are not changed or backfilled. Workers do not consult reporting groups.
+The isolated-schema service and semantic-catalog tests exercise this expansion;
+they do not establish production recovery or authorize production DDL.
+
 `pnpm check:database` is read-only and makes no database connection:
 
 - Every schema source file, including additions and removals, must match the

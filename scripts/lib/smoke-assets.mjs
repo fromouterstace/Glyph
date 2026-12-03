@@ -90,6 +90,7 @@ export const APP_FEATURE_CHUNKS = [
   'opportunities',
   'sequences',
   'sequences-individual',
+  'sequence-group-detail',
   'sequence-detail',
   'library',
 ];

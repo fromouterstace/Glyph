@@ -83,6 +83,15 @@ continuing after individual failures for any reason and reporting each issue.
 They never automatically retry and are not atomic as a group; completed
 enrollments remain active. Manual stop and leaving the page stop later requests.
 
+Named personal tracking groups may aggregate selected, already-approved
+individual sequences for their owner. Groups are reporting associations, not a
+new sending sequence: never reparent enrollments, approve drafts, restart steps,
+rewrite copy or schedules, or change reply stopping, limits or message history.
+Only the owner can read or edit their group and its private aggregate signals.
+The underlying signed-in shared sequence directory remains shared. Membership
+changes retain past associations and require the current saved group revision;
+each individual sequence belongs to at most one current group per owner.
+
 ## Authentication is not mailbox authorization
 
 The [authentication contract](authentication.md) governs managed Clerk sign-in,

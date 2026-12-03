@@ -2,6 +2,32 @@
 
 ## User workflow
 
+### Group individual sequences for tracking
+
+On **Sequences**, choose **Group sequences**, name the group, and select
+2–1000 of your approved individual sequences. Choices show company, contact and
+email, rather than relying on the identical default sequence names. The directory
+shows one named group row in place of its members. Open it for combined,
+per-step and per-lead reporting, or to rename the group and change its members.
+The member sequences remain accessible from the group's detail page.
+
+Groups are personal reporting views, stored in PostgreSQL and refreshed every
+30 seconds; underlying sequences remain shared with signed-in users as before.
+Only their owner can read a group or its private aggregate signals. Each
+sequence can be in one current group. Membership removal retains the previous
+association rather than deleting it. Concurrent edits require the saved revision;
+a conflict preserves the form and requires an explicit reload/review.
+
+Grouping never approves pending drafts, moves enrollments, changes personalized
+copy or send times, restarts sending, bypasses limits or alters stop-on-reply.
+Status counts describe the original enrollments, and sent-message signals come
+from their existing messages and events. Pixel loads remain image requests—not
+verified human opens. Clicks/replies never create an inferred open. Known automated
+clicks/replies and unsent messages are excluded from aggregate engagement.
+No provider calls or emails are triggered by group reads or edits.
+
+### Create and manage a sending sequence
+
 Sequences and their template copy/enrollment state are viewable across signed-in
 Glyph users under the [shared-record contract](shared-records.md). Only the owner
 can edit, enroll recipients, pause/activate/archive or send. Private sent-message

@@ -21,6 +21,9 @@ for (const suffix of [
   '/crm/salesforce?section=opportunities',
   '/sequences',
   '/sequences/00000000-0000-4000-8000-000000000000',
+  '/sequence-groups',
+  '/sequence-groups/candidates',
+  '/sequence-groups/00000000-0000-4000-8000-000000000000',
 ]) {
   test(`smoke rejects anonymous reads of ${suffix}`, async () => {
     const calls = [];
@@ -46,6 +49,8 @@ for (const suffix of [
   '/crm/salesforce?section=leads',
   '/crm/salesforce?section=opportunities',
   '/sequences',
+  '/sequence-groups',
+  '/sequence-groups/candidates',
 ]) {
   test(`smoke rejects forged owner access to ${suffix}`, async () => {
     const calls = [];
@@ -68,6 +73,34 @@ for (const suffix of [
       /unexpected HTTP status/,
     );
     assert.ok(calls.includes(`/api/glyph${suffix}`));
+  });
+}
+
+for (const [path, method] of [
+  ['/api/glyph/sequence-groups', 'POST'],
+  ['/api/glyph/sequence-groups/00000000-0000-4000-8000-000000000000', 'PATCH'],
+]) {
+  test(`smoke rejects an anonymous or forged ${method} to tracking groups`, async () => {
+    const calls = [];
+    await assert.rejects(
+      runSmoke({
+        base: 'http://localhost',
+        fetchImpl: fixture(
+          new Map([
+            [
+              path,
+              (options) =>
+                options.method === method
+                  ? Response.json({ unsafe: true })
+                  : Response.json({ error: 'Sign in' }, { status: 401 }),
+            ],
+          ]),
+          calls,
+        ),
+      }),
+      /unexpected HTTP status/,
+    );
+    assert.ok(calls.includes(path));
   });
 }
 

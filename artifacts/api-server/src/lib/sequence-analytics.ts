@@ -26,7 +26,7 @@ type ExperimentStats = {
   variantA: VariantStats;
   variantB: VariantStats;
 };
-const emptyVariant = (): VariantStats => ({
+export const emptyVariant = (): VariantStats => ({
   assigned: 0,
   sent: 0,
   replies: 0,
@@ -87,7 +87,7 @@ function assignmentStats(
   return { experiments, steps };
 }
 
-function collectSignals(
+export function collectSignals(
   events: {
     messageId: string;
     type: string;
@@ -116,7 +116,7 @@ function collectSignals(
   return signals;
 }
 
-function recordSent(stats: VariantStats, signal?: Signal) {
+export function recordSent(stats: VariantStats, signal?: Signal) {
   stats.sent++;
   if (!signal) return;
   if (signal.reply) stats.replies++;

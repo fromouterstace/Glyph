@@ -42,6 +42,7 @@ const SequencesPage = lazy(() => import('@/pages/sequences'));
 const IndividualSequencesPage = lazy(
   () => import('@/pages/sequences-individual'),
 );
+const SequenceGroupPage = lazy(() => import('@/pages/sequence-group-detail'));
 const SequenceDetailPage = lazy(() => import('@/pages/sequence-detail'));
 const LeadsPage = lazy(() => import('@/pages/leads'));
 const OpportunitiesPage = lazy(() => import('@/pages/opportunities'));
@@ -282,6 +283,7 @@ const OpportunitiesRoute = wrap(OpportunitiesPage);
 const LibraryRoute = wrap(LibraryPage);
 const SequencesRoute = wrap(SequencesPage);
 const SequenceDetailRoute = wrap(SequenceDetailPage);
+const SequenceGroupRoute = wrap(SequenceGroupPage);
 const IndividualSequencesRoute = wrap(IndividualSequencesPage);
 
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
@@ -352,6 +354,10 @@ function ClerkProviderWithRoutes() {
               <Route
                 path="/sequences/individual"
                 component={IndividualSequencesRoute}
+              />
+              <Route
+                path="/sequences/groups/:id"
+                component={SequenceGroupRoute}
               />
               <Route path="/sequences/:id" component={SequenceDetailRoute} />
               <Route path="/library" component={LibraryRoute} />

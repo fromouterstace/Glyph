@@ -264,6 +264,97 @@ export interface SlackSettingsState {
   counts: SlackSettingsStateCounts;
 }
 
+export interface SequenceGroupInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minItems 2
+     * @maxItems 1000
+     */
+  sequenceIds: string[];
+}
+
+export interface SequenceGroupUpdate {
+  /** @minimum 1 */
+  revision: number;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name?: string;
+  /**
+     * @minItems 2
+     * @maxItems 1000
+     */
+  sequenceIds?: string[];
+}
+
+export interface SequenceGroup {
+  id: string;
+  name: string;
+  /** @minimum 1 */
+  revision: number;
+  sequenceIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SequenceGroupCandidate {
+  id: string;
+  company: string;
+  contactEmail: string;
+  contactName: string;
+  status: string;
+  stepCount: number;
+  /** @nullable */
+  groupId: string | null;
+}
+
+export interface SequenceVariantAnalytics {
+  /** @minimum 0 */
+  assigned: number;
+  /** @minimum 0 */
+  sent: number;
+  /** @minimum 0 */
+  replies: number;
+  /** @minimum 0 */
+  messagesWithClicks: number;
+  /** @minimum 0 */
+  pixelLoads: number;
+  /** @minimum 0 */
+  messagesWithPixelLoads: number;
+}
+
+export interface SequenceGroupLead {
+  id: string;
+  sequenceId: string;
+  contactEmail: string;
+  contactName: string;
+  status: string;
+  nextStep: number;
+  stepCount: number;
+  nextAt: string;
+  total: SequenceVariantAnalytics;
+}
+
+export type SequenceGroupDetailStatusCounts = {[key: string]: number};
+
+export type SequenceGroupDetailStepsItem = {
+  step: number;
+  metrics: SequenceVariantAnalytics;
+};
+
+export interface SequenceGroupDetail {
+  group: SequenceGroup;
+  total: SequenceVariantAnalytics;
+  statusCounts: SequenceGroupDetailStatusCounts;
+  leads: SequenceGroupLead[];
+  steps: SequenceGroupDetailStepsItem[];
+}
+
 export interface SequenceStepInput {
   /**
      * @minLength 1
@@ -340,21 +431,6 @@ export interface Sequence {
   steps: SequenceStep[];
   status: SequenceStatus;
   createdAt: string;
-}
-
-export interface SequenceVariantAnalytics {
-  /** @minimum 0 */
-  assigned: number;
-  /** @minimum 0 */
-  sent: number;
-  /** @minimum 0 */
-  replies: number;
-  /** @minimum 0 */
-  messagesWithClicks: number;
-  /** @minimum 0 */
-  pixelLoads: number;
-  /** @minimum 0 */
-  messagesWithPixelLoads: number;
 }
 
 export interface SequenceExperimentAnalytics {
@@ -1575,6 +1651,14 @@ export type UpdateSlackSettingsBody = {
 
 export type TestSlackConnection200 = {
   sent: boolean;
+};
+
+export type ListSequenceGroups200 = {
+  groups: SequenceGroup[];
+};
+
+export type ListSequenceGroupCandidates200 = {
+  sequences: SequenceGroupCandidate[];
 };
 
 export type ListSequences200 = {

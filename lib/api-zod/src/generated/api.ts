@@ -337,6 +337,183 @@ export const TestSlackConnectionResponse = zod.object({
 })
 
 
+
+
+
+export const ListSequenceGroupsResponse = zod.object({
+  "groups": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "revision": zod.int().min(1),
+  "sequenceIds": zod.array(zod.uuid()),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+export const createSequenceGroupBodyNameMax = 120;
+
+export const createSequenceGroupBodySequenceIdsMin = 2;
+export const createSequenceGroupBodySequenceIdsMax = 1000;
+
+
+
+export const CreateSequenceGroupBody = zod.object({
+  "name": zod.string().min(1).max(createSequenceGroupBodyNameMax),
+  "sequenceIds": zod.array(zod.uuid()).min(createSequenceGroupBodySequenceIdsMin).max(createSequenceGroupBodySequenceIdsMax)
+})
+
+
+
+
+export const CreateSequenceGroupResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "revision": zod.int().min(1),
+  "sequenceIds": zod.array(zod.uuid()),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const ListSequenceGroupCandidatesResponse = zod.object({
+  "sequences": zod.array(zod.object({
+  "id": zod.uuid(),
+  "company": zod.string(),
+  "contactEmail": zod.string(),
+  "contactName": zod.string(),
+  "status": zod.string(),
+  "stepCount": zod.int(),
+  "groupId": zod.string().nullable()
+}))
+})
+
+
+export const GetSequenceGroupParams = zod.object({
+  "id": zod.uuid()
+})
+
+
+export const getSequenceGroupResponseTotalAssignedMin = 0;
+
+export const getSequenceGroupResponseTotalSentMin = 0;
+
+export const getSequenceGroupResponseTotalRepliesMin = 0;
+
+export const getSequenceGroupResponseTotalMessagesWithClicksMin = 0;
+
+export const getSequenceGroupResponseTotalPixelLoadsMin = 0;
+
+export const getSequenceGroupResponseTotalMessagesWithPixelLoadsMin = 0;
+
+export const getSequenceGroupResponseLeadsItemTotalAssignedMin = 0;
+
+export const getSequenceGroupResponseLeadsItemTotalSentMin = 0;
+
+export const getSequenceGroupResponseLeadsItemTotalRepliesMin = 0;
+
+export const getSequenceGroupResponseLeadsItemTotalMessagesWithClicksMin = 0;
+
+export const getSequenceGroupResponseLeadsItemTotalPixelLoadsMin = 0;
+
+export const getSequenceGroupResponseLeadsItemTotalMessagesWithPixelLoadsMin = 0;
+
+export const getSequenceGroupResponseStepsItemMetricsAssignedMin = 0;
+
+export const getSequenceGroupResponseStepsItemMetricsSentMin = 0;
+
+export const getSequenceGroupResponseStepsItemMetricsRepliesMin = 0;
+
+export const getSequenceGroupResponseStepsItemMetricsMessagesWithClicksMin = 0;
+
+export const getSequenceGroupResponseStepsItemMetricsPixelLoadsMin = 0;
+
+export const getSequenceGroupResponseStepsItemMetricsMessagesWithPixelLoadsMin = 0;
+
+
+
+export const GetSequenceGroupResponse = zod.object({
+  "group": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "revision": zod.int().min(1),
+  "sequenceIds": zod.array(zod.uuid()),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "total": zod.object({
+  "assigned": zod.int().min(getSequenceGroupResponseTotalAssignedMin),
+  "sent": zod.int().min(getSequenceGroupResponseTotalSentMin),
+  "replies": zod.int().min(getSequenceGroupResponseTotalRepliesMin),
+  "messagesWithClicks": zod.int().min(getSequenceGroupResponseTotalMessagesWithClicksMin),
+  "pixelLoads": zod.int().min(getSequenceGroupResponseTotalPixelLoadsMin),
+  "messagesWithPixelLoads": zod.int().min(getSequenceGroupResponseTotalMessagesWithPixelLoadsMin)
+}),
+  "statusCounts": zod.record(zod.string(), zod.int()),
+  "leads": zod.array(zod.object({
+  "id": zod.string(),
+  "sequenceId": zod.string(),
+  "contactEmail": zod.string(),
+  "contactName": zod.string(),
+  "status": zod.string(),
+  "nextStep": zod.int(),
+  "stepCount": zod.int(),
+  "nextAt": zod.coerce.date(),
+  "total": zod.object({
+  "assigned": zod.int().min(getSequenceGroupResponseLeadsItemTotalAssignedMin),
+  "sent": zod.int().min(getSequenceGroupResponseLeadsItemTotalSentMin),
+  "replies": zod.int().min(getSequenceGroupResponseLeadsItemTotalRepliesMin),
+  "messagesWithClicks": zod.int().min(getSequenceGroupResponseLeadsItemTotalMessagesWithClicksMin),
+  "pixelLoads": zod.int().min(getSequenceGroupResponseLeadsItemTotalPixelLoadsMin),
+  "messagesWithPixelLoads": zod.int().min(getSequenceGroupResponseLeadsItemTotalMessagesWithPixelLoadsMin)
+})
+})),
+  "steps": zod.array(zod.object({
+  "step": zod.int(),
+  "metrics": zod.object({
+  "assigned": zod.int().min(getSequenceGroupResponseStepsItemMetricsAssignedMin),
+  "sent": zod.int().min(getSequenceGroupResponseStepsItemMetricsSentMin),
+  "replies": zod.int().min(getSequenceGroupResponseStepsItemMetricsRepliesMin),
+  "messagesWithClicks": zod.int().min(getSequenceGroupResponseStepsItemMetricsMessagesWithClicksMin),
+  "pixelLoads": zod.int().min(getSequenceGroupResponseStepsItemMetricsPixelLoadsMin),
+  "messagesWithPixelLoads": zod.int().min(getSequenceGroupResponseStepsItemMetricsMessagesWithPixelLoadsMin)
+})
+}))
+})
+
+
+export const UpdateSequenceGroupParams = zod.object({
+  "id": zod.uuid()
+})
+
+
+export const updateSequenceGroupBodyNameMax = 120;
+
+export const updateSequenceGroupBodySequenceIdsMin = 2;
+export const updateSequenceGroupBodySequenceIdsMax = 1000;
+
+
+
+export const UpdateSequenceGroupBody = zod.object({
+  "revision": zod.int().min(1),
+  "name": zod.string().min(1).max(updateSequenceGroupBodyNameMax).optional(),
+  "sequenceIds": zod.array(zod.uuid()).min(updateSequenceGroupBodySequenceIdsMin).max(updateSequenceGroupBodySequenceIdsMax).optional()
+})
+
+
+
+
+export const UpdateSequenceGroupResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "revision": zod.int().min(1),
+  "sequenceIds": zod.array(zod.uuid()),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
 export const listSequencesResponseSequencesItemStepsItemSubjectMax = 998;
 
 export const listSequencesResponseSequencesItemStepsItemBodyMax = 20000;

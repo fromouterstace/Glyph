@@ -351,6 +351,92 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { description: Slack channel unavailable }
+  /glyph/sequence-groups:
+    get:
+      operationId: listSequenceGroups
+      responses:
+        '200':
+          description: The signed-in owner's personal tracking groups
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups]
+                properties:
+                  groups:
+                    type: array
+                    items: { $ref: '#/components/schemas/SequenceGroup' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createSequenceGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SequenceGroupInput' }
+      responses:
+        '201':
+          description: Saved reporting group; no sending state changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SequenceGroup' }
+        '400': { description: Invalid name or selection }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          { description: A selected sequence is unavailable or already grouped }
+  /glyph/sequence-groups/candidates:
+    get:
+      operationId: listSequenceGroupCandidates
+      responses:
+        '200':
+          description: Owned approved individual sequences and current group membership
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sequences]
+                properties:
+                  sequences:
+                    type: array
+                    items:
+                      { $ref: '#/components/schemas/SequenceGroupCandidate' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/sequence-groups/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getSequenceGroup
+      responses:
+        '200':
+          description: Saved group with aggregate signals and per-enrollment progress; no resolved email copy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SequenceGroupDetail' }
+        '400': { description: Invalid group ID }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Group not found }
+    patch:
+      operationId: updateSequenceGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SequenceGroupUpdate' }
+      responses:
+        '200':
+          description: Renamed group or replaced membership without changing sending
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SequenceGroup' }
+        '400': { description: Invalid group changes }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Group not found }
+        '409': { description: Stale revision or unavailable selection }
   /glyph/sequences:
     get:
       operationId: listSequences
@@ -1904,6 +1990,103 @@ components:
         counts:
           type: object
           additionalProperties: { type: integer }
+    SequenceGroupInput:
+      type: object
+      additionalProperties: false
+      required: [name, sequenceIds]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        sequenceIds:
+          type: array
+          minItems: 2
+          maxItems: 1000
+          uniqueItems: true
+          items: { type: string, format: uuid }
+    SequenceGroupUpdate:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: { type: integer, minimum: 1 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        sequenceIds:
+          type: array
+          minItems: 2
+          maxItems: 1000
+          uniqueItems: true
+          items: { type: string, format: uuid }
+    SequenceGroup:
+      type: object
+      additionalProperties: false
+      required: [id, name, revision, sequenceIds, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        revision: { type: integer, minimum: 1 }
+        sequenceIds:
+          type: array
+          items: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SequenceGroupCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        [id, company, contactEmail, contactName, status, stepCount, groupId]
+      properties:
+        id: { type: string, format: uuid }
+        company: { type: string }
+        contactEmail: { type: string }
+        contactName: { type: string }
+        status: { type: string }
+        stepCount: { type: integer }
+        groupId: { type: [string, 'null'] }
+    SequenceGroupLead:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          sequenceId,
+          contactEmail,
+          contactName,
+          status,
+          nextStep,
+          stepCount,
+          nextAt,
+          total,
+        ]
+      properties:
+        id: { type: string }
+        sequenceId: { type: string }
+        contactEmail: { type: string }
+        contactName: { type: string }
+        status: { type: string }
+        nextStep: { type: integer }
+        stepCount: { type: integer }
+        nextAt: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/SequenceVariantAnalytics' }
+    SequenceGroupDetail:
+      type: object
+      additionalProperties: false
+      required: [group, total, statusCounts, leads, steps]
+      properties:
+        group: { $ref: '#/components/schemas/SequenceGroup' }
+        total: { $ref: '#/components/schemas/SequenceVariantAnalytics' }
+        statusCounts:
+          type: object
+          additionalProperties: { type: integer }
+        leads:
+          type: array
+          items: { $ref: '#/components/schemas/SequenceGroupLead' }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [step, metrics]
+            properties:
+              step: { type: integer }
+              metrics: { $ref: '#/components/schemas/SequenceVariantAnalytics' }
     SequenceStepCopy:
       type: object
       additionalProperties: false

@@ -83,7 +83,9 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
    ids.revision, ids.status, ids.sequence_id, ids.enrollment_id, ids.approved_by,
    ids.approved_at, ids.created_at, ids.updated_at, ids.archived_at,
    ino.id, ino.owner_id, ino.batch_id, ino.channel, ino.status,
-   ino.provider_id, ino.last_error, ino.updated_at
+   ino.provider_id, ino.last_error, ino.updated_at,
+   sg.id, sg.owner_id, sg.name, sg.revision, sg.created_at, sg.updated_at,
+   sgm.owner_id, sgm.group_id, sgm.sequence_id, sgm.removed_at
   FROM glyph_messages m LEFT JOIN glyph_events e ON false
   LEFT JOIN glyph_links l ON false LEFT JOIN glyph_system_events s ON false
   LEFT JOIN glyph_gmail_connections g ON false
@@ -117,7 +119,9 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
    LEFT JOIN glyph_mcp_tokens mt ON false
    LEFT JOIN glyph_individual_batches ib ON false
    LEFT JOIN glyph_individual_drafts ids ON false
-   LEFT JOIN glyph_individual_notifications ino ON false LIMIT 0`;
+   LEFT JOIN glyph_individual_notifications ino ON false
+   LEFT JOIN glyph_sequence_groups sg ON false
+   LEFT JOIN glyph_sequence_group_members sgm ON false LIMIT 0`;
 
 // Constraint/index names are diagnostic labels. Runtime readiness compares
 // catalog semantics so equivalent PostgreSQL-generated names remain valid.

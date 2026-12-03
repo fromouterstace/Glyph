@@ -38,7 +38,7 @@ import { sequenceAnalytics } from '../lib/sequence-analytics';
 
 const router = Router();
 // Authoring and emergency pause/cancel must work even after Gmail disconnects.
-function requireSequenceSession(
+export function requireSequenceSession(
   req: Request,
   res: Response,
   next: NextFunction,

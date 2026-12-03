@@ -30,6 +30,7 @@ export const pages = [
   '/opportunities',
   '/sequences',
   '/sequences/individual',
+  '/sequences/groups/00000000-0000-4000-8000-000000000000',
   '/sequences/smoke-missing-sequence',
   '/companies/smoke-company.example',
   '/availability',
@@ -65,6 +66,9 @@ const protectedReads = [
   '/sequences',
   '/sequences/00000000-0000-4000-8000-000000000000',
   '/individual-sequences',
+  '/sequence-groups',
+  '/sequence-groups/candidates',
+  '/sequence-groups/00000000-0000-4000-8000-000000000000',
   '/individual-sequences/00000000-0000-4000-8000-000000000000',
   '/messages/00000000-0000-4000-8000-000000000000',
   '/messages/00000000-0000-4000-8000-000000000000/conversation/0',
@@ -101,6 +105,8 @@ async function checkSpoofedIdentity(read) {
       '/crm/salesforce?section=leads',
       '/crm/salesforce?section=opportunities',
       '/sequences',
+      '/sequence-groups',
+      '/sequence-groups/candidates',
     ]) {
       const result = await read(`/api/glyph${path}`, 401, { headers });
       assert.match(
@@ -327,6 +333,16 @@ async function checkSmokePages(read, origin, fetchImpl) {
 async function checkProtectedWrites(read) {
   for (const credentials of [{}, ...spoofedCredentials()]) {
     for (const probe of [
+      {
+        path: '/api/glyph/sequence-groups',
+        method: 'POST',
+        body: { name: 'Denied smoke group', sequenceIds: [] },
+      },
+      {
+        path: '/api/glyph/sequence-groups/00000000-0000-4000-8000-000000000000',
+        method: 'PATCH',
+        body: { revision: 1, name: 'Denied smoke update' },
+      },
       {
         path: '/api/glyph/crm/salesforce/sync',
         method: 'POST',
