@@ -13,10 +13,7 @@ import {
 import { EmptyState, ErrorState, SectionHead } from '@/components/bits';
 import { IndividualReview } from '@/components/individual-review';
 import { IndividualArchive } from '@/components/individual-archive';
-import { IndividualBulkSchedule } from '@/components/individual-bulk-schedule';
 import { IndividualBulkApproval } from '@/components/individual-bulk-approval';
-import { IndividualStepTwoSchedule } from '@/components/individual-step-two-schedule';
-import { IndividualBulkSignature } from '@/components/individual-bulk-signature';
 import { IndividualDraftImport } from '@/components/individual-draft-import';
 import { errorText, stamp } from '@/lib/glyph';
 import {
@@ -306,12 +303,7 @@ export default function IndividualSequencesPage() {
         />
       )}
       {status === 'pending_review' && q.data && !q.isError && (
-        <>
-          <IndividualBulkApproval />
-          <IndividualBulkSignature />
-          <IndividualStepTwoSchedule />
-          <IndividualBulkSchedule />
-        </>
+        <IndividualBulkApproval />
       )}
       <Notifications items={q.data?.notifications ?? []} />
       <div className="grid gap-5 lg:grid-cols-[20rem_1fr]">
