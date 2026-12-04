@@ -140,3 +140,59 @@ mtime_ms = 1796260109449
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/8518880e-1f05-4b9b-87f3-769a1740c65e/6dd9eec1-c40e-4f19-abd5-6c6c6c12a616"
 storage_version_token = "1796260127255041"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "6JFFGo1HGMGLE9yO3xzzb"
+uri = "file://research/notes.md"
+type = "text"
+title = "Research plan: 103 Kickstarter leads"
+description = "Research scope, evidence standards, draft requirements and progress."
+logical_id = "aaf40d87-fd2f-470d-b8eb-d6e17749fc50"
+content_hash = "sha256:47192e4727658733f0c9bfec5eef859d155ef2958820b3e44ca3e533e00da90c"
+size = 3093
+mtime_ms = 1796343887244
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/aaf40d87-fd2f-470d-b8eb-d6e17749fc50/3339bb02-c62d-4246-beea-435785e4e56d"
+storage_version_token = "1796343898663684"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "FKebOeInBt3WLwyHqMcQW"
+uri = "file://research/kickstarter-103-personalized-sequences.csv"
+type = "table"
+title = "103 personalized sequences — CSV"
+description = "All 309 email drafts, exact Salesforce IDs, source URLs, research findings and 10 review flags. No sending approved."
+logical_id = "049b2b28-5e40-4a77-be00-c672ce563ee6"
+content_hash = "sha256:25d31247f6f9940652b49e9243118b353c1c338141e01f66897663aa3fe68bd9"
+size = 390889
+mtime_ms = 1796345165704
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/049b2b28-5e40-4a77-be00-c672ce563ee6/b7774d07-caba-4fad-a621-7c8baf30bc51"
+storage_version_token = "1796345429407690"
+content_type = "text/csv"
+
+[[outputs]]
+id = "I0Ue8T1CWVXINQK0WOPuA"
+uri = "file://research/kickstarter-103-sequence-review.html"
+type = "html"
+title = "Review all 103 personalized sequences"
+description = "Searchable, self-contained company-by-company research and three-email sequences, with clear outreach holds."
+logical_id = "b9af7f2c-98e8-40ca-ab9b-416bf6ecade8"
+content_hash = "sha256:c55e2f8a174ff2fac799294453e6240aa65c38e92dbcce5608fada2c61e0845b"
+size = 588567
+mtime_ms = 1796345165717
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/b9af7f2c-98e8-40ca-ab9b-416bf6ecade8/5394aa83-0d46-4fed-a5a5-5151c5df82fa"
+storage_version_token = "1796345429965165"
+content_type = "text/html"
+
+[[outputs]]
+id = "ZARy8i-z7-rjG_N_bp84y"
+uri = "file://research/kickstarter-lead-research.md"
+type = "text"
+title = "Lead research and 253-source reference list"
+description = "Research methods, company findings, limitations, contact-matching risks and the full cited source list."
+logical_id = "b8fe87b6-d26f-4b2f-a292-a2a007f93bfd"
+content_hash = "sha256:7065272926837432077cac9d0fd545f56b9d9c57ccae2469c4b3865f4039b705"
+size = 134198
+mtime_ms = 1796345327916
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/b8fe87b6-d26f-4b2f-a292-a2a007f93bfd/cd39d53f-8352-431f-b124-cd87aa09fb65"
+storage_version_token = "1796345430958209"
+content_type = "text/markdown"

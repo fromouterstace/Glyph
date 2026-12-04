@@ -54,4 +54,5 @@ Thumbs.db
 .cache/
 .local/
 .agents/outputs/
+/research/
 /artifacts/glyph/public/glyph-extension.zip
