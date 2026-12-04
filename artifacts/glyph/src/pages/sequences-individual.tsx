@@ -17,6 +17,7 @@ import { IndividualBulkSchedule } from '@/components/individual-bulk-schedule';
 import { IndividualBulkApproval } from '@/components/individual-bulk-approval';
 import { IndividualStepTwoSchedule } from '@/components/individual-step-two-schedule';
 import { IndividualBulkSignature } from '@/components/individual-bulk-signature';
+import { IndividualDraftImport } from '@/components/individual-draft-import';
 import { errorText, stamp } from '@/lib/glyph';
 import {
   fullName,
@@ -50,8 +51,9 @@ function McpEmpty({ approved }: { approved: boolean }) {
       body={
         <div className="space-y-2 text-left">
           <p>
-            Claude submits personalized Salesforce outreach here for your
-            review. Nothing sends until you approve it.
+            Import a prepared draft JSON batch above, or submit personalized
+            Salesforce outreach through Claude. Nothing sends until you approve
+            it.
           </p>
           <ol className="list-decimal space-y-1 pl-5 text-xs">
             <li>
@@ -285,7 +287,16 @@ export default function IndividualSequencesPage() {
         kicker="Drafted by Claude, approved by you"
         title="Individual lead review"
       />
-      {q.data && !q.isError && (
+      {q.isSuccess && (
+        <IndividualDraftImport
+          onImported={() => {
+            setOffsets([0]);
+            setStatus('pending_review');
+            go('/sequences/individual');
+          }}
+        />
+      )}
+      {q.isSuccess && (
         <IndividualArchive
           onArchived={() => {
             setOffsets([0]);

@@ -196,3 +196,17 @@ mtime_ms = 1796345327916
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/b8fe87b6-d26f-4b2f-a292-a2a007f93bfd/cd39d53f-8352-431f-b124-cd87aa09fb65"
 storage_version_token = "1796345430958209"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "3bE3LYcq_gfMZY0MjfSMk"
+uri = "file://research/glyph-93-individual-drafts.json"
+type = "unspecified"
+title = "93 personalized sequences — Glyph import file"
+description = "Import this JSON batch into Individual lead sequences after the import control is available in live Glyph. Contains 93 sequences and 279 personalized emails; excludes the 10 flagged leads. Import saves pending drafts only."
+logical_id = "5e815d95-f407-4f88-83b2-8b9d6d98f117"
+content_hash = "sha256:b96367e1a213b1616e2d1645cf10e6918c71f47b66afe31fe4a699770a2edc47"
+size = 365370
+mtime_ms = 1796412311632
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/5e815d95-f407-4f88-83b2-8b9d6d98f117/00274dbb-828c-4cbd-a569-be5b4cdaf377"
+storage_version_token = "1796412858069376"
+content_type = "application/octet-stream"

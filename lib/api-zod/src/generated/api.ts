@@ -938,6 +938,52 @@ export const UpdateSequenceEnrollmentResponse = zod.object({
 })
 
 
+export const importIndividualDraftsBodyLeadIdsMax = 200;
+
+export const importIndividualDraftsBodyDraftsItemResearchSummaryMax = 4000;
+
+export const importIndividualDraftsBodyDraftsItemResearchSourcesMax = 10;
+
+export const importIndividualDraftsBodyDraftsItemStepsItemSubjectMax = 998;
+
+export const importIndividualDraftsBodyDraftsItemStepsItemBodyMax = 20000;
+
+export const importIndividualDraftsBodyDraftsItemStepsItemDelayDaysMin = 0;
+export const importIndividualDraftsBodyDraftsItemStepsItemDelayDaysMax = 365;
+
+export const importIndividualDraftsBodyDraftsItemStepsMax = 12;
+
+export const importIndividualDraftsBodyDraftsMax = 10;
+
+
+
+export const ImportIndividualDraftsBody = zod.object({
+  "externalId": zod.uuid(),
+  "organizationId": zod.string(),
+  "leadIds": zod.array(zod.string()).min(1).max(importIndividualDraftsBodyLeadIdsMax),
+  "drafts": zod.array(zod.object({
+  "leadId": zod.string(),
+  "researchSummary": zod.string().max(importIndividualDraftsBodyDraftsItemResearchSummaryMax),
+  "researchSources": zod.array(zod.string()).max(importIndividualDraftsBodyDraftsItemResearchSourcesMax),
+  "steps": zod.array(zod.object({
+  "subject": zod.string().min(1).max(importIndividualDraftsBodyDraftsItemStepsItemSubjectMax),
+  "body": zod.string().min(1).max(importIndividualDraftsBodyDraftsItemStepsItemBodyMax),
+  "delayDays": zod.int().min(importIndividualDraftsBodyDraftsItemStepsItemDelayDaysMin).max(importIndividualDraftsBodyDraftsItemStepsItemDelayDaysMax)
+})).min(1).max(importIndividualDraftsBodyDraftsItemStepsMax)
+})).min(1).max(importIndividualDraftsBodyDraftsMax),
+  "complete": zod.boolean()
+})
+
+export const ImportIndividualDraftsResponse = zod.object({
+  "batchId": zod.string(),
+  "accepted": zod.int(),
+  "alreadyStaged": zod.int(),
+  "stagedCount": zod.int(),
+  "expectedCount": zod.int(),
+  "complete": zod.boolean()
+})
+
+
 export const listIndividualSequencesQueryStatusDefault = `pending_review`;
 export const listIndividualSequencesQueryOffsetDefault = 0;
 export const listIndividualSequencesQueryOffsetMin = 0;

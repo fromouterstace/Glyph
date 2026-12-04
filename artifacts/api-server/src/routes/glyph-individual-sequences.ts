@@ -15,11 +15,14 @@ import {
   BulkScheduleIndividualStepTwoResponse,
   AppendSignatureToIndividualSequencesBody,
   AppendSignatureToIndividualSequencesResponse,
+  ImportIndividualDraftsBody,
+  ImportIndividualDraftsResponse,
 } from '@workspace/api-zod';
 import { archiveUnapprovedIndividualDrafts } from '../lib/individual-sequence-archive';
 import { bulkScheduleIndividualDrafts } from '../lib/individual-sequence-bulk-schedule';
 import { bulkScheduleIndividualStepTwo } from '../lib/individual-sequence-step-two-schedule';
 import { appendSignatureToIndividualDrafts } from '../lib/individual-sequence-bulk-signature';
+import { importIndividualDrafts } from '../lib/individual-sequence-import';
 import {
   getTrustedRequestOrigin,
   isSameTrustedOrigin,
@@ -84,6 +87,17 @@ function guarded(
   };
 }
 const id = (req: Request) => z.string().uuid().parse(req.params.id);
+router.post(
+  '/glyph/individual-sequences/import',
+  guarded(async (req, res, ownerId) => {
+    const input = ImportIndividualDraftsBody.parse(req.body);
+    res.json(
+      ImportIndividualDraftsResponse.parse(
+        await importIndividualDrafts(ownerId, input),
+      ),
+    );
+  }),
+);
 router.post(
   '/glyph/individual-sequences/bulk-schedule',
   guarded(async (req, res, ownerId) => {

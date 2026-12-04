@@ -547,6 +547,62 @@ export interface IndividualStepTwoScheduleResult {
   updatedCount: number;
 }
 
+export interface IndividualImportStep {
+  /**
+     * @minLength 1
+     * @maxLength 998
+     */
+  subject: string;
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  /**
+     * @minimum 0
+     * @maximum 365
+     */
+  delayDays: number;
+}
+
+export interface IndividualImportDraft {
+  leadId: string;
+  /** @maxLength 4000 */
+  researchSummary: string;
+  /** @maxItems 10 */
+  researchSources: string[];
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  steps: IndividualImportStep[];
+}
+
+export interface IndividualImportInput {
+  externalId: string;
+  organizationId: string;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  leadIds: string[];
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  drafts: IndividualImportDraft[];
+  complete: boolean;
+}
+
+export interface IndividualImportResult {
+  batchId: string;
+  accepted: number;
+  alreadyStaged: number;
+  stagedCount: number;
+  expectedCount: number;
+  complete: boolean;
+}
+
 export interface IndividualBulkSignatureInput {
   confirm: true;
 }

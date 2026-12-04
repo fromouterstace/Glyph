@@ -74,6 +74,8 @@ import type {
   IndividualDraft,
   IndividualDraftApprovalRequest,
   IndividualDraftEditRequest,
+  IndividualImportInput,
+  IndividualImportResult,
   IndividualStepTwoScheduleInput,
   IndividualStepTwoScheduleResult,
   LabelImportStatus,
@@ -2663,6 +2665,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateSequenceEnrollmentMutationOptions(options), queryClient);
+    }
+
+export const getImportIndividualDraftsUrl = () => {
+
+
+
+
+  return `/api/glyph/individual-sequences/import`
+}
+
+export const importIndividualDrafts = async (individualImportInput: IndividualImportInput, options?: Parameters<typeof customFetch>[1]): Promise<IndividualImportResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<IndividualImportResult>(getImportIndividualDraftsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(individualImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportIndividualDraftsMutationKey = () => ['importIndividualDrafts'] as const;
+
+export const getImportIndividualDraftsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importIndividualDrafts>>, TError,ImportIndividualDraftsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importIndividualDrafts>>, TError,ImportIndividualDraftsMutationVariables, TContext> => {
+
+const mutationKey = getImportIndividualDraftsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importIndividualDrafts>>, ImportIndividualDraftsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importIndividualDrafts(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportIndividualDraftsMutationResult = NonNullable<Awaited<ReturnType<typeof importIndividualDrafts>>>
+    export type ImportIndividualDraftsMutationBody = BodyType<IndividualImportInput>
+    export type ImportIndividualDraftsMutationError = ErrorType<void>
+    export type ImportIndividualDraftsMutationVariables = {data: BodyType<IndividualImportInput>}
+
+    export const useImportIndividualDrafts = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importIndividualDrafts>>, TError,ImportIndividualDraftsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importIndividualDrafts>>,
+        TError,
+        ImportIndividualDraftsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportIndividualDraftsMutationOptions(options), queryClient);
     }
 
 export const getListIndividualSequencesUrl = (params?: ListIndividualSequencesParams,) => {

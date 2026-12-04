@@ -203,6 +203,112 @@ afterAll(async () => {
   await h?.close();
 });
 
+function importInput() {
+  return {
+    externalId: randomUUID(),
+    organizationId: org,
+    leadIds: [leadId(2)],
+    complete: true,
+    drafts: [
+      {
+        leadId: leadId(2),
+        researchSummary: 'Public company research',
+        researchSources: ['https://example.invalid/evidence'],
+        steps: [0, 2, 2].map((delayDays, index) => ({
+          subject: 'Personalized outreach',
+          body: `Distinct researched body ${index + 1}`,
+          delayDays,
+        })),
+      },
+    ],
+  };
+}
+test('browser import persists separate pending copy and exact replay does not duplicate or enroll', async () => {
+  const body = importInput();
+  const first = await request('/import', { method: 'POST', body });
+  expect(first.status).toBe(200);
+  expect(await first.json()).toMatchObject({
+    accepted: 1,
+    stagedCount: 1,
+    complete: true,
+  });
+  const repeated = await request('/import', { method: 'POST', body });
+  expect(repeated.status).toBe(200);
+  expect(await repeated.json()).toMatchObject({
+    accepted: 0,
+    alreadyStaged: 1,
+  });
+  const queue = await (await request('')).json();
+  const draft = queue.drafts.find((row) => row.leadId === leadId(2));
+  expect(draft).toMatchObject({
+    status: 'pending_review',
+    sequenceId: null,
+    enrollmentId: null,
+  });
+  expect(draft.steps.map((step) => step.body)).toEqual(
+    body.drafts[0].steps.map((step) => step.body),
+  );
+  expect(await counts()).toEqual({ enrollments: 0, notifications: 4 });
+  expect(mocked.send).not.toHaveBeenCalled();
+});
+test('browser import denies anonymous, nonreviewer and cross-origin callers before provider reads', async () => {
+  const body = importInput();
+  edge.proxy.mockClear();
+  for (const options of [
+    { user: null },
+    { user: 'other' },
+    { headers: { origin: 'https://other.example' } },
+  ]) {
+    const response = await request('/import', {
+      method: 'POST',
+      body,
+      ...options,
+    });
+    expect([401, 403]).toContain(response.status);
+  }
+  expect(edge.proxy).not.toHaveBeenCalled();
+  expect(await counts()).toEqual({ enrollments: 0, notifications: 2 });
+});
+test('browser import rejects invalid copy before writes and changed replay preserves saved copy', async () => {
+  const body = importInput();
+  const invalid = structuredClone(body);
+  invalid.drafts[0].researchSources = ['http://example.invalid'];
+  expect(
+    (await request('/import', { method: 'POST', body: invalid })).status,
+  ).toBe(400);
+  expect(
+    (await h.sql('SELECT count(*)::int AS count FROM glyph_individual_batches'))
+      .rows[0].count,
+  ).toBe(1);
+  expect((await request('/import', { method: 'POST', body })).status).toBe(200);
+  const changed = structuredClone(body);
+  changed.drafts[0].steps[0].body = 'Replacement copy';
+  expect(
+    (await request('/import', { method: 'POST', body: changed })).status,
+  ).toBe(409);
+  const stored = (
+    await h.sql('SELECT steps FROM glyph_individual_drafts WHERE lead_id=$1', [
+      leadId(2),
+    ])
+  ).rows[0];
+  expect(stored.steps[0].body).toBe(body.drafts[0].steps[0].body);
+});
+test('an interrupted browser import can resume chunks but cannot complete a missing manifest', async () => {
+  const body = importInput();
+  body.leadIds.push(leadId(1));
+  expect((await request('/import', { method: 'POST', body })).status).toBe(409);
+  const next = structuredClone(body);
+  next.drafts[0].leadId = leadId(1);
+  const resumed = await request('/import', { method: 'POST', body: next });
+  expect(resumed.status).toBe(200);
+  expect(await resumed.json()).toMatchObject({
+    stagedCount: 2,
+    expectedCount: 2,
+    complete: true,
+  });
+  expect((await request('/import', { method: 'POST', body })).status).toBe(200);
+  expect(await counts()).toEqual({ enrollments: 0, notifications: 4 });
+});
 test('MCP intake creates no enrollment and queues exactly two notifications only after complete', async () => {
   expect(await counts()).toEqual({ enrollments: 0, notifications: 2 });
   const batch = await api.startIndividualBatch('reviewer', {

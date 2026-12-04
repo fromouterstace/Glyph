@@ -19,6 +19,37 @@ only. No outreach goes to a Lead until explicit browser approval.
 
 ## Submit a complete batch
 
+### Browser file import
+
+The designated reviewer can also use **Import individual drafts** on
+`/sequences/individual`, without an MCP client. Select a JSON file containing
+`format: "glyph-individual-drafts-v1"`, a stable UUID `externalId`, the Salesforce
+`organizationId`, and `drafts` (1–200 unique Leads). Each draft uses the
+`leadId`, `researchSummary`, `researchSources`, and `steps` shape documented below.
+Files are limited to 8 MB. The browser parses the file locally; only structured
+draft records are submitted, not an uploaded file or public asset.
+
+The page displays the destination host/environment and sequence/email counts.
+Explicit confirmation saves pending drafts only. The authenticated,
+same-origin POST `/api/glyph/individual-sequences/import` derives the reviewer
+from the session and reuses the existing Salesforce validation, owner-scoped
+intake and batch completion services. No schema change is required.
+
+Requests contain at most ten drafts and are bounded below the JSON body limit.
+The batch is not atomic across requests: earlier saved chunks remain visible
+if a later chunk fails or the user stops/leaves the page. No automatic retry
+occurs. Reimport the same unchanged file to resume safely using its original
+external key; changed copy conflicts rather than overwriting existing drafts.
+Completion requires every manifested Lead and queues the existing reviewer
+notifications, not prospect outreach. Import does not approve, enroll, or send
+to Leads. Dates use the editable intake defaults described below; follow-up
+subjects retain the first subject for reply threading.
+
+Preview imports remain in Preview. To save live drafts, use the control while
+signed into the published Glyph app; never copy or replace the live database.
+
+### MCP submission
+
 1. Call `start_individual_sequence_batch` with a stable `externalId` UUID,
    the connected `organizationId`, and 1–200 distinct Salesforce Lead IDs.
    Keep the same external key and manifest for retries.
