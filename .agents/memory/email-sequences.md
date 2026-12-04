@@ -155,6 +155,14 @@ timezone, allow the reviewer to edit each step's date/time, send any calendar
 day, and use 7:31 a.m. PST when the location cannot be mapped. Alert Stacy by
 email and the existing Slack channel only after the submitted batch completes.
 
+There is not a live Frevana app researching leads.
+
+**Why:** The user explicitly corrected this assumption.
+
+**How to apply:** Distinguish research performed in the conversation from
+Glyph's draft storage. Do not describe a separate live Frevana research app as
+existing or as a prerequisite for saving researched copy into Glyph.
+
 Frevana offers crowdfunding campaign owners creative and paid-ad support, plus
 post-campaign ecommerce support.
 
