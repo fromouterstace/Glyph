@@ -22,7 +22,29 @@ only. No outreach goes to a Lead until explicit browser approval.
 ### Browser file import
 
 The designated reviewer can also use **Import individual drafts** on
-`/sequences/individual`, without an MCP client. Select a JSON file containing
+`/sequences/individual`, without an MCP client. CSV is the primary file format:
+one row per existing Salesforce Lead, with `SalesforceLeadId`, `Email1_Subject`,
+`Email1_Body`, `Email2_Subject`, `Email2_Body`, `Email3_Breakup_Subject`, and
+`Email3_Breakup_Body`. Quoted multiline bodies, commas, escaped quotes and a
+UTF-8 BOM are supported. Import never creates Salesforce Leads.
+
+Optional `Research_Summary`, `Buying_Signals`, `Frevana_Angle`,
+`Research_Limitations` and newline-separated `Source_URLs` retain research.
+HTTP-only source references stay in the summary; clickable sources require HTTPS.
+Rows marked `needs_review` or with a `Do_Not_Send_Reason` block the file.
+Optional `Email1_DelayDays` through `Email3_DelayDays` default to 0, 1, 1.
+These are editable draft-date defaults, not sending authorization.
+
+Exported batches can include a common `BatchExternalId` and
+`SalesforceOrganizationId` on every row, preserving the original JSON batch's
+identity and exact `Research_Summary`. Without metadata, the browser reads the
+current Salesforce organization through the authenticated metadata API and
+derives a stable batch key from that organization and the sorted Lead IDs.
+Reordering rows, renaming the file or editing copy does not generate a new key:
+changed copy conflicts rather than silently overwriting a previously imported
+draft. Keep batch metadata when editing an exported CSV.
+
+Previously prepared JSON files remain supported, containing
 `format: "glyph-individual-drafts-v1"`, a stable UUID `externalId`, the Salesforce
 `organizationId`, and `drafts` (1–200 unique Leads). Each draft uses the
 `leadId`, `researchSummary`, `researchSources`, and `steps` shape documented below.

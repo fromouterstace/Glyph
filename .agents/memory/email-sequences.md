@@ -168,6 +168,15 @@ Salesforce-eligibility and owner-context checks; an external MCP connection is
 not a prerequisite for this development-only operation. Never silently switch
 between Preview and live data or bypass production write restrictions.
 
+Use CSV as the primary format for importing leads with their personalized outreach.
+
+**Why:** The user explicitly corrected the JSON-only individual-sequence importer:
+"The lead importer should be csv."
+
+**How to apply:** Support the supplied leads-and-outreach CSV directly, preserving
+multiline email copy and one sequence per lead. Keep older JSON batches compatible,
+but do not require users to convert their CSV to JSON.
+
 There is not a live Frevana app researching leads.
 
 **Why:** The user explicitly corrected this assumption.

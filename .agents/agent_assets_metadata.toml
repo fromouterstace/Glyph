@@ -224,3 +224,17 @@ mtime_ms = 1796414097579
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/8b5c6eb2-11a8-4624-a001-1ec67dc16f3a/53a691c4-4ec9-4a06-a79f-291eaab7adb8"
 storage_version_token = "1796414105652454"
 content_type = "text/csv"
+
+[[outputs]]
+id = "IzthXmSMQBfQoPTulQ7se"
+uri = "file://research/glyph-93-leads-personalized-outreach-import.csv"
+type = "table"
+title = "93 leads and personalized outreach — import CSV"
+description = "CSV ready for the updated Glyph importer: 93 leads, 279 personalized emails, research, and original batch metadata for duplicate-safe imports. Excludes the 10 flagged leads. Saves pending drafts only."
+logical_id = "3b66655b-3365-46f6-9ae7-34ee3a3f368a"
+content_hash = "sha256:6ca94f5a0e4e7f883b6171aaeb96e708ab9cf8dc11d79ca83cb8d37be426678d"
+size = 438205
+mtime_ms = 1796414881531
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/3b66655b-3365-46f6-9ae7-34ee3a3f368a/921e9e25-6f02-4d77-a282-ebfa7eac787a"
+storage_version_token = "1796414975064177"
+content_type = "text/csv"

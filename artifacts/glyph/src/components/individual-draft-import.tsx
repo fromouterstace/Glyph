@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   importIndividualDrafts,
   getListIndividualSequencesQueryKey,
+  listSalesforceObjects,
 } from '@workspace/api-client-react';
 import { isPreview } from './salesforce-report-enrollment-state';
 import {
@@ -11,6 +12,7 @@ import {
   type DraftImportFile,
 } from '@/lib/individual-draft-import';
 import { errorText } from '@/lib/glyph';
+import { parseDraftCsv } from '@/lib/individual-draft-csv';
 
 export function IndividualDraftImport({
   onImported,
@@ -42,13 +44,21 @@ export function IndividualDraftImport({
     try {
       if (picked.size > 8_000_000)
         throw new Error('The file must be smaller than 8 MB.');
-      const parsed = parseDraftImport(await picked.text());
+      const raw = await picked.text();
+      const parsed = picked.name?.toLowerCase().endsWith('.json')
+        ? parseDraftImport(raw)
+        : await parseDraftCsv(
+            raw,
+            async () => (await listSalesforceObjects()).organizationId,
+          );
       draftImportRequests(parsed);
       if (token === selection.current) setFile(parsed);
-    } catch {
+    } catch (cause) {
       if (token === selection.current)
         setError(
-          'Invalid import file. Use a Glyph draft JSON batch under 8 MB with 1–200 unique leads and valid copy, research sources and delays.',
+          cause instanceof Error
+            ? cause.message
+            : 'Invalid import file. Use a CSV under 8 MB with 1–200 unique Salesforce Lead IDs and three complete emails.',
         );
     }
   }
@@ -95,21 +105,27 @@ export function IndividualDraftImport({
         <strong>
           {isPreview() ? 'Glyph Preview — not the live app' : 'This Glyph app'}
         </strong>{' '}
-        ({window.location.host}). Upload a Glyph individual-drafts JSON file,
-        not a CSV. Each lead becomes a separate pending-review sequence. This
-        never approves, enrolls, or sends. Dates use editable intake defaults;
-        review them before approval.
+        ({window.location.host}). Upload your leads-and-outreach CSV. Each
+        existing Salesforce Lead becomes a separate pending-review sequence.
+        This never approves, enrolls, or sends. Dates use editable intake
+        defaults; review them before approval.
       </p>
       <label className="block text-xs font-medium">
-        Draft batch JSON
+        Leads and outreach CSV
         <input
           type="file"
-          accept=".json,application/json"
+          accept=".csv,text/csv,.json,application/json"
           disabled={busy}
           className="mt-2 block w-full text-xs"
           onChange={(event) => void chooseFile(event.target.files?.[0])}
         />
       </label>
+      <p className="text-xs text-muted-foreground">
+        Required CSV columns: SalesforceLeadId, Email1_Subject, Email1_Body,
+        Email2_Subject, Email2_Body, Email3_Breakup_Subject,
+        Email3_Breakup_Body. Research columns are preserved when provided.
+        Previously prepared JSON batches are also supported.
+      </p>
       {file && (
         <>
           <p className="text-xs">

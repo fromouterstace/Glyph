@@ -7,20 +7,24 @@ import {
 } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
+import { webcrypto } from 'node:crypto';
+import { parseDraftCsv } from '@/lib/individual-draft-csv';
 import { IndividualDraftImport } from '@/components/individual-draft-import';
 import {
   parseDraftImport,
   draftImportRequests,
 } from '@/lib/individual-draft-import';
 
-const calls = vi.hoisted(() => ({ save: vi.fn() }));
+const calls = vi.hoisted(() => ({ save: vi.fn(), objects: vi.fn() }));
 vi.mock('@workspace/api-client-react', () => ({
   getListIndividualSequencesQueryKey: () => ['/api/glyph/individual-sequences'],
   importIndividualDrafts: calls.save,
+  listSalesforceObjects: calls.objects,
 }));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 function payload(count = 1) {
   return {
@@ -49,9 +53,15 @@ function setup() {
   return { cache, done };
 }
 async function choose(value: unknown) {
-  fireEvent.change(screen.getByLabelText('Draft batch JSON'), {
+  fireEvent.change(screen.getByLabelText('Leads and outreach CSV'), {
     target: {
-      files: [{ size: 1000, text: async () => JSON.stringify(value) }],
+      files: [
+        {
+          name: 'batch.json',
+          size: 1000,
+          text: async () => JSON.stringify(value),
+        },
+      ],
     },
   });
   await screen.findByRole('checkbox');
@@ -142,4 +152,105 @@ it('stops on a failed chunk, retains the file and never automatically retries', 
   expect(calls.save).toHaveBeenCalledOnce();
   expect(done).not.toHaveBeenCalled();
   expect(screen.getByRole('checkbox')).toBeTruthy();
+});
+function csvFile(extra: Record<string, string> = {}) {
+  const row = {
+    SalesforceLeadId: '00Q000000000001AAA',
+    Company: 'Company, Inc.',
+    Email1_Subject: 'Hello, company',
+    Email1_Body:
+      'Line one,\n"Quoted" second line\n🚀,\nStacy Bradford\nFounding GTM at Frevana',
+    Email2_Subject: 'Following up',
+    Email2_Body: 'Different follow-up',
+    Email3_Breakup_Subject: 'Closing the loop',
+    Email3_Breakup_Body: 'Personal breakup',
+    ...extra,
+  };
+  const quote = (value: string) => `"${value.replace(/"/g, '""')}"`;
+  return `\uFEFF${Object.keys(row).join(',')}\r\n${Object.values(row).map(quote).join(',')}\r\n`;
+}
+it('reads BOM CSV, quoted commas, newlines and signatures without changing outreach', async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  const org = vi.fn(async () => payload().organizationId);
+  const raw = csvFile({
+    Buying_Signals: 'Specific campaign evidence',
+    Source_URLs: 'https://example.invalid/evidence',
+  });
+  const first = await parseDraftCsv(raw, org);
+  const again = await parseDraftCsv(
+    raw.replace('Different follow-up', 'Edited follow-up'),
+    org,
+  );
+  expect(first.externalId).toBe(again.externalId);
+  expect(first.drafts[0].steps[0].body).toBe(
+    'Line one,\n"Quoted" second line\n🚀,\nStacy Bradford\nFounding GTM at Frevana',
+  );
+  expect(first.drafts[0].steps.map((s) => s.delayDays)).toEqual([0, 1, 1]);
+  expect(first.drafts[0].researchSummary).toContain(
+    'Specific campaign evidence',
+  );
+  expect(first.drafts[0].researchSources).toEqual([
+    'https://example.invalid/evidence',
+  ]);
+});
+it('honors CSV batch metadata so JSON and CSV retries share the same identity', async () => {
+  const lookup = vi.fn();
+  const file = await parseDraftCsv(
+    csvFile({
+      BatchExternalId: payload().externalId,
+      SalesforceOrganizationId: payload().organizationId,
+      Research_Summary: 'Exact saved research',
+    }),
+    lookup,
+  );
+  expect(file.externalId).toBe(payload().externalId);
+  expect(file.drafts[0].researchSummary).toBe('Exact saved research');
+  expect(lookup).not.toHaveBeenCalled();
+});
+it('rejects missing copy, flagged rows and malformed CSV before importing', async () => {
+  const lookup = async () => payload().organizationId;
+  for (const raw of [
+    'SalesforceLeadId,Email1_Body\n00Q000000000001,Only one email',
+    csvFile({ Do_Not_Send_Reason: 'Identity not verified' }),
+    csvFile({ Email2_Body: '' }),
+    csvFile() + '"unterminated',
+  ]) {
+    await expect(parseDraftCsv(raw, lookup)).rejects.toThrow();
+  }
+  expect(calls.save).not.toHaveBeenCalled();
+});
+it('imports a CSV through the same confirmed draft-only workflow', async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  calls.objects.mockResolvedValue({ organizationId: payload().organizationId });
+  calls.save.mockResolvedValue({ stagedCount: 1, expectedCount: 1 });
+  const { done } = setup();
+  fireEvent.change(screen.getByLabelText('Leads and outreach CSV'), {
+    target: {
+      files: [
+        { name: 'outreach.csv', size: 1000, text: async () => csvFile() },
+      ],
+    },
+  });
+  await screen.findByRole('checkbox');
+  expect(calls.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Import pending drafts' }),
+  );
+  await waitFor(() => expect(done).toHaveBeenCalledOnce());
+  expect(calls.save.mock.calls[0][0]).toMatchObject({
+    organizationId: payload().organizationId,
+    leadIds: ['00Q000000000001AAA'],
+    complete: true,
+    drafts: [
+      {
+        leadId: '00Q000000000001AAA',
+        steps: [
+          { body: expect.stringContaining('"Quoted" second line') },
+          { body: 'Different follow-up' },
+          { body: 'Personal breakup' },
+        ],
+      },
+    ],
+  });
 });
