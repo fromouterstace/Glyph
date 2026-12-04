@@ -210,3 +210,17 @@ mtime_ms = 1796412311632
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/5e815d95-f407-4f88-83b2-8b9d6d98f117/00274dbb-828c-4cbd-a569-be5b4cdaf377"
 storage_version_token = "1796412858069376"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "lxipCU_KAG1nmHsF7PiQo"
+uri = "file://research/glyph-93-leads-personalized-outreach.csv"
+type = "table"
+title = "93 leads with personalized outreach — CSV"
+description = "One row per lead, including Salesforce Lead ID, company, email address, campaign, research sources, and all three personalized email subjects and bodies. The 10 flagged leads are excluded. Glyph’s current draft import accepts JSON, not this CSV."
+logical_id = "8b5c6eb2-11a8-4624-a001-1ec67dc16f3a"
+content_hash = "sha256:36a67e5e4f742e8cb11d707c227d3a3a44aac3bbe6d4f0034674e4abbad26234"
+size = 339835
+mtime_ms = 1796414097579
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/8b5c6eb2-11a8-4624-a001-1ec67dc16f3a/53a691c4-4ec9-4a06-a79f-291eaab7adb8"
+storage_version_token = "1796414105652454"
+content_type = "text/csv"
