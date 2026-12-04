@@ -155,6 +155,19 @@ timezone, allow the reviewer to edit each step's date/time, send any calendar
 day, and use 7:31 a.m. PST when the location cannot be mapped. Alert Stacy by
 email and the existing Slack channel only after the submitted batch completes.
 
+Researched outreach requested in Glyph must be saved as separate per-lead
+pending sequence drafts; CSV/HTML deliverables alone do not complete that save.
+
+**Why:** The user repeatedly clarified that the researched emails belong in
+Glyph's individual-sequence review queue, with one three-email sequence per lead.
+
+**How to apply:** Verify persistence through the actual review service, not
+just generated files. For explicitly authorized Preview imports, the existing
+backend intake services can be used with their normal verified-reviewer,
+Salesforce-eligibility and owner-context checks; an external MCP connection is
+not a prerequisite for this development-only operation. Never silently switch
+between Preview and live data or bypass production write restrictions.
+
 There is not a live Frevana app researching leads.
 
 **Why:** The user explicitly corrected this assumption.
