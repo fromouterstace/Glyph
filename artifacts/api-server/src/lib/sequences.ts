@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   glyphSequences,
   glyphSequenceEnrollments,
@@ -134,8 +134,6 @@ export class SequenceError extends Error {
   }
 }
 
-export const MAX_SEQUENCES_PER_ACCOUNT = 500;
-
 export function validateSequenceCopy(name: string, steps: SequenceStepInput[]) {
   try {
     validateSequencePlaceholders(steps);
@@ -212,18 +210,6 @@ export async function createSequence(
 ) {
   validateSequenceCopy(input.name, input.steps);
   return withOwnerTransaction(ownerId, async (tx) => {
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(hashtextextended(${ownerId + ':sequences'}, 0))`,
-    );
-    const [total] = await tx
-      .select({ n: count() })
-      .from(glyphSequences)
-      .where(eq(glyphSequences.ownerId, ownerId));
-    if (total.n >= MAX_SEQUENCES_PER_ACCOUNT)
-      throw new SequenceError(
-        409,
-        `The account limit is ${MAX_SEQUENCES_PER_ACCOUNT} sequences.`,
-      );
     const [row] = await tx
       .insert(glyphSequences)
       .values({

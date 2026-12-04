@@ -84,12 +84,7 @@ import { SequenceStepsEditor } from '../src/components/sequence-steps-editor';
 import { SequenceAnalytics } from '../src/components/sequence-analytics';
 import { AutomationNotice } from '../src/components/sequence-bits';
 import { SequenceAccess } from '../src/pages/sequence-detail';
-import {
-  enrollmentActions,
-  MAX_SEQUENCES,
-  parseSteps,
-  toDrafts,
-} from '../src/lib/sequences';
+import { enrollmentActions, parseSteps, toDrafts } from '../src/lib/sequences';
 
 const stepEditor = (i: number) =>
   (
@@ -103,11 +98,13 @@ const wrap = (ui: ReactNode) =>
     <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>,
   );
 
-it('shows the 500-sequence account cap in the authoring guidance', () => {
+it('explains the uncapped sequence count and separate enrollment limit', () => {
   wrap(<AutomationNotice />);
-  expect(MAX_SEQUENCES).toBe(500);
   expect(screen.getByTestId('text-sequence-rules').textContent).toContain(
-    '500 sequences per account',
+    'No per-account sequence-count cap',
+  );
+  expect(screen.getByTestId('text-sequence-rules').textContent).toContain(
+    '200 lifetime enrollments',
   );
 });
 

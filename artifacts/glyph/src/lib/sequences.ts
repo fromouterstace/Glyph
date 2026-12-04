@@ -9,7 +9,6 @@ import type {
 export const MAX_STEPS = 12;
 export const MAX_ENROLL = 50;
 export const POLL_MS = 15_000;
-export const MAX_SEQUENCES = 500;
 export const MAX_LIFETIME_ENROLLMENTS = 200;
 
 export type StepCopyDraft = {

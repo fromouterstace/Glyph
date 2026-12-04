@@ -43,8 +43,8 @@ export function AutomationNotice() {
         per sender, so sends may queue later than scheduled.
       </li>
       <li>
-        Limits: 500 sequences per account and 200 lifetime enrollments per
-        sequence, history included.
+        No per-account sequence-count cap; each sequence allows 200 lifetime
+        enrollments, history included.
       </li>
       <li className="md:col-span-2" data-testid="text-preview-limit">
         In Preview you can write sequences, but enrolling returns an error

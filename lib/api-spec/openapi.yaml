@@ -442,7 +442,7 @@ paths:
       operationId: listSequences
       responses:
         '200':
-          description: Owner sequences, up to 500 most recent
+          description: Shared sequence directory; no per-account sequence-count cap
           content:
             application/json:
               schema:
