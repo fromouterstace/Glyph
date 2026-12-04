@@ -12,6 +12,7 @@ import {
   MAX_SEQUENCE_SENDS_PER_ROLLING_DAY,
   sequenceSendPacingDelay,
 } from '../../artifacts/api-server/src/lib/sequence-send-pacing.ts';
+import { MAX_SEQUENCES_PER_ACCOUNT } from '../../artifacts/api-server/src/lib/sequences.ts';
 
 let h;
 let owner;
@@ -127,6 +128,36 @@ afterEach(async () => {
 });
 afterAll(async () => {
   await h?.close();
+});
+
+test('sequence account limit permits 500 sequences and rejects the next', async () => {
+  expect(MAX_SEQUENCES_PER_ACCOUNT).toBe(500);
+  const cappedOwner = h.identity();
+  await h.sql(
+    `INSERT INTO glyph_sequences (id, owner_id, name, steps, status)
+     SELECT 'sequence-limit-' || i::text, $1, 'Limit fixture', $2::jsonb, 'paused'
+     FROM generate_series(1, $3::integer) AS generated(i)`,
+    [cappedOwner, JSON.stringify(copy), MAX_SEQUENCES_PER_ACCOUNT - 1],
+  );
+  const input = { name: 'At the account limit', steps: copy };
+  expect(
+    (
+      await h.request('/sequences', {
+        user: cappedOwner,
+        method: 'POST',
+        body: input,
+      })
+    ).status,
+  ).toBe(201);
+  const rejected = await h.request('/sequences', {
+    user: cappedOwner,
+    method: 'POST',
+    body: { ...input, name: 'Over the account limit' },
+  });
+  expect(rejected.status).toBe(409);
+  expect(await rejected.json()).toEqual({
+    error: 'The account limit is 500 sequences.',
+  });
 });
 
 const request = (path, options = {}) =>

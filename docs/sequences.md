@@ -176,7 +176,7 @@ filters and does not create ongoing report-triggered enrollment.
   but cannot be blindly resumed. Inspect Gmail Sent before manually taking action.
 - Requests to Gmail and MIME preparation do not hold a database transaction open.
 - Automatic pacing is at most one email per minute and 300 attempts per rolling
-  24 hours per owner. There are at most 100 sequences per account, 200 recipients per
+  24 hours per owner. There are at most 500 sequences per account, 200 recipients per
   report enrollment request (other enrollment pickers retain their 50-contact
   batch limit) and 200 lifetime enrollments per sequence. Duplicate
   contacts in the same sequence are skipped, not restarted.

@@ -133,6 +133,9 @@ export class SequenceError extends Error {
     super(message);
   }
 }
+
+export const MAX_SEQUENCES_PER_ACCOUNT = 500;
+
 export function validateSequenceCopy(name: string, steps: SequenceStepInput[]) {
   try {
     validateSequencePlaceholders(steps);
@@ -216,8 +219,11 @@ export async function createSequence(
       .select({ n: count() })
       .from(glyphSequences)
       .where(eq(glyphSequences.ownerId, ownerId));
-    if (total.n >= 100)
-      throw new SequenceError(409, 'The account limit is 100 sequences.');
+    if (total.n >= MAX_SEQUENCES_PER_ACCOUNT)
+      throw new SequenceError(
+        409,
+        `The account limit is ${MAX_SEQUENCES_PER_ACCOUNT} sequences.`,
+      );
     const [row] = await tx
       .insert(glyphSequences)
       .values({

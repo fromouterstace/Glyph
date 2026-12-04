@@ -80,10 +80,16 @@ import { ContactEnrollBar } from '../src/components/contact-enroll-bar';
 import { SequenceControls } from '../src/components/sequence-controls';
 import { SequenceEnrollments } from '../src/components/sequence-enrollments';
 import SequencesPage from '../src/pages/sequences';
-import { enrollmentActions, parseSteps, toDrafts } from '../src/lib/sequences';
 import { SequenceStepsEditor } from '../src/components/sequence-steps-editor';
 import { SequenceAnalytics } from '../src/components/sequence-analytics';
+import { AutomationNotice } from '../src/components/sequence-bits';
 import { SequenceAccess } from '../src/pages/sequence-detail';
+import {
+  enrollmentActions,
+  MAX_SEQUENCES,
+  parseSteps,
+  toDrafts,
+} from '../src/lib/sequences';
 
 const stepEditor = (i: number) =>
   (
@@ -96,6 +102,14 @@ const wrap = (ui: ReactNode) =>
   render(
     <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>,
   );
+
+it('shows the 500-sequence account cap in the authoring guidance', () => {
+  wrap(<AutomationNotice />);
+  expect(MAX_SEQUENCES).toBe(500);
+  expect(screen.getByTestId('text-sequence-rules').textContent).toContain(
+    '500 sequences per account',
+  );
+});
 
 it('shared active sequences cannot be chosen for enrollment', () => {
   h.sequences = [{ ...seq('foreign', 'active'), canEdit: false }];

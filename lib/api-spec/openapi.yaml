@@ -442,7 +442,7 @@ paths:
       operationId: listSequences
       responses:
         '200':
-          description: Owner sequences, up to 100 most recent
+          description: Owner sequences, up to 500 most recent
           content:
             application/json:
               schema:
