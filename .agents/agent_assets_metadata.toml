@@ -252,3 +252,45 @@ mtime_ms = 1796482245862
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/fe43282d-e13f-4971-aa8c-ee91a7f21711/4a3138d4-6428-4f01-9ce4-2e9967b872c3"
 storage_version_token = "1796482265939493"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "kzxjEa8UJx8XHX3Dayai7"
+uri = "file://research/kickstarter-ad-library-audit/all-200-leads-ad-research.csv"
+type = "table"
+title = "All 200 Leads — Ad Research"
+description = "Every lead with Meta/Google status, verified evidence links, serving dates, campaign caveats and unresolved matches."
+logical_id = "d0e71031-6a85-4065-88c0-d5d1deef9cf4"
+content_hash = "sha256:ffacdbb5d2a33f1cd1c393bed7a3e2e5894d2dee0da7cf7d96fc273622086559"
+size = 257893
+mtime_ms = 1796488572778
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/d0e71031-6a85-4065-88c0-d5d1deef9cf4/53272468-d63c-4fae-ba23-22e2e1d820f6"
+storage_version_token = "1796488601794353"
+content_type = "text/csv"
+
+[[outputs]]
+id = "SJ6v1cActPpLCc6Vvz-7l"
+uri = "file://research/kickstarter-ad-library-audit/advertising-evidence-shortlist.csv"
+type = "table"
+title = "27 Leads With Verified Advertising Evidence"
+description = "Shortlist of active Meta matches or Google creatives shown December 4–5, 2026; company-level evidence is distinguished from campaign attribution."
+logical_id = "ecd304ad-ae2a-4b0e-90f1-8f4ceb5da3f2"
+content_hash = "sha256:620d6b229eaf2b9ef421359e0cc4f9fb032224d268ca7cd62b1c8405d3292f71"
+size = 38144
+mtime_ms = 1796488572785
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/ecd304ad-ae2a-4b0e-90f1-8f4ceb5da3f2/4b9f7a82-eafe-414c-9fc3-180e4fd3100b"
+storage_version_token = "1796488602276248"
+content_type = "text/csv"
+
+[[outputs]]
+id = "hl9t317lcHu2ky-oRLTCR"
+uri = "file://research/kickstarter-ad-library-audit/report.md"
+type = "text"
+title = "Advertising Research Findings and Sources"
+description = "Results, identity mismatches, historical-only samples, limitations and 44 linked ad-library sources."
+logical_id = "8d0ebe65-b198-45a4-97d9-b00ec1d28f9e"
+content_hash = "sha256:cde3a38f3b7b19002186fc73057102fb5107fd1cb9b517cfd6bb13659a38e050"
+size = 22778
+mtime_ms = 1796488572804
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/8d0ebe65-b198-45a4-97d9-b00ec1d28f9e/b7141987-2d9f-4809-96ab-488280e17bce"
+storage_version_token = "1796488602744259"
+content_type = "text/markdown"
