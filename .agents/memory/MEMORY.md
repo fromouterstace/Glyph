@@ -23,6 +23,7 @@
 - [Production recovery evidence](production-recovery.md) — user confirmed seven-day PITR; successful restoration remains independently unverified.
 - [Database isolation rollout](database-isolation-rollout.md) — prepare owner/capability contexts before enabling RLS; Publish does not transfer dependent roles or FORCE.
 - [Company social profiles](company-social-scope.md) — the user chose external profile tabs rather than embedded social feeds.
+- [Company research scope](company-research-scope.md) — record individual ad links and platform/tech-stack indicators; omit ad-selection explanations and improvement recommendations.
 - [Proxy timeout ownership](proxy-timeout-ownership.md) — incoming sockets are reused; transport timeout callbacks can accumulate across requests.
 - [Router security boundaries](router-security-boundaries.md) — sibling Express routers do not inherit router-local authentication or same-origin checks.
 - [Calendar booking recovery](calendar-booking-recovery.md) — Google side effects survive failed local transactions; recovery tests must reflect the resulting busy time.
