@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import type { SequenceStatus } from '@workspace/api-client-react';
-import { sequenceTone } from '@/lib/sequences';
+import { MAX_LIFETIME_ENROLLMENTS, sequenceTone } from '@/lib/sequences';
 
 export function SequenceStatusTag({ status }: { status: SequenceStatus }) {
   return (
@@ -43,8 +43,9 @@ export function AutomationNotice() {
         per sender, so sends may queue later than scheduled.
       </li>
       <li>
-        No per-account sequence-count cap; each sequence allows 200 lifetime
-        enrollments, history included.
+        No per-account sequence-count cap; each sequence allows{' '}
+        {MAX_LIFETIME_ENROLLMENTS.toLocaleString()} lifetime enrollments,
+        history included.
       </li>
       <li className="md:col-span-2" data-testid="text-preview-limit">
         In Preview you can write sequences, but enrolling returns an error

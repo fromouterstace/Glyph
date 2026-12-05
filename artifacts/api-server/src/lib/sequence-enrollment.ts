@@ -17,6 +17,8 @@ import {
   type SequenceFields,
 } from './sequence-personalization';
 
+export const MAX_SEQUENCE_LIFETIME_ENROLLMENTS = 2000;
+
 export function assignExperimentVariant(
   steps: ApiSequenceStep[],
   pick: () => 'A' | 'B' = () => (randomInt(2) === 0 ? 'A' : 'B'),
@@ -164,10 +166,10 @@ export async function enrollPreparedSequenceContacts(
       seenEmails.add(email);
       return true;
     });
-    if (existing.length + eligible.length > 200)
+    if (existing.length + eligible.length > MAX_SEQUENCE_LIFETIME_ENROLLMENTS)
       throw new SequenceError(
         409,
-        'Each sequence supports at most 200 enrollments, including history.',
+        `Each sequence supports at most ${MAX_SEQUENCE_LIFETIME_ENROLLMENTS.toLocaleString('en-US')} enrollments, including history.`,
         'capacity',
       );
     if (!eligible.length) return { enrolled: 0, skipped: contacts.length };

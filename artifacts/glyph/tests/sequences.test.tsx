@@ -104,7 +104,7 @@ it('explains the uncapped sequence count and separate enrollment limit', () => {
     'No per-account sequence-count cap',
   );
   expect(screen.getByTestId('text-sequence-rules').textContent).toContain(
-    '200 lifetime enrollments',
+    '2,000 lifetime enrollments',
   );
 });
 

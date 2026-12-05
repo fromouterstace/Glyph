@@ -178,7 +178,7 @@ filters and does not create ongoing report-triggered enrollment.
 - Automatic pacing is at most one email per minute and 300 attempts per rolling
   24 hours per owner. There is no per-account sequence-count cap. The other
   limits are 200 recipients per report enrollment request (other enrollment pickers retain their 50-contact
-  batch limit) and 200 lifetime enrollments per sequence. Duplicate
+  batch limit) and 2,000 lifetime enrollments per sequence. Duplicate
   contacts in the same sequence are skipped, not restarted.
 - Copy supports 1–12 steps. Salesforce Leads can use the **Insert field** control
   for readable standard or custom Salesforce fields, with explicit configurable

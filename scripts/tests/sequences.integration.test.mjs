@@ -12,6 +12,7 @@ import {
   MAX_SEQUENCE_SENDS_PER_ROLLING_DAY,
   sequenceSendPacingDelay,
 } from '../../artifacts/api-server/src/lib/sequence-send-pacing.ts';
+import { MAX_SEQUENCE_LIFETIME_ENROLLMENTS } from '../../artifacts/api-server/src/lib/sequence-enrollment.ts';
 
 let h;
 let owner;
@@ -193,6 +194,48 @@ async function due(id) {
 const stored = async (id) =>
   (await h.sql('SELECT * FROM glyph_sequence_enrollments WHERE id=$1', [id]))
     .rows[0];
+
+test('sequence lifetime capacity is 2,000 including cancelled history', async () => {
+  const { sequence } = await setup();
+  const marker = fixtureId();
+  const historical = MAX_SEQUENCE_LIFETIME_ENROLLMENTS - 2;
+  await h.sql(
+    `INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix)
+     SELECT 'capacity-contact-' || $2 || '-' || i::text,$1,'Capacity','Recipient',
+       $2 || '-' || i::text || '@example.invalid','example.invalid'
+     FROM generate_series(1,$3::integer) AS generated(i)`,
+    [owner, marker, historical],
+  );
+  await h.sql(
+    `INSERT INTO glyph_sequence_enrollments(id,owner_id,sequence_id,contact_email,contact_name,mailbox_email,origin,steps,status,next_at)
+     SELECT 'capacity-enrollment-' || $3 || '-' || i::text,$1,$2,
+       $3 || '-' || i::text || '@example.invalid','Capacity Recipient',$4,
+       'https://glyph.example',$5::jsonb,'cancelled','2027-01-03T15:31:00Z'
+     FROM generate_series(1,$6::integer) AS generated(i)`,
+    [owner, sequence.id, marker, mailbox, JSON.stringify(copy), historical],
+  );
+  const recipients = await h.sql(
+    `INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix)
+     SELECT 'capacity-new-' || $2 || '-' || i::text,$1,'New','Recipient',
+       'new-' || $2 || '-' || i::text || '@example.invalid','example.invalid'
+     FROM generate_series(1,2) AS generated(i)
+     RETURNING id`,
+    [owner, marker],
+  );
+  const enroll = (contactId) =>
+    request(`/sequences/${sequence.id}/enroll`, {
+      method: 'POST',
+      body: { contactIds: [contactId] },
+    });
+  const atLimit = await enroll(recipients.rows[0].id);
+  expect(atLimit.status).toBe(200);
+  expect(await atLimit.json()).toEqual({ enrolled: 1, skipped: 0 });
+  const overLimit = await enroll(recipients.rows[1].id);
+  expect(overLimit.status).toBe(409);
+  expect((await overLimit.json()).error).toBe(
+    'Each sequence supports at most 2,000 enrollments, including history.',
+  );
+});
 
 test('copy experiment assignment chooses one frozen variant per enrollment', () => {
   const step = {
