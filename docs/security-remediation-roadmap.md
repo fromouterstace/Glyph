@@ -2,12 +2,39 @@
 
 ## Evidence boundary
 
+### 2026-12-05 dependency and MCP hardening
+
+The endpoint/header audit observed `nosniff` on all 40 HTTPS responses checked,
+HSTS on both published HTTPS hosts, canonical HTTP-to-HTTPS redirects, and
+anonymous rejection on the sampled private APIs. These observations do not
+constitute authenticated cross-account or exhaustive endpoint penetration tests.
+Port 80 on the legacy deployment hostname was unreachable from the audit
+environment, so its redirect remains unverified.
+
+Workspace remediation updates the MCP SDK, Clerk proxy dependency and lint
+tooling, and refreshes the vulnerable XML parser and glob-matching transitives.
+MCP now explicitly caps tool arguments at 10,000 combined array elements/object
+members, in addition to the existing 512 KB JSON limit and account budgets.
+Bearer authentication additionally requires the token's resource to match
+Glyph's MCP URL. The provider already returns the token's stored resource.
+Regression checks exercise both bounds and wrong-resource rejection.
+The workspace dependency re-scan reported zero known vulnerabilities. TypeScript,
+lint, formatting, unit/frontend/contract checks and the MCP integration suite
+passed; the final quality-gate checks passed separately after the combined
+command reached its execution timeout. The API rebuilt and restarted, and
+Preview's public page and anonymous API/header checks remained functional.
+
+The broader document loading policy remains report-only pending compatibility
+evidence. Existing HTTPS, no-sniff, framing, origin, owner and consent protections
+remain unchanged. Workspace changes require publishing and fresh live checks
+before they can be described as deployed remediation.
+
 Finding/status entries below retain their recorded dates. Use
 [safeguard status](safety-status.md) and the [documentation map](index.md) for
 current policy and evidence requirements. Do not treat an old “verified” or
 “not published” entry as a fresh statement about the deployed app.
 
-**Latest observed posture:** See the
+**Earlier published posture:** See the
 [2026-11-08 security/HTTPS audit](security-https-audit-2026-11-08.md).
 The verification section below is the historical 2026-11-05 snapshot, not a
 current production guarantee. Post-publish probes on 2026-11-08 at

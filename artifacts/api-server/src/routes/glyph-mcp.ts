@@ -33,6 +33,9 @@ const PROTOCOL_REQUEST_BUDGET = 120;
 const WINDOW_MS = 60_000;
 const MAX_RATE_KEYS = 5_000;
 const REQUEST_TIMEOUT_MS = 15_000;
+// Bound validation work even when a small JSON body contains many tiny values.
+// This leaves ample room for the existing ten-lead, three-email draft batches.
+const MAX_TOOL_INPUT_ELEMENTS = 10_000;
 const requestsByUser = new BoundedWindowRateLimit(
   TOOL_REQUEST_BUDGET,
   WINDOW_MS,
@@ -157,6 +160,7 @@ const authenticateMcp = requireBearerAuth({
   verifier: glyphMcpOAuthProvider,
   requiredScopes: [MCP_SCOPE],
   resourceMetadataUrl: protectedResourceMetadataUrl,
+  expectedResource: MCP_RESOURCE_URL,
 });
 
 function acceptMcpRequest(req: Request, res: Response, userId: string) {
@@ -212,10 +216,13 @@ async function handleMcp(req: Request, res: Response): Promise<void> {
     return;
   }
   if (!acceptMcpRequest(req, res, userId)) return;
-  const server = new McpServer({
-    name: 'Glyph',
-    version: '1.0.0',
-  });
+  const server = new McpServer(
+    {
+      name: 'Glyph',
+      version: '1.0.0',
+    },
+    { maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS },
+  );
   registerGlyphMcpTools(
     server,
     userId,

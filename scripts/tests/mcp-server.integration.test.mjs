@@ -457,6 +457,80 @@ test('Streamable HTTP initializes and rejects malformed and oversized requests',
   expect(oversized.status).toBe(413);
 });
 
+test('MCP bounds wide objects and arrays before tool schema validation', async () => {
+  const shapes = [
+    Array(10_000).fill(0),
+    Object.fromEntries(
+      Array.from({ length: 10_000 }, (_, index) => [`field${index}`, 0]),
+    ),
+  ];
+  for (const extra of shapes) {
+    const rejected = await mcpRequest(
+      tokensTwo.access_token,
+      11,
+      'tools/call',
+      { name: 'search_contacts', arguments: { extra } },
+    );
+    expect(rejected.response.status).toBe(200);
+    expect(rejected.body.result.isError).toBe(true);
+    expect(JSON.stringify(rejected.body.result.content)).toMatch(
+      /maximum of 10000 elements/,
+    );
+  }
+  // Two object members + 9,998 array values are exactly the configured limit.
+  // Unknown schema keys would otherwise be stripped, not validated recursively.
+  const allowed = await mcpRequest(tokensTwo.access_token, 12, 'tools/call', {
+    name: 'search_contacts',
+    arguments: {
+      query: 'no-fixture-matches-this',
+      extra: Array(9_998).fill(0),
+    },
+  });
+  expect(allowed.response.status).toBe(200);
+  expect(allowed.body.error).toBeUndefined();
+  expect(allowed.body.result.isError).not.toBe(true);
+});
+
+test('MCP refuses otherwise valid tokens issued for another resource', async () => {
+  const tokens = await issueTokens(ownerTwo);
+  const tokenHash = createHash('sha256')
+    .update(tokens.access_token)
+    .digest('hex');
+  for (const wrongResource of [
+    'https://other.example/api/mcp',
+    'https://glyph.example/api/other',
+    `${resource}?audience=other`,
+  ]) {
+    await h.sql(
+      'UPDATE glyph_mcp_tokens SET resource=$1 WHERE access_token_hash=$2',
+      [wrongResource, tokenHash],
+    );
+    for (const method of ['POST', 'GET', 'DELETE']) {
+      const rejected = await appRequest('/api/mcp', {
+        method,
+        headers: {
+          authorization: `Bearer ${tokens.access_token}`,
+          accept: 'application/json, text/event-stream',
+        },
+        ...(method === 'POST'
+          ? { body: { jsonrpc: '2.0', id: 13, method: 'tools/list' } }
+          : {}),
+      });
+      expect(rejected.status).toBe(401);
+      expect(rejected.headers.get('www-authenticate')).toContain(
+        'invalid_token',
+      );
+    }
+  }
+  await h.sql(
+    'UPDATE glyph_mcp_tokens SET resource=$1 WHERE access_token_hash=$2',
+    [resource, tokenHash],
+  );
+  const accepted = await mcpRequest(tokens.access_token, 14, 'tools/list');
+  expect(accepted.response.status).toBe(200);
+  expect(accepted.body.result.tools.length).toBeGreaterThan(0);
+});
+
 test('PKCE consent binds users and scoped MCP tools remain discoverable', async () => {
   const stolen = await approveAuthorization(ownerTwo, pendingOne);
   expect(stolen.status).toBe(400);
