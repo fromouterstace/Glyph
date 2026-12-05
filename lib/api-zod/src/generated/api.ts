@@ -1789,6 +1789,53 @@ export const SyncLabelImportResponse = zod.object({
 })
 
 
+export const getAccountSecurityQueryOffsetDefault = 0;
+export const getAccountSecurityQueryOffsetMin = 0;
+export const getAccountSecurityQueryOffsetMax = 1000000;
+
+export const getAccountSecurityQueryLimitDefault = 25;
+export const getAccountSecurityQueryLimitMax = 100;
+
+
+
+export const GetAccountSecurityQueryParams = zod.object({
+  "offset": zod.coerce.number().int().min(getAccountSecurityQueryOffsetMin).max(getAccountSecurityQueryOffsetMax).default(getAccountSecurityQueryOffsetDefault),
+  "limit": zod.coerce.number().int().min(1).max(getAccountSecurityQueryLimitMax).default(getAccountSecurityQueryLimitDefault)
+})
+
+export const GetAccountSecurityResponse = zod.object({
+  "checkedAt": zod.coerce.date(),
+  "lastSignInAt": zod.coerce.date().nullable(),
+  "activeSessionCount": zod.int(),
+  "observedLoginCount": zod.int(),
+  "deniedAdminCount": zod.int(),
+  "activeMcpGrantCount": zod.int(),
+  "checks": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "status": zod.enum(['enabled', 'review', 'unavailable', 'info']),
+  "detail": zod.string()
+})),
+  "sessions": zod.array(zod.object({
+  "id": zod.string(),
+  "current": zod.boolean(),
+  "status": zod.string(),
+  "startedAt": zod.coerce.date(),
+  "lastActiveAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "ipAddress": zod.string().nullable(),
+  "browser": zod.string().nullable(),
+  "device": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "impersonated": zod.boolean()
+})),
+  "totalSessions": zod.int(),
+  "offset": zod.int(),
+  "limit": zod.int(),
+  "hasMore": zod.boolean()
+})
+
+
 export const GetSystemAccessResponse = zod.object({
   "isSystemAdmin": zod.boolean()
 })

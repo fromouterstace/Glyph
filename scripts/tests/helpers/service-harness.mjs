@@ -7,6 +7,8 @@ const edge = vi.hoisted(() => ({
   connections: vi.fn(),
   getUser: vi.fn(),
   getCount: vi.fn(),
+  getSession: vi.fn(),
+  getSessionList: vi.fn(),
   now: Date.UTC(2026, 10, 4, 12),
 }));
 export { edge };
@@ -30,6 +32,10 @@ vi.mock('@clerk/express', () => ({
   }),
   clerkMiddleware: () => (_req, _res, next) => next(),
   clerkClient: {
+    sessions: {
+      getSession: (...args) => edge.getSession(...args),
+      getSessionList: (...args) => edge.getSessionList(...args),
+    },
     users: {
       getUser: (...args) => edge.getUser(...args),
       getCount: (...args) => edge.getCount(...args),

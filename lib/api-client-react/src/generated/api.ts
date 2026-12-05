@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountSecurity,
   ActionResult,
   ActivityPage,
   ApproveIndividualSequence200,
@@ -59,6 +60,7 @@ import type {
   EnrollSequenceContacts200,
   EnrollSequenceContactsBody,
   ForbiddenResponse,
+  GetAccountSecurityParams,
   GetCompanyParams,
   GetContactDetailParams,
   GetIndividualSequence200,
@@ -4711,6 +4713,108 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getSyncLabelImportMutationOptions(options), queryClient);
     }
+
+export const getGetAccountSecurityUrl = (params?: GetAccountSecurityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/glyph/security?${stringifiedParams}` : `/api/glyph/security`
+}
+
+export const getAccountSecurity = async (params?: GetAccountSecurityParams, options?: Parameters<typeof customFetch>[1]): Promise<AccountSecurity> => {
+
+  return customFetch<AccountSecurity>(getGetAccountSecurityUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAccountSecurityQueryKey = (params?: GetAccountSecurityParams,) => {
+    return [
+    `/api/glyph/security`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAccountSecurityQueryOptions = <TData = Awaited<ReturnType<typeof getAccountSecurity>>, TError = ErrorType<void | UnauthorizedResponse>>(params?: GetAccountSecurityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSecurity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountSecurityQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountSecurity>>> = ({ signal }) => getAccountSecurity(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountSecurity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountSecurityQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountSecurity>>>
+export type GetAccountSecurityQueryError = ErrorType<void | UnauthorizedResponse>
+
+
+export function useGetAccountSecurity<TData = Awaited<ReturnType<typeof getAccountSecurity>>, TError = ErrorType<void | UnauthorizedResponse>>(
+ params: undefined |  GetAccountSecurityParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSecurity>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountSecurity>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountSecurity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountSecurity<TData = Awaited<ReturnType<typeof getAccountSecurity>>, TError = ErrorType<void | UnauthorizedResponse>>(
+ params?: GetAccountSecurityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSecurity>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountSecurity>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountSecurity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountSecurity<TData = Awaited<ReturnType<typeof getAccountSecurity>>, TError = ErrorType<void | UnauthorizedResponse>>(
+ params?: GetAccountSecurityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSecurity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAccountSecurity<TData = Awaited<ReturnType<typeof getAccountSecurity>>, TError = ErrorType<void | UnauthorizedResponse>>(
+ params?: GetAccountSecurityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSecurity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountSecurityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetSystemAccessUrl = () => {
 

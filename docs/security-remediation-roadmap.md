@@ -2,6 +2,24 @@
 
 ## Evidence boundary
 
+### 2026-12-05 Settings security monitoring
+
+Settings now includes owner-private security checks and paginated sign-in-provider
+session history. The API exposes only that account's latest provider-observed
+session IP/device metadata, MFA and primary-email verification, concurrent-session
+count, current-session impersonation, retained Glyph session/administration-denial
+counts and unrevoked, refresh-valid MCP grant count. IPs are not original-login
+attestations and Glyph does not persist them. Provider retention limits history.
+Neither another signed-in user nor an administrator gets another account's
+session details through this API.
+
+This is read-only monitoring, not a takeover detector or incident-response
+automation. Failed sign-ins, password/email change feeds, breach detection and
+security alert delivery are explicitly marked unmonitored. No credentials are
+rotated, grants revoked, sessions terminated or authentication settings changed.
+Workspace checks do not establish production deployment or a complete security
+audit.
+
 ### 2026-12-05 dependency and MCP hardening
 
 The endpoint/header audit observed `nosniff` on all 40 HTTPS responses checked,

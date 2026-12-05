@@ -1,6 +1,7 @@
 import { Router, type IRouter } from 'express';
 import glyphRouter from './glyph';
 import glyphSystemRouter from './glyph-system';
+import glyphSecurityRouter from './glyph-security';
 import glyphGmailRouter from './glyph-gmail';
 import glyphCalendarRouter from './glyph-calendar';
 import glyphLibraryRouter from './glyph-library';
@@ -14,6 +15,7 @@ import glyphSalesforceRouter from './glyph-salesforce';
 const router: IRouter = Router();
 
 router.use(glyphSystemRouter);
+router.use(glyphSecurityRouter);
 router.use(glyphGmailRouter);
 router.use(glyphCalendarRouter);
 router.use(glyphLibraryRouter);

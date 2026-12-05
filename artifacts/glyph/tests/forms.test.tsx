@@ -11,6 +11,10 @@ import { ComposeDialog } from '@/components/compose-dialog';
 import SettingsPage from '@/pages/settings';
 
 vi.mock('@/components/admin-settings', () => ({ AdminSettings: () => null }));
+// Account-security evidence has its own provider/ownership and rendering suites.
+vi.mock('@/components/account-security-settings', () => ({
+  AccountSecuritySettings: () => null,
+}));
 vi.mock('@/components/slack-settings', () => ({ SlackSettings: () => null }));
 vi.mock('@/components/salesforce-settings', () => ({
   SalesforceSettings: () => null,

@@ -1220,6 +1220,57 @@ export interface SystemAccess {
   isSystemAdmin: boolean;
 }
 
+export type SecurityCheckStatus = typeof SecurityCheckStatus[keyof typeof SecurityCheckStatus];
+
+
+export const SecurityCheckStatus = {
+  enabled: 'enabled',
+  review: 'review',
+  unavailable: 'unavailable',
+  info: 'info',
+} as const;
+
+export interface SecurityCheck {
+  id: string;
+  title: string;
+  status: SecurityCheckStatus;
+  detail: string;
+}
+
+export interface SecuritySession {
+  id: string;
+  current: boolean;
+  status: string;
+  startedAt: string;
+  lastActiveAt: string;
+  expiresAt: string;
+  /** @nullable */
+  ipAddress: string | null;
+  /** @nullable */
+  browser: string | null;
+  /** @nullable */
+  device: string | null;
+  /** @nullable */
+  country: string | null;
+  impersonated: boolean;
+}
+
+export interface AccountSecurity {
+  checkedAt: string;
+  /** @nullable */
+  lastSignInAt: string | null;
+  activeSessionCount: number;
+  observedLoginCount: number;
+  deniedAdminCount: number;
+  activeMcpGrantCount: number;
+  checks: SecurityCheck[];
+  sessions: SecuritySession[];
+  totalSessions: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+}
+
 export interface SystemSummary {
   /** @minimum 0 */
   usersTotal: number;
@@ -1914,6 +1965,19 @@ export type GetContactDetailParams = {
    * @maximum 1000000
    */
   eventOffset?: number;
+};
+
+export type GetAccountSecurityParams = {
+  /**
+   * @minimum 0
+   * @maximum 1000000
+   */
+  offset?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
 };
 
 export type ListMessagesParams = {

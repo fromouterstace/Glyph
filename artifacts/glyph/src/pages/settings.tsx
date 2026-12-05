@@ -14,6 +14,7 @@ import {
 import { errorText } from '@/lib/glyph';
 import { useToast } from '@/hooks/use-toast';
 import { AdminSettings } from '@/components/admin-settings';
+import { AccountSecuritySettings } from '@/components/account-security-settings';
 import { SlackSettings } from '@/components/slack-settings';
 import { SalesforceSettings } from '@/components/salesforce-settings';
 import { useSettingsEditor } from '@/hooks/use-settings-editor';
@@ -46,6 +47,7 @@ export default function SettingsPage() {
       />
       {!isSignedIn && <SignInNudge what="change settings" />}
       <AdminSettings />
+      <AccountSecuritySettings />
       <SlackSettings />
       <SalesforceSettings />
 

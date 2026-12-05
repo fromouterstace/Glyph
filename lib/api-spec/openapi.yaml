@@ -1126,6 +1126,25 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '502':
           description: Gmail import unavailable; previously imported data is preserved
+  /glyph/security:
+    get:
+      operationId: getAccountSecurity
+      parameters:
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '200':
+          description: Owner-private provider session history and observed security checks
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountSecurity' }
+        '400': { description: Invalid pagination }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { description: Security provider data unavailable }
   /glyph/system/access:
     get:
       operationId: getSystemAccess
@@ -2959,6 +2978,76 @@ components:
       required: [isSystemAdmin]
       properties:
         isSystemAdmin: { type: boolean }
+    SecurityCheck:
+      type: object
+      required: [id, title, status, detail]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        status: { type: string, enum: [enabled, review, unavailable, info] }
+        detail: { type: string }
+    SecuritySession:
+      type: object
+      required:
+        [
+          id,
+          current,
+          status,
+          startedAt,
+          lastActiveAt,
+          expiresAt,
+          ipAddress,
+          browser,
+          device,
+          country,
+          impersonated,
+        ]
+      properties:
+        id: { type: string }
+        current: { type: boolean }
+        status: { type: string }
+        startedAt: { type: string, format: date-time }
+        lastActiveAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        ipAddress: { type: string, nullable: true }
+        browser: { type: string, nullable: true }
+        device: { type: string, nullable: true }
+        country: { type: string, nullable: true }
+        impersonated: { type: boolean }
+    AccountSecurity:
+      type: object
+      required:
+        [
+          checkedAt,
+          lastSignInAt,
+          activeSessionCount,
+          observedLoginCount,
+          deniedAdminCount,
+          activeMcpGrantCount,
+          checks,
+          sessions,
+          totalSessions,
+          offset,
+          limit,
+          hasMore,
+        ]
+      properties:
+        checkedAt: { type: string, format: date-time }
+        lastSignInAt: { type: string, format: date-time, nullable: true }
+        activeSessionCount: { type: integer }
+        observedLoginCount: { type: integer }
+        deniedAdminCount: { type: integer }
+        activeMcpGrantCount: { type: integer }
+        checks:
+          type: array
+          items: { $ref: '#/components/schemas/SecurityCheck' }
+        sessions:
+          type: array
+          items: { $ref: '#/components/schemas/SecuritySession' }
+        totalSessions: { type: integer }
+        offset: { type: integer }
+        limit: { type: integer }
+        hasMore: { type: boolean }
     SystemSummary:
       type: object
       required:

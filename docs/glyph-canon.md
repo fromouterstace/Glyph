@@ -344,6 +344,20 @@ regression checks are specified in [web-composer.md](web-composer.md).
   and must be labeled accordingly. Persist deduplicated session observations and
   authenticated denied-admin attempts in PostgreSQL; store only a one-way
   session fingerprint for deduplication.
+- Settings includes an owner-private account security view at `/settings`.
+  The authenticated `/api/glyph/security` API reads paginated session history
+  directly from Clerk and reports primary-email verification, MFA, concurrent
+  sessions, current-session impersonation, the owner's observed admin denials,
+  and unrevoked MCP grants with unexpired refresh authorization. Security reads
+  never revoke sessions, change credentials or alter provider settings.
+  IP addresses are displayed only to that account from Clerk's latest session
+  activity, never collected from caller-supplied forwarding headers or persisted
+  by Glyph. They are not guaranteed original login IPs; missing provider data
+  remains unknown. Provider retention limits historical coverage. This view
+  does not implement failed-sign-in/change-event ingestion, automatic takeover
+  detection, breach detection or security alert delivery. Review indicators
+  are not evidence of a confirmed hijack. Do not expose owner-private session
+  history or IP addresses through shared records, MCP, or aggregate admin metrics.
 - Do not persist raw client IP addresses or full user-agent strings. Store only
   the classification and event data needed for the signal. Keep request IDs for
   operational correlation, but do not log email addresses, body text, complete
