@@ -43,14 +43,30 @@ function useSalesforceSyncStatus(sync: SalesforceCrmSyncStatus) {
       },
     },
   });
-  const busy = sync.phase === 'queued' || sync.phase === 'syncing';
+  const busy =
+    !import.meta.env.DEV &&
+    (sync.phase === 'queued' || sync.phase === 'syncing');
   const pct =
     sync.expected && sync.expected > 0
       ? Math.min(100, (sync.processed / sync.expected) * 100)
       : null;
   const last = ago(sync.lastSuccessAt);
   const next = ago(sync.nextSyncAt);
-  return { access, isAdmin, request, busy, pct, last, next };
+  const phaseLabel = import.meta.env.DEV
+    ? 'Preview: automatic sync paused'
+    : PHASE[sync.phase];
+  const refreshDisabled = request.isPending || import.meta.env.DEV;
+  return {
+    access,
+    isAdmin,
+    request,
+    busy,
+    pct,
+    last,
+    next,
+    phaseLabel,
+    refreshDisabled,
+  };
 }
 
 export function SalesforceSyncStatus({
@@ -58,8 +74,16 @@ export function SalesforceSyncStatus({
 }: {
   sync: SalesforceCrmSyncStatus;
 }) {
-  const { isAdmin, request, busy, pct, last, next } =
-    useSalesforceSyncStatus(sync);
+  const {
+    isAdmin,
+    request,
+    busy,
+    pct,
+    last,
+    next,
+    phaseLabel,
+    refreshDisabled,
+  } = useSalesforceSyncStatus(sync);
   return (
     <div
       className="space-y-2 border-b border-border bg-secondary/40 px-4 py-3"
@@ -78,7 +102,7 @@ export function SalesforceSyncStatus({
               className={`relative size-2 rounded-full ${TONE[sync.phase]}`}
             />
           </span>
-          <span data-testid="text-sf-sync-phase">{PHASE[sync.phase]}</span>
+          <span data-testid="text-sf-sync-phase">{phaseLabel}</span>
         </span>
         <span
           className="text-muted-foreground"
@@ -100,7 +124,7 @@ export function SalesforceSyncStatus({
           <button
             type="button"
             data-testid="button-sf-sync"
-            disabled={request.isPending}
+            disabled={refreshDisabled}
             onClick={() => request.mutate()}
             className="ml-auto inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 text-[11px] font-medium hover:border-foreground/40 disabled:opacity-50"
           >
@@ -109,6 +133,7 @@ export function SalesforceSyncStatus({
           </button>
         )}
       </div>
+      <PreviewSyncNotice />
       {busy && (
         <div className="h-1 overflow-hidden bg-muted" aria-hidden>
           <div
@@ -119,6 +144,15 @@ export function SalesforceSyncStatus({
       )}
       <SyncNotes sync={sync} hadSuccess={!!last} request={request} />
     </div>
+  );
+}
+function PreviewSyncNotice() {
+  if (!import.meta.env.DEV) return null;
+  return (
+    <p className="text-xs text-muted-foreground">
+      Salesforce syncing and refresh run only in published Glyph. Preview shows
+      cached records.
+    </p>
   );
 }
 

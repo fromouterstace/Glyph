@@ -135,6 +135,7 @@ const view = (section: 'leads' | 'opportunities' = 'opportunities') =>
   );
 
 beforeEach(() => {
+  vi.stubEnv('DEV', false);
   vi.clearAllMocks();
   Object.assign(h, {
     sf: sfPage([
@@ -152,6 +153,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
   vi.useRealTimers();
 });
@@ -170,6 +172,24 @@ it('defaults both pages to Salesforce and switches to Glyph records', () => {
     section: 'opportunities',
     offset: 0,
   });
+});
+it('explains Preview cached records and prevents requesting a refresh with no worker', () => {
+  vi.stubEnv('DEV', true);
+  h.admin = true;
+  view('leads');
+  expect(screen.getByTestId('text-sf-sync-phase').textContent).toContain(
+    'Preview: automatic sync paused',
+  );
+  expect(
+    screen.getByText(
+      /Salesforce syncing and refresh run only in published Glyph/,
+    ),
+  ).toBeTruthy();
+  expect(screen.getByTestId('button-sf-sync').hasAttribute('disabled')).toBe(
+    true,
+  );
+  fireEvent.click(screen.getByTestId('button-sf-sync'));
+  expect(h.sync).not.toHaveBeenCalled();
 });
 
 it('shows same-account opportunities separately with zero amount and exact close day', () => {

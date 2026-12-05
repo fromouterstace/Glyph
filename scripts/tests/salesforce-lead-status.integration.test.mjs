@@ -1,4 +1,5 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeAll, afterAll, beforeEach, expect, test, vi } from 'vitest';
+import { isolatedDatabase } from '../lib/database-fixture.mjs';
 const mock = vi.hoisted(() => ({ proxy: vi.fn() }));
 vi.mock('@replit/connectors-sdk', () => ({
   ReplitConnectors: class {
@@ -16,7 +17,13 @@ const identity = {
 const json = (value, status = 200) =>
   new Response(JSON.stringify(value), { status });
 const rows = (records, extra = {}) => json({ records, done: true, ...extra });
-let records, tasks, enhanced, patches, requests, mode, active;
+let records, tasks, enhanced, patches, requests, mode, active, database;
+beforeAll(async () => {
+  database = await isolatedDatabase();
+});
+afterAll(async () => {
+  await database?.close();
+});
 const snapshot = (n = 1) => ({
   salesforceId: id(n),
   stage: 'New',
@@ -113,7 +120,8 @@ function patch(path, init) {
   if (mode === 'lost') throw new Error('Response lost');
   return new Response(null, { status: 204 });
 }
-beforeEach(() => {
+beforeEach(async () => {
+  await database.query('TRUNCATE glyph_salesforce_crm_sync');
   mode = '';
   tasks = [];
   enhanced = [];
@@ -239,13 +247,15 @@ test('a lost response is retried by rereading Salesforce, not by blindly repeati
   expect(lead.stage).toBe('Contacted');
   expect(patches).toHaveLength(1);
 });
-test('honors provider quota cooldown and rejects changed identities before any write', async () => {
+test('honors provider quota cooldown', async () => {
   tasks = [id()];
   mode = 'rate';
   await expect(
     contactEmailedLeads([snapshot()], identity, active),
   ).rejects.toMatchObject({ code: 'rate_limited', retryAfter: 120 });
-  patches = [];
+});
+test('rejects changed identities before any write', async () => {
+  tasks = [id()];
   mode = 'switched';
   await expect(
     contactEmailedLeads([snapshot()], identity, active),

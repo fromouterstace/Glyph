@@ -1,6 +1,14 @@
 import { ReplitConnectors } from '@replit/connectors-sdk';
 import { withinDeadline } from './alert-policy';
 import { z } from 'zod';
+import { SalesforceError } from './salesforce-error';
+import {
+  beginSalesforceRequest,
+  finishSalesforceProbe,
+  holdSalesforceQuota,
+} from './salesforce-quota';
+
+export { SalesforceError } from './salesforce-error';
 
 const connectors = new ReplitConnectors();
 const base = '/services/data/v66.0';
@@ -25,14 +33,6 @@ const providerResult = z.object({
   success: z.boolean().optional(),
   id: z.string().optional(),
 });
-export class SalesforceError extends Error {
-  constructor(
-    public code: string,
-    public retryAfter = 60,
-  ) {
-    super(`Salesforce: ${code}`);
-  }
-}
 export type SalesforceIdentity = { organizationId: string; userId: string };
 export type SalesforceTarget = {
   whoId: string;
@@ -43,27 +43,45 @@ async function salesforceResource(
   path: string,
   body?: Record<string, unknown>,
 ) {
-  const response = await withinDeadline(
-    connectors.proxy('salesforce', path, {
-      method: body ? 'POST' : 'GET',
-      ...(body
-        ? {
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          }
-        : {}),
-    }),
-    10_000,
-  );
-  checkSalesforceResponse(response);
+  const response = await salesforceFetch(path, {
+    method: body ? 'POST' : 'GET',
+    ...(body
+      ? {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      : {}),
+  });
   return withinDeadline(response.json(), 5000);
 }
-function checkSalesforceResponse(response: Response) {
-  if (response.status === 429) {
-    const seconds = Number(response.headers.get('retry-after'));
+async function salesforceFetch(
+  path: string,
+  options: NonNullable<Parameters<ReplitConnectors['proxy']>[2]>,
+  leadUpdate = false,
+) {
+  const probe = await beginSalesforceRequest(path.startsWith(base));
+  let succeeded = false;
+  try {
+    const response = await withinDeadline(
+      connectors.proxy('salesforce', path, options),
+      10_000,
+    );
+    if (leadUpdate && response.status === 412)
+      throw new SalesforceError('lead_changed');
+    await checkSalesforceResponse(response);
+    succeeded = true;
+    return response;
+  } finally {
+    await finishSalesforceProbe(probe, succeeded);
+  }
+}
+async function checkSalesforceResponse(response: Response) {
+  const quota =
+    response.status === 403 && (await isDailyQuotaResponse(response));
+  if (response.status === 429 || quota) {
     throw new SalesforceError(
       'rate_limited',
-      Number.isFinite(seconds) ? Math.min(86400, Math.max(1, seconds)) : 60,
+      await holdSalesforceQuota(quota, response.headers.get('retry-after')),
     );
   }
   // A timeout, malformed response or 5xx may conceal an accepted Task.
@@ -74,6 +92,23 @@ function checkSalesforceResponse(response: Response) {
         ? 'access_denied'
         : 'request_rejected',
     );
+}
+async function isDailyQuotaResponse(response: Response) {
+  const body: unknown = await withinDeadline(
+    response
+      .clone()
+      .json()
+      .catch(() => null),
+    5000,
+  );
+  const errors = Array.isArray(body) ? body : [body];
+  return errors.some(
+    (error: unknown) =>
+      error !== null &&
+      typeof error === 'object' &&
+      'errorCode' in error &&
+      error.errorCode === 'REQUEST_LIMIT_EXCEEDED',
+  );
 }
 /** Only Status is written, and only if Salesforce still has the inspected version. */
 export async function updateSalesforceLeadStatus(
@@ -91,19 +126,18 @@ export async function updateSalesforceLeadStatus(
   const modified = new Date(modifiedAt);
   if (!Number.isFinite(modified.getTime()))
     throw new SalesforceError('invalid_lead_version');
-  const response = await withinDeadline(
-    connectors.proxy('salesforce', `${base}/sobjects/Lead/${id}`, {
+  const response = await salesforceFetch(
+    `${base}/sobjects/Lead/${id}`,
+    {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
         'If-Unmodified-Since': modified.toUTCString(),
       },
       body: JSON.stringify({ Status: status }),
-    }),
-    10_000,
+    },
+    true,
   );
-  if (response.status === 412) throw new SalesforceError('lead_changed');
-  checkSalesforceResponse(response);
   if (response.status !== 204)
     throw new Error('Salesforce update outcome unknown');
 }

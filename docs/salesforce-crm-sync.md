@@ -56,7 +56,12 @@ Permission, history-access, validation and unconfirmed-write failures are shown
 in the existing sync status without hiding successfully imported records.
 Provider rate limits still hold both source jobs for their cooldown.
 
-The worker starts with the API and checks every 15 seconds. It processes one
+The automatic worker starts with the production API and checks every 15 seconds.
+Preview does not start a second automatic Salesforce CRM poller against the
+shared connector. Explicit provider-backed operations still use quota checks.
+Preview labels this paused state, disables source refresh, and rejects direct
+refresh requests rather than pretending an unattended job will run.
+The worker processes one
 bounded Salesforce page per object per tick, following validated relative query
 cursors until `done=true`. A completed scan schedules the next full scan five
 minutes later. Search, stage filters and directory pagination query the entire
@@ -70,6 +75,25 @@ fields and mismatched complete-scan counts stop completion explicitly.
 
 Interrupted scans preserve their cursor and previous records. Rate limits hold
 both object scans for the provider cooldown, including manual refresh requests.
+The provider recognizes HTTP 403 `REQUEST_LIMIT_EXCEEDED` as quota exhaustion,
+not a permissions failure. Daily-quota holds start at 15 minutes; HTTP 429 holds
+start at one minute. Failed recovery probes double the delay up to 24 hours;
+valid longer `Retry-After` seconds or HTTP dates are never shortened. This is
+backoff, not a promise that Salesforce's rolling org-wide quota has recovered.
+
+All Salesforce reads, identity checks and writes consult the same PostgreSQL
+checkpoints before calling the connector. Encoded `rate_limited:<seconds>` error
+state retains the last backoff duration without a schema change; a `:probe`
+suffix marks a reserved recovery request. Holds survive
+server restarts and coordinate instances sharing this database. They cannot
+coordinate a separate Preview database, other apps, or external integrations.
+After expiry, one data request holds a 30-second recovery-probe reservation.
+Successful identity reads do not reset the data-API quota backoff. Requests
+already in flight may finish; late successes cannot clear newer holds.
+No transport operation is automatically replayed. Quota deferrals do not consume
+the activity export's limited delivery attempts, and uncertain writes retain
+their existing manual-review behavior.
+
 An expired/rejected saved cursor restarts safely. Only complete successful scans
 mark missing source rows unavailable; no records are physically deleted.
 Changing connector organization or user hides previous-principal cached rows

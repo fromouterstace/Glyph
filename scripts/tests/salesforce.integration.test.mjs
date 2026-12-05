@@ -114,7 +114,9 @@ beforeAll(async () => {
     await import('../../artifacts/api-server/src/lib/salesforce-provider.ts');
 });
 afterEach(async () => {
-  await h.sql('TRUNCATE glyph_salesforce_deliveries,glyph_salesforce_settings');
+  await h.sql(
+    'TRUNCATE glyph_salesforce_deliveries,glyph_salesforce_settings,glyph_salesforce_crm_sync',
+  );
   mode = 'contact';
   posts = [];
   calls = [];
@@ -300,10 +302,12 @@ test('partial all-opportunity rate limiting retries only the unconfirmed destina
   mode = 'rateSecond';
   await worker.runSalesforceBatch();
   expect((await delivery(eventId)).status).toBe('pending');
+  expect((await delivery(eventId)).attempts).toBe(0);
   expect(
     (await delivery(eventId)).targets.filter((t) => t.taskId),
   ).toHaveLength(1);
   mode = 'contact';
+  edge.now += 120_001;
   await h.sql(
     "UPDATE glyph_salesforce_deliveries SET next_at=now()-interval '1 second'",
   );

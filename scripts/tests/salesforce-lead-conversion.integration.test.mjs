@@ -1,4 +1,12 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeAll, afterAll, beforeEach, expect, test, vi } from 'vitest';
+import { isolatedDatabase } from '../lib/database-fixture.mjs';
+let database;
+beforeAll(async () => {
+  database = await isolatedDatabase();
+});
+afterAll(async () => {
+  await database?.close();
+});
 const mock = vi.hoisted(() => ({ proxy: vi.fn() }));
 vi.mock('@replit/connectors-sdk', () => ({
   ReplitConnectors: class {

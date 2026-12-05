@@ -4,6 +4,7 @@ import {
   glyphSalesforceCrmSync as sync,
 } from '@workspace/db';
 import { withSharedReadTransaction } from './shared-read-database';
+import { isSalesforceQuotaCode } from './salesforce-quota';
 
 const errors: Record<string, string> = {
   lead_status_permission_required:
@@ -117,7 +118,11 @@ function presentSync(state: typeof sync.$inferSelect | undefined) {
     lastSuccessAt: state.lastSuccessAt?.toISOString() ?? null,
     nextSyncAt: state.nextAt.toISOString(),
     error: state.errorCode
-      ? (errors[state.errorCode] ??
+      ? (errors[
+          isSalesforceQuotaCode(state.errorCode)
+            ? 'rate_limited'
+            : state.errorCode
+        ] ??
         'Salesforce sync is temporarily unavailable. Retained data is preserved; automatic retry is scheduled.')
       : null,
     omittedFields: state.omittedFields,

@@ -132,3 +132,14 @@ assertions were not evidence for the shipped aggregation boundary.
 Move identity, attribution and scanner-exclusion assertions to the actual
 service/query boundary before removing the obsolete helper. Preserve public
 library, CLI, manifest and compatibility entrypoints even without app imports.
+
+When a provider gains durable shared quota enforcement, upgrade network-only
+mock suites to disposable database fixtures rather than bypassing the gate.
+
+**Why:** Mocking the upstream connector does not isolate the database used by a
+shared provider budget. Skipping persistence under test would hide cross-caller,
+restart and recovery-probe failures.
+
+**How to apply:** Keep the real quota-state implementation with mocked upstream
+responses, establish an isolated schema before invoking the provider, and clean
+up only that schema. Preserve separate uncertainty and idempotency assertions.

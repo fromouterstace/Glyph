@@ -108,6 +108,7 @@ async function assertSalesforceIdentity(
     throw new SalesforceError('connection_changed');
 }
 export function startSalesforceCrmWorker() {
+  if (process.env.NODE_ENV !== 'production') return () => {};
   let stopped = false;
   let running = false;
   const run = () => {

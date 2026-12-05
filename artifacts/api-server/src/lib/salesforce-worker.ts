@@ -131,10 +131,8 @@ async function handleFailure(
   writing: boolean,
 ) {
   const definite = error instanceof SalesforceError;
-  const retry =
-    (!writing || (definite && error.code === 'rate_limited')) &&
-    (!definite || error.code === 'rate_limited') &&
-    delivery.attempts + 1 < 8;
+  const quota = definite && error.code === 'rate_limited';
+  const retry = quota || (!writing && !definite && delivery.attempts + 1 < 8);
   await finishSalesforceActivity(delivery.eventId, {
     status: retry ? 'pending' : writing && !definite ? 'uncertain' : 'blocked',
     errorCode: definite
@@ -143,6 +141,7 @@ async function handleFailure(
         ? 'outcome_unknown'
         : 'preflight_unavailable',
     nextAt: new Date(Date.now() + (definite ? error.retryAfter : 60) * 1000),
+    ...(quota ? { attempts: delivery.attempts } : {}),
   });
   logSafeError(logger, error, 'Salesforce activity deferred or held', 'warn');
 }

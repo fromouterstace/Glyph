@@ -26,6 +26,13 @@ router.get('/', async (req, res): Promise<void> => {
   );
 });
 router.post('/sync', async (req, res): Promise<void> => {
+  if (process.env.NODE_ENV === 'development') {
+    res.status(403).json({
+      error:
+        'Salesforce refresh runs only in published Glyph. Preview shows cached records without an automatic poller.',
+    });
+    return;
+  }
   if (!(await hasSalesforceAdminAccess(getAuth(req).userId!))) {
     res.status(403).json({
       error:

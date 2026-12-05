@@ -7,10 +7,8 @@ import {
 } from '@workspace/db';
 import type { OwnerTransaction } from './owner-database';
 import type { CrmObject, crmSourcePage } from './salesforce-crm-provider';
-import {
-  SalesforceError,
-  type SalesforceIdentity,
-} from './salesforce-provider';
+import { SalesforceError } from './salesforce-error';
+import type { SalesforceIdentity } from './salesforce-provider';
 
 /** Narrow internal job scope. Never accepts an HTTP-supplied capability. */
 export function withCrmSyncTransaction<T>(
@@ -94,10 +92,10 @@ export async function beginCrmScan(
           processed: 0,
           expected: null,
           lastSuccessAt: null,
-          errorCode: null,
+          errorCode: sql`CASE WHEN split_part(${sync.errorCode}, ':', 1) = 'rate_limited' THEN ${sync.errorCode} ELSE NULL END`,
           leaseToken: null,
           leaseUntil: null,
-          nextAt: new Date(),
+          nextAt: sql`CASE WHEN split_part(${sync.errorCode}, ':', 1) = 'rate_limited' THEN ${sync.nextAt} ELSE ${new Date()} END`,
         })
         .where(sql`${sync.objectType} <> ${state.objectType}`);
     }
@@ -118,7 +116,7 @@ export async function beginCrmScan(
           state.userId === identity.userId
             ? state.lastSuccessAt
             : null,
-        errorCode: null,
+        errorCode: sql`CASE WHEN split_part(${sync.errorCode}, ':', 1) = 'rate_limited' THEN ${sync.errorCode} ELSE NULL END`,
       })
       .where(held(state))
       .returning();
@@ -130,6 +128,9 @@ export async function commitCrmPage(
   page: Awaited<ReturnType<typeof crmSourcePage>>,
   automationWarning: string | null = null,
 ) {
+  const warning =
+    automationWarning ??
+    (state.errorCode?.startsWith('lead_status_') ? state.errorCode : null);
   return withCrmSyncTransaction(async (tx) => {
     // Lock/check the fence before either records or the cursor can change.
     const [lease] = await tx
@@ -213,17 +214,15 @@ export async function commitCrmPage(
         cursor: page.nextCursor,
         processed: state.processed + page.records.length,
         expected: page.expected,
-        errorCode:
-          automationWarning ??
-          (state.errorCode?.startsWith('lead_status_')
-            ? state.errorCode
-            : null),
+        errorCode: sql`CASE WHEN split_part(${sync.errorCode}, ':', 1) = 'rate_limited' THEN ${sync.errorCode} ELSE ${
+          warning
+        } END`,
         leaseToken: null,
         leaseUntil: null,
         seenCursors: page.nextCursor
           ? [...state.seenCursors, page.nextCursor]
           : [],
-        nextAt: new Date(now.getTime() + (page.done ? 300_000 : 0)),
+        nextAt: sql`CASE WHEN split_part(${sync.errorCode}, ':', 1) = 'rate_limited' THEN greatest(${sync.nextAt}, ${new Date(now.getTime() + (page.done ? 300_000 : 0))}) ELSE ${new Date(now.getTime() + (page.done ? 300_000 : 0))} END`,
         ...(page.done ? { lastSuccessAt: now } : {}),
       })
       .where(held(state));
@@ -247,7 +246,7 @@ export async function failCrmSync(
       await tx
         .update(sync)
         .set({
-          errorCode: code,
+          errorCode: sql`CASE WHEN split_part(${sync.errorCode}, ':', 1) = 'rate_limited' THEN ${sync.errorCode} ELSE ${code} END`,
           nextAt: sql`greatest(${sync.nextAt}, ${new Date(Date.now() + retryMs)})`,
         })
         .where(or(isNull(sync.leaseUntil), lte(sync.leaseUntil, new Date())));
@@ -255,10 +254,10 @@ export async function failCrmSync(
     await tx
       .update(sync)
       .set({
-        errorCode: code,
+        errorCode: sql`CASE WHEN split_part(${sync.errorCode}, ':', 1) = 'rate_limited' THEN ${sync.errorCode} ELSE ${code} END`,
         leaseToken: null,
         leaseUntil: null,
-        nextAt: new Date(Date.now() + retryMs),
+        nextAt: sql`CASE WHEN split_part(${sync.errorCode}, ':', 1) = 'rate_limited' THEN greatest(${sync.nextAt}, ${new Date(Date.now() + retryMs)}) ELSE ${new Date(Date.now() + retryMs)} END`,
         // Salesforce query locators can expire across sleeping/restarted processes.
         ...(state.cursor && code === 'request_rejected'
           ? { cursor: null }
@@ -292,7 +291,7 @@ export async function queueCrmSync() {
           or(isNull(sync.leaseUntil), lte(sync.leaseUntil, new Date())),
           or(
             isNull(sync.errorCode),
-            sql`${sync.errorCode} <> 'rate_limited'`,
+            sql`split_part(${sync.errorCode}, ':', 1) <> 'rate_limited'`,
             lte(sync.nextAt, new Date()),
           ),
         ),
