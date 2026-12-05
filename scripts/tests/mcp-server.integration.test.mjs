@@ -413,6 +413,40 @@ test('discovery, registration limits, and unauthenticated requests are guarded',
   );
 });
 
+test('MCP sign-in return stays same-origin and rejects an unregistered callback after authentication', async () => {
+  const values = new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: 'https://untrusted.example/callback',
+    code_challenge: pkcePair().challenge,
+    code_challenge_method: 'S256',
+    resource,
+    state: 'untrusted-callback-state',
+  });
+  const anonymous = await appRequest(`/authorize?${values}`);
+  expect(anonymous.status).toBe(302);
+  const location = new URL(
+    anonymous.headers.get('location'),
+    'https://glyph.example',
+  );
+  expect(location.origin).toBe('https://glyph.example');
+  expect(location.pathname).toBe('/sign-in');
+  const returnPath = location.searchParams.get('redirect_url');
+  expect(returnPath).toContain('/authorize?');
+  expect(
+    new URL(returnPath, 'https://glyph.example').searchParams.get(
+      'redirect_uri',
+    ),
+  ).toBe('https://untrusted.example/callback');
+
+  const authenticated = await appRequest(returnPath, { user: ownerOne });
+  expect(authenticated.status).toBeGreaterThanOrEqual(400);
+  expect(authenticated.headers.get('location')).toBeNull();
+  expect(authenticated.headers.get('location') ?? '').not.toContain(
+    'untrusted.example',
+  );
+});
+
 test('Streamable HTTP initializes and rejects malformed and oversized requests', async () => {
   const stream = await appRequest('/api/mcp', {
     headers: {

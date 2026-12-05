@@ -167,3 +167,30 @@ This point-in-time success is not continuous-monitoring evidence, comprehensive
 XSS protection, authenticated browser/OAuth acceptance, or real Gmail delivery
 evidence. Those remain separate checks. No additional publish was triggered by
 the agent.
+
+## CSP compatibility and HTTP edge follow-up
+
+On 2026-12-05, Chromium loaded the published sign-in document and observed the
+report-only candidate flagging Replit-injected `replit-cdn.com` feedback and
+`i.replit.com` telemetry scripts, plus the telemetry `i.replit.com/api/send`
+connection. The candidate CSP now includes these exact platform origins. The
+enforced CSP remains unchanged. This is a deliberate compatibility exception:
+the two scripts already run in the published document, and this allowlist
+preserves them; their trust implications still belong in the policy review.
+Do not promote the candidate to enforcement until sign-in and OAuth have been
+checked in a real signed-in browser after publication. No report collector is
+configured.
+
+At 2026-12-05T22:54:44Z, the canonical `http://glyph.rocks/` returned a 301 to
+its HTTPS origin. At the same audit, the alias's port 80 connection was
+refused, while its HTTPS origin responded. The Replit docs reviewed do not say
+whether HTTP behavior for the `.replit.app` alias is configurable. The refusal
+means no HTTP page was served, but is not an observed HTTP-to-HTTPS redirect.
+
+The published unauthenticated MCP authorization request also returned a
+same-origin sign-in redirect with its authorization path preserved. A local,
+database-backed integration test confirms the server rejects an untrusted
+OAuth callback after authentication; existing tests cover valid PKCE exchange.
+Neither test simulates an actual user's Clerk/Google login. The multi-origin
+HTTPS smoke passed on both hosts on 2026-12-05; this CSP policy adjustment
+remains workspace-only until the user publishes and repeats browser checks.

@@ -21,13 +21,17 @@ test('production blocks inline handlers and stages a no-eval script policy witho
       );
       assert.match(
         candidate,
-        /script-src 'self' https:\/\/challenges\.cloudflare\.com/,
+        /script-src 'self' https:\/\/challenges\.cloudflare\.com https:\/\/replit-cdn\.com https:\/\/i\.replit\.com/,
       );
       assert.doesNotMatch(
         candidate,
         /unsafe-eval|script-src[^;]*unsafe-inline|report-uri|report-to/,
       );
       assert.match(candidate, /connect-src 'self'/);
+      assert.match(
+        candidate,
+        /connect-src 'self' https:\/\/challenges\.cloudflare\.com https:\/\/replit\.com https:\/\/i\.replit\.com/,
+      );
     }
   }
 });

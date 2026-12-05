@@ -2,6 +2,41 @@
 
 ## Evidence boundary
 
+### 2026-12-05 CSP, OAuth return, and HTTP edge re-check
+
+The live published sign-in page was rendered with headless Chromium. Its current
+report-only policy logged violations for Replit's injected
+`replit-cdn.com/feedback-widget/widget.global.js` and `i.replit.com/script.js`,
+plus the telemetry script's connection to `i.replit.com/api/send`. The app's
+report-only candidate now allowlists those exact script and connection origins;
+the enforcing policy is unchanged. This exception preserves platform-injected
+feedback and telemetry, and is not proof that an authenticated sign-in,
+Google/Claude OAuth, or all browser routes work under an enforced policy. Keep
+the stricter policy report-only until those real browser flows are checked.
+There is no CSP report collector.
+
+The published unauthenticated MCP authorization endpoint returned a relative
+same-origin `/sign-in` redirect and retained the authorization request for the
+post-sign-in return. An isolated database integration test now carries a
+registered-client request with an untrusted callback through the same-origin
+sign-in return and confirms the authenticated server rejects it without
+redirecting to that callback. Existing integration tests separately exercise a
+valid S256 authorization-code exchange. This does not prove a real provider
+login in a signed-in browser; no account credentials were used.
+
+At 2026-12-05T22:54:44Z, `http://glyph.rocks/` returned `301` to
+`https://glyph.rocks:443/`. At the same observation period,
+`http://glyph-mail.replit.app/` was refused on port 80, while its HTTPS endpoint
+and both HTTPS deployment origins passed `pnpm check:published` at
+22:55:04Z–22:56:25Z. Thus no legacy HTTP page was served, but that hostname
+does not provide an observed upgrade redirect. The behavior is at the Replit
+edge; Replit documentation does not specify whether it can be configured for
+the `.replit.app` alias. Do not claim a redirect on that alias.
+
+These are point-in-time workspace and deployment observations. The CSP
+allowlist change still needs publication and a fresh browser check. This
+re-check did not publish or change provider credentials.
+
 ### 2026-12-05 Settings security monitoring
 
 Settings now includes owner-private security checks and paginated sign-in-provider
