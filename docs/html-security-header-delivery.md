@@ -181,11 +181,17 @@ Do not promote the candidate to enforcement until sign-in and OAuth have been
 checked in a real signed-in browser after publication. No report collector is
 configured.
 
-At 2026-12-05T22:54:44Z, the canonical `http://glyph.rocks/` returned a 301 to
-its HTTPS origin. At the same audit, the alias's port 80 connection was
-refused, while its HTTPS origin responded. The Replit docs reviewed do not say
-whether HTTP behavior for the `.replit.app` alias is configurable. The refusal
-means no HTTP page was served, but is not an observed HTTP-to-HTTPS redirect.
+On 2026-12-05, the canonical `http://glyph.rocks/` returned a 301 to
+its HTTPS origin. The alias's internal DNS route initially refused port 80.
+Using the public DNS result with `curl --resolve`, retaining the hostname,
+confirmed a 301 from `http://glyph-mail.replit.app/` to
+`https://glyph-mail.replit.app:443/`. Both public HTTP origins therefore had
+verified HTTPS upgrade redirects at that observation. Do not interpret an
+internal DNS route failure as a public edge failure.
+
+A separate local Chromium document using the adjusted candidate policy loaded
+both platform scripts and rendered without CSP violations. This checks those
+script-loading exceptions, not all application features or signed-in flows.
 
 The published unauthenticated MCP authorization request also returned a
 same-origin sign-in redirect with its authorization path preserved. A local,

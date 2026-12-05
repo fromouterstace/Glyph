@@ -24,14 +24,18 @@ redirecting to that callback. Existing integration tests separately exercise a
 valid S256 authorization-code exchange. This does not prove a real provider
 login in a signed-in browser; no account credentials were used.
 
-At 2026-12-05T22:54:44Z, `http://glyph.rocks/` returned `301` to
-`https://glyph.rocks:443/`. At the same observation period,
-`http://glyph-mail.replit.app/` was refused on port 80, while its HTTPS endpoint
-and both HTTPS deployment origins passed `pnpm check:published` at
-22:55:04Z–22:56:25Z. Thus no legacy HTTP page was served, but that hostname
-does not provide an observed upgrade redirect. The behavior is at the Replit
-edge; Replit documentation does not specify whether it can be configured for
-the `.replit.app` alias. Do not claim a redirect on that alias.
+On 2026-12-05, `http://glyph.rocks/` returned `301` to
+`https://glyph.rocks:443/`. The environment's internal DNS route initially
+refused the alias's port 80 connection. A subsequent check using public DNS
+and `curl --resolve` against that public address, retaining the exact hostname,
+returned `301` from `http://glyph-mail.replit.app/` to
+`https://glyph-mail.replit.app:443/`. Both public hosts therefore had observed
+HTTP-to-HTTPS redirects; the earlier internal refusal was not evidence about
+the public edge. Both HTTPS deployment origins also passed
+`pnpm check:published`. A local Chromium document carrying the updated
+report-only policy and loading both injected scripts rendered successfully
+with zero CSP violations. That isolated probe is not a whole-app or
+authenticated browser compatibility test.
 
 These are point-in-time workspace and deployment observations. The CSP
 allowlist change still needs publication and a fresh browser check. This

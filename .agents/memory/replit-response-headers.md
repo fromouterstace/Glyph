@@ -32,3 +32,14 @@ but the published edge returned its own 404 for that path on both domains.
 Public smoke checks routed API readiness and actual documents/assets; do not
 accept an HTML fallback as successful JSON health or silently skip a failing
 public application route.
+
+Distinguish the workspace's internal DNS route from the public deployment edge
+when a hostname's HTTP behavior differs from its HTTPS behavior.
+
+**Why:** An alias initially refused port 80 through the environment's private
+DNS result, but the same hostname returned a valid HTTPS-upgrade redirect when
+resolved through public DNS and requested against the public address.
+
+**How to apply:** Before concluding a public deployment lacks an HTTP redirect,
+compare DNS resolution and, if needed, use public DNS plus `curl --resolve`
+while preserving the exact hostname. Record which route was actually tested.
