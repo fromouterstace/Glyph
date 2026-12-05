@@ -238,3 +238,17 @@ mtime_ms = 1796414881531
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/3b66655b-3365-46f6-9ae7-34ee3a3f368a/921e9e25-6f02-4d77-a282-ebfa7eac787a"
 storage_version_token = "1796414975064177"
 content_type = "text/csv"
+
+[[outputs]]
+id = "hkwX5YX1_Y_owAeuOzbVf"
+uri = "file://research/kickstarter-ad-library-audit/notes.md"
+type = "text"
+title = "Kickstarter Ad-Library Audit Notes"
+description = "Scope, coverage checklist, and current research limitations for the 200-lead ad review."
+logical_id = "fe43282d-e13f-4971-aa8c-ee91a7f21711"
+content_hash = "sha256:f4f34721ea76467854b212b4f79c4cbfea09eefb91a09fccf3edf66513ce3433"
+size = 2373
+mtime_ms = 1796482245862
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/fe43282d-e13f-4971-aa8c-ee91a7f21711/4a3138d4-6428-4f01-9ce4-2e9967b872c3"
+storage_version_token = "1796482265939493"
+content_type = "text/markdown"
