@@ -1836,6 +1836,22 @@ export const GetAccountSecurityResponse = zod.object({
 })
 
 
+export const revokeAccountSessionBodySessionFingerprintRegExp = new RegExp('^[a-f0-9]{64}$');
+export const revokeAccountSessionBodyOffsetMin = 0;
+export const revokeAccountSessionBodyOffsetMax = 1000000;
+
+
+
+export const RevokeAccountSessionBody = zod.object({
+  "sessionFingerprint": zod.string().regex(revokeAccountSessionBodySessionFingerprintRegExp),
+  "offset": zod.int().min(revokeAccountSessionBodyOffsetMin).max(revokeAccountSessionBodyOffsetMax)
+})
+
+export const RevokeAccountSessionResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
 export const GetSystemAccessResponse = zod.object({
   "isSystemAdmin": zod.boolean()
 })

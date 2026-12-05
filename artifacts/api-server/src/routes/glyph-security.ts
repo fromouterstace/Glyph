@@ -1,17 +1,34 @@
 import { Router } from 'express';
+import { createHash } from 'node:crypto';
 import { clerkClient, getAuth } from '@clerk/express';
 import { and, count, eq, gt, isNull } from 'drizzle-orm';
 import { db, glyphMcpTokens, glyphSystemEvents } from '@workspace/db';
 import {
   GetAccountSecurityQueryParams,
   GetAccountSecurityResponse,
+  RevokeAccountSessionBody,
+  RevokeAccountSessionResponse,
 } from '@workspace/api-zod';
 import {
   accountSecurityChecks,
   securitySession,
 } from '../lib/account-security';
+import {
+  getTrustedRequestOrigin,
+  isSameTrustedOrigin,
+} from '../middlewares/clerkProxyMiddleware';
 
 const router = Router();
+
+function confirmedRevocation(
+  result: { id: string; userId: string; status: string },
+  id: string,
+  ownerId: string,
+) {
+  return (
+    result.id === id && result.userId === ownerId && result.status === 'revoked'
+  );
+}
 
 async function storedSecurityCounts(ownerId: string, now: Date) {
   const [events, [grants]] = await Promise.all([
@@ -98,5 +115,80 @@ router.get('/glyph/security', async (req, res): Promise<void> => {
     });
   }
 });
+
+router.post(
+  '/glyph/security/sessions/revoke',
+  async (req, res): Promise<void> => {
+    res.set('Cache-Control', 'private, no-store');
+    const { userId, sessionId } = getAuth(req);
+    if (!userId || !sessionId) {
+      res.status(401).json({ error: 'A signed-in session is required.' });
+      return;
+    }
+    if (!isSameTrustedOrigin(req.get('origin'), getTrustedRequestOrigin(req))) {
+      res
+        .status(403)
+        .json({ error: 'A same-origin browser request is required.' });
+      return;
+    }
+    const parsed = RevokeAccountSessionBody.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: 'Invalid session reference or pagination.' });
+      return;
+    }
+    try {
+      // Resolve only within this owner's bounded page. Never accept a raw
+      // provider session ID or a caller-supplied owner as revocation authority.
+      const history = await clerkClient.sessions.getSessionList({
+        userId,
+        offset: parsed.data.offset,
+        limit: 100,
+      });
+      const target = history.data.find(
+        (item) =>
+          item.userId === userId &&
+          createHash('sha256').update(item.id).digest('hex') ===
+            parsed.data.sessionFingerprint,
+      );
+      if (!target) {
+        res
+          .status(404)
+          .json({ error: 'Session not found. Refresh the session list.' });
+        return;
+      }
+      if (target.id === sessionId) {
+        res
+          .status(403)
+          .json({ error: 'Use browser sign-out to log out this session.' });
+        return;
+      }
+      const current = await clerkClient.sessions.getSession(target.id);
+      if (current.userId !== userId || current.id !== target.id) {
+        res
+          .status(404)
+          .json({ error: 'Session not found. Refresh the session list.' });
+        return;
+      }
+      if (current.status !== 'active') {
+        res.status(409).json({
+          error: 'This session has already ended. Refresh the session list.',
+        });
+        return;
+      }
+      const revoked = await clerkClient.sessions.revokeSession(current.id);
+      if (!confirmedRevocation(revoked, current.id, userId))
+        throw new Error('Session revocation was not confirmed.');
+      res.json(RevokeAccountSessionResponse.parse({ ok: true }));
+    } catch {
+      // A provider failure can be ambiguous. Do not retry or expose its response.
+      res.status(502).json({
+        error:
+          'Session logout could not be confirmed. Refresh the list before trying again.',
+      });
+    }
+  },
+);
 
 export default router;

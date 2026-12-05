@@ -1,5 +1,26 @@
 # Authentication and authorization contract
 
+## Individual browser session logout
+
+Settings lists owner-private provider sessions and offers **Log out** for each
+active session, with confirmation and an unsaved-work warning. Current-browser
+logout must call Clerk's client SDK for that session and return to the
+base-aware sign-in path; it does not use an Express logout endpoint.
+
+Remote-session logout requires an authenticated current session and trusted
+same-origin POST. Resolve the selected opaque fingerprint only from the
+authenticated owner's bounded history page, then recheck provider identity,
+ownership and active status before revocation. Never accept a caller's owner ID
+or raw provider session ID as authority. A stale page must fail safely, and
+provider failures must remain explicit and sanitized with no automatic retry.
+Refresh session history after the attempt. Clear confirmation state when the
+signed-in account changes and never offer logout for an already-ended session.
+
+Logging out a browser session does not disconnect Gmail, revoke MCP grants,
+delete history, or change other sessions. Provider session invalidation may
+take time to propagate; do not promise immediate invalidation of all
+previously issued tokens.
+
 ## Separate identity from mailbox permission
 
 Clerk signs the user into Glyph. Personal Google OAuth separately authorizes

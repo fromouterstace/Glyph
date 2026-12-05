@@ -9,6 +9,7 @@ const edge = vi.hoisted(() => ({
   getCount: vi.fn(),
   getSession: vi.fn(),
   getSessionList: vi.fn(),
+  revokeSession: vi.fn(),
   now: Date.UTC(2026, 10, 4, 12),
 }));
 export { edge };
@@ -35,6 +36,7 @@ vi.mock('@clerk/express', () => ({
     sessions: {
       getSession: (...args) => edge.getSession(...args),
       getSessionList: (...args) => edge.getSessionList(...args),
+      revokeSession: (...args) => edge.revokeSession(...args),
     },
     users: {
       getUser: (...args) => edge.getUser(...args),

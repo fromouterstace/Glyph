@@ -1145,6 +1145,35 @@ paths:
         '400': { description: Invalid pagination }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { description: Security provider data unavailable }
+  /glyph/security/sessions/revoke:
+    post:
+      operationId: revokeAccountSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionRevocationInput' }
+      responses:
+        '200':
+          description: The owner's selected other browser session was revoked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActionResult' }
+        '400': { description: Invalid session reference or pagination }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          {
+            description: Same-origin request required or current session must use browser sign-out,
+          }
+        '404':
+          {
+            description: Session not found in the owner's requested history page,
+          }
+        '409': { description: Session has already ended }
+        '502':
+          {
+            description: Security provider unavailable; revocation could not be confirmed,
+          }
   /glyph/system/access:
     get:
       operationId: getSystemAccess
@@ -3014,6 +3043,12 @@ components:
         device: { type: string, nullable: true }
         country: { type: string, nullable: true }
         impersonated: { type: boolean }
+    SessionRevocationInput:
+      type: object
+      required: [sessionFingerprint, offset]
+      properties:
+        sessionFingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
+        offset: { type: integer, minimum: 0, maximum: 1000000 }
     AccountSecurity:
       type: object
       required:

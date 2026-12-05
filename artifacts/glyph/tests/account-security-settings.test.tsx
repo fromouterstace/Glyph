@@ -1,16 +1,32 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 
 const st = vi.hoisted(() => ({
   userId: 'user_1',
   canRequest: true,
   calls: [] as unknown[][],
   result: {} as Record<string, unknown>,
+  revoke: vi.fn(),
+  signOut: vi.fn(),
+  invalidate: vi.fn(),
 }));
 vi.mock('@clerk/react', () => ({
   useUser: () => ({ user: { id: st.userId } }),
+  useAuth: () => ({ sessionId: 'current-clerk-session' }),
+  useClerk: () => ({ signOut: st.signOut }),
+}));
+vi.mock('@tanstack/react-query', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-query')>()),
+  useQueryClient: () => ({ invalidateQueries: st.invalidate }),
 }));
 vi.mock('@/lib/glyph', () => ({
+  basePath: '/glyph',
   useSession: () => ({ canRequest: st.canRequest, isSignedIn: st.canRequest }),
   errorText: (e: unknown) => String((e as Error)?.message ?? e),
 }));
@@ -23,6 +39,7 @@ vi.mock('@workspace/api-client-react', () => ({
     st.calls.push(a);
     return st.result;
   },
+  useRevokeAccountSession: () => ({ mutateAsync: st.revoke }),
 }));
 import { AccountSecuritySettings } from '@/components/account-security-settings';
 
@@ -62,6 +79,9 @@ beforeEach(() => {
   st.canRequest = true;
   st.calls = [];
   st.result = { data: base, isError: false, isFetching: false, refetch };
+  st.revoke.mockReset().mockResolvedValue({ ok: true });
+  st.signOut.mockReset().mockResolvedValue(undefined);
+  st.invalidate.mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => {
   cleanup();
@@ -145,4 +165,85 @@ it('shows error with retry', () => {
   expect(screen.getByText(/boom/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /retry/i }));
   expect(refetch).toHaveBeenCalled();
+});
+
+it('confirms before signing out only the current browser session using Clerk', async () => {
+  render(<AccountSecuritySettings />);
+  fireEvent.click(screen.getByRole('button', { name: 'Log out this session' }));
+  expect(screen.getByRole('alertdialog').textContent).toMatch(
+    /Save any unsaved work/,
+  );
+  expect(st.signOut).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(st.signOut).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Log out this session' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm log out' }));
+  await waitFor(() =>
+    expect(st.signOut).toHaveBeenCalledWith({
+      sessionId: 'current-clerk-session',
+      redirectUrl: '/glyph/sign-in',
+    }),
+  );
+  expect(st.revoke).not.toHaveBeenCalled();
+});
+
+it('revokes the selected other session, invalidates history, and preserves this browser', async () => {
+  st.result = {
+    ...st.result,
+    data: {
+      ...base,
+      offset: 25,
+      sessions: [{ ...base.sessions[0], current: false }],
+    },
+  };
+  render(<AccountSecuritySettings />);
+  fireEvent.click(screen.getByRole('button', { name: 'Log out session' }));
+  expect(screen.getByRole('alertdialog').textContent).toMatch(
+    /This browser will stay signed in/,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm log out' }));
+  await waitFor(() =>
+    expect(screen.getByRole('status').textContent).toContain(
+      'Session logged out',
+    ),
+  );
+  expect(st.revoke).toHaveBeenCalledExactlyOnceWith({
+    data: { sessionFingerprint: 'fp1', offset: 25 },
+  });
+  expect(st.invalidate).toHaveBeenCalledWith({
+    queryKey: ['/api/glyph/security'],
+  });
+  expect(st.signOut).not.toHaveBeenCalled();
+});
+
+it('shows provider failure without claiming logout or retrying automatically', async () => {
+  st.result = {
+    ...st.result,
+    data: { ...base, sessions: [{ ...base.sessions[0], current: false }] },
+  };
+  st.revoke.mockRejectedValue(new Error('Logout could not be confirmed'));
+  render(<AccountSecuritySettings />);
+  fireEvent.click(screen.getByRole('button', { name: 'Log out session' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm log out' }));
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toContain(
+      'could not be confirmed',
+    ),
+  );
+  expect(st.revoke).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Session logged out.')).toBeNull();
+});
+
+it('does not offer logout on ended sessions and clears confirmations when switching accounts', () => {
+  const view = render(<AccountSecuritySettings />);
+  fireEvent.click(screen.getByRole('button', { name: 'Log out this session' }));
+  st.userId = 'user_2';
+  view.rerender(<AccountSecuritySettings />);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  st.result = {
+    ...st.result,
+    data: { ...base, sessions: [{ ...base.sessions[0], status: 'revoked' }] },
+  };
+  view.rerender(<AccountSecuritySettings />);
+  expect(screen.queryByRole('button', { name: /log out/i })).toBeNull();
 });

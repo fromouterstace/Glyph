@@ -52,12 +52,22 @@ attestations and Glyph does not persist them. Provider retention limits history.
 Neither another signed-in user nor an administrator gets another account's
 session details through this API.
 
-This is read-only monitoring, not a takeover detector or incident-response
-automation. Failed sign-ins, password/email change feeds, breach detection and
-security alert delivery are explicitly marked unmonitored. No credentials are
-rotated, grants revoked, sessions terminated or authentication settings changed.
-Workspace checks do not establish production deployment or a complete security
-audit.
+The session list also offers a confirmed, per-active-session **Log out** action.
+The current session uses Clerk's browser sign-out with that specific session
+and a base-aware sign-in return. Other sessions use an authenticated,
+same-origin-only API that resolves the opaque fingerprint in the owner's
+bounded history page, rechecks ownership/status, and confirms provider
+revocation. A shifted history page fails safely and asks for a refresh.
+Ended sessions have no logout action. Errors never claim success or retry
+automatically. Provider session invalidation can take time to propagate to
+another device; this is not a guarantee of immediate token invalidation.
+
+Monitoring is not a takeover detector or automatic incident response. Failed
+sign-ins, password/email change feeds, breach detection and security alert
+delivery remain explicitly unmonitored. Session logout does not rotate
+credentials, disconnect Gmail, revoke separate MCP grants, or change
+authentication settings. Workspace checks do not establish production
+deployment or a complete security audit.
 
 ### 2026-12-05 dependency and MCP hardening
 

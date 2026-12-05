@@ -1255,6 +1255,16 @@ export interface SecuritySession {
   impersonated: boolean;
 }
 
+export interface SessionRevocationInput {
+  /** @pattern ^[a-f0-9]{64}$ */
+  sessionFingerprint: string;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  offset: number;
+}
+
 export interface AccountSecurity {
   checkedAt: string;
   /** @nullable */

@@ -199,6 +199,7 @@ export * from './sequenceStepInput';
 export * from './sequenceUpdate';
 export * from './sequenceUpdateStatus';
 export * from './sequenceVariantAnalytics';
+export * from './sessionRevocationInput';
 export * from './settings';
 export * from './settingsInput';
 export * from './slackSettingsState';

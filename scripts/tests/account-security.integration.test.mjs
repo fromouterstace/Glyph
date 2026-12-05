@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { createHash } from 'node:crypto';
 import { serviceHarness, edge } from './helpers/service-harness.mjs';
 
 let h;
@@ -36,6 +37,92 @@ beforeEach(() => {
     data: [session],
     totalCount: params.status === 'active' ? 2 : 26,
   }));
+  edge.revokeSession
+    .mockReset()
+    .mockResolvedValue({ ...session, status: 'revoked' });
+});
+
+const revocationBody = {
+  sessionFingerprint: createHash('sha256').update(session.id).digest('hex'),
+  offset: 25,
+};
+const revoke = (options = {}) =>
+  h.request('/security/sessions/revoke', {
+    user: owner,
+    session: 'another-current-session',
+    method: 'POST',
+    body: revocationBody,
+    ...options,
+  });
+
+test('session revocation rejects anonymous, sessionless, cross-origin and malformed requests without provider calls', async () => {
+  for (const [options, status] of [
+    [{ user: null }, 401],
+    [{ session: null }, 401],
+    [{ headers: { origin: 'https://untrusted.example' } }, 403],
+    [{ headers: { origin: '' } }, 403],
+    [{ body: { ...revocationBody, sessionFingerprint: session.id } }, 400],
+    [{ body: { ...revocationBody, offset: -1 } }, 400],
+  ]) {
+    expect((await revoke(options)).status).toBe(status);
+  }
+  expect(edge.getSessionList).not.toHaveBeenCalled();
+  expect(edge.revokeSession).not.toHaveBeenCalled();
+});
+
+test('session revocation resolves an opaque reference only in the authenticated owner history and confirms provider revocation', async () => {
+  const response = await revoke({
+    body: { ...revocationBody, userId: 'foreign_owner' },
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  expect(await response.json()).toEqual({ ok: true });
+  expect(edge.getSessionList).toHaveBeenCalledExactlyOnceWith({
+    userId: owner,
+    offset: 25,
+    limit: 100,
+  });
+  expect(edge.getSession).toHaveBeenCalledExactlyOnceWith(session.id);
+  expect(edge.revokeSession).toHaveBeenCalledExactlyOnceWith(session.id);
+});
+
+test('revocation rejects another owner, shifted pages, and stale provider ownership', async () => {
+  edge.getSessionList.mockResolvedValueOnce({
+    data: [{ ...session, userId: 'foreign_owner' }],
+  });
+  expect((await revoke()).status).toBe(404);
+  edge.getSessionList.mockResolvedValueOnce({ data: [] });
+  expect((await revoke()).status).toBe(404);
+  edge.getSession.mockResolvedValueOnce({
+    ...session,
+    userId: 'foreign_owner',
+  });
+  expect((await revoke()).status).toBe(404);
+  expect(edge.revokeSession).not.toHaveBeenCalled();
+});
+
+test('revocation rejects current and already-ended sessions', async () => {
+  expect((await revoke({ session: session.id })).status).toBe(403);
+  edge.getSession.mockResolvedValueOnce({ ...session, status: 'ended' });
+  expect((await revoke()).status).toBe(409);
+  expect(edge.revokeSession).not.toHaveBeenCalled();
+});
+
+test('provider revocation failures are sanitized and never automatically retried', async () => {
+  edge.revokeSession.mockRejectedValueOnce(
+    new Error('private-session-token 192.0.2.55'),
+  );
+  const response = await revoke();
+  expect(response.status).toBe(502);
+  const text = await response.text();
+  expect(text).toContain('could not be confirmed');
+  expect(text).not.toMatch(/private-session-token|192\.0\.2\.55/);
+  expect(edge.revokeSession).toHaveBeenCalledTimes(1);
+});
+
+test('revocation does not report success without a matching revoked provider response', async () => {
+  edge.revokeSession.mockResolvedValueOnce(session);
+  expect((await revoke()).status).toBe(502);
 });
 
 test('security history rejects anonymous access before contacting the sign-in provider', async () => {

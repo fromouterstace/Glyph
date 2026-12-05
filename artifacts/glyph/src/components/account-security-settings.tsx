@@ -16,6 +16,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Caveat, ErrorState } from '@/components/bits';
 import { errorText, useSession } from '@/lib/glyph';
+import { SecuritySessionLogout } from './security-session-logout';
 
 export const SECURITY_PAGE_SIZE = 25;
 const REFRESH_MS = 60_000;
@@ -90,9 +91,9 @@ export function AccountSecuritySettings() {
       </div>
       <div className="space-y-5 p-5">
         <p className="text-sm text-muted-foreground">
-          Private to you. Read-only evidence from your sign-in provider and
-          Glyph. This is not a clean bill of health and cannot confirm or rule
-          out account takeover.
+          Private to you. Review evidence from your sign-in provider and Glyph,
+          and log out individual active sessions. This is not a clean bill of
+          health and cannot confirm or rule out account takeover.
         </p>
         {q.isError ? (
           <ErrorState error={errorText(q.error)} onRetry={() => q.refetch()} />
@@ -103,6 +104,7 @@ export function AccountSecuritySettings() {
           </div>
         ) : (
           <Body
+            key={userId}
             data={q.data}
             onPage={(nextOffset) =>
               setPage({ owner: userId, offset: nextOffset })
@@ -222,7 +224,7 @@ function Body({
         ) : (
           <ul className="space-y-2">
             {data.sessions.map((s) => (
-              <SessionRow key={s.id} s={s} />
+              <SessionRow key={s.id} s={s} offset={data.offset} />
             ))}
           </ul>
         )}
@@ -257,7 +259,7 @@ function Body({
   );
 }
 
-function SessionRow({ s }: { s: SecuritySession }) {
+function SessionRow({ s, offset }: { s: SecuritySession; offset: number }) {
   const missing = (
     <span className="italic text-muted-foreground">not reported</span>
   );
@@ -289,6 +291,7 @@ function SessionRow({ s }: { s: SecuritySession }) {
         <span className="rounded-sm border border-border px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
           {s.status}
         </span>
+        <SecuritySessionLogout session={s} offset={offset} />
       </div>
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 sm:grid-cols-[auto_1fr_auto_1fr]">
         <dt className="text-muted-foreground">Location</dt>
