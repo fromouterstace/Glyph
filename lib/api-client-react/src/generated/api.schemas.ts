@@ -136,7 +136,7 @@ export interface SalesforceReportEnrollment {
   organizationId: string;
   /**
      * @minItems 1
-     * @maxItems 200
+     * @maxItems 2000
      * @items.pattern ^(00Q|003)[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$
      */
   recipientIds: string[];
@@ -1692,6 +1692,11 @@ export type GetSalesforceReportRecipientsParams = {
    * @maximum 10000
    */
   offset?: number;
+  /**
+   * @minimum 1
+   * @maximum 2000
+   */
+  limit?: number;
 };
 
 export type ListSalesforceLeadsParams = {

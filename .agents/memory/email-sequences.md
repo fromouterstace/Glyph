@@ -15,6 +15,14 @@ automation, while retaining the existing Gmail-native compose workflow. This
 does not authorize automatic retries of an uncertain send or cross-owner use of
 a mailbox.
 
+The owner-wide automatic sequence-send cap is 1,500 attempts per rolling 24 hours.
+
+**Why:** The user explicitly requested raising the daily send cap to 1,500.
+
+**How to apply:** Keep the rolling 24-hour owner scope and one-email-per-minute
+pacing. Do not change lifetime enrollment limits, mailbox permissions, or
+uncertain-send handling when changing this cap.
+
 Engineering decision: enrollment authorizes a specific copy/timing snapshot,
 not an indefinitely mutable template.
 
@@ -132,14 +140,16 @@ threads, and accepted retaining the original subject for reliable threading.
 enrollments. Do not resend or claim to regroup previously delivered messages.
 Keep unrelated recipients and enrollments in separate conversations.
 
-Salesforce report enrollment must allow selecting up to 200 recipients per batch.
+Salesforce report enrollment must allow selecting up to 2,000 eligible recipients
+across a complete report, with explicit permission confirmation.
 
-**Why:** The user explicitly requested increasing the report selection limit from
-50 to 200.
+**Why:** The user requested report-wide select-all enrollment for up to 2,000
+recipients; page-only selection obscured the separate sequence capacity.
 
-**How to apply:** Keep the interface and API limits aligned. Fetch source records
-in bounded provider batches, preserving atomic enrollment, eligibility checks,
-and the sequence's separate lifetime enrollment and sending-rate limits.
+**How to apply:** Keep report pages and provider reads bounded, preserve the
+report fingerprint and explicit Lead/Contact ID requirement across every page,
+and enroll the reviewed selection atomically. Keep per-sequence lifetime and
+sending-rate limits independent.
 
 For Frevana's Claude workflow, each Salesforce Lead gets a separate sequence
 draft pushed into Glyph through a draft-only MCP permission. Claude performs

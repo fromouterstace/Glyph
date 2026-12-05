@@ -109,9 +109,9 @@ function reportSourceQuery(path) {
 }
 const request = (path, options = {}) =>
   h.request(path, { user: 'system_admin', ...options });
-const page = (offset = 0) =>
+const page = (offset = 0, limit) =>
   request(
-    `/salesforce/reports/recipients?reportId=${reportId}&organizationId=${org}&offset=${offset}`,
+    `/salesforce/reports/recipients?reportId=${reportId}&organizationId=${org}&offset=${offset}${limit === undefined ? '' : `&limit=${limit}`}`,
   );
 const payload = () => ({
   sequenceId: sequence.id,
@@ -340,22 +340,31 @@ test('pages report recipients without claiming all records are on the displayed 
   expect(second.fingerprint).toBe(first.fingerprint);
 });
 
-test('enrolls 200 mixed recipients through bounded reads, without bypassing the lifetime cap', async () => {
-  const recipientIds = fillReport(200);
+test('returns 2,000 report recipients in one bounded selection page', async () => {
+  fillReport(2000);
+  const response = await page(0, 2000);
+  expect(response.status).toBe(200);
+  const data = await response.json();
+  expect(data.recipients).toHaveLength(2000);
+  expect(data.nextOffset).toBeNull();
+});
+
+test('enrolls 2,000 mixed recipients through bounded reads, without bypassing the lifetime cap', async () => {
+  const recipientIds = fillReport(2000);
   const body = { ...payload(), recipientIds };
   const response = await enroll(body);
   expect(response.status, await response.clone().text()).toBe(200);
   expect(await response.json()).toEqual({
-    imported: 200,
-    enrolled: 200,
+    imported: 2000,
+    enrolled: 2000,
     skipped: 0,
   });
-  expect(await counts()).toEqual({ contacts: 200, enrollments: 200 });
+  expect(await counts()).toEqual({ contacts: 2000, enrollments: 2000 });
   const queries = edge.proxy.mock.calls.filter(
     ([integration, path]) =>
       integration === 'salesforce' && path.includes('/query?'),
   );
-  expect(queries).toHaveLength(4);
+  expect(queries).toHaveLength(40);
   expect(
     queries.every(([, path]) => decodeURIComponent(path).endsWith('LIMIT 50')),
   ).toBe(true);
@@ -365,32 +374,40 @@ test('enrolls 200 mixed recipients through bounded reads, without bypassing the 
     )
   ).rows;
   expect(assigned).toEqual([
-    { variant: 'A', count: 100 },
-    { variant: 'B', count: 100 },
+    { variant: 'A', count: 1000 },
+    { variant: 'B', count: 1000 },
   ]);
   expect(await (await enroll(body)).json()).toEqual({
     imported: 0,
     enrolled: 0,
-    skipped: 200,
+    skipped: 2000,
   });
   const added = {
     ...leads[0],
-    Id: id('00Q', 999),
+    Id: id('00Q', 99999),
     Email: 'over-cap@example.invalid',
   };
   leads.push(added);
-  report.factMap['T!T'].rows.push(row(added.Id, null));
+  report = result([row(added.Id, null)]);
   expect(
     (await enroll({ ...payload(), recipientIds: [added.Id] })).status,
   ).toBe(409);
-  expect(await counts()).toEqual({ contacts: 200, enrollments: 200 });
+  expect(await counts()).toEqual({ contacts: 2000, enrollments: 2000 });
 });
 
-test('rejects 201 selections before provider reads and fails a later invalid chunk without partial imports', async () => {
-  const recipientIds = fillReport(201);
-  expect((await enroll({ ...payload(), recipientIds })).status).toBe(400);
+test('rejects oversized pages and selections and fails ineligible reports without partial imports', async () => {
+  expect((await page(0, 2001)).status).toBe(400);
+  const recipientIds = fillReport(2000);
+  expect(
+    (
+      await enroll({
+        ...payload(),
+        recipientIds: [...recipientIds, id('00Q', 99999)],
+      })
+    ).status,
+  ).toBe(400);
   expect(edge.proxy).not.toHaveBeenCalled();
-  fillReport(200);
+  fillReport(2000);
   contacts.at(-1).HasOptedOutOfEmail = true;
   const validSize = [...leads, ...contacts].map((record) => record.Id);
   expect((await enroll({ ...payload(), recipientIds: validSize })).status).toBe(

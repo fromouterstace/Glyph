@@ -177,8 +177,12 @@ provenance, grouped/duplicate report rows, explicit partial-results warnings,
 membership fingerprints, source opt-outs and field permissions, organization and
 principal changes, admin/same-origin/Preview restrictions, and atomic imports
 with preserved contact identities and frozen personalized A/B copy. UI cases must
-reset selection and consent when organization, report, offset or fingerprint
-changes, block stale rows and verify successful cache invalidation.
+preserve selection and consent while paging the same unchanged report; selections
+and consent must apply only to the exact organization, report and fingerprint.
+Block stale rows and verify successful cache invalidation. Report-wide select-all
+must stop at 2,000, skip
+ineligible rows, require complete detail pages, and retain explicit permission
+confirmation before the atomic enrollment request.
 
 Follow-up threading must be exercised through the real sequence worker with
 mocked owner-bound Gmail metadata and sends. Assert first-send independence,

@@ -262,7 +262,7 @@ it('validates and creates a sequence from the list page', () => {
     '1 email per minute',
   );
   expect(screen.getByTestId('text-sequence-pacing').textContent).toContain(
-    '300 per rolling 24 hours',
+    '1,500 per rolling 24 hours',
   );
   expect(screen.getByTestId('text-preview-limit')).toBeTruthy();
   fireEvent.click(screen.getByTestId('button-new-sequence'));

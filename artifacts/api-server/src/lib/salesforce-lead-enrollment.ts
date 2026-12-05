@@ -84,12 +84,12 @@ export async function enrollFetchedSalesforceRecipients(
 ) {
   if (
     !leads.length ||
-    leads.length > 200 ||
+    leads.length > 2000 ||
     leads.some((lead) => lead.disabledReason)
   )
     throw new SequenceError(
       409,
-      'Select 1–200 eligible Salesforce recipients.',
+      'Select 1–2,000 eligible Salesforce recipients.',
     );
   if (!(await hasSalesforceAdminAccess(ownerId)))
     throw new SalesforceError('administrator_access_changed');

@@ -67,7 +67,7 @@ async function reportRecipients(
       salesforceFields?: Record<string, string | null>;
     })[] = [];
     const unsafe: string[] = [];
-    // Keep individual provider reads bounded while accepting a full 200-person batch.
+    // Keep provider reads bounded while accepting a report-wide 2,000-person selection.
     for (let offset = 0; offset < ids.length; offset += 50) {
       const batch = ids.slice(offset, offset + 50);
       try {
@@ -145,6 +145,7 @@ export async function salesforceReportPage(
   reportId: string,
   organizationId: string,
   offset = 0,
+  limit = 200,
 ) {
   return withSalesforceRead(async () => {
     const report = await runSalesforceReport(reportId, organizationId);
@@ -152,10 +153,13 @@ export async function salesforceReportPage(
       !Number.isInteger(offset) ||
       offset < 0 ||
       offset > 10000 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 2000 ||
       (offset && offset >= report.recordIds.length)
     )
       throw new SalesforceError('report_page_changed');
-    const ids = report.recordIds.slice(offset, offset + 200);
+    const ids = report.recordIds.slice(offset, offset + limit);
     const recipients = ids.length
       ? await reportRecipients(ids, organizationId, [], true)
       : [];
@@ -168,7 +172,8 @@ export async function salesforceReportPage(
       complete: report.complete,
       returnedRecipients: report.recordIds.length,
       recipients,
-      nextOffset: offset + 200 < report.recordIds.length ? offset + 200 : null,
+      nextOffset:
+        offset + limit < report.recordIds.length ? offset + limit : null,
     };
   }, organizationId);
 }
@@ -182,14 +187,14 @@ export async function enrollSalesforceReport(
   if (
     !input.permissionConfirmed ||
     !input.recipientIds.length ||
-    input.recipientIds.length > 200 ||
+    input.recipientIds.length > 2000 ||
     input.recipientIds.some((id) => !recipientIdPattern.test(id)) ||
     new Set(input.recipientIds.map((id) => id.slice(0, 15))).size !==
       input.recipientIds.length
   )
     throw new SequenceError(
       400,
-      'Select 1–200 distinct report recipients and confirm permission.',
+      'Select 1–2,000 distinct report recipients and confirm permission.',
     );
   const sequence = await withOwnerTransaction(ownerId, (tx) =>
     ownSequence(tx, ownerId, input.sequenceId),

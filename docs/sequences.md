@@ -122,8 +122,9 @@ resolves both variants so the owner can review each before use.
 
 Sequence owners with system-admin access to the shared Salesforce connection can
 open **Add people from a Salesforce report**, search accessible reports, and
-review Lead and Contact detail rows before explicitly enrolling up to 200 people
-per batch. Choosing or running a report never enrolls anyone by itself.
+review Lead and Contact detail rows before explicitly enrolling up to 2,000
+people from a complete report. The report-wide **Select all** control reads
+pages in bounded batches. Choosing or running a report never enrolls anyone by itself.
 Preview supports browsing but not automatic enrollment.
 
 Use a tabular, summary or matrix report with detail rows and explicit **Lead ID**
@@ -175,11 +176,11 @@ filters and does not create ongoing report-triggered enrollment.
   claim becomes `needs_attention`, not sendable. Such enrollments can be cancelled
   but cannot be blindly resumed. Inspect Gmail Sent before manually taking action.
 - Requests to Gmail and MIME preparation do not hold a database transaction open.
-- Automatic pacing is at most one email per minute and 300 attempts per rolling
+- Automatic pacing is at most one email per minute and 1,500 attempts per rolling
   24 hours per owner. There is no per-account sequence-count cap. The other
-  limits are 200 recipients per report enrollment request (other enrollment pickers retain their 50-contact
-  batch limit) and 2,000 lifetime enrollments per sequence. Duplicate
-  contacts in the same sequence are skipped, not restarted.
+  limits are 2,000 recipients per report enrollment request (other enrollment
+  pickers retain their 50-contact batch limit) and 2,000 lifetime enrollments
+  per sequence. Duplicate contacts in the same sequence are skipped, not restarted.
 - Copy supports 1–12 steps. Salesforce Leads can use the **Insert field** control
   for readable standard or custom Salesforce fields, with explicit configurable
   fallbacks for blank values. Values resolve per Lead at preview/enrollment and
@@ -218,11 +219,12 @@ Preview records and selections do not transfer.
 
 Salesforce lead search includes **Select all eligible leads on this page** and
 **Clear selection**. Selection persists across search-result pages, up to 50
-leads per batch; a new search clears it. Salesforce report enrollment has its own
-page-scoped select-all control, up to 200 recipients. Report page changes reset
-selection because report membership and the page fingerprint must be reviewed.
-Bulk selection excludes ineligible rows and never grants permission or submits
-enrollment; explicit permission confirmation is still required afterward.
+leads per batch; a new search clears it. Salesforce report enrollment has page
+and report-wide select-all controls, up to 2,000 eligible recipients for one
+atomic enrollment. Report pages remain 200 rows; report-wide selection checks
+the same complete report fingerprint on every page. Bulk selection excludes
+ineligible rows and never grants permission or submits enrollment; explicit
+permission confirmation is still required afterward.
 
 An HTTP 409 is a rejected enrollment, not necessarily a paused sequence or
 Preview restriction. Required personalization values, mailbox verification,

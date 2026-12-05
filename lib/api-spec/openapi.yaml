@@ -131,9 +131,12 @@ paths:
         - in: query
           name: offset
           schema: { type: integer, minimum: 0, maximum: 10000, default: 0 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 2000, default: 200 }
       responses:
         '200':
-          description: Up to 200 authoritative Lead and Contact recipients from report detail rows
+          description: Up to 2,000 authoritative Lead and Contact recipients from report detail rows
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SalesforceReportPage' }
@@ -1912,7 +1915,7 @@ components:
         recipientIds:
           type: array
           minItems: 1
-          maxItems: 200
+          maxItems: 2000
           uniqueItems: true
           items:
             {

@@ -96,7 +96,7 @@ router.get('/glyph/salesforce/reports/recipients', async (req, res) => {
   if (!input.success) {
     res
       .status(400)
-      .json({ error: 'Provide a valid report, organization and page.' });
+      .json({ error: 'Provide a valid report, organization, page and limit.' });
     return;
   }
   try {
@@ -106,6 +106,7 @@ router.get('/glyph/salesforce/reports/recipients', async (req, res) => {
           input.data.reportId,
           input.data.organizationId,
           input.data.offset,
+          input.data.limit,
         ),
       ),
     );
@@ -125,7 +126,7 @@ router.post('/glyph/salesforce/reports/:reportId/enroll', async (req, res) => {
   if (!input.success || !reportIdPattern.test(String(req.params.reportId))) {
     res.status(400).json({
       error:
-        'Choose 1–50 report recipients and confirm permission to email them.',
+        'Choose 1–2,000 report recipients and confirm permission to email them.',
     });
     return;
   }

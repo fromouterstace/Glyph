@@ -4,7 +4,7 @@ import type {
 } from '@workspace/api-client-react';
 import { errorText } from '@/lib/glyph';
 import {
-  REPORT_BATCH_LIMIT,
+  REPORT_SELECTION_LIMIT,
   type ChosenReport,
   type QueryView,
   type ServedPage,
@@ -21,6 +21,8 @@ export function RecipientPanel({
   onPage,
   toggle,
   selectAll,
+  selectAllReport,
+  selectingAll,
   clear,
 }: {
   report: ChosenReport;
@@ -33,6 +35,8 @@ export function RecipientPanel({
   onPage: (next: number | null) => void;
   toggle: (id: string) => void;
   selectAll: () => void;
+  selectAllReport: () => Promise<void>;
+  selectingAll: boolean;
   clear: () => void;
 }) {
   const locked = busy || query.isFetching;
@@ -47,7 +51,10 @@ export function RecipientPanel({
           rows={data.recipients}
           selected={selected}
           disabled={locked}
+          complete={data.complete}
+          selectingAll={selectingAll}
           selectAll={selectAll}
+          selectAllReport={selectAllReport}
           clear={clear}
         />
       )}
@@ -88,28 +95,55 @@ function ReportSelectionActions({
   rows,
   selected,
   disabled,
+  complete,
+  selectingAll,
   selectAll,
+  selectAllReport,
   clear,
 }: {
   rows: SalesforceReportRecipient[];
   selected: string[];
   disabled: boolean;
+  complete: boolean;
+  selectingAll: boolean;
   selectAll: () => void;
+  selectAllReport: () => Promise<void>;
   clear: () => void;
 }) {
   const eligible = rows.filter((row) => !row.disabledReason && row.email);
-  const allSelected = eligible.every((row) => selected.includes(row.id));
+  const selectedIds = new Set(selected.map((id) => id.slice(0, 15)));
+  const allSelected = eligible.every((row) =>
+    selectedIds.has(row.id.slice(0, 15)),
+  );
   return (
     <div className="flex flex-wrap items-center gap-3">
       <button
         type="button"
         className="border border-border px-3 py-1 disabled:opacity-40"
         disabled={
-          disabled || allSelected || selected.length >= REPORT_BATCH_LIMIT
+          disabled || allSelected || selected.length >= REPORT_SELECTION_LIMIT
         }
         onClick={selectAll}
       >
         Select all eligible report recipients on this page
+      </button>
+      <button
+        type="button"
+        className="border border-border px-3 py-1 disabled:opacity-40"
+        data-testid="button-select-all-report-recipients"
+        disabled={
+          disabled ||
+          selectingAll ||
+          !complete ||
+          selected.length >= REPORT_SELECTION_LIMIT
+        }
+        onClick={() => {
+          void selectAllReport();
+        }}
+      >
+        {selectingAll
+          ? 'Loading all report recipients…'
+          : 'Select all eligible recipients in this report (up to 2,000)'}
       </button>
       <button
         type="button"
@@ -120,8 +154,9 @@ function ReportSelectionActions({
         Clear report selection
       </button>
       <p className="text-xs text-muted-foreground">
-        Selects up to {REPORT_BATCH_LIMIT} eligible people on this report page
-        only. Changing report pages resets the selection for review.
+        Report-wide selection requires a complete report. Page changes keep the
+        same report selection; choosing new people resets permission
+        confirmation.
       </p>
     </div>
   );
@@ -203,7 +238,7 @@ export function RecipientRows({
 }) {
   if (!rows.length)
     return <p>This report page has no Leads or Contacts to show.</p>;
-  const full = selected.length >= REPORT_BATCH_LIMIT;
+  const full = selected.length >= REPORT_SELECTION_LIMIT;
   return (
     <ul className="max-h-80 divide-y divide-border overflow-auto border border-border">
       {rows.map((r) => (

@@ -7,6 +7,7 @@ import {
   getListSalesforceReportsQueryKey,
   useGetSalesforceReportRecipients,
   getGetSalesforceReportRecipientsQueryKey,
+  getSalesforceReportRecipients,
   useEnrollSalesforceReport,
   getGetSequenceAnalyticsQueryKey,
   getGetSequenceQueryKey,
@@ -16,7 +17,7 @@ import {
 } from '@workspace/api-client-react';
 import { validTrackingOrigin } from '@/lib/tracking-origin';
 
-export const REPORT_BATCH_LIMIT = 200;
+export const REPORT_SELECTION_LIMIT = 2000;
 
 export type ChosenReport = { id: string; name: string; organizationId: string };
 export type ListPage = { search: string; after?: string; trail: string[] };
@@ -54,14 +55,70 @@ export function pageMatches(
   );
 }
 
-export function pageIdentity(data: ServedPage, offset: number) {
-  return `${data.organizationId}|${data.reportId}|${offset}|${data.fingerprint}`;
+export function reportIdentity(
+  data: Pick<ServedPage, 'organizationId' | 'reportId' | 'fingerprint'>,
+) {
+  return `${data.organizationId}|${data.reportId}|${data.fingerprint}`;
 }
 
 export function eligibleIds(rows: SalesforceReportRecipient[]) {
   return new Set(
     rows.filter((r) => !r.disabledReason && r.email).map((r) => r.id),
   );
+}
+
+async function fetchCompleteReportPage(
+  report: ChosenReport,
+  organizationId: string | undefined,
+  fingerprint: string,
+  offset: number,
+) {
+  const page = await getSalesforceReportRecipients({
+    reportId: report.id,
+    organizationId: report.organizationId,
+    offset,
+    limit: REPORT_SELECTION_LIMIT,
+  });
+  if (
+    !pageMatches(report, page, organizationId, offset) ||
+    page.fingerprint !== fingerprint
+  )
+    throw new Error(
+      'The Salesforce report changed while loading. Refresh it and select recipients again.',
+    );
+  if (!page.complete)
+    throw new Error(
+      'Salesforce returned partial report results. Refine the report before selecting everyone.',
+    );
+  return page;
+}
+
+async function collectReportEligibleIds(
+  report: ChosenReport,
+  organizationId: string | undefined,
+  fingerprint: string,
+) {
+  const selected = new Map<string, string>();
+  let offset = 0;
+  while (true) {
+    const page = await fetchCompleteReportPage(
+      report,
+      organizationId,
+      fingerprint,
+      offset,
+    );
+    for (const id of eligibleIds(page.recipients)) {
+      selected.set(id.slice(0, 15), id);
+      if (selected.size >= REPORT_SELECTION_LIMIT) break;
+    }
+    if (selected.size >= REPORT_SELECTION_LIMIT || page.nextOffset === null)
+      return [...selected.values()];
+    if (page.nextOffset <= offset || page.nextOffset > 10000)
+      throw new Error(
+        'Could not safely page through this Salesforce report. Refresh it and try again.',
+      );
+    offset = page.nextOffset;
+  }
 }
 
 export function useAdminAccess(userId: string) {
@@ -122,6 +179,7 @@ export function useEnrollmentView(userId: string) {
   const [offsets, setOffsets] = useState<number[]>([0]);
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
   const [message, setMessage] = useState<string | null>(null);
+  const [selectingAll, setSelectingAll] = useState(false);
   const offset = offsets[offsets.length - 1];
   const { access, admin } = useAdminAccess(userId);
   const reports = useReports(listPage, userId, admin);
@@ -134,10 +192,9 @@ export function useEnrollmentView(userId: string) {
     reports.data?.organizationId,
     offset,
   );
-  const scope = matches ? pageIdentity(data, offset) : '';
+  const scope = matches ? reportIdentity(data) : '';
   const current = !!scope && selection.scope === scope;
   const selected = current ? selection.ids : [];
-  const eligible = eligibleIds(matches ? data.recipients : []);
   const unavailable =
     !matches ||
     recipients.isError ||
@@ -160,12 +217,14 @@ export function useEnrollmentView(userId: string) {
     reports,
     recipients,
     enroll,
+    selectingAll,
+    setSelectingAll,
     data: matches ? data : undefined,
     matches,
     scope,
     selected,
     confirmed: current && selection.confirmed,
-    validSelected: selected.filter((id) => eligible.has(id)),
+    validSelected: selected,
     unavailable,
   };
 }
@@ -182,10 +241,11 @@ export function canSubmit(v: View, preview: boolean) {
     v.admin &&
     !!v.data &&
     v.validSelected.length > 0 &&
-    v.validSelected.length <= REPORT_BATCH_LIMIT &&
+    v.validSelected.length <= REPORT_SELECTION_LIMIT &&
     v.confirmed &&
     !v.unavailable &&
-    !v.enroll.isPending
+    !v.enroll.isPending &&
+    !v.selectingAll
   );
 }
 
@@ -220,7 +280,7 @@ export function useHandlers(
   }
   return {
     find(search: string) {
-      if (v.enroll.isPending) return;
+      if (v.enroll.isPending || v.selectingAll) return;
       searchInput.current?.focus({ preventScroll: true });
       v.setListPage({ search: search.trim(), trail: [] });
       v.setReport(null);
@@ -228,7 +288,7 @@ export function useHandlers(
       clear();
     },
     choose(next: ChosenReport) {
-      if (v.enroll.isPending) return;
+      if (v.enroll.isPending || v.selectingAll) return;
       v.setReport(next);
       v.setOffsets([0]);
       clear();
@@ -237,24 +297,82 @@ export function useHandlers(
       v.setOffsets(
         next === null ? v.offsets.slice(0, -1) : [...v.offsets, next],
       );
-      clear();
+      v.setMessage(null);
+      v.enroll.reset();
     },
     toggle(id: string) {
-      const ids = v.selected.includes(id)
-        ? v.selected.filter((x) => x !== id)
+      const target = id.slice(0, 15);
+      const ids = v.selected.some((x) => x.slice(0, 15) === target)
+        ? v.selected.filter((x) => x.slice(0, 15) !== target)
         : [...v.selected, id];
-      v.setSelection({ scope: v.scope, confirmed: false, ids });
+      v.setSelection({
+        scope: v.scope,
+        confirmed: false,
+        ids: [...ids.values()],
+      });
     },
     selectAll() {
-      if (v.unavailable || v.enroll.isPending || !v.data) return;
-      const ids = [...eligibleIds(v.data.recipients)].slice(
-        0,
-        REPORT_BATCH_LIMIT,
+      if (v.unavailable || v.enroll.isPending || v.selectingAll || !v.data)
+        return;
+      const ids = new Map(
+        v.selected.map((id) => [id.slice(0, 15), id] as const),
       );
-      v.setSelection({ scope: v.scope, confirmed: false, ids });
+      for (const id of eligibleIds(v.data.recipients)) {
+        ids.set(id.slice(0, 15), id);
+        if (ids.size >= REPORT_SELECTION_LIMIT) break;
+      }
+      v.setSelection({
+        scope: v.scope,
+        confirmed: false,
+        ids: [...ids.values()],
+      });
+    },
+    async selectAllReport() {
+      if (
+        v.unavailable ||
+        v.enroll.isPending ||
+        v.selectingAll ||
+        !v.report ||
+        !v.data?.complete
+      )
+        return;
+      const report = v.report;
+      const fingerprint = v.data.fingerprint;
+      v.setSelectingAll(true);
+      v.enroll.reset();
+      v.setMessage('Loading eligible recipients from every report page…');
+      try {
+        const ids = await collectReportEligibleIds(
+          report,
+          v.reports.data?.organizationId,
+          fingerprint,
+        );
+        v.setSelection({
+          scope: reportIdentity({
+            organizationId: report.organizationId,
+            reportId: report.id,
+            fingerprint,
+          }),
+          ids,
+          confirmed: false,
+        });
+        v.setMessage(
+          ids.length === REPORT_SELECTION_LIMIT
+            ? 'Selected the maximum 2,000 eligible people. Review the list and confirm permission before enrolling.'
+            : `Selected ${ids.length} eligible people across the complete report. Review the list and confirm permission before enrolling.`,
+        );
+      } catch (error) {
+        v.setMessage(
+          error instanceof Error
+            ? error.message
+            : 'Could not read all report recipients. Refresh and try again.',
+        );
+      } finally {
+        v.setSelectingAll(false);
+      }
     },
     clearSelection() {
-      if (v.unavailable || v.enroll.isPending) return;
+      if (v.unavailable || v.enroll.isPending || v.selectingAll) return;
       clear();
     },
     confirm(value: boolean) {

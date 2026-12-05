@@ -3,7 +3,7 @@ import type { SalesforceReportList } from '@workspace/api-client-react';
 import { errorText } from '@/lib/glyph';
 import { PUBLISHED_GLYPH_ORIGIN } from '@/lib/tracking-origin';
 import {
-  REPORT_BATCH_LIMIT,
+  REPORT_SELECTION_LIMIT,
   type ChosenReport,
   type ListPage,
   type QueryView,
@@ -39,8 +39,9 @@ export function ReportIntro() {
     <>
       <p>
         Pick a Salesforce report, then choose Leads or Contacts from its rows.
-        Nothing is imported or emailed until you select people, confirm
-        permission and press enroll.
+        Select-all can include up to 2,000 eligible recipients across a complete
+        report. Nothing is imported or emailed until you confirm permission and
+        press enroll.
       </p>
       <p
         className="text-xs text-muted-foreground"
@@ -249,7 +250,8 @@ export function EnrollForm({
   return (
     <form onSubmit={onSubmit} className="space-y-2">
       <p aria-live="polite" data-testid="text-report-selected-count">
-        {count}/{REPORT_BATCH_LIMIT} people selected for this enrollment batch
+        {count.toLocaleString()}/{REPORT_SELECTION_LIMIT.toLocaleString()}{' '}
+        people selected for enrollment
       </p>
       <label className="flex items-start gap-2">
         <input

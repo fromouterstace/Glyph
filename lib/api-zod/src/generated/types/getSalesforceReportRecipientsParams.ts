@@ -16,4 +16,9 @@ export type GetSalesforceReportRecipientsParams = {
    * @maximum 10000
    */
   offset?: number;
+  /**
+   * @minimum 1
+   * @maximum 2000
+   */
+  limit?: number;
 };

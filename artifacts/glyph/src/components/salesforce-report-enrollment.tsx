@@ -16,7 +16,7 @@ import {
 import { RecipientPanel } from '@/components/salesforce-report-enrollment-rows';
 
 export {
-  REPORT_BATCH_LIMIT,
+  REPORT_SELECTION_LIMIT,
   pageMatches,
 } from '@/components/salesforce-report-enrollment-state';
 
@@ -66,7 +66,7 @@ function ReportEnrollment({
   const v = useEnrollmentView(userId);
   const preview = isPreview();
   const on = useHandlers(v, sequenceId, preview, searchInput);
-  const busy = v.enroll.isPending;
+  const busy = v.enroll.isPending || v.selectingAll;
   if (!v.admin) return <AdminGate access={v.access} />;
   return (
     <div
@@ -101,6 +101,8 @@ function ReportEnrollment({
             onPage={on.page}
             toggle={on.toggle}
             selectAll={on.selectAll}
+            selectAllReport={on.selectAllReport}
+            selectingAll={v.selectingAll}
             clear={on.clearSelection}
           />
           <EnrollForm

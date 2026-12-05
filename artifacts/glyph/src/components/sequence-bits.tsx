@@ -39,7 +39,7 @@ export function AutomationNotice() {
         running.
       </li>
       <li data-testid="text-sequence-pacing">
-        Safety pacing: at most 1 email per minute and 300 per rolling 24 hours
+        Safety pacing: at most 1 email per minute and 1,500 per rolling 24 hours
         per sender, so sends may queue later than scheduled.
       </li>
       <li>

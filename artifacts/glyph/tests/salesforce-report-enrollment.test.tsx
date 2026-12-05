@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SalesforceReportEnrollment } from '@/components/salesforce-report-enrollment';
 
@@ -11,10 +17,13 @@ const h = vi.hoisted(() => ({
   complete: true,
   recipientsFetching: false,
   servedOffset: 0,
+  nextOffset: null as number | null,
+  returnedRecipients: 3,
   rows: null as typeof ROWS | null,
   mutate: vi.fn(),
   reset: vi.fn(),
   invalidate: vi.fn(),
+  fetchReportPage: vi.fn(),
   reportsQuery: vi.fn(),
   recipientsQuery: vi.fn(),
 }));
@@ -57,8 +66,8 @@ function recipientResult(params: { reportId: string; organizationId: string }) {
           name: 'Q3 pipeline',
           fingerprint: h.fingerprint,
           complete: h.complete,
-          returnedRecipients: (h.rows ?? ROWS).length,
-          nextOffset: null,
+          returnedRecipients: h.returnedRecipients,
+          nextOffset: h.nextOffset,
           recipients: h.rows ?? ROWS,
         }
       : undefined,
@@ -78,6 +87,7 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 vi.mock('@workspace/api-client-react', async (orig) => ({
   ...(await orig<object>()),
+  getSalesforceReportRecipients: (params: unknown) => h.fetchReportPage(params),
   useGetSystemAccess: () => ({
     data: h.accessPending ? undefined : { isSystemAdmin: h.admin },
     isPending: h.accessPending,
@@ -124,9 +134,12 @@ beforeEach(() => {
     complete: true,
     recipientsFetching: false,
     servedOffset: 0,
+    nextOffset: null,
+    returnedRecipients: 3,
     rows: null,
   });
   vi.clearAllMocks();
+  h.fetchReportPage.mockReset();
 });
 afterEach(cleanup);
 
@@ -135,28 +148,50 @@ function openReport() {
   fireEvent.click(screen.getByTestId('button-report-00OAAAAAAAAAAAA'));
 }
 
-it('allows selecting and submitting 200 report recipients, but not a 201st', () => {
-  h.rows = Array.from({ length: 201 }, (_unused, index) => ({
+it('selects and enrolls up to 2,000 eligible people across report pages', async () => {
+  const allRows = Array.from({ length: 2200 }, (_unused, index) => ({
     ...ROWS[0],
     id: `00Q${String(index).padStart(12, '0')}`,
     email: `recipient-${index}@example.invalid`,
+    disabledReason: index % 100 === 0 ? 'Opted out' : null,
   }));
+  h.fetchReportPage.mockImplementation(
+    async ({
+      reportId,
+      organizationId,
+      offset,
+      limit,
+    }: {
+      reportId: string;
+      organizationId: string;
+      offset: number;
+      limit: number;
+    }) => ({
+      reportId,
+      organizationId,
+      offset,
+      name: 'Q3 pipeline',
+      fingerprint: FP,
+      complete: true,
+      returnedRecipients: allRows.length,
+      nextOffset: offset + limit < allRows.length ? offset + limit : null,
+      recipients: allRows.slice(offset, offset + limit),
+    }),
+  );
   openReport();
-  const checkboxes = screen.getAllByLabelText(/^Select recipient-/);
-  for (const checkbox of checkboxes.slice(0, 200)) fireEvent.click(checkbox);
+  fireEvent.click(screen.getByTestId('button-select-all-report-recipients'));
+  await waitFor(() =>
+    expect(
+      screen.getByTestId('text-report-selected-count').textContent,
+    ).toContain('2,000/2,000'),
+  );
+  expect(h.fetchReportPage).toHaveBeenCalledTimes(2);
   expect(
-    screen.getByText('200/200 people selected for this enrollment batch'),
-  ).toBeTruthy();
-  expect(
-    (
-      screen.getByLabelText(
-        'Select recipient-200@example.invalid',
-      ) as HTMLInputElement
-    ).disabled,
+    h.fetchReportPage.mock.calls.every(([params]) => params.limit === 2000),
   ).toBe(true);
   fireEvent.click(screen.getByTestId('checkbox-report-permission'));
   fireEvent.click(screen.getByTestId('button-report-enroll'));
-  expect(h.mutate.mock.calls[0][0].data.recipientIds).toHaveLength(200);
+  expect(h.mutate.mock.calls[0][0].data.recipientIds).toHaveLength(2000);
 }, 15_000);
 
 it('does not fetch Salesforce until admin access is known', () => {
@@ -204,7 +239,7 @@ it('clears report bulk selections and their permission confirmation', () => {
     screen.getByRole('button', { name: 'Clear report selection' }),
   );
   expect(
-    screen.getByText('0/200 people selected for this enrollment batch'),
+    screen.getByText('0/2,000 people selected for enrollment'),
   ).toBeTruthy();
   expect(
     (screen.getByTestId('checkbox-report-permission') as HTMLInputElement)
@@ -239,6 +274,13 @@ it('blocks ineligible rows and sends the exact contract, then invalidates caches
   expect(
     (screen.getByTestId('button-report-enroll') as HTMLButtonElement).disabled,
   ).toBe(true);
+  expect(
+    (
+      screen.getByTestId(
+        'button-select-all-report-recipients',
+      ) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
   fireEvent.click(screen.getByTestId('checkbox-report-permission'));
   fireEvent.click(screen.getByTestId('button-report-enroll'));
   expect(h.mutate).toHaveBeenCalledTimes(1);
@@ -264,7 +306,9 @@ it('blocks ineligible rows and sends the exact contract, then invalidates caches
   expect(keys.length).toBe(3);
 });
 
-it('resets selection and consent when the fingerprint changes and blocks while stale', () => {
+it('retains consent across pages but clears it when report membership changes', () => {
+  h.nextOffset = 200;
+  h.returnedRecipients = 400;
   const { rerender } = render(
     <SalesforceReportEnrollment sequenceId="seq-1" />,
   );
@@ -274,6 +318,17 @@ it('resets selection and consent when the fingerprint changes and blocks while s
   expect(
     (screen.getByTestId('button-report-enroll') as HTMLButtonElement).disabled,
   ).toBe(false);
+  h.servedOffset = 200;
+  fireEvent.click(screen.getByTestId('button-recipients-next'));
+  expect(
+    screen.getByTestId('text-report-selected-count').textContent,
+  ).toContain('1/2,000');
+  expect(
+    (screen.getByTestId('checkbox-report-permission') as HTMLInputElement)
+      .checked,
+  ).toBe(true);
+  h.servedOffset = 0;
+  fireEvent.click(screen.getByTestId('button-recipients-previous'));
   h.recipientsFetching = true;
   rerender(<SalesforceReportEnrollment sequenceId="seq-1" />);
   expect(
@@ -284,7 +339,7 @@ it('resets selection and consent when the fingerprint changes and blocks while s
   rerender(<SalesforceReportEnrollment sequenceId="seq-1" />);
   expect(
     screen.getByTestId('text-report-selected-count').textContent,
-  ).toContain('0/200');
+  ).toContain('0/2,000');
   expect(
     (screen.getByTestId('checkbox-report-permission') as HTMLInputElement)
       .checked,
