@@ -294,3 +294,17 @@ mtime_ms = 1796488572804
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/8d0ebe65-b198-45a4-97d9-b00ec1d28f9e/b7141987-2d9f-4809-96ab-488280e17bce"
 storage_version_token = "1796488602744259"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "xuC9CAokVKfR9QPFnwqn2"
+uri = "file://.agents/outputs/glyph-security-audit-2026-12-05.html"
+type = "html"
+title = "Glyph security, HTTPS and endpoint audit"
+description = "Live response evidence, dependency findings, nosniff and HTTPS results, scope limitations and prioritized remediation."
+logical_id = "1de82f0f-6b47-4a3c-9a9d-0c212a3a95c7"
+content_hash = "sha256:3d9543c3721de85c4d5fec235899ceee1ff360bcaea29095f07b0e6ba95e7172"
+size = 46328
+mtime_ms = 1796498212322
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/1de82f0f-6b47-4a3c-9a9d-0c212a3a95c7/fd10c959-f5c4-40b3-80de-005332922630"
+storage_version_token = "1796498212899651"
+content_type = "text/html"
