@@ -15,7 +15,7 @@ export default defineConfig({
   test: {
     root: fileURLToPath(new URL('.', import.meta.url)),
     environment: 'node',
-    include: ['tests/**/*.integration.test.mjs'],
+    include: ['tests/**/*.integration.test.mjs', 'tests/**/*.e2e.test.mjs'],
     maxWorkers: 1,
     testTimeout: 15_000,
     hookTimeout: 30_000,

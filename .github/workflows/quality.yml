@@ -12,7 +12,7 @@ concurrency:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17
@@ -40,6 +40,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for the MCP OAuth browser test
+        run: pnpm --filter @workspace/scripts exec playwright install --with-deps chromium
       - name: Immutable schema history and data-loss blockers
         env:
           GLYPH_SCHEMA_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

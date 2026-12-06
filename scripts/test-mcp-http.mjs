@@ -78,3 +78,28 @@ test('MCP HTTP challenges anonymous and forged identity requests', async () => {
     assert.equal(response.headers.get('location'), null);
   }
 });
+
+test('MCP OAuth smoke preserves the sign-in return and rejects empty token mutations', async () => {
+  const authorization = await request('/authorize?response_type=code');
+  assert.equal(authorization.status, 302);
+  const signIn = new URL(authorization.headers.get('location'), base);
+  assert.equal(signIn.pathname, '/sign-in');
+  const returnPath = signIn.searchParams.get('redirect_url');
+  assert.ok(returnPath?.startsWith('/authorize?'));
+  assert.equal(new URL(returnPath, base).origin, origin.origin);
+
+  for (const path of ['/token', '/revoke']) {
+    const response = await request(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(
+        path === '/token' ? { grant_type: 'authorization_code' } : {},
+      ).toString(),
+    });
+    assert.equal(response.status, 400, `${path} must reject incomplete input`);
+    assert.match(
+      response.headers.get('content-type') ?? '',
+      /application\/json/,
+    );
+  }
+});

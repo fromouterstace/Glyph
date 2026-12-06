@@ -53,6 +53,9 @@ test('MCP integration inventory pins auth, shared reads, scope and paging bounda
     'research reauthorization link requests consent',
     'research reauthorization link rejects unregistered callbacks',
   ]);
+  await requireTitles('./tests/mcp-oauth.browser.e2e.test.mjs', [
+    'browser completes MCP consent',
+  ]);
 });
 
 test('MCP security, HTTP and smoke checks remain named regression cases', async () => {
@@ -62,6 +65,7 @@ test('MCP security, HTTP and smoke checks remain named regression cases', async 
   await requireTitles('./test-mcp-http.mjs', [
     'MCP metadata publishes PKCE endpoints',
     'MCP HTTP challenges anonymous and forged identity requests',
+    'MCP OAuth smoke preserves the sign-in return',
   ]);
   await requireTitles('./test-smoke-checks.mjs', [
     'MCP smoke discovers scopes and rejects anonymous requests',
@@ -73,6 +77,7 @@ test('MCP security, HTTP and smoke checks remain named regression cases', async 
 test('MCP unit, contract, database and HTTP suites stay wired into named runners', async () => {
   const scripts = JSON.parse(await source('./package.json')).scripts;
   assertRunnerInventory(scripts);
+  assert.match(scripts['test:mcp'], /mcp-oauth\.browser\.e2e\.test\.mjs/);
 });
 
 test('MCP OAuth paths stay routed to the API in release runtime checks', async () => {
