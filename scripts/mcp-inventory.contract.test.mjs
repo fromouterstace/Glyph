@@ -26,10 +26,19 @@ async function requireTitles(path, required) {
 }
 
 test('MCP integration inventory pins auth, shared reads, scope and paging boundaries', async () => {
-  await requireTitles('./tests/mcp-server.integration.test.mjs', [
+  await requireTitles('./tests/mcp-oauth.integration.test.mjs', [
     'discovery, registration limits',
-    'Streamable HTTP initializes',
+    'MCP sign-in return stays same-origin',
     'PKCE consent binds users',
+    'new OAuth requests receive every scope',
+    'new grants expose draft tools',
+    'refresh rotates stored hashes',
+    'tool bursts do not block connection discovery',
+  ]);
+  await requireTitles('./tests/mcp-shared-reads.integration.test.mjs', [
+    'Streamable HTTP initializes',
+    'MCP bounds wide objects and arrays',
+    'MCP refuses otherwise valid tokens',
     'Shared MCP business reads',
     'MCP enrollee reads expose only shared identity',
     'MCP enrollee pages stay bounded',
@@ -37,11 +46,10 @@ test('MCP integration inventory pins auth, shared reads, scope and paging bounda
     'MCP activity reads stay account-bound',
     'MCP booked-meeting reads match guest email',
     'Library reads exclude private attachments',
-    'new OAuth requests receive every scope',
-    'new grants expose draft tools',
     'MCP refuses deletion requests',
-    'refresh rotates stored hashes',
-    'tool bursts do not block connection discovery',
+  ]);
+  await requireTitles('./tests/mcp-company-research.integration.test.mjs', [
+    'company research tools require explicit new consent',
   ]);
 });
 

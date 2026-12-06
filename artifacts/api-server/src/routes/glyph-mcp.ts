@@ -227,14 +227,12 @@ async function handleMcp(req: Request, res: Response): Promise<void> {
     },
     { maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS },
   );
-  registerGlyphMcpTools(
-    server,
-    userId,
-    hasActivityReadScope(req),
-    hasSequenceDraftScope(req),
-    hasSequenceEnrollmentReadScope(req),
-    hasCompanyResearchScope(req),
-  );
+  registerGlyphMcpTools(server, userId, {
+    activity: hasActivityReadScope(req),
+    individualDrafts: hasSequenceDraftScope(req),
+    sequenceEnrollments: hasSequenceEnrollmentReadScope(req),
+    companyResearch: hasCompanyResearchScope(req),
+  });
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
   });
