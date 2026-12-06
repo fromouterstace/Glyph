@@ -187,6 +187,17 @@ Use CSV as the primary format for importing leads with their personalized outrea
 multiline email copy and one sequence per lead. Keep older JSON batches compatible,
 but do not require users to convert their CSV to JSON.
 
+Sequence creation should start with a name and a choice between a cohort of
+individualized sequences and a regular group sequence with A/B testing, then
+Lead selection followed by CSV outreach copy or shared copy respectively.
+
+**Why:** The user requested this unified creation workflow. “Group sequence”
+here means shared-copy sending, not the separate reporting-group feature.
+
+**How to apply:** Keep audience selection distinct from actual enrollment.
+Individualized copy still requires the designated reviewer's approval; choosing
+a mode or uploading a CSV does not authorize outreach.
+
 There is not a live Frevana app researching leads.
 
 **Why:** The user explicitly corrected this assumption.

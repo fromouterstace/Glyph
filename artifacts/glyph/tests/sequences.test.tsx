@@ -79,7 +79,6 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
 import { ContactEnrollBar } from '../src/components/contact-enroll-bar';
 import { SequenceControls } from '../src/components/sequence-controls';
 import { SequenceEnrollments } from '../src/components/sequence-enrollments';
-import SequencesPage from '../src/pages/sequences';
 import { SequenceStepsEditor } from '../src/components/sequence-steps-editor';
 import { SequenceAnalytics } from '../src/components/sequence-analytics';
 import { AutomationNotice } from '../src/components/sequence-bits';

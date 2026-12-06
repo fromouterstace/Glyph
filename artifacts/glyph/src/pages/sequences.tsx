@@ -152,7 +152,9 @@ export default function SequencesPage() {
         permissionConfirmed: true,
       },
     });
-    void qc.invalidateQueries({ queryKey: getGetSequenceQueryKey(input.sequenceId) });
+    void qc.invalidateQueries({
+      queryKey: getGetSequenceQueryKey(input.sequenceId),
+    });
     void qc.invalidateQueries({
       queryKey: getGetSequenceAnalyticsQueryKey(input.sequenceId),
     });

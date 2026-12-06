@@ -63,7 +63,11 @@ export async function readIndividualDraft(
       404,
       'Individual sequence draft not found.',
     );
-  return row;
+  const [batch] = await tx
+    .select({ batchName: batches.batchName })
+    .from(batches)
+    .where(and(eq(batches.ownerId, ownerId), eq(batches.id, row.batchId)));
+  return { ...row, batchName: batch?.batchName ?? 'Individual lead cohort' };
 }
 export async function listIndividualDrafts(
   ownerId: string,
@@ -87,7 +91,10 @@ export async function listIndividualDrafts(
       .from(drafts)
       .innerJoin(
         batches,
-        and(eq(batches.ownerId, drafts.ownerId), eq(batches.id, drafts.batchId)),
+        and(
+          eq(batches.ownerId, drafts.ownerId),
+          eq(batches.id, drafts.batchId),
+        ),
       )
       .where(
         and(
@@ -182,7 +189,7 @@ export async function editIndividualDraft(
         ),
       )
       .returning();
-    return updated;
+    return { ...updated, batchName: draft.batchName };
   });
 }
 
@@ -343,6 +350,9 @@ export async function approveIndividualDraft(
         ),
       )
       .returning();
-    return { draft: approved, alreadyApproved: false };
+    return {
+      draft: { ...approved, batchName: draft.batchName },
+      alreadyApproved: false,
+    };
   });
 }

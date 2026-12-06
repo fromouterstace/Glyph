@@ -132,7 +132,10 @@ it('requires confirmation, saves via the real input contract and refreshes the q
   );
   await waitFor(() => expect(done).toHaveBeenCalledOnce());
   expect(calls.save.mock.calls[0][0]).toEqual(
-    draftImportRequests(parseDraftImport(JSON.stringify(payload())), 'Spring outreach')[0],
+    draftImportRequests(
+      parseDraftImport(JSON.stringify(payload())),
+      'Spring outreach',
+    )[0],
   );
   expect(
     cache.getQueryState(['/api/glyph/individual-sequences'])?.isInvalidated,
@@ -239,6 +242,9 @@ it('imports a CSV through the same confirmed draft-only workflow', async () => {
   });
   await screen.findByRole('checkbox');
   expect(calls.save).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByTestId('input-individual-batch-name'), {
+    target: { value: 'CSV outreach cohort' },
+  });
   fireEvent.click(screen.getByRole('checkbox'));
   fireEvent.click(
     screen.getByRole('button', { name: 'Import pending drafts' }),

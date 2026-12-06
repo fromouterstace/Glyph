@@ -34,9 +34,21 @@ can edit, enroll recipients, pause/activate/archive or send. Private sent-messag
 links, provider diagnostics and recipient-specific resolved copy snapshots are
 not shared.
 
-Open **Sequences**, create named steps with a subject, formatted copy and delay
-in whole hours, and save. New sequences are paused and saving sends nothing.
-Activate a sequence, then use **Add contacts or leads** on its detail page,
+Open **Sequences → New sequence**, name it, and choose **Group sequence**
+(shared copy with optional A/B testing) or **Individualized cohort** (one CSV
+row of tailored copy per Lead). Select Salesforce Leads before preparing copy;
+selection alone never enrolls anyone. The group limit is 50; the individual
+draft limit is 200. Paging retains selection; a new search or mode change clears it.
+
+For a group sequence, enter subjects, formatted bodies and whole-hour delays,
+then **Save paused and review copy**. Saving sends nothing. Preview personalized
+saved copy for a selected Lead, confirm permission, then explicitly activate and
+enroll. Enrollment rechecks all selected Leads and their required fields.
+For an individualized cohort, upload a CSV matching the selected Lead IDs exactly.
+Submission stages named private drafts for reviewer approval; it does not enroll
+or send. See [individual sequences](individual-sequences.md).
+
+Existing sequences still support **Add contacts or leads** on their detail page,
 or select recipients on **Contacts** or **Leads**, choose the active sequence
 and explicitly enroll them. Leads share the same owner-scoped contact identity.
 Enrollment authorizes automatic delivery.
@@ -287,8 +299,10 @@ matching through mocked Gmail transport, older-step replies, frozen A/B
 assignment, owner-only variant metrics and database checks.
 
 `artifacts/glyph/tests/sequences.test.tsx` covers the live API hook contracts,
-contact IDs, active sequence choices, create validation, variant copy editing,
+contact IDs, active sequence choices, variant copy editing,
 field insertion, controls and history.
+`artifacts/glyph/tests/sequence-creation-wizard.test.tsx` covers the guided setup,
+cross-page selection, paused-save/preview/consent boundary and CSV draft staging.
 Both suites are required by discovery gates and the existing test-size budgets.
 Live acceptance uses the user-designated mailbox pair from local handoff notes;
 never hardcode it into application behavior or substitute a sender.

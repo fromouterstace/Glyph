@@ -21,6 +21,7 @@ export const composerSuites = {
     'artifacts/glyph/tests/salesforce-report-enrollment.test.tsx',
     'artifacts/glyph/tests/salesforce-copy-preview.test.tsx',
     'artifacts/glyph/tests/sequences.test.tsx',
+    'artifacts/glyph/tests/sequence-creation-wizard.test.tsx',
     'artifacts/glyph/tests/sequence-groups.test.tsx',
     'artifacts/glyph/tests/error-state.test.tsx',
     'artifacts/glyph/tests/query-refresh.test.tsx',

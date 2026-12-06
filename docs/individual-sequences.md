@@ -21,6 +21,12 @@ only. No outreach goes to a Lead until explicit browser approval.
 
 ### Browser file import
 
+**Sequences → New sequence → Individualized cohort** prompts for a cohort name,
+then Salesforce Lead selection and CSV copy. The CSV must match the selected
+Lead IDs exactly, comparing their first 15 characters, without missing, extra
+or duplicate rows. Cohort names appear in the private review queue and detail,
+not in shared generic individual-sequence copy. Uploading stages drafts only.
+
 The designated reviewer can also use **Import individual drafts** on
 `/sequences/individual`, without an MCP client. CSV is the primary file format:
 one row per existing Salesforce Lead, with `SalesforceLeadId`, `Email1_Subject`,
@@ -55,7 +61,8 @@ The page displays the destination host/environment and sequence/email counts.
 Explicit confirmation saves pending drafts only. The authenticated,
 same-origin POST `/api/glyph/individual-sequences/import` derives the reviewer
 from the session and reuses the existing Salesforce validation, owner-scoped
-intake and batch completion services. No schema change is required.
+intake and batch completion services. Schema review 0033 adds a nullable private
+cohort name; older unnamed batches display a generic fallback.
 
 Requests contain at most ten drafts and are bounded below the JSON body limit.
 The batch is not atomic across requests: earlier saved chunks remain visible

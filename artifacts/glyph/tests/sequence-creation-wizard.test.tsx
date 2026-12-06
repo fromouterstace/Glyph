@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { webcrypto } from 'node:crypto';
 import { Router } from 'wouter';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -9,6 +15,11 @@ const h = vi.hoisted(() => ({
   prepare: vi.fn(),
   enroll: vi.fn(),
   stage: vi.fn(),
+  published: true,
+}));
+vi.mock('@/lib/tracking-origin', async (original) => ({
+  ...(await original<object>()),
+  validTrackingOrigin: () => h.published,
 }));
 
 const org = '00D000000000001AAA';
@@ -67,7 +78,7 @@ vi.mock('@/components/sequence-steps-editor', () => ({
       data-testid="test-fill-group-copy"
       onClick={() =>
         onChange([
-          { subject: 'Hello', body: 'A personal message', delayHours: 0 },
+          { subject: 'Hello', body: 'A personal message', delayHours: '0' },
         ])
       }
     >
@@ -93,6 +104,7 @@ vi.mock('@/components/salesforce-copy-preview', () => ({
 
 afterEach(() => {
   cleanup();
+  h.published = true;
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
@@ -111,7 +123,9 @@ function setup() {
 }
 
 function chooseLead() {
-  fireEvent.click(screen.getByTestId(`checkbox-salesforce-lead-${firstLead.id}`));
+  fireEvent.click(
+    screen.getByTestId(`checkbox-salesforce-lead-${firstLead.id}`),
+  );
 }
 
 it('keeps the selected Salesforce Lead while paging through results', () => {
@@ -120,13 +134,20 @@ it('keeps the selected Salesforce Lead while paging through results', () => {
     target: { value: 'Northwind launch' },
   });
   chooseLead();
-  expect(screen.getByTestId('text-selected-across-pages').textContent).toContain('1 selected');
+  expect(
+    screen.getByTestId('text-selected-across-pages').textContent,
+  ).toContain('1 selected');
   fireEvent.click(screen.getByTestId('button-salesforce-next-page'));
-  expect(screen.getByTestId('text-selected-across-pages').textContent).toContain('1 selected');
+  expect(
+    screen.getByTestId('text-selected-across-pages').textContent,
+  ).toContain('1 selected');
   fireEvent.click(screen.getByTestId('button-salesforce-first-page'));
   expect(
-    (screen.getByTestId(`checkbox-salesforce-lead-${firstLead.id}`) as HTMLInputElement)
-      .checked,
+    (
+      screen.getByTestId(
+        `checkbox-salesforce-lead-${firstLead.id}`,
+      ) as HTMLInputElement
+    ).checked,
   ).toBe(true);
 });
 
@@ -145,9 +166,7 @@ it('keeps group sequences paused until a personalized preview and final consent'
   await waitFor(() => expect(h.prepare).toHaveBeenCalledOnce());
   expect(h.prepare).toHaveBeenCalledWith({
     name: 'Northwind launch',
-    steps: [
-      { subject: 'Hello', body: 'A personal message', delayHours: 0 },
-    ],
+    steps: [{ subject: 'Hello', body: 'A personal message', delayHours: 0 }],
   });
   expect(h.enroll).not.toHaveBeenCalled();
   expect(
@@ -211,4 +230,60 @@ it('stages individual drafts only when the CSV matches the selected Leads', asyn
   expect(screen.getByTestId('status-sequence-created').textContent).toContain(
     'Reviewer approval is still required',
   );
+});
+
+it('blocks activation in Preview even after previewing copy and confirming permission', async () => {
+  h.published = false;
+  h.prepare.mockResolvedValue('preview-sequence');
+  setup();
+  fireEvent.change(screen.getByTestId('input-sequence-name'), {
+    target: { value: 'Preview only' },
+  });
+  chooseLead();
+  fireEvent.click(screen.getByTestId('button-continue-to-copy'));
+  fireEvent.click(screen.getByTestId('test-fill-group-copy'));
+  fireEvent.click(screen.getByTestId('button-submit-sequence-creation'));
+  await screen.findByTestId('status-preview-activation-blocked');
+  fireEvent.click(screen.getByTestId('test-preview-copy'));
+  fireEvent.click(screen.getByTestId('checkbox-group-permission'));
+  const enroll = screen.getByTestId(
+    'button-activate-and-enroll',
+  ) as HTMLButtonElement;
+  expect(enroll.disabled).toBe(true);
+  fireEvent.click(enroll);
+  expect(h.enroll).not.toHaveBeenCalled();
+});
+
+it('rejects oversized files before reading and mismatched CSV Leads before staging', async () => {
+  setup();
+  fireEvent.change(screen.getByTestId('input-sequence-name'), {
+    target: { value: 'Individual cohort' },
+  });
+  fireEvent.click(screen.getByTestId('radio-sequence-individual'));
+  chooseLead();
+  fireEvent.click(screen.getByTestId('button-continue-to-copy'));
+  const text = vi.fn();
+  fireEvent.change(screen.getByTestId('input-individual-drafts-csv'), {
+    target: { files: [{ name: 'large.csv', size: 8 * 1024 * 1024 + 1, text }] },
+  });
+  expect(
+    screen.getByTestId('status-individual-csv-error').textContent,
+  ).toContain('8 MB');
+  expect(text).not.toHaveBeenCalled();
+  const csv = [
+    'SalesforceLeadId,Email1_Subject,Email1_Body,Email2_Subject,Email2_Body,Email3_Breakup_Subject,Email3_Breakup_Body',
+    `${secondLead.id},Hello,Body,Follow up,Follow-up body,Closing,Closing body`,
+  ].join('\n');
+  fireEvent.change(screen.getByTestId('input-individual-drafts-csv'), {
+    target: { files: [{ name: 'wrong-lead.csv', text: async () => csv }] },
+  });
+  await screen.findByTestId('status-csv-lead-match');
+  expect(screen.getByTestId('status-csv-lead-match').textContent).toContain(
+    'match the selection exactly',
+  );
+  expect(
+    (screen.getByTestId('button-submit-sequence-creation') as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(h.stage).not.toHaveBeenCalled();
 });
