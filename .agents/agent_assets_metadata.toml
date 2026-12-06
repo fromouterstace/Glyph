@@ -308,3 +308,17 @@ mtime_ms = 1796498212322
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/1de82f0f-6b47-4a3c-9a9d-0c212a3a95c7/fd10c959-f5c4-40b3-80de-005332922630"
 storage_version_token = "1796498212899651"
 content_type = "text/html"
+
+[[outputs]]
+id = "raL0mKEarXEI9-uAaaTRY"
+uri = "file://.agents/outputs/Frevana_Email_Sequences_Importer_Headers.csv"
+type = "table"
+title = "Updated Frevana sequence CSV"
+description = "All 96 rows and original content preserved; importer headers corrected and day 1/4/9 delays included. Four rows still require Salesforce Lead IDs."
+logical_id = "9eb517c3-7408-4420-afd1-ba805eef39c0"
+content_hash = "sha256:7732319751278011cf96fe97b00e00138e4c8fe605fe59cc8aaafa7679f7d0a6"
+size = 162415
+mtime_ms = 1796595000117
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/9eb517c3-7408-4420-afd1-ba805eef39c0/3ba55e53-1a69-48b4-9007-0a76920d8834"
+storage_version_token = "1796595011301360"
+content_type = "text/csv"
