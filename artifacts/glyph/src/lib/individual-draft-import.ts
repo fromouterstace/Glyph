@@ -48,17 +48,25 @@ function validDraft(value: unknown): value is IndividualImportDraft {
     )
   );
 }
-export function parseDraftImport(raw: string): DraftImportFile {
+function validImportIdentity(value: Record<string, unknown>) {
+  return (
+    value.format === 'glyph-individual-drafts-v1' &&
+    typeof value.externalId === 'string' &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
+      value.externalId,
+    ) &&
+    typeof value.organizationId === 'string' &&
+    /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(value.organizationId)
+  );
+}
+export function parseDraftImport(
+  raw: string,
+  validationMessage = 'Choose a valid Glyph individual-drafts JSON file with 1–200 unique leads.',
+): DraftImportFile {
   const value: unknown = JSON.parse(raw);
   if (
     !record(value) ||
-    value.format !== 'glyph-individual-drafts-v1' ||
-    typeof value.externalId !== 'string' ||
-    !/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
-      value.externalId,
-    ) ||
-    typeof value.organizationId !== 'string' ||
-    !/^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(value.organizationId) ||
+    !validImportIdentity(value) ||
     !Array.isArray(value.drafts) ||
     value.drafts.length < 1 ||
     value.drafts.length > 200 ||
@@ -66,9 +74,7 @@ export function parseDraftImport(raw: string): DraftImportFile {
     new Set(value.drafts.map((d) => d.leadId.slice(0, 15))).size !==
       value.drafts.length
   ) {
-    throw new Error(
-      'Choose a valid Glyph individual-drafts JSON file with 1–200 unique leads.',
-    );
+    throw new Error(validationMessage);
   }
   return value as DraftImportFile;
 }

@@ -1,5 +1,6 @@
 import { parse } from 'csv-parse/browser/esm/sync';
 import { parseDraftImport } from './individual-draft-import';
+import { assertCsvDraftRows } from './individual-draft-csv-validation';
 
 type CsvRow = Record<string, string>;
 const COPY_COLUMNS = [
@@ -35,16 +36,7 @@ function csvRows(raw: string): CsvRow[] {
   }
   if (!rows.length || rows.length > 200)
     throw new Error('The CSV must contain 1–200 leads.');
-  if (
-    rows.some(
-      (row) =>
-        row.Do_Not_Send_Reason?.trim() ||
-        row.Research_Status?.trim().toLowerCase() === 'needs_review',
-    )
-  )
-    throw new Error(
-      'Remove flagged or do-not-send leads from the CSV before importing.',
-    );
+  assertCsvDraftRows(rows, COPY_COLUMNS);
   return rows;
 }
 
@@ -125,5 +117,6 @@ export async function parseDraftCsv(
         })),
       })),
     }),
+    'CSV validation failed. Check SalesforceOrganizationId, BatchExternalId, research summaries (up to 4,000 characters), and Source_URLs (up to 10 valid HTTPS URLs per Lead). No drafts were imported.',
   );
 }

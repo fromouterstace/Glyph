@@ -52,14 +52,36 @@ function setup() {
   );
   return { cache, done };
 }
-async function choose(value: unknown) {
+function payloadCsv(value: ReturnType<typeof payload>) {
+  const files = value.drafts.map((draft) =>
+    csvFile({
+      SalesforceLeadId: draft.leadId,
+      SalesforceOrganizationId: value.organizationId,
+      BatchExternalId: value.externalId,
+      Research_Summary: draft.researchSummary,
+      Source_URLs: draft.researchSources.join('\n'),
+      Email1_Subject: draft.steps[0].subject,
+      Email1_Body: draft.steps[0].body,
+      Email2_Subject: draft.steps[0].subject,
+      Email2_Body: draft.steps[0].body,
+      Email3_Breakup_Subject: draft.steps[0].subject,
+      Email3_Breakup_Body: draft.steps[0].body,
+    }),
+  );
+  const headerEnd = files[0].indexOf('\r\n') + 2;
+  return (
+    files[0].slice(0, headerEnd) +
+    files.map((file) => file.slice(file.indexOf('\r\n') + 2)).join('')
+  );
+}
+async function choose(value: ReturnType<typeof payload>) {
   fireEvent.change(screen.getByLabelText('Leads and outreach CSV'), {
     target: {
       files: [
         {
-          name: 'batch.json',
+          name: 'batch.csv',
           size: 1000,
-          text: async () => JSON.stringify(value),
+          text: async () => payloadCsv(value),
         },
       ],
     },
@@ -133,7 +155,10 @@ it('requires confirmation, saves via the real input contract and refreshes the q
   await waitFor(() => expect(done).toHaveBeenCalledOnce());
   expect(calls.save.mock.calls[0][0]).toEqual(
     draftImportRequests(
-      parseDraftImport(JSON.stringify(payload())),
+      await parseDraftCsv(
+        payloadCsv(payload()),
+        async () => payload().organizationId,
+      ),
       'Spring outreach',
     )[0],
   );
@@ -251,6 +276,56 @@ it('rejects missing copy, flagged rows and malformed CSV before importing', asyn
     await expect(parseDraftCsv(raw, lookup)).rejects.toThrow();
   }
   expect(calls.save).not.toHaveBeenCalled();
+});
+
+it('rejects JSON uploads before reading them or accessing Salesforce', async () => {
+  setup();
+  const input = screen.getByLabelText(
+    'Leads and outreach CSV',
+  ) as HTMLInputElement;
+  expect(input.accept).toBe('.csv,text/csv');
+  const text = vi.fn(async () => JSON.stringify(payload()));
+  fireEvent.change(input, {
+    target: { files: [{ name: 'batch.json', size: 100, text }] },
+  });
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'Choose a CSV file',
+  );
+  expect(text).not.toHaveBeenCalled();
+  expect(calls.objects).not.toHaveBeenCalled();
+  expect(calls.save).not.toHaveBeenCalled();
+});
+
+it('identifies missing Lead IDs as CSV row errors instead of asking for JSON', async () => {
+  const lookup = vi.fn();
+  await expect(
+    parseDraftCsv(csvFile({ SalesforceLeadId: '' }), lookup),
+  ).rejects.toThrow('CSV row 2: SalesforceLeadId is missing or invalid');
+  expect(lookup).not.toHaveBeenCalled();
+  expect(calls.save).not.toHaveBeenCalled();
+});
+
+it('names invalid copy and timing columns without requesting JSON', async () => {
+  const lookup = vi.fn();
+  await expect(
+    parseDraftCsv(csvFile({ Email2_Body: '', Email3_DelayDays: '-1' }), lookup),
+  ).rejects.toThrow(
+    /CSV row 2: Email2_Body is required.*CSV row 2: Email3_DelayDays/,
+  );
+  expect(lookup).not.toHaveBeenCalled();
+});
+
+it('keeps research validation errors CSV-specific', async () => {
+  await expect(
+    parseDraftCsv(
+      csvFile({
+        SalesforceOrganizationId: payload().organizationId,
+        BatchExternalId: payload().externalId,
+        Source_URLs: 'javascript:alert(1)',
+      }),
+      vi.fn(),
+    ),
+  ).rejects.toThrow(/^CSV validation failed.*Source_URLs/);
 });
 it('imports a CSV through the same confirmed draft-only workflow', async () => {
   vi.stubGlobal('crypto', webcrypto);

@@ -7,7 +7,6 @@ import {
 } from '@workspace/api-client-react';
 import { isPreview } from './salesforce-report-enrollment-state';
 import {
-  parseDraftImport,
   draftImportRequests,
   type DraftImportFile,
 } from '@/lib/individual-draft-import';
@@ -43,15 +42,15 @@ export function IndividualDraftImport({
     setError('');
     if (!picked) return;
     try {
+      if (!picked.name.toLowerCase().endsWith('.csv'))
+        throw new Error('Choose a CSV file. JSON uploads are not supported.');
       if (picked.size > 8_000_000)
         throw new Error('The file must be smaller than 8 MB.');
       const raw = await picked.text();
-      const parsed = picked.name?.toLowerCase().endsWith('.json')
-        ? parseDraftImport(raw)
-        : await parseDraftCsv(
-            raw,
-            async () => (await listSalesforceObjects()).organizationId,
-          );
+      const parsed = await parseDraftCsv(
+        raw,
+        async () => (await listSalesforceObjects()).organizationId,
+      );
       draftImportRequests(parsed);
       if (token === selection.current) setFile(parsed);
     } catch (cause) {
@@ -127,7 +126,7 @@ export function IndividualDraftImport({
         Leads and outreach CSV
         <input
           type="file"
-          accept=".csv,text/csv,.json,application/json"
+          accept=".csv,text/csv"
           disabled={busy}
           className="mt-2 block w-full text-xs"
           onChange={(event) => void chooseFile(event.target.files?.[0])}
@@ -139,8 +138,7 @@ export function IndividualDraftImport({
         Email3_Breakup_Body. Research columns are preserved when provided.
         Without delay columns, emails default to day 1, day 3 and day 7.
         Explicit Email1_DelayDays, Email2_DelayDays and Email3_DelayDays values
-        override these relative waits (0, 2 and 4 days). Previously prepared
-        JSON batches are also supported.
+        override these relative waits (0, 2 and 4 days). Uploads must be CSV.
       </p>
       {file && (
         <>

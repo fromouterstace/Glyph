@@ -42,6 +42,12 @@ Missing or blank delay cells use those defaults; explicit CSV delays override
 them. This default applies only to new CSV parsing and does not reschedule
 existing drafts, approved sequences or enrollments.
 
+User-facing individual-draft uploads accept CSV only, not JSON files. The
+browser converts valid CSV into the existing structured API request internally.
+Invalid Lead IDs, duplicate IDs, missing or unsafe copy, invalid delays and
+flagged rows are rejected before provider lookup or draft staging, with CSV
+row/column errors rather than an instruction to upload JSON.
+
 ### Group individual sequences for tracking
 
 On **Sequences**, choose **Group sequences**, name the group, and select

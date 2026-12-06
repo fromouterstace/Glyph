@@ -178,14 +178,16 @@ Salesforce-eligibility and owner-context checks; an external MCP connection is
 not a prerequisite for this development-only operation. Never silently switch
 between Preview and live data or bypass production write restrictions.
 
-Use CSV as the primary format for importing leads with their personalized outreach.
+Use CSV only for user uploads of leads with their personalized outreach.
 
 **Why:** The user explicitly corrected the JSON-only individual-sequence importer:
-"The lead importer should be csv."
+"The lead importer should be csv." They reiterated that it should be "csv only"
+after a shared internal validator displayed a JSON-file error.
 
 **How to apply:** Support the supplied leads-and-outreach CSV directly, preserving
-multiline email copy and one sequence per lead. Keep older JSON batches compatible,
-but do not require users to convert their CSV to JSON.
+multiline email copy and one sequence per lead. Reject JSON file uploads in the
+UI; internal structured API payloads are not an upload format. Keep validation
+messages CSV-specific and identify invalid rows/columns.
 
 Default individualized CSV email timing to day 1, day 3 and day 7.
 
