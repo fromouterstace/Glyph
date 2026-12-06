@@ -720,8 +720,10 @@ published and verified in production.
 
 Frevana may use Glyph's optional `glyph:company:research` MCP permission to
 discover and claim its account's company-research jobs and save findings. The
-first full scan baselines existing companies without automatic backfill; later
-scans queue new company identities, and existing companies need explicit requests.
+initial enabling baselines existing companies without automatic backfill before
+returning enabled. Glyph's server-side detector checks every five seconds and
+queues new company identities independently of MCP polling; existing companies
+need explicit requests. Frevana must still run a worker to consume those jobs.
 Frevana, not Glyph, browses sources and schedules this work. Research jobs and
 configuration remain owner-only; completed company business findings are shared
 with signed-in users. New consent is required; token refresh never expands

@@ -26,3 +26,13 @@ records would expand that scope and could cause unapproved external research wor
 
 **How to apply:** Preserve opt-in and baseline behavior when changing discovery
 or adding a Frevana scheduler. Offer explicit backfill separately if requested.
+
+The workflow must trigger automatically with each newly created company, without
+requiring a manual Research action or Frevana discovery call.
+
+**Why:** The user explicitly clarified that each new company creation must
+trigger this workflow.
+
+**How to apply:** Cover every source that makes a company appear, including
+imports and Salesforce sync. Keep the external Frevana research worker distinct
+from Glyph's automatic job creation.

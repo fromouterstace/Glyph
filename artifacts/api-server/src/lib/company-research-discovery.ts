@@ -5,7 +5,7 @@ import {
   glyphCompanyResearchSettings as settings,
 } from '@workspace/db';
 import { withOwnerTransaction } from './owner-database';
-import { companyResearchCatalog } from './companies';
+import { companyResearchBaseline, companyResearchCatalog } from './companies';
 
 export async function researchSettings(ownerId: string) {
   return withOwnerTransaction(ownerId, async (tx) => {
@@ -19,14 +19,46 @@ export async function researchSettings(ownerId: string) {
   });
 }
 export async function configureResearch(ownerId: string, enabled: boolean) {
+  const previous = await researchSettings(ownerId);
+  // Capture the existing directory BEFORE reporting automation enabled.
+  // Otherwise a new company added before the first worker/MCP scan would be
+  // incorrectly baselined away instead of triggering research.
+  const baseline =
+    enabled && !previous.baselineComplete
+      ? await companyResearchBaseline(ownerId)
+      : [];
   return withOwnerTransaction(ownerId, async (tx) => {
-    const [row] = await tx
+    await tx
       .insert(settings)
-      .values({ ownerId, enabled })
-      .onConflictDoUpdate({
-        target: settings.ownerId,
-        set: { enabled, updatedAt: new Date() },
+      .values({ ownerId })
+      .onConflictDoNothing({ target: settings.ownerId });
+    const [locked] = await tx
+      .select()
+      .from(settings)
+      .where(eq(settings.ownerId, ownerId))
+      .for('update');
+    if (enabled && !locked.baselineComplete) {
+      for (let offset = 0; offset < baseline.length; offset += 200)
+        await tx
+          .insert(jobs)
+          .values(
+            baseline
+              .slice(offset, offset + 200)
+              .map((company) =>
+                researchCompanyValues(ownerId, company, 'observed'),
+              ),
+          )
+          .onConflictDoNothing({ target: [jobs.ownerId, jobs.companyId] });
+    }
+    const [row] = await tx
+      .update(settings)
+      .set({
+        enabled,
+        baselineComplete: locked.baselineComplete || enabled,
+        cursor: enabled && !locked.baselineComplete ? '' : locked.cursor,
+        updatedAt: new Date(),
       })
+      .where(eq(settings.ownerId, ownerId))
       .returning();
     return { enabled: row.enabled, baselineComplete: row.baselineComplete };
   });
@@ -53,8 +85,8 @@ export function researchCompanyValues(
   };
 }
 
-// Discovery is an explicit MCP operation, never a GET side effect. Keyset
-// scanning covers both contact-derived and Salesforce-derived company IDs.
+// The server worker and optional MCP discovery both use this duplicate-safe
+// reconciler. GET requests never enqueue jobs. The catalog covers every source.
 export async function discoverCompanyResearch(ownerId: string) {
   const state = await researchSettings(ownerId);
   if (!state.enabled)

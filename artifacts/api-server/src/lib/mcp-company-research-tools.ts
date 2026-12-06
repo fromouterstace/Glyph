@@ -55,7 +55,7 @@ export function registerCompanyResearchTools(
       title: 'Configure company research',
       annotations,
       description:
-        'Explicitly enable or disable automatic NEW-company research for your Glyph account. The first paginated scan only baselines existing companies; it never backfills them. No outside calls or sending. A Frevana worker must poll list_company_research_jobs. Disabling stops new claims; already claimed work may finish.',
+        'Explicitly enable or disable automatic NEW-company research for your Glyph account. Existing companies are baselined before initial enabling returns. Glyph automatically detects new companies every five seconds and queues each once, independently of MCP discovery calls. A running Frevana worker must claim the jobs to perform research; Glyph makes no outside research calls or sends. Disabling stops new claims; already claimed work may finish.',
       inputSchema: z.object({ enabled: z.boolean() }).strict(),
     },
     operation((raw) =>

@@ -215,8 +215,10 @@ function WorkerNote({ baselineComplete }: { baselineComplete?: boolean }) {
     >
       Glyph does not run the research itself. A Frevana worker must reconnect
       with the glyph:company:research permission and poll MCP to claim queued
-      companies. While enabled, new companies are discovered automatically; the
-      first scan only baselines existing ones.
+      companies. While enabled, Glyph checks for new companies every five
+      seconds and queues each company once, including imports and Salesforce
+      sync. Existing companies are baselined when automation is enabled, not
+      automatically researched.
       {baselineComplete === false &&
         ' Baseline scan has not completed yet.'}{' '}
       Disabling stops new claims; work already claimed may still finish.

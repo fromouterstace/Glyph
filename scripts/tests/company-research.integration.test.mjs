@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, afterAll, expect, test } from 'vitest';
 import { serviceHarness, edge } from './helpers/service-harness.mjs';
 import { fixtureId } from '../lib/database-fixture.mjs';
 import { researchResult } from '../lib/company-research-fixture.mjs';
+import { runCompanyResearchBatch } from '../../artifacts/api-server/src/lib/company-research-worker.ts';
 import {
   configureResearch,
   discoverCompanyResearch,
@@ -100,6 +101,49 @@ test('manual request is idempotent and cannot research arbitrary company IDs', a
   await expect(
     requestCompanyResearch(owner, 'nonexistent.example'),
   ).rejects.toMatchObject({ status: 404 });
+});
+
+test('new companies trigger research without any Frevana discovery call, with restart-safe deduplication', async () => {
+  await contact('existing.example');
+  expect(await configureResearch(owner, true)).toEqual({
+    enabled: true,
+    baselineComplete: true,
+  });
+  // Commit new company sources after enabling, before any discovery call.
+  await contact('created.example');
+  await contact('created.example', other);
+  await h.sql(
+    "INSERT INTO glyph_salesforce_crm_sync(object_type,organization_id) VALUES('Lead','auto-research-org')",
+  );
+  await h.sql(`INSERT INTO glyph_salesforce_crm_records
+    (organization_id,object_type,salesforce_id,name,email,company,company_name,company_key,company_domain,website,social_links,run_id)
+    VALUES('auto-research-org','Lead','auto-lead','Fixture Person','person@synced.example','Synced Company','Synced Company','synced.example','synced.example','','[]','auto-run')`);
+  await runCompanyResearchBatch();
+  const first = await listCompanyResearchJobs(owner, 0, 20);
+  expect(first.jobs.map((j) => j.companyId).sort()).toEqual([
+    'created.example',
+    'synced.example',
+  ]);
+  expect(first.jobs.every((j) => j.status === 'pending')).toBe(true);
+  // A restarted process starts its owner cursor over, without duplicate jobs.
+  await runCompanyResearchBatch();
+  expect(
+    (await listCompanyResearchJobs(owner, 0, 20)).jobs.map((j) => j.id),
+  ).toEqual(first.jobs.map((j) => j.id));
+  expect((await listCompanyResearchJobs(other, 0, 20)).jobs).toEqual([]);
+});
+
+test('automatic detector respects disabled accounts and catches up when enabled again', async () => {
+  await configureResearch(owner, true);
+  await configureResearch(owner, false);
+  await contact('while-disabled.example');
+  await runCompanyResearchBatch();
+  expect((await listCompanyResearchJobs(owner, 0, 20)).jobs).toEqual([]);
+  await configureResearch(owner, true);
+  await runCompanyResearchBatch();
+  expect((await listCompanyResearchJobs(owner, 0, 20)).jobs).toMatchObject([
+    { companyId: 'while-disabled.example', status: 'pending' },
+  ]);
 });
 test('claims are owner-scoped, concurrent retries keep one lease, and new claims do not duplicate work', async () => {
   await contact('company.example');
@@ -253,7 +297,7 @@ test('research HTTP endpoints enforce sign-in, same-origin writes, private setti
   expect(settings.status).toBe(200);
   expect(await settings.json()).toEqual({
     enabled: true,
-    baselineComplete: false,
+    baselineComplete: true,
   });
   expect(await researchSettings(other)).toMatchObject({ enabled: false });
   const queued = await h.request('/companies/company.example/research', {

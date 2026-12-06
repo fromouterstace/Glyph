@@ -455,7 +455,7 @@ test('company research tools require explicit new consent and do not escalate ex
   expect(configured.body.result.isError).not.toBe(true);
   expect(JSON.parse(configured.body.result.content[0].text)).toMatchObject({
     enabled: true,
-    baselineComplete: false,
+    baselineComplete: true,
   });
   const scanned = await mcpRequest(tokens.access_token, 9504, 'tools/call', {
     name: 'list_company_research_jobs',

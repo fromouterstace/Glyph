@@ -31,7 +31,7 @@ paths:
               { $ref: '#/components/schemas/CompanyResearchSettingsInput' }
       responses:
         '200':
-          description: Configuration saved; Frevana must poll MCP to discover new companies
+          description: Configuration saved; Glyph automatically queues new companies for the Frevana worker
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CompanyResearchSettings' }

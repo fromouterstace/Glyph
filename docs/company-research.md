@@ -4,6 +4,19 @@ Glyph exposes a durable research queue and stores company findings. **Frevana
 does the research.** Connecting MCP does not give Glyph a browser, ad-library
 API access, or a scheduler, and it does not start a Frevana process.
 
+While automation is enabled, **Glyph's own background detector runs every five
+seconds**, queues each newly appearing company once, and catches up after API
+server restarts. This covers manual contacts/leads, imports and Salesforce sync.
+It does not depend on an open browser, a manual Research click, or Frevana
+calling discovery. Large directories are processed in bounded batches, so the
+five-second interval is not a guaranteed end-to-end latency.
+The Frevana worker still needs to be running to claim jobs and browse sources;
+MCP does not push an execution into an offline Frevana app.
+
+Initial enabling captures the existing company directory as unresearched baseline
+records **before returning enabled**. A company created afterward is therefore
+queued even if Frevana has never made a discovery call.
+
 ## Setup and ownership
 
 1. Publish the reviewed Glyph application and additive database expansion
@@ -21,14 +34,15 @@ API access, or a scheduler, and it does not start a Frevana process.
 4. On a company detail page enable **Auto-research new companies**, or call
    `configure_company_research({enabled:true})` after obtaining permission.
 5. Configure Frevana to poll `list_company_research_jobs` on a schedule.
-   Until the first full scan finishes, existing companies are only baselined:
+   Existing companies are baselined before initial enabling completes:
    no automatic backfill or research of the existing directory. Use a company's
    **Research** button to explicitly queue it. A failed job can be retried there.
 
 Each discovery call scans at most 200 company IDs using keyset pagination.
 Continue until `discovery.scanComplete` is true, then wait before another cycle.
-`discovery.baselineComplete` marks completion of initial setup. Companies first
-observed in subsequent cycles are queued once. Both contact-domain companies and
+`discovery.baselineComplete` marks completion of initial setup. Glyph's own worker
+advances these scans automatically; MCP calls can also advance them. Companies
+first observed after the baseline are queued once. Both contact-domain companies and
 the current synced Salesforce Lead directory are covered, including name-only
 Salesforce company IDs. Multiple contacts at one company do not create duplicate
 jobs. Renames do not change a stable company identity.
@@ -39,6 +53,7 @@ No contact emails, mailbox content, other users' jobs or OAuth credentials appea
 in the research queue. Saving research never overwrites company website/social
 fields, edits Salesforce, sends messages, enrolls leads or deletes records.
 Disabling stops discovery and new claims; already claimed work may finish.
+Re-enabling resumes discovery, including companies added while disabled.
 
 ## MCP tools and worker protocol
 

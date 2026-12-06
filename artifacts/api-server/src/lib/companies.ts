@@ -199,6 +199,14 @@ export async function listCompanies(
 }
 
 export async function companyResearchCatalog(ownerId: string, cursor: string) {
+  return readResearchCatalog(ownerId, cursor);
+}
+
+export async function companyResearchBaseline(ownerId: string) {
+  return readResearchCatalog(ownerId);
+}
+
+async function readResearchCatalog(ownerId: string, cursor?: string) {
   return withSharedReadTransaction(ownerId, async (database) => {
     const rows = await database.execute<{
       id: string;
@@ -206,8 +214,9 @@ export async function companyResearchCatalog(ownerId: string, cursor: string) {
       domain: string | null;
       website: string;
     }>(sql`${companyProfiles(ownerId, true)}
-      SELECT id, name, domain, website FROM company_rows
-      WHERE id > ${cursor} ORDER BY id LIMIT 200`);
+      SELECT id, coalesce(name, domain, id) AS name, domain, website FROM company_rows
+      WHERE ${cursor === undefined ? sql`true` : sql`id > ${cursor}`}
+      ORDER BY id ${cursor === undefined ? sql`` : sql`LIMIT 200`}`);
     return rows.rows;
   });
 }
