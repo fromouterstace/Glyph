@@ -37,13 +37,17 @@ const leads = [
     disabledReason: 'Opted out',
   },
 ];
-const renderPreview = (disabled = false) =>
+const renderPreview = (
+  disabled = false,
+  onPreviewChange?: (ready: boolean) => void,
+) =>
   render(
     <SalesforceCopyPreview
       sequenceId="sequence-a"
       organizationId="org-a"
       leads={leads}
       disabled={disabled}
+      onPreviewChange={onPreviewChange}
     />,
   );
 afterEach(() => {
@@ -65,14 +69,31 @@ it('previews only a chosen eligible Lead using IDs, without enrollment', () => {
     { target: { value: 'lead-a' } },
   );
   fireEvent.click(button);
-  expect(h.mutate).toHaveBeenCalledWith({
-    data: {
-      sequenceId: 'sequence-a',
-      organizationId: 'org-a',
-      leadId: 'lead-a',
+  expect(h.mutate).toHaveBeenCalledWith(
+    {
+      data: {
+        sequenceId: 'sequence-a',
+        organizationId: 'org-a',
+        leadId: 'lead-a',
+      },
     },
-  });
+    { onSuccess: expect.any(Function) },
+  );
   expect(screen.getByText(/no email is sent or scheduled/)).toBeTruthy();
+});
+it('unlocks review only after preview success and resets it when the recipient changes', () => {
+  const onPreviewChange = vi.fn();
+  renderPreview(false, onPreviewChange);
+  const recipient = screen.getByRole('combobox', { name: 'Preview recipient' });
+  fireEvent.change(recipient, { target: { value: 'lead-a' } });
+  expect(onPreviewChange).toHaveBeenLastCalledWith(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Preview saved copy' }));
+  expect(onPreviewChange).not.toHaveBeenCalledWith(true);
+  const callbacks = h.mutate.mock.calls[0][1] as { onSuccess: () => void };
+  callbacks.onSuccess();
+  expect(onPreviewChange).toHaveBeenLastCalledWith(true);
+  fireEvent.change(recipient, { target: { value: '' } });
+  expect(onPreviewChange).toHaveBeenLastCalledWith(false);
 });
 it('renders personalized subject and safe rich body without executing markup', () => {
   h.data = {
