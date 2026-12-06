@@ -10,6 +10,7 @@ export default defineConfig({
     alias: {
       '@clerk/express': apiRequire.resolve('@clerk/express'),
       '@replit/connectors-sdk': apiRequire.resolve('@replit/connectors-sdk'),
+      '@anthropic-ai/sdk': apiRequire.resolve('@anthropic-ai/sdk'),
     },
   },
   test: {

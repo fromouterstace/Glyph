@@ -1,3 +1,4 @@
+import { useUser } from '@clerk/react';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -12,12 +13,10 @@ import {
 } from '@/lib/individual-draft-import';
 import { errorText } from '@/lib/glyph';
 import { parseDraftCsv } from '@/lib/individual-draft-csv';
+import { useCsvRepair } from '@/hooks/use-csv-repair';
+import { CsvRepairReview } from '@/components/csv-repair-review';
 
-export function IndividualDraftImport({
-  onImported,
-}: {
-  onImported: () => void;
-}) {
+function IndividualDraftImportForm({ onImported }: { onImported: () => void }) {
   const cache = useQueryClient();
   const [file, setFile] = useState<DraftImportFile | null>(null);
   const [batchName, setBatchName] = useState('');
@@ -27,6 +26,23 @@ export function IndividualDraftImport({
   const [error, setError] = useState('');
   const controller = useRef<AbortController | null>(null);
   const selection = useRef(0);
+  const repair = useCsvRepair(
+    async () => (await listSalesforceObjects()).organizationId,
+    async (raw) => {
+      const token = selection.current;
+      setFile(null);
+      setConfirmed(false);
+      setError('');
+      const parsed = await parseDraftCsv(
+        raw,
+        async () => (await listSalesforceObjects()).organizationId,
+      );
+      if (token !== selection.current)
+        throw new Error('A newer upload replaced this CSV review.');
+      draftImportRequests(parsed);
+      setFile(parsed);
+    },
+  );
   useEffect(() => () => controller.current?.abort(), []);
   const refresh = () =>
     cache.invalidateQueries({
@@ -36,17 +52,20 @@ export function IndividualDraftImport({
     });
   async function chooseFile(picked: File | undefined) {
     const token = ++selection.current;
+    repair.dismiss();
     setFile(null);
     setConfirmed(false);
     setMessage('');
     setError('');
     if (!picked) return;
+    let raw = '';
     try {
       if (!picked.name.toLowerCase().endsWith('.csv'))
         throw new Error('Choose a CSV file. JSON uploads are not supported.');
       if (picked.size > 8_000_000)
         throw new Error('The file must be smaller than 8 MB.');
-      const raw = await picked.text();
+      raw = await picked.text();
+      if (token !== selection.current) return;
       const parsed = await parseDraftCsv(
         raw,
         async () => (await listSalesforceObjects()).organizationId,
@@ -54,12 +73,14 @@ export function IndividualDraftImport({
       draftImportRequests(parsed);
       if (token === selection.current) setFile(parsed);
     } catch (cause) {
-      if (token === selection.current)
+      if (token === selection.current) {
         setError(
           cause instanceof Error
             ? cause.message
             : 'Invalid import file. Use a CSV under 8 MB with 1–200 unique Salesforce Lead IDs and three complete emails.',
         );
+        if (raw) await repair.start(raw);
+      }
     }
   }
   async function save() {
@@ -140,6 +161,7 @@ export function IndividualDraftImport({
         Explicit Email1_DelayDays, Email2_DelayDays and Email3_DelayDays values
         override these relative waits (0, 2 and 4 days). Uploads must be CSV.
       </p>
+      <CsvRepairReview workflow={repair} disabled={busy} />
       {file && (
         <>
           <p className="text-xs">
@@ -188,4 +210,9 @@ export function IndividualDraftImport({
       )}
     </section>
   );
+}
+
+export function IndividualDraftImport(props: { onImported: () => void }) {
+  const { user } = useUser();
+  return <IndividualDraftImportForm key={user?.id ?? ''} {...props} />;
 }

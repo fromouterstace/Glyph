@@ -11,15 +11,29 @@ import { webcrypto } from 'node:crypto';
 import { parseDraftCsv } from '@/lib/individual-draft-csv';
 import { IndividualDraftImport } from '@/components/individual-draft-import';
 import {
+  repairCsv,
+  repairFile,
+  repairOrg,
+  repairResponse,
+} from './helpers/csv-repair-fixture';
+vi.mock('@clerk/react', () => ({
+  useUser: () => ({ user: { id: 'import-reviewer' } }),
+}));
+import {
   parseDraftImport,
   draftImportRequests,
 } from '@/lib/individual-draft-import';
 
-const calls = vi.hoisted(() => ({ save: vi.fn(), objects: vi.fn() }));
+const calls = vi.hoisted(() => ({
+  save: vi.fn(),
+  objects: vi.fn(),
+  review: vi.fn(),
+}));
 vi.mock('@workspace/api-client-react', () => ({
   getListIndividualSequencesQueryKey: () => ['/api/glyph/individual-sequences'],
   importIndividualDrafts: calls.save,
   listSalesforceObjects: calls.objects,
+  reviewSalesforceCsvRepair: calls.review,
 }));
 afterEach(() => {
   cleanup();
@@ -52,6 +66,25 @@ function setup() {
   );
   return { cache, done };
 }
+
+it('reviews and applies an exact-match repair without importing or approving drafts', async () => {
+  calls.objects.mockResolvedValue({ organizationId: repairOrg });
+  calls.review.mockResolvedValue(repairResponse());
+  vi.stubGlobal('crypto', webcrypto);
+  setup();
+  const input = screen.getByLabelText('Leads and outreach CSV');
+  fireEvent.change(input, { target: { files: [repairFile(repairCsv())] } });
+  await screen.findByTestId('checkbox-csv-fix-lead-2');
+  expect(calls.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('checkbox-csv-fix-lead-2'));
+  fireEvent.click(screen.getByTestId('checkbox-csv-approve'));
+  fireEvent.click(screen.getByTestId('button-csv-apply-fixes'));
+  await screen.findByTestId('status-csv-repair-ready');
+  expect(screen.getByText(/1 sequences/).textContent).toContain(
+    '3 email steps',
+  );
+  expect(calls.save).not.toHaveBeenCalled();
+});
 function payloadCsv(value: ReturnType<typeof payload>) {
   const files = value.drafts.map((draft) =>
     csvFile({

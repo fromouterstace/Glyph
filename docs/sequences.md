@@ -45,8 +45,51 @@ existing drafts, approved sequences or enrollments.
 User-facing individual-draft uploads accept CSV only, not JSON files. The
 browser converts valid CSV into the existing structured API request internally.
 Invalid Lead IDs, duplicate IDs, missing or unsafe copy, invalid delays and
-flagged rows are rejected before provider lookup or draft staging, with CSV
-row/column errors rather than an instruction to upload JSON.
+flagged rows are rejected for ingestion, with CSV row/column errors rather than
+an instruction to upload JSON. Failed uploads can enter the reviewed repair
+flow below; they still cannot stage drafts until deterministic revalidation passes.
+
+### Reviewed CSV repair
+
+Both the sequence wizard and standalone individual-draft importer retain failed
+uploads in browser memory and show their local row/column problems. Keep the page
+open: this is a cancelable, request-driven review, not a persistent background job.
+Reloading loses the in-memory review; download accepted corrections first.
+
+Known legacy header names can be proposed for renaming. Missing/invalid Lead IDs
+can be checked through `POST /api/glyph/salesforce/csv-repair`, using row numbers,
+existing IDs and email addresses only. The endpoint requires a signed-in
+administrator and same-origin request, pins Salesforce organization/user around
+the reads, and uses the shared Salesforce quota/cooldown transport. It performs
+at most four bounded query batches plus two identity reads for 200 rows; there is
+no scheduled polling. A per-instance user guard permits four repair requests per
+minute; the provider's durable quota guard remains authoritative across instances.
+
+An ID is proposed only for one exact eligible Lead email match. Converted,
+opted-out, ambiguous, missing and conflicting results cannot become automatic
+repairs. An existing valid-looking ID is never replaced automatically. All queried
+matches count toward ambiguity, including ineligible Leads. Incomplete provider
+pages or connection changes fail closed.
+
+Claude receives only trusted finding-status counts to explain the results,
+through Replit AI Integrations for Anthropic. It does not receive outreach copy,
+email addresses, Lead IDs or raw provider messages, and cannot select identities
+or apply repairs. Missing configuration, timeout or failure is explicitly marked
+unavailable; deterministic findings can still be reviewed. AI requests use Replit
+credits. No external Frevana runtime is needed.
+
+Each proposal shows its original value, proposed value and reason. Nothing is
+selected initially. Select corrections and separately confirm review before
+applying them. Approval is invalidated when the proposal revision or selected
+corrections change. Only accepted header/ID cells change; copy, metadata and rows
+are preserved. Unresolved fields require a downloaded CSV to be edited and
+reuploaded. The download contains the current accepted CSV, never unapproved fixes.
+
+Application reparses the corrected CSV using the strict ingestion validator.
+Wizard staging still requires an exact match to the selected audience; it never
+silently removes surplus rows. A repair is not draft approval, enrollment,
+permission to send, or a Salesforce write. The existing pending-draft review
+and sending safeguards remain separate.
 
 ### Group individual sequences for tracking
 
@@ -350,5 +393,14 @@ field insertion, controls and history.
 `artifacts/glyph/tests/sequence-creation-wizard.test.tsx` covers the guided setup,
 cross-page selection, paused-save/preview/consent boundary and CSV draft staging.
 Both suites are required by discovery gates and the existing test-size budgets.
+The CSV repair unit/UI suites cover preserved copy and metadata, approval gates,
+ambiguous/unresolved results, audience mismatches, quota failures and stale upload
+responses. `scripts/tests/csv-repair.integration.test.mjs` mounts the production
+application against an isolated database with mocked Salesforce/Clerk boundaries;
+it verifies authentication, origin, role, organization, read-only provider calls,
+ambiguity, opt-outs, incomplete reads and quota behavior. The explanation suite
+verifies only status counts reach the mocked AI boundary and provider failures
+remain explicit. These tests do not prove a live Salesforce grant, paid Claude
+response, published deployment, or signed-in browser journey.
 Live acceptance uses the user-designated mailbox pair from local handoff notes;
 never hardcode it into application behavior or substitute a sender.

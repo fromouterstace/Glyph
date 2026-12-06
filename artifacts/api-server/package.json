@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@clerk/express": "^2.1.88",
     "@clerk/shared": "^4.44.1",
     "@coroboros/location-timezone": "1.1.2",

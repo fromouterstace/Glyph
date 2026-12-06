@@ -8,6 +8,46 @@
 import * as zod from 'zod';
 
 
+export const reviewSalesforceCsvRepairBodyOrganizationIdRegExp = new RegExp('^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$');
+export const reviewSalesforceCsvRepairBodyRowsItemRowMin = 2;
+export const reviewSalesforceCsvRepairBodyRowsItemRowMax = 201;
+
+export const reviewSalesforceCsvRepairBodyRowsItemLeadIdMax = 100;
+
+export const reviewSalesforceCsvRepairBodyRowsItemEmailMax = 254;
+
+export const reviewSalesforceCsvRepairBodyRowsMax = 200;
+
+
+
+export const ReviewSalesforceCsvRepairBody = zod.object({
+  "organizationId": zod.string().regex(reviewSalesforceCsvRepairBodyOrganizationIdRegExp),
+  "rows": zod.array(zod.object({
+  "row": zod.int().min(reviewSalesforceCsvRepairBodyRowsItemRowMin).max(reviewSalesforceCsvRepairBodyRowsItemRowMax),
+  "leadId": zod.string().max(reviewSalesforceCsvRepairBodyRowsItemLeadIdMax),
+  "email": zod.string().max(reviewSalesforceCsvRepairBodyRowsItemEmailMax)
+})).min(1).max(reviewSalesforceCsvRepairBodyRowsMax)
+})
+
+export const reviewSalesforceCsvRepairResponseFindingsMax = 200;
+
+export const reviewSalesforceCsvRepairResponseExplanationMax = 4000;
+
+
+
+export const ReviewSalesforceCsvRepairResponse = zod.object({
+  "organizationId": zod.string(),
+  "findings": zod.array(zod.object({
+  "row": zod.int(),
+  "status": zod.enum(['verified', 'proposed', 'unresolved', 'ambiguous', 'ineligible', 'conflict']),
+  "proposedLeadId": zod.string().nullable(),
+  "message": zod.string()
+})).max(reviewSalesforceCsvRepairResponseFindingsMax),
+  "explanation": zod.string().max(reviewSalesforceCsvRepairResponseExplanationMax),
+  "explanationStatus": zod.enum(['completed', 'unavailable'])
+})
+
+
 export const GetCompanyResearchSettingsResponse = zod.object({
   "enabled": zod.boolean(),
   "baselineComplete": zod.boolean()

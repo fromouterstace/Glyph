@@ -1,3 +1,4 @@
+import { useUser } from '@clerk/react';
 import {
   useSequenceCreationWizard,
   type SequenceCreationActions,
@@ -28,7 +29,7 @@ function WizardBody({ wizard }: { wizard: SequenceCreationWizardState }) {
   return <ReviewStep wizard={wizard} />;
 }
 
-export function SequenceCreationWizard({
+function SequenceCreationWizardForm({
   onCancel,
   ...actions
 }: SequenceCreationWizardProps) {
@@ -59,6 +60,11 @@ export function SequenceCreationWizard({
       </footer>
     </section>
   );
+}
+
+export function SequenceCreationWizard(props: SequenceCreationWizardProps) {
+  const { user } = useUser();
+  return <SequenceCreationWizardForm key={user?.id ?? ''} {...props} />;
 }
 
 export default SequenceCreationWizard;

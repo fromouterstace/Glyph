@@ -54,7 +54,7 @@ function identityProblems(
   return [];
 }
 
-export function assertCsvDraftRows(rows: CsvRow[], columns: CopyColumns) {
+export function csvDraftRowIssues(rows: CsvRow[], columns: CopyColumns) {
   const seen = new Map<string, number>();
   const issues: string[] = [];
   rows.forEach((row, index) => {
@@ -71,6 +71,11 @@ export function assertCsvDraftRows(rows: CsvRow[], columns: CopyColumns) {
       problems.push('remove this flagged or do-not-send Lead before importing');
     issues.push(...problems.map((problem) => `CSV row ${csvRow}: ${problem}.`));
   });
+  return issues;
+}
+
+export function assertCsvDraftRows(rows: CsvRow[], columns: CopyColumns) {
+  const issues = csvDraftRowIssues(rows, columns);
   if (issues.length) {
     const remaining =
       issues.length > 20 ? ` ${issues.length - 20} more issue(s) remain.` : '';

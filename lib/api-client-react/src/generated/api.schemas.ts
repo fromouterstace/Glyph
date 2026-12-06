@@ -5,6 +5,65 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type SalesforceCsvRepairInputRowsItem = {
+  /**
+     * @minimum 2
+     * @maximum 201
+     */
+  row: number;
+  /** @maxLength 100 */
+  leadId: string;
+  /** @maxLength 254 */
+  email: string;
+};
+
+export interface SalesforceCsvRepairInput {
+  /** @pattern ^00D[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$ */
+  organizationId: string;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  rows: SalesforceCsvRepairInputRowsItem[];
+}
+
+export type SalesforceCsvRepairReviewFindingsItemStatus = typeof SalesforceCsvRepairReviewFindingsItemStatus[keyof typeof SalesforceCsvRepairReviewFindingsItemStatus];
+
+
+export const SalesforceCsvRepairReviewFindingsItemStatus = {
+  verified: 'verified',
+  proposed: 'proposed',
+  unresolved: 'unresolved',
+  ambiguous: 'ambiguous',
+  ineligible: 'ineligible',
+  conflict: 'conflict',
+} as const;
+
+export type SalesforceCsvRepairReviewFindingsItem = {
+  row: number;
+  status: SalesforceCsvRepairReviewFindingsItemStatus;
+  /** @nullable */
+  proposedLeadId: string | null;
+  message: string;
+};
+
+export type SalesforceCsvRepairReviewExplanationStatus = typeof SalesforceCsvRepairReviewExplanationStatus[keyof typeof SalesforceCsvRepairReviewExplanationStatus];
+
+
+export const SalesforceCsvRepairReviewExplanationStatus = {
+  completed: 'completed',
+  unavailable: 'unavailable',
+} as const;
+
+export interface SalesforceCsvRepairReview {
+  organizationId: string;
+  /** @maxItems 200 */
+  findings: SalesforceCsvRepairReviewFindingsItem[];
+  /** @maxLength 4000 */
+  explanation: string;
+  explanationStatus: SalesforceCsvRepairReviewExplanationStatus;
+}
+
 export interface CompanyResearchSettingsInput {
   enabled: boolean;
 }

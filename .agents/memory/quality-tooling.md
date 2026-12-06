@@ -143,3 +143,15 @@ restart and recovery-probe failures.
 **How to apply:** Keep the real quota-state implementation with mocked upstream
 responses, establish an isolated schema before invoking the provider, and clean
 up only that schema. Preserve separate uncertainty and idempotency assertions.
+
+Shared ORM types require the same optional-peer resolution across workspaces,
+not merely matching package versions in manifests.
+
+**Why:** Adding the Anthropic SDK introduced an optional telemetry peer context.
+The filtered install updated the lockfile for several workspaces but left some
+workspace links on the old context, yielding incompatible private ORM types.
+Rebuilding TypeScript alone could not reconcile those different module identities.
+
+**How to apply:** When shared private-class types unexpectedly diverge after a
+dependency change, compare resolved workspace dependency identities before
+rewriting types or weakening checks. Align installation with the complete lockfile.

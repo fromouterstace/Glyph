@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { CsvRepairReview } from '@/components/csv-repair-review';
 import { FileUp } from 'lucide-react';
 import type { CsvMatch } from '@/hooks/use-individual-draft-csv';
 import type { SequenceCreationWizardState } from '@/hooks/use-sequence-creation-wizard';
@@ -121,6 +122,7 @@ export function IndividualCopy({
               {csv.csvError}
             </p>
           )}
+          <CsvRepairReview workflow={csv.repair} />
           {csv.csvMatch && <CsvMatchStatus match={csv.csvMatch} />}
         </div>
         <aside

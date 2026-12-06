@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 
 const MAX_CSV_BYTES = 8 * 1024 * 1024;
 import { parseDraftCsv } from '@/lib/individual-draft-csv';
 import type { DraftImportFile } from '@/lib/individual-draft-import';
+import { useCsvRepair } from './use-csv-repair';
 
 export const wizardErrorMessage = (error: unknown) =>
   error instanceof Error
@@ -58,9 +59,27 @@ export function useIndividualDraftCsv(
   const [csvName, setCsvName] = useState('');
   const [csvError, setCsvError] = useState<string | null>(null);
   const [parsingCsv, setParsingCsv] = useState(false);
+  const upload = useRef(0);
   // One cohort identity per wizard instance: stable across re-uploads and retries,
   // distinct from any other cohort sharing the same organization and Leads.
   const [cohortId] = useState(newCohortId);
+  const repair = useCsvRepair(
+    async () => organizationId,
+    async (raw) => {
+      const ticket = upload.current;
+      setCsvFile(null);
+      setCsvError(null);
+      const parsed = await parseDraftCsv(raw, async () => organizationId);
+      if (ticket !== upload.current)
+        throw new Error('A newer upload replaced this CSV review.');
+      if (parsed.organizationId.slice(0, 15) !== organizationId.slice(0, 15))
+        throw new Error(
+          'This CSV belongs to a different Salesforce organization.',
+        );
+      setCsvFile({ ...parsed, externalId: cohortId });
+    },
+    organizationId,
+  );
   const selectionKey = selectedIds.join(',');
   const csvMatch = useMemo(
     () =>
@@ -74,6 +93,8 @@ export function useIndividualDraftCsv(
   );
 
   function resetCsv() {
+    upload.current++;
+    repair.dismiss();
     setCsvFile(null);
     setCsvName('');
     setCsvError(null);
@@ -81,6 +102,7 @@ export function useIndividualDraftCsv(
 
   async function loadCsv(file?: File) {
     resetCsv();
+    const ticket = upload.current;
     if (!file) return;
     if (!file.name.toLowerCase().endsWith('.csv')) {
       setCsvError('Choose a CSV file to stage individualized drafts.');
@@ -91,12 +113,13 @@ export function useIndividualDraftCsv(
       return;
     }
     setParsingCsv(true);
+    let raw = '';
     try {
-      const parsed = await parseDraftCsv(
-        await file.text(),
-        async () => organizationId,
-      );
-      if (parsed.organizationId !== organizationId) {
+      raw = await file.text();
+      if (ticket !== upload.current) return;
+      const parsed = await parseDraftCsv(raw, async () => organizationId);
+      if (ticket !== upload.current) return;
+      if (parsed.organizationId.slice(0, 15) !== organizationId.slice(0, 15)) {
         throw new Error(
           'This CSV belongs to a different Salesforce organization.',
         );
@@ -104,17 +127,21 @@ export function useIndividualDraftCsv(
       setCsvFile({ ...parsed, externalId: cohortId });
       setCsvName(file.name);
     } catch (error) {
+      if (ticket !== upload.current) return;
       setCsvError(wizardErrorMessage(error));
+      if (raw) await repair.start(raw);
     } finally {
-      setParsingCsv(false);
+      if (ticket === upload.current) setParsingCsv(false);
     }
   }
 
   return {
+    repair,
     csvFile,
     csvName,
     csvError,
-    parsingCsv,
+    parsingCsv:
+      parsingCsv || ['scanning', 'lookup', 'applying'].includes(repair.status),
     csvMatch,
     loadCsv,
     resetCsv,

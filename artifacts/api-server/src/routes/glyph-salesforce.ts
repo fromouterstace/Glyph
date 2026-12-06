@@ -40,6 +40,7 @@ import { SequenceError } from '../lib/sequences';
 import { logEnrollmentRejection } from '../lib/sequence-enrollment-diagnostics';
 import fieldRouter from './glyph-salesforce-fields';
 import reportRouter from './glyph-salesforce-reports';
+import csvRepairRouter from './glyph-csv-repair';
 
 const router = Router();
 router.use('/glyph/salesforce', async (req, res, next) => {
@@ -249,4 +250,5 @@ router.post('/glyph/salesforce/leads/enroll', async (req, res) => {
 });
 router.use(fieldRouter);
 router.use(reportRouter);
+router.use(csvRepairRouter);
 export default router;

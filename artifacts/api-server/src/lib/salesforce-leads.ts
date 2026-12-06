@@ -30,7 +30,7 @@ const leadRecord = z.object({
   IsConverted: z.boolean(),
   HasOptedOutOfEmail: z.boolean(),
 });
-function presentLead(value: unknown): SalesforceLead {
+export function presentLead(value: unknown): SalesforceLead {
   const parsed = leadRecord.safeParse(value);
   if (!parsed.success) throw new SalesforceError('invalid_lead_result');
   const record = parsed.data;
