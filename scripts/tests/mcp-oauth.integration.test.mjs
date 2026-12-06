@@ -77,6 +77,52 @@ test('loopback consent names Frevana and warns that its callback must be running
   expect((await tokenResponse.json()).scope).toContain(
     'glyph:company:research',
   );
+
+  const multiRedirectRegistration = await appRequest('/register', {
+    method: 'POST',
+    body: {
+      client_name: 'Frevana MCP Client',
+      redirect_uris: [callback, 'http://localhost:10222/callback'],
+      token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+    },
+  });
+  expect(multiRedirectRegistration.status).toBe(201);
+  const multiRedirectClient = await multiRedirectRegistration.json();
+  const nonMatchingProfile = await beginAuthorization(
+    ownerOne,
+    randomUUID(),
+    ['glyph:read'],
+    callback,
+    multiRedirectClient.client_id,
+  );
+  expect(nonMatchingProfile.html).not.toContain(
+    '<code>glyph:company:research</code>',
+  );
+
+  const otherClientRegistration = await appRequest('/register', {
+    method: 'POST',
+    body: {
+      client_name: 'Another MCP Client',
+      redirect_uris: ['http://localhost:10222/callback'],
+      token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+    },
+  });
+  expect(otherClientRegistration.status).toBe(201);
+  const otherClient = await otherClientRegistration.json();
+  const otherClientConsent = await beginAuthorization(
+    ownerOne,
+    randomUUID(),
+    ['glyph:read'],
+    'http://localhost:10222/callback',
+    otherClient.client_id,
+  );
+  expect(otherClientConsent.html).not.toContain(
+    '<code>glyph:company:research</code>',
+  );
 });
 
 test('consent safely escapes the registered client name', async () => {

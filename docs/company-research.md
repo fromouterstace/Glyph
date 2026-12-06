@@ -33,9 +33,9 @@ queued even if Frevana has never made a discovery call.
    refreshing an old token cannot add research.
 3. Approve the consent screen. The existing registered redirect policy applies,
    including the previously approved `http://localhost:10222/callback`.
-    That loopback callback is not a public HTTP service. Frevana must have its
-    local callback listener running before approval; otherwise the browser
-    cannot deliver the authorization code and the new grant is not created.
+   That loopback callback is not a public HTTP service. Frevana must have its
+   local callback listener running before approval; otherwise the browser
+   cannot deliver the authorization code and the new grant is not created.
    A connected MCP client without research access can call
    `request_company_research_reauthorization` to receive a URL that preserves
    its current scopes and requests `glyph:company:research`. The client supplies
