@@ -19,7 +19,7 @@ Use [`docs/index.md`](docs/index.md) for documentation authority and [`docs/safe
 - Use the configured `artifacts/api-server: API Server` workflow to run the API server on its managed port.
 - `pnpm run typecheck` — full typecheck across all packages
 - `PORT=3000 BASE_PATH=/ pnpm build` — fast quality gate followed by production artifact builds, not complete release acceptance
-- `pnpm check:all` — full local quality/integration/HTTP/smoke/runtime chain; needs development/disposable CI PostgreSQL and valid Clerk test configuration. Its runtime harness starts ephemeral servers; standalone `check:http`/`check:smoke` instead need their target app running.
+- `pnpm check:all` — full local quality/integration/HTTP/smoke/runtime chain; needs development/disposable CI PostgreSQL, valid Clerk test configuration and Chromium for the MCP browser OAuth test. Its runtime harness starts ephemeral servers; standalone `check:http`/`check:smoke` instead need their target app running.
 - `pnpm check:docs` — offline maintained-command and local documentation-link checks
 - `pnpm check:structure` — compiler-resolved Glyph frontend and API source reachability; fail closed on unsupported production import loading, retain intentional manifest/CLI/library entrypoints
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec

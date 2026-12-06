@@ -1,9 +1,12 @@
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { chromium } from 'playwright';
 import {
   appRequest,
+  exchangeCode,
   h,
   ownerOne,
   resource,
@@ -13,35 +16,45 @@ import {
 
 let browser;
 
-beforeAll(
-  async () => {
-    // The browser talks to a local HTTP fixture, so the isolated consent cookie
-    // must not inherit the Replit Preview secure-cookie setting.
-    vi.stubEnv('REPLIT_DEV_DOMAIN', '');
-    await setupMcpTestContext();
-    const systemChromium = '/repl/tools/bin/chromium';
-    browser = await chromium.launch({
-      headless: true,
-      ...(process.env.GLYPH_CHROMIUM_EXECUTABLE_PATH
-        ? { executablePath: process.env.GLYPH_CHROMIUM_EXECUTABLE_PATH }
-        : existsSync(systemChromium)
-          ? { executablePath: systemChromium }
-          : {}),
-      args: ['--no-sandbox', '--disable-dev-shm-usage'],
-    });
-  },
-  60_000,
-);
+beforeAll(async () => {
+  // The browser talks to a local HTTP fixture, so the isolated consent cookie
+  // must not inherit the Replit Preview secure-cookie setting.
+  vi.stubEnv('REPLIT_DEV_DOMAIN', '');
+  await setupMcpTestContext();
+  const systemChromium = '/repl/tools/bin/chromium';
+  browser = await chromium.launch({
+    headless: true,
+    ...(process.env.GLYPH_CHROMIUM_EXECUTABLE_PATH
+      ? { executablePath: process.env.GLYPH_CHROMIUM_EXECUTABLE_PATH }
+      : existsSync(systemChromium)
+        ? { executablePath: systemChromium }
+        : {}),
+    args: ['--no-sandbox', '--disable-dev-shm-usage'],
+  });
+}, 60_000);
 
 afterAll(async () => {
   if (browser) await browser.close();
   await teardownMcpTestContext();
 }, 30_000);
 
-test(
-  'browser completes MCP consent, loopback callback, exchange and revocation',
-  async () => {
-    const callback = new URL('/callback', h.base).href;
+test('browser completes MCP consent, loopback callback, exchange and revocation', async () => {
+  let callbackResult = null;
+  const callbackServer = createServer((request, response) => {
+    const returned = new URL(request.url ?? '/', 'http://127.0.0.1');
+    callbackResult = {
+      code: returned.searchParams.get('code'),
+      state: returned.searchParams.get('state'),
+    };
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(
+      '<!doctype html><title>OAuth callback received</title><p>Authorization received.</p>',
+    );
+  });
+  callbackServer.listen(0, '127.0.0.1');
+  await once(callbackServer, 'listening');
+  try {
+    const callback = `http://127.0.0.1:${callbackServer.address().port}/callback`;
     const registration = await appRequest('/register', {
       method: 'POST',
       body: {
@@ -72,40 +85,21 @@ test(
     const context = await browser.newContext();
     try {
       const page = await context.newPage();
-      await page.route('**/sign-in*', async (route) => {
-        const signInUrl = new URL(route.request().url());
-        const returnPath = signInUrl.searchParams.get('redirect_url') ?? '';
-        expect(returnPath.startsWith('/authorize?')).toBe(true);
-        expect(new URL(returnPath, h.base).origin).toBe(new URL(h.base).origin);
-        await route.fulfill({
-          status: 200,
-          contentType: 'text/html',
-          body: `<!doctype html><html><body>
-            <h1>Isolated test sign-in</h1>
-            <button id="continue" type="button">Continue as test user</button>
-            <script>
-              document.querySelector('#continue').addEventListener('click', () => {
-                location.assign(${JSON.stringify(returnPath)});
-              });
-            </script>
-          </body></html>`,
-        });
-      });
-      await page.route('**/callback?*', (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'text/html',
-          body: '<!doctype html><title>OAuth callback captured</title>',
-        }),
-      );
-
       await page.goto(authorization.href, { waitUntil: 'domcontentloaded' });
-      expect(new URL(page.url()).pathname).toBe('/sign-in');
+      const signInUrl = new URL(page.url());
+      expect(signInUrl.pathname).toBe('/sign-in');
+      const returnPath = signInUrl.searchParams.get('redirect_url') ?? '';
+      expect(returnPath.startsWith('/authorize?')).toBe(true);
+      expect(
+        new URL(returnPath, h.base).origin === new URL(h.base).origin,
+      ).toBe(true);
       await context.setExtraHTTPHeaders({
         'x-test-user': ownerOne,
         'x-test-session': `${ownerOne}-browser-session`,
       });
-      await page.getByRole('button', { name: 'Continue as test user' }).click();
+      await page.goto(new URL(returnPath, h.base).href, {
+        waitUntil: 'domcontentloaded',
+      });
       await page
         .getByRole('heading', { name: 'Connect Browser OAuth E2E to Glyph' })
         .waitFor();
@@ -120,81 +114,42 @@ test(
         .click();
       expect((await approval).status()).toBe(303);
       await page.waitForURL((url) => url.pathname === '/callback');
+      expect(callbackResult?.state === state).toBe(true);
+      expect(Boolean(callbackResult?.code)).toBe(true);
 
-      const returned = new URL(page.url());
-      const code = returned.searchParams.get('code');
-      expect(returned.searchParams.get('state')).toBe(state);
-      expect(code).toBeTruthy();
-
-      const result = await page.evaluate(
-        async ({ clientId, code, verifier, callback, resource }) => {
-          const encoded = (fields) => new URLSearchParams(fields).toString();
-          const tokenResponse = await fetch('/token', {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/x-www-form-urlencoded',
-            },
-            body: encoded({
-              grant_type: 'authorization_code',
-              client_id: clientId,
-              code,
-              code_verifier: verifier,
-              redirect_uri: callback,
-              resource,
-            }),
-          });
-          const tokens = await tokenResponse.json();
-          if (!tokens.access_token)
-            return {
-              exchangeStatus: tokenResponse.status,
-              scope: '',
-              revocationStatus: 0,
-              revokedRequestStatus: 0,
-            };
-
-          const revocationResponse = await fetch('/revoke', {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/x-www-form-urlencoded',
-            },
-            body: encoded({
-              client_id: clientId,
-              token: tokens.access_token,
-              token_type_hint: 'access_token',
-            }),
-          });
-          const revokedRequest = await fetch('/api/mcp', {
-            method: 'POST',
-            headers: {
-              authorization: `Bearer ${tokens.access_token}`,
-              'content-type': 'application/json',
-              accept: 'application/json, text/event-stream',
-              'MCP-Protocol-Version': '2025-06-18',
-            },
-            body: JSON.stringify({
-              jsonrpc: '2.0',
-              id: 1,
-              method: 'tools/list',
-              params: {},
-            }),
-          });
-          return {
-            exchangeStatus: tokenResponse.status,
-            scope: tokens.scope,
-            revocationStatus: revocationResponse.status,
-            revokedRequestStatus: revokedRequest.status,
-          };
-        },
-        { clientId, code, verifier, callback, resource },
+      const tokenResponse = await exchangeCode(
+        callbackResult.code,
+        verifier,
+        callback,
+        clientId,
       );
-
-      expect(result.exchangeStatus).toBe(200);
-      expect(result.scope.split(' ')).toContain('glyph:read');
-      expect(result.revocationStatus).toBe(200);
-      expect(result.revokedRequestStatus).toBe(401);
+      expect(tokenResponse.status).toBe(200);
+      const tokens = await tokenResponse.json();
+      expect(tokens.scope.split(' ')).toContain('glyph:read');
+      const revocation = await appRequest('/revoke', {
+        method: 'POST',
+        body: new URLSearchParams({
+          client_id: clientId,
+          token: tokens.access_token,
+          token_type_hint: 'access_token',
+        }),
+      });
+      expect(revocation.status).toBe(200);
+      const revokedRequest = await appRequest('/api/mcp', {
+        method: 'POST',
+        body: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+        headers: {
+          authorization: `Bearer ${tokens.access_token}`,
+          accept: 'application/json, text/event-stream',
+          'MCP-Protocol-Version': '2025-06-18',
+        },
+      });
+      expect(revokedRequest.status).toBe(401);
     } finally {
       await context.close();
     }
-  },
-  45_000,
-);
+  } finally {
+    callbackServer.closeAllConnections();
+    await new Promise((resolve) => callbackServer.close(resolve));
+  }
+}, 45_000);

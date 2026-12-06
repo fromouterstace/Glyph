@@ -524,10 +524,10 @@ MCP OAuth, shared-read, and company-research coverage is in
 service runner discovers them through `pnpm check:integration`.
 The browser OAuth test at `scripts/tests/mcp-oauth.browser.e2e.test.mjs` drives
 the real consent page through a loopback callback, authorization-code exchange,
-and revocation using an isolated database and test-only Clerk identity. Its
-sign-in screen and callback receiver are controlled fixtures, so it verifies
-Glyph's browser consent journey, not a real Clerk sign-in, Google consent, or
-Claude connection.
+and revocation using an isolated database and test-only Clerk identity. It
+checks the initial same-origin sign-in return, then resumes that return with the
+fixture identity. This verifies Glyph's browser consent journey, not a real
+Clerk sign-in, Google consent, or Claude connection.
 `pnpm check:mcp` runs the focused MCP unit, contract and database-backed
 integration/browser suites. Research reauthorization-link tests must prove client-bound
 callbacks, S256 PKCE, preserved current scopes, owner consent, and no change to
@@ -631,15 +631,15 @@ The full chain additionally requires the running local app/proxy for the
 separate `check:http` and `check:smoke` stages; a bundle-only build is not release
 acceptance.
 
-| Command                            | Purpose                                                                                                                                                                      | Dependencies                                                   |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `pnpm check`                       | Zero-warning lint, verified formatting, strict TypeScript, unit/CLI checks, local source-contract tests, mocked UI tests, critical coverage and build-gate negative-controls | Installed packages; no Gmail, database, or running app         |
-| `pnpm check:integration`           | Actual PostgreSQL constraints and production tracking router                                                                                                                 | Development/test PostgreSQL; schema create/drop permission     |
-| `pnpm check:mcp`                   | Focused MCP unit, contract and PostgreSQL integration suites                                                                                                                 | Development/test PostgreSQL; schema create/drop permission     |
-| `pnpm check:http`                  | Anonymous access, image responses, authentication/write boundaries, MCP OAuth metadata and anonymous endpoint challenge                                                      | Running local app/proxy on port 80                             |
-| `pnpm check:smoke`                 | Read-only page, entry-asset, extension-download, anonymous API and invalid-token delivery checks                                                                             | Running local app/proxy; bounded startup-health preflight      |
-| `pnpm check:all`                   | Fast checks, database contracts and the fresh production runtime harness, including HTTP and smoke                                                                           | Test database and Clerk test keys; no running Preview required |
-| `PORT=3000 BASE_PATH=/ pnpm build` | Fast checks followed by both production artifact bundles                                                                                                                     | Installed packages                                             |
+| Command                            | Purpose                                                                                                                                                                      | Dependencies                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `pnpm check`                       | Zero-warning lint, verified formatting, strict TypeScript, unit/CLI checks, local source-contract tests, mocked UI tests, critical coverage and build-gate negative-controls | Installed packages; no Gmail, database, or running app       |
+| `pnpm check:integration`           | Actual PostgreSQL constraints, production tracking router, and browser OAuth journey                                                                                         | Development/test PostgreSQL; schema create/drop; Chromium    |
+| `pnpm check:mcp`                   | Focused MCP unit, contract, PostgreSQL integration, and browser OAuth suites                                                                                                 | Development/test PostgreSQL; schema create/drop; Chromium    |
+| `pnpm check:http`                  | Anonymous access, image responses, authentication/write boundaries, MCP OAuth metadata and anonymous endpoint challenge                                                      | Running local app/proxy on port 80                           |
+| `pnpm check:smoke`                 | Read-only page, entry-asset, extension-download, anonymous API and invalid-token delivery checks                                                                             | Running local app/proxy; bounded startup-health preflight    |
+| `pnpm check:all`                   | Fast checks, database contracts and the fresh production runtime harness, including HTTP and smoke                                                                           | Test database, Clerk test keys, Chromium; no running Preview |
+| `PORT=3000 BASE_PATH=/ pnpm build` | Fast checks followed by both production artifact bundles                                                                                                                     | Installed packages                                           |
 
 The ordinary API and web `build` commands run the fast gate before bundling, so
 configured publishing builds are gated too. `build:artifact` is the internal
