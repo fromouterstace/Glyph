@@ -19,6 +19,23 @@ test('production blocks inline handlers and stages a no-eval script policy witho
       const candidate = response.headers.get(
         'content-security-policy-report-only',
       );
+      assert.equal(
+        response.headers.get('content-security-policy'),
+        "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; script-src-attr 'none'",
+      );
+      for (const directive of [
+        "default-src 'self'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "img-src 'self' data: blob: https:",
+        "font-src 'self' https://fonts.gstatic.com",
+        "frame-src 'self' https://challenges.cloudflare.com",
+        "worker-src 'self' blob:",
+        "form-action 'self'",
+      ])
+        assert.ok(
+          candidate.includes(directive),
+          `Missing CSP candidate: ${directive}`,
+        );
       assert.match(
         candidate,
         /script-src 'self' https:\/\/challenges\.cloudflare\.com https:\/\/replit-cdn\.com https:\/\/i\.replit\.com/,
