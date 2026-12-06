@@ -27,6 +27,11 @@ import {
 } from '../middlewares/clerkProxyMiddleware';
 import { logSafeError } from '../lib/logger';
 import { listSalesforceLeadPage } from '../lib/salesforce-leads';
+import { listMirroredSalesforceLeadPage } from '../lib/salesforce-lead-mirror';
+import {
+  respondToLeadSearchFailure,
+  respondToSalesforceQuota,
+} from '../lib/salesforce-lead-failure';
 import {
   enrollSelectedSalesforceLeads,
   previewSalesforceSequenceCopy,
@@ -144,15 +149,20 @@ router.get('/glyph/salesforce/leads', async (req, res) => {
   try {
     res.json(
       ListSalesforceLeadsResponse.parse(
-        await listSalesforceLeadPage(input.data.search ?? '', input.data.after),
+        input.data.source === 'mirror'
+          ? await listMirroredSalesforceLeadPage(
+              getAuth(req).userId!,
+              input.data.search ?? '',
+              input.data.after,
+            )
+          : await listSalesforceLeadPage(
+              input.data.search ?? '',
+              input.data.after,
+            ),
       ),
     );
   } catch (error) {
-    logSafeError(req.log, error, 'Salesforce lead search unavailable');
-    res.status(503).json({
-      error:
-        'Salesforce Leads are unavailable. Check the native connection and try again.',
-    });
+    respondToLeadSearchFailure(req, res, error);
   }
 });
 router.post('/glyph/salesforce/leads/preview', async (req, res) => {
@@ -176,6 +186,7 @@ router.post('/glyph/salesforce/leads/preview', async (req, res) => {
     );
   } catch (error) {
     logSafeError(req.log, error, 'Salesforce copy preview unavailable');
+    if (respondToSalesforceQuota(res, error)) return;
     res
       .status(
         error instanceof SequenceError
@@ -217,6 +228,7 @@ router.post('/glyph/salesforce/leads/enroll', async (req, res) => {
     );
   } catch (error) {
     logEnrollmentRejection(req.log, error, 'salesforce_leads');
+    if (respondToSalesforceQuota(res, error)) return;
     res
       .status(
         error instanceof SequenceError

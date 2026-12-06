@@ -77,3 +77,15 @@ and Contacts.
 **How to apply:** Keep the selection tied to real report members and readable
 source records, preserving opt-outs, ownership, personalized copy and existing
 contact identities. Report selection alone must not authorize automatic sends.
+
+Keep new sequence audience browsing mirror-backed and explicitly label saved
+data. Reserve live Salesforce reads for personalized preview and enrollment
+validation; do not silently fall back to live directory scans.
+
+**Why:** The shared Salesforce organization has a 15,000-call daily budget.
+Audience searches and pagination must remain usable during provider cooldowns
+without spending more quota or treating cached opt-out information as current.
+
+**How to apply:** Preserve fresh identity, eligibility and field checks before
+enrollment. A quota retry deadline is only the next allowed attempt, not proof
+that Salesforce's rolling usage has recovered.

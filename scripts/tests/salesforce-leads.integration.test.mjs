@@ -87,7 +87,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   // Only the service harness's disposable schema is reset.
   await h.sql(
-    'TRUNCATE glyph_sequence_attempts, glyph_sequence_enrollments, glyph_sequences, glyph_contacts CASCADE',
+    'TRUNCATE glyph_sequence_attempts, glyph_sequence_enrollments, glyph_sequences, glyph_contacts, glyph_salesforce_crm_records, glyph_salesforce_crm_sync CASCADE',
   );
   edge.now = new Date().getTime();
   rows = [record()];
@@ -204,6 +204,106 @@ test('keyset pagination returns 25 leads and a next cursor rather than truncatin
   expect(next.leads).toHaveLength(1);
   expect(next.nextAfter).toBeNull();
   expect(queries[1]).toContain(`Id > '${id('00Q', 25)}'`);
+});
+
+async function seedMirror(organizationId = id('00D')) {
+  await h.sql(
+    `INSERT INTO glyph_salesforce_crm_sync
+      (object_type, organization_id, user_id, last_success_at, error_code, next_at)
+      VALUES ('Lead', $1, $2, now() - interval '1 hour', 'rate_limited:1800', now() + interval '30 minutes')`,
+    [organizationId, id('005')],
+  );
+  await h.sql(
+    `INSERT INTO glyph_salesforce_crm_records
+      (organization_id, object_type, salesforce_id, name, email, company, converted, opted_out, run_id)
+      SELECT $1, 'Lead', '00Q' || lpad(n::text, 12, '0') || 'AAA',
+        'Saved Person ' || n, 'saved-' || n || '@example.invalid', 'Saved Co',
+        false, CASE WHEN n=2 THEN true WHEN n=3 THEN null ELSE false END, 'fixture'
+      FROM generate_series(1, 26) n`,
+    [organizationId],
+  );
+}
+
+test('saved Leads remain searchable and paginated during cooldown without any provider requests', async () => {
+  await seedMirror();
+  const firstResponse = await request('/salesforce/leads?source=mirror');
+  expect(firstResponse.status).toBe(200);
+  const first = await firstResponse.json();
+  expect(first).toMatchObject({ source: 'mirror', mirrorPartial: false });
+  expect(first.leads).toHaveLength(25);
+  expect(first.lastCompleteSyncAt).toBeTruthy();
+  expect(first.quotaRetryAt).toBeTruthy();
+  expect(first.leads[0]).toMatchObject({
+    displayName: 'Saved Person 1',
+    firstName: '',
+    lastName: '',
+  });
+  expect(first.leads[1].disabledReason).toContain('opted out');
+  expect(first.leads[2].disabledReason).toContain('unknown');
+  const next = await (
+    await request(`/salesforce/leads?source=mirror&after=${first.nextAfter}`)
+  ).json();
+  expect(next.leads).toHaveLength(1);
+  const search = await (
+    await request(
+      '/salesforce/leads?source=mirror&search=saved-26%40example.invalid',
+    )
+  ).json();
+  expect(search.leads.map((lead) => lead.id)).toEqual([id('00Q', 26)]);
+  expect(edge.proxy).not.toHaveBeenCalled();
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});
+
+test('live reads explain quota holds with 429 and Retry-After, without bypassing the cooldown', async () => {
+  await seedMirror();
+  const response = await request('/salesforce/leads');
+  expect(response.status).toBe(429);
+  expect(Number(response.headers.get('retry-after'))).toBeGreaterThan(0);
+  expect(await response.json()).toMatchObject({ code: 'rate_limited' });
+  expect(edge.proxy).not.toHaveBeenCalled();
+  expect((await enroll()).status).toBe(429);
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
+});
+
+test('mirror reads retain administrator access and current organization boundaries', async () => {
+  await seedMirror();
+  expect(
+    (await request('/salesforce/leads?source=mirror', { user: h.identity() }))
+      .status,
+  ).toBe(403);
+  await h.sql(
+    "UPDATE glyph_salesforce_crm_sync SET organization_id = $1, last_success_at = null, cursor = 'partial' WHERE object_type = 'Lead'",
+    [id('00D', 2)],
+  );
+  const page = await (await request('/salesforce/leads?source=mirror')).json();
+  expect(page.leads).toEqual([]);
+  expect(page).toMatchObject({
+    organizationId: id('00D', 2),
+    mirrorPartial: true,
+    lastCompleteSyncAt: null,
+  });
+  expect(edge.proxy).not.toHaveBeenCalled();
+});
+
+test('missing mirrors fail explicitly without falling back to live provider reads', async () => {
+  const response = await request('/salesforce/leads?source=mirror');
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ code: 'mirror_unavailable' });
+  expect(edge.proxy).not.toHaveBeenCalled();
+});
+
+test('a selectable saved Lead cannot bypass a new live opt-out at enrollment', async () => {
+  await seedMirror();
+  const page = await (await request('/salesforce/leads?source=mirror')).json();
+  expect(page.leads[0].disabledReason).toBeNull();
+  // Release only the disposable fixture hold; never change a real provider hold.
+  await h.sql(
+    'UPDATE glyph_salesforce_crm_sync SET error_code = null, next_at = now()',
+  );
+  rows[0].HasOptedOutOfEmail = true;
+  expect((await enroll()).status).toBe(409);
+  expect(queries).toHaveLength(1);
+  expect(await totals()).toEqual({ contacts: 0, enrollments: 0 });
 });
 test('SOQL search treats quotes and LIKE wildcards as data', async () => {
   const response = await request(

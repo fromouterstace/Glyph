@@ -37,6 +37,7 @@ function scopedIds(
 }
 
 function useSalesforceQueries(userId: string, page: LeadPage) {
+  const params = { ...page, source: 'mirror' as const };
   const access = useGetSystemAccess({
     query: {
       queryKey: [...getGetSystemAccessQueryKey(), userId],
@@ -47,9 +48,9 @@ function useSalesforceQueries(userId: string, page: LeadPage) {
   });
   const admin =
     !!access.data?.isSystemAdmin && !access.isPending && !access.isError;
-  const leads = useListSalesforceLeads(page, {
+  const leads = useListSalesforceLeads(params, {
     query: {
-      queryKey: [...getListSalesforceLeadsQueryKey(page), userId],
+      queryKey: [...getListSalesforceLeadsQueryKey(params), userId],
       enabled: admin,
       retry: false,
       refetchOnWindowFocus: false,

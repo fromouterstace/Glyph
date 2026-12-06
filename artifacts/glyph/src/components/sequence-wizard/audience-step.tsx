@@ -148,6 +148,29 @@ function LeadResults({ wizard }: Props) {
   );
   return (
     <>
+      {leads.data?.source === 'mirror' && (
+        <p
+          role="status"
+          data-testid="status-salesforce-mirror"
+          className="mt-3 border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
+        >
+          Saved Salesforce Leads — searching and paging use no Salesforce API
+          calls. Last complete sync:{' '}
+          {leads.data.lastCompleteSyncAt
+            ? new Date(leads.data.lastCompleteSyncAt).toLocaleString()
+            : 'not completed yet'}
+          .
+          {leads.data.mirrorPartial
+            ? ' The current mirror may be incomplete.'
+            : ''}{' '}
+          Changes since sync are not shown. Copy preview and enrollment still
+          require fresh Salesforce validation; selecting Leads does not enroll
+          or send.
+          {leads.data.quotaRetryAt
+            ? ` Salesforce API cooldown: next eligible retry ${new Date(leads.data.quotaRetryAt).toLocaleString()}. Recovery is not guaranteed at that time.`
+            : ''}
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-y border-border py-2 text-xs">
         <p
           className="text-muted-foreground"

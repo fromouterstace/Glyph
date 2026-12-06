@@ -55,9 +55,12 @@ vi.mock('@workspace/api-client-react', () => ({
     isError: false,
     refetch: vi.fn(),
   }),
-  useListSalesforceLeads: (params: { after?: string }) => ({
+  useListSalesforceLeads: (params: { after?: string; source?: string }) => ({
     data: {
       organizationId: org,
+      source: params.source,
+      lastCompleteSyncAt: '2026-12-06T19:28:33.140Z',
+      quotaRetryAt: '2026-12-06T20:23:01.166Z',
       leads: params.after ? [secondLead] : [firstLead],
       nextAfter: params.after ? null : 'next-page',
     },
@@ -149,6 +152,15 @@ it('keeps the selected Salesforce Lead while paging through results', () => {
       ) as HTMLInputElement
     ).checked,
   ).toBe(true);
+});
+
+it('uses saved Leads and labels their freshness and quota cooldown', () => {
+  setup();
+  const notice = screen.getByTestId('status-salesforce-mirror').textContent;
+  expect(notice).toContain('paging use no Salesforce API calls');
+  expect(notice).toContain('Last complete sync');
+  expect(notice).toContain('next eligible retry');
+  expect(notice).toContain('fresh Salesforce validation');
 });
 
 it('keeps group sequences paused until a personalized preview and final consent', async () => {

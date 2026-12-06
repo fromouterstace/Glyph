@@ -12,7 +12,9 @@ export function LeadOption({
   onToggle: () => void;
 }) {
   const displayName =
-    [lead.firstName, lead.lastName].filter(Boolean).join(' ') || 'Unnamed Lead';
+    lead.displayName ||
+    [lead.firstName, lead.lastName].filter(Boolean).join(' ') ||
+    'Unnamed Lead';
   return (
     <li
       className={`flex items-start gap-3 px-2 py-3 ${lead.disabledReason ? 'opacity-60' : ''}`}

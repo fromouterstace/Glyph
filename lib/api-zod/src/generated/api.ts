@@ -326,6 +326,7 @@ export const GetSalesforceReportRecipientsResponse = zod.object({
   "returnedRecipients": zod.int(),
   "recipients": zod.array(zod.object({
   "id": zod.string(),
+  "displayName": zod.string().optional(),
   "firstName": zod.string(),
   "lastName": zod.string(),
   "email": zod.string(),
@@ -369,6 +370,7 @@ export const EnrollSalesforceReportResponse = zod.object({
 })
 
 
+export const listSalesforceLeadsQuerySourceDefault = `live`;
 export const listSalesforceLeadsQuerySearchDefault = ``;
 export const listSalesforceLeadsQuerySearchMax = 100;
 
@@ -376,14 +378,20 @@ export const listSalesforceLeadsQueryAfterRegExp = new RegExp('^00Q[a-zA-Z0-9]{1
 
 
 export const ListSalesforceLeadsQueryParams = zod.object({
+  "source": zod.enum(['live', 'mirror']).default(listSalesforceLeadsQuerySourceDefault),
   "search": zod.coerce.string().max(listSalesforceLeadsQuerySearchMax).default(listSalesforceLeadsQuerySearchDefault),
   "after": zod.coerce.string().regex(listSalesforceLeadsQueryAfterRegExp).optional()
 })
 
 export const ListSalesforceLeadsResponse = zod.object({
   "organizationId": zod.string(),
+  "source": zod.enum(['live', 'mirror']).optional(),
+  "lastCompleteSyncAt": zod.coerce.date().nullish(),
+  "mirrorPartial": zod.boolean().optional(),
+  "quotaRetryAt": zod.coerce.date().nullish(),
   "leads": zod.array(zod.object({
   "id": zod.string(),
+  "displayName": zod.string().optional(),
   "firstName": zod.string(),
   "lastName": zod.string(),
   "email": zod.string(),

@@ -5,8 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ListSalesforceLeadsSource } from './listSalesforceLeadsSource';
 
 export type ListSalesforceLeadsParams = {
+  source?: ListSalesforceLeadsSource;
   /** @maxLength 100 */
   search?: string;
   /** @pattern ^00Q[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$ */

@@ -240,6 +240,9 @@ paths:
       operationId: listSalesforceLeads
       parameters:
         - in: query
+          name: source
+          schema: { type: string, enum: [live, mirror], default: live }
+        - in: query
           name: search
           schema: { type: string, maxLength: 100, default: '' }
         - in: query
@@ -255,6 +258,10 @@ paths:
         '400': { description: Invalid search or cursor }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429':
+          {
+            description: Salesforce quota cooldown; Retry-After gives the next permitted attempt,
+          }
         '503': { description: Salesforce unavailable; no contacts imported }
   /glyph/salesforce/leads/preview:
     post:
@@ -279,6 +286,7 @@ paths:
           {
             description: Missing personalization data or Salesforce unavailable,
           }
+        '429': { description: Salesforce quota cooldown; no email scheduled }
         '503': { description: Preview unavailable }
   /glyph/salesforce/leads/enroll:
     post:
@@ -304,6 +312,10 @@ paths:
         '409':
           {
             description: 'Preview, inactive sequence, changed Salesforce account, or ineligible lead',
+          }
+        '429':
+          {
+            description: Salesforce quota cooldown; no new enrollment committed,
           }
         '503':
           {
@@ -2182,6 +2194,7 @@ components:
       required: [id, firstName, lastName, email, company, disabledReason]
       properties:
         id: { type: string }
+        displayName: { type: string }
         firstName: { type: string }
         lastName: { type: string }
         email: { type: string }
@@ -2192,6 +2205,10 @@ components:
       required: [organizationId, leads, nextAfter]
       properties:
         organizationId: { type: string }
+        source: { type: string, enum: [live, mirror] }
+        lastCompleteSyncAt: { type: [string, 'null'], format: date-time }
+        mirrorPartial: { type: boolean }
+        quotaRetryAt: { type: [string, 'null'], format: date-time }
         leads:
           type: array
           items: { $ref: '#/components/schemas/SalesforceLead' }

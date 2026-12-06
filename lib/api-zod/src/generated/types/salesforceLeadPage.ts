@@ -6,9 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SalesforceLead } from './salesforceLead';
+import type { SalesforceLeadPageSource } from './salesforceLeadPageSource';
 
 export interface SalesforceLeadPage {
   organizationId: string;
+  source?: SalesforceLeadPageSource;
+  /** @nullable */
+  lastCompleteSyncAt?: Date | null;
+  mirrorPartial?: boolean;
+  /** @nullable */
+  quotaRetryAt?: Date | null;
   leads: SalesforceLead[];
   /** @nullable */
   nextAfter: string | null;

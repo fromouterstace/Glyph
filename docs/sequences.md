@@ -1,5 +1,14 @@
 # Automatic email sequences
 
+The guided creation wizard browses the saved Salesforce Lead mirror, not live
+Salesforce queries. Search and keyset paging consume no Salesforce API calls.
+The picker labels the last complete sync, incomplete scans and any active quota
+cooldown; it never silently substitutes saved rows for a live lookup. Saved
+opt-outs and unknown eligibility cannot be selected. Copy preview and enrollment
+still re-read Salesforce and enforce current identity, eligibility and permissions;
+a saved selection is not authorization to enroll or send. Missing mirrors need
+an administrator sync in Settings, not automatic unbounded live retries.
+
 ## User workflow
 
 ### Group individual sequences for tracking

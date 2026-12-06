@@ -284,6 +284,7 @@ export const SalesforceReportRecipientObjectName = {
 
 export interface SalesforceLead {
   id: string;
+  displayName?: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -328,8 +329,22 @@ export interface SalesforceReportEnrollment {
   permissionConfirmed: true;
 }
 
+export type SalesforceLeadPageSource = typeof SalesforceLeadPageSource[keyof typeof SalesforceLeadPageSource];
+
+
+export const SalesforceLeadPageSource = {
+  live: 'live',
+  mirror: 'mirror',
+} as const;
+
 export interface SalesforceLeadPage {
   organizationId: string;
+  source?: SalesforceLeadPageSource;
+  /** @nullable */
+  lastCompleteSyncAt?: string | null;
+  mirrorPartial?: boolean;
+  /** @nullable */
+  quotaRetryAt?: string | null;
   leads: SalesforceLead[];
   /** @nullable */
   nextAfter: string | null;
@@ -1954,11 +1969,20 @@ export type GetSalesforceReportRecipientsParams = {
 };
 
 export type ListSalesforceLeadsParams = {
+  source?: ListSalesforceLeadsSource;
   /** @maxLength 100 */
   search?: string;
   /** @pattern ^00Q[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$ */
   after?: string;
 };
+
+export type ListSalesforceLeadsSource = typeof ListSalesforceLeadsSource[keyof typeof ListSalesforceLeadsSource];
+
+
+export const ListSalesforceLeadsSource = {
+  live: 'live',
+  mirror: 'mirror',
+} as const;
 
 export type UpdateSlackSettingsBody = {
   enabled: boolean;
