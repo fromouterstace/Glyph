@@ -31,6 +31,12 @@ queued even if Frevana has never made a discovery call.
 3. Approve the consent screen. The existing registered redirect policy applies,
    including the previously approved `http://localhost:10222/callback`.
    That loopback callback is not a public HTTP service.
+   A connected MCP client without research access can call
+   `request_company_research_reauthorization` to receive a URL that preserves
+   its current scopes and requests `glyph:company:research`. The client supplies
+   its registered callback, fresh state and S256 challenge, and must retain the
+   matching verifier. Opening the URL still requires Glyph sign-in and explicit
+   owner approval; the existing token is not upgraded.
 4. On a company detail page enable **Auto-research new companies**, or call
    `configure_company_research({enabled:true})` after obtaining permission.
 5. Configure Frevana to poll `list_company_research_jobs` on a schedule.
@@ -59,6 +65,10 @@ Re-enabling resumes discovery, including companies added while disabled.
 
 All six tools below require `glyph:company:research`. Inspect their live input
 schemas using `tools/list`; do not invent tool names or properties.
+
+Clients missing that scope also receive
+`request_company_research_reauthorization`. It only prepares an OAuth link; it
+does not grant permissions or modify the active connection.
 
 | Tool                         | Purpose                                                                                               |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------- |

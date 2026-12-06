@@ -724,6 +724,9 @@ initial enabling baselines existing companies without automatic backfill before
 returning enabled. Glyph's server-side detector checks every five seconds and
 queues new company identities independently of MCP polling; existing companies
 need explicit requests. Frevana must still run a worker to consume those jobs.
+Clients without research access may request a reauthorization URL, but the owner
+must sign in and explicitly approve the additional scope; the current grant is
+never silently expanded.
 Frevana, not Glyph, browses sources and schedules this work. Research jobs and
 configuration remain owner-only; completed company business findings are shared
 with signed-in users. New consent is required; token refresh never expands

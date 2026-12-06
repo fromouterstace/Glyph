@@ -108,6 +108,14 @@ and status only. Per-recipient rendered copy, message links and provider
 diagnostics stay private. Opportunities, email activity and bookings remain
 limited to the owning Glyph account.
 
+Clients without `glyph:company:research` can call
+`request_company_research_reauthorization` to obtain an authorization URL that
+preserves their current scopes and requests the optional research scope. The
+client supplies its registered redirect URI, fresh OAuth state and S256 PKCE
+challenge, and retains the matching verifier. The URL requires normal Glyph
+sign-in and explicit owner consent; it cannot alter the current token or grant
+research access by itself.
+
 **No deletion:** The user explicitly requires that the MCP server never delete
 Glyph records or files. No destructive tool or file-removal operation is exposed.
 An authenticated `DELETE /api/mcp` returns 405 without reaching a tool or data
@@ -120,8 +128,9 @@ OAuth client registrations and token/code records store no raw credentials or
 tokens. Access and refresh tokens are stored as SHA-256 hashes; expired or
 revoked records remain as retained hashes/tombstones under the current
 no-physical-deletion policy. Claude can revoke a grant through its OAuth
-revocation flow when a connector is removed. No separate Glyph connection
-management page is included.
+revocation flow when a connector is removed. Glyph has no separate connection
+management page; the reauthorization tool only creates an owner-approved OAuth
+link and cannot revoke or expand an existing grant.
 
 ## Release boundary
 

@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { registerGlyphActivityMcpTools } from './mcp-activity-tools';
+import { registerMcpConnectionTools } from './mcp-connection-tools';
 import { registerCompanyResearchTools } from './mcp-company-research-tools';
 import { registerMcpCompanyTools } from './mcp-company-tools';
 import { registerMcpContactTools } from './mcp-contact-tools';
@@ -10,6 +11,8 @@ import { registerIndividualSequenceTools } from './mcp-individual-sequence-tools
 import { registerMcpSequenceTools } from './mcp-sequence-tools';
 
 export type GlyphMcpToolAccess = {
+  clientId?: string;
+  scopes?: string[];
   activity?: boolean;
   individualDrafts?: boolean;
   sequenceEnrollments?: boolean;
@@ -21,6 +24,8 @@ export function registerGlyphMcpTools(
   userId: string,
   access: GlyphMcpToolAccess = {},
 ) {
+  if (access.clientId && !access.companyResearch)
+    registerMcpConnectionTools(server, access.clientId, access.scopes ?? []);
   registerMcpCrmTools(server, userId);
   registerMcpContactTools(server, userId);
   registerMcpCompanyTools(server, userId);

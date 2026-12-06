@@ -147,6 +147,7 @@ test('PKCE consent binds users and scoped MCP tools remain discoverable', async 
       'start_individual_sequence_batch',
       'stage_individual_sequences',
       'complete_individual_sequence_batch',
+      'request_company_research_reauthorization',
     ].sort(),
   );
   const defaultScopeTools = await mcpRequest(
@@ -177,6 +178,9 @@ test('PKCE consent binds users and scoped MCP tools remain discoverable', async 
   expect(explicitReadOnlyNames).toContain('stage_individual_sequences');
   expect(explicitReadOnlyNames).toContain('complete_individual_sequence_batch');
   expect(explicitReadOnlyNames).toContain('list_sequence_enrollments');
+  expect(explicitReadOnlyNames).toContain(
+    'request_company_research_reauthorization',
+  );
 
   const wrongOrigin = await appRequest('/api/mcp', {
     method: 'POST',
@@ -226,6 +230,7 @@ test('new OAuth requests receive every scope; already-issued grants stay unchang
   expect(names).toContain('stage_individual_sequences');
   expect(names).toContain('complete_individual_sequence_batch');
   expect(names).toContain('list_sequence_enrollments');
+  expect(names).toContain('request_company_research_reauthorization');
 
   const legacyHash = createHash('sha256')
     .update(tokensTwoReadOnly.access_token)

@@ -50,6 +50,8 @@ test('MCP integration inventory pins auth, shared reads, scope and paging bounda
   ]);
   await requireTitles('./tests/mcp-company-research.integration.test.mjs', [
     'company research tools require explicit new consent',
+    'research reauthorization link requests consent',
+    'research reauthorization link rejects unregistered callbacks',
   ]);
 });
 

@@ -1,10 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import {
+  appRequest,
+  approveAuthorization,
   beginAuthorization,
+  callback,
+  clientId,
+  exchangeCode,
   issueTokens,
   mcpRequest,
   ownerTwo,
+  pkcePair,
+  resource,
   setupMcpTestContext,
   teardownMcpTestContext,
   tokensTwoReadOnly,
@@ -47,6 +54,7 @@ test('company research tools require explicit new consent and do not escalate ex
       'get_company_research',
     ]),
   );
+  expect(names).not.toContain('request_company_research_reauthorization');
   const configured = await mcpRequest(tokens.access_token, 9503, 'tools/call', {
     name: 'configure_company_research',
     arguments: { enabled: true },
@@ -74,4 +82,98 @@ test('company research tools require explicit new consent and do not escalate ex
     },
   );
   expect(denied.body.error ?? denied.body.result?.isError).toBeTruthy();
+});
+
+test('research reauthorization link requests consent without upgrading the current grant', async () => {
+  const callbackUri = 'http://localhost:10222/callback';
+  const { verifier, challenge } = pkcePair();
+  const response = await mcpRequest(
+    tokensTwoReadOnly.access_token,
+    9510,
+    'tools/call',
+    {
+      name: 'request_company_research_reauthorization',
+      arguments: {
+        redirectUri: callbackUri,
+        state: randomUUID(),
+        codeChallenge: challenge,
+      },
+    },
+  );
+  expect(response.body.result.isError).not.toBe(true);
+  const result = JSON.parse(response.body.result.content[0].text);
+  expect(result.ownerApprovalRequired).toBe(true);
+  expect(result.requestedScopes).toContain('glyph:company:research');
+  const authorizationUrl = new URL(result.authorizationUrl);
+  expect(authorizationUrl.origin).toBe('https://glyph.example');
+  expect(authorizationUrl.pathname).toBe('/authorize');
+  expect(authorizationUrl.searchParams.get('client_id')).toBe(clientId);
+  expect(authorizationUrl.searchParams.get('redirect_uri')).toBe(callbackUri);
+  expect(authorizationUrl.searchParams.get('code_challenge')).toBe(challenge);
+  expect(authorizationUrl.searchParams.get('code_challenge_method')).toBe(
+    'S256',
+  );
+  expect(authorizationUrl.searchParams.get('resource')).toBe(resource);
+  const requestedScopes =
+    authorizationUrl.searchParams.get('scope')?.split(' ') ?? [];
+  for (const scope of tokensTwoReadOnly.scope.split(' '))
+    expect(requestedScopes).toContain(scope);
+  expect(requestedScopes).toContain('glyph:company:research');
+
+  const consentPage = await appRequest(
+    `${authorizationUrl.pathname}${authorizationUrl.search}`,
+    { user: ownerTwo },
+  );
+  const html = await consentPage.text();
+  expect(consentPage.status).toBe(200);
+  expect(html).toContain('save ad-library links');
+  const pending = {
+    cookie: consentPage.headers.get('set-cookie')?.split(';', 1)[0],
+    nonce: html.match(/name="nonce" value="([^"]+)"/)?.[1],
+  };
+  const approved = await approveAuthorization(ownerTwo, pending);
+  expect(approved.status).toBe(303);
+  const code = new URL(approved.headers.get('location')).searchParams.get(
+    'code',
+  );
+  const tokenResponse = await exchangeCode(code, verifier, callbackUri);
+  expect(tokenResponse.status).toBe(200);
+  expect((await tokenResponse.json()).scope).toContain(
+    'glyph:company:research',
+  );
+  expect(tokensTwoReadOnly.scope).not.toContain('glyph:company:research');
+});
+
+test('research reauthorization link rejects unregistered callbacks and invalid PKCE', async () => {
+  const invalidCallback = await mcpRequest(
+    tokensTwoReadOnly.access_token,
+    9511,
+    'tools/call',
+    {
+      name: 'request_company_research_reauthorization',
+      arguments: {
+        redirectUri: 'https://attacker.example/collect',
+        state: randomUUID(),
+        codeChallenge: pkcePair().challenge,
+      },
+    },
+  );
+  expect(invalidCallback.body.result.isError).toBe(true);
+
+  const invalidChallenge = await mcpRequest(
+    tokensTwoReadOnly.access_token,
+    9512,
+    'tools/call',
+    {
+      name: 'request_company_research_reauthorization',
+      arguments: {
+        redirectUri: callback,
+        state: randomUUID(),
+        codeChallenge: 'not-a-valid-s256-challenge',
+      },
+    },
+  );
+  expect(
+    invalidChallenge.body.error ?? invalidChallenge.body.result?.isError,
+  ).toBeTruthy();
 });

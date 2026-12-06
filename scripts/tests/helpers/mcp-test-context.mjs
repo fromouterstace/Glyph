@@ -109,7 +109,7 @@ export async function approveAuthorization(
   });
 }
 
-export async function exchangeCode(code, verifier) {
+export async function exchangeCode(code, verifier, redirectUri = callback) {
   return appRequest('/token', {
     method: 'POST',
     body: new URLSearchParams({
@@ -117,7 +117,7 @@ export async function exchangeCode(code, verifier) {
       client_id: clientId,
       code,
       code_verifier: verifier,
-      redirect_uri: callback,
+      redirect_uri: redirectUri,
       resource,
     }),
   });

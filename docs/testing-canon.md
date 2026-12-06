@@ -517,12 +517,17 @@ suite includes `scripts/tests/gmail-oauth.integration.test.mjs`, with isolated
 PostgreSQL and mocked Google boundaries. These tests are not evidence of a real
 Google consent grant or real delivered mail; verify that separately after publishing.
 
-Claude MCP OAuth and read-boundary coverage is in
-`scripts/tests/mcp-server.integration.test.mjs`; the database-backed service
-runner discovers it through `pnpm check:integration`. `pnpm check:mcp` runs the
-focused MCP unit, contract and database-backed integration suites. Redirect
-allowlisting and bounded-window rate limits are unit-covered and included in
-selected-source coverage; a bounded-key eviction edge has a regression test.
+MCP OAuth, shared-read, and company-research coverage is in
+`scripts/tests/mcp-oauth.integration.test.mjs`,
+`scripts/tests/mcp-shared-reads.integration.test.mjs`, and
+`scripts/tests/mcp-company-research.integration.test.mjs`; the database-backed
+service runner discovers them through `pnpm check:integration`.
+`pnpm check:mcp` runs the focused MCP unit, contract and database-backed
+integration suites. Research reauthorization-link tests must prove client-bound
+callbacks, S256 PKCE, preserved current scopes, owner consent, and no change to
+an existing token. Redirect allowlisting and bounded-window rate limits are
+unit-covered and included in selected-source coverage; a bounded-key eviction
+edge has a regression test.
 A case inventory pins the important auth, privacy, enrollee-scope, pagination,
 revocation and no-deletion tests to their runners.
 

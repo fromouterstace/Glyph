@@ -228,6 +228,8 @@ async function handleMcp(req: Request, res: Response): Promise<void> {
     { maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS },
   );
   registerGlyphMcpTools(server, userId, {
+    clientId: req.auth?.clientId,
+    scopes: req.auth?.scopes,
     activity: hasActivityReadScope(req),
     individualDrafts: hasSequenceDraftScope(req),
     sequenceEnrollments: hasSequenceEnrollmentReadScope(req),
