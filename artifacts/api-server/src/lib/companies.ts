@@ -198,6 +198,29 @@ export async function listCompanies(
   };
 }
 
+export async function companyResearchCatalog(ownerId: string, cursor: string) {
+  return withSharedReadTransaction(ownerId, async (database) => {
+    const rows = await database.execute<{
+      id: string;
+      name: string;
+      domain: string | null;
+      website: string;
+    }>(sql`${companyProfiles(ownerId, true)}
+      SELECT id, name, domain, website FROM company_rows
+      WHERE id > ${cursor} ORDER BY id LIMIT 200`);
+    return rows.rows;
+  });
+}
+
+export async function companyResearchIdentity(
+  ownerId: string,
+  companyId: string,
+) {
+  return withSharedReadTransaction(ownerId, (database) =>
+    readCompanySummary(database, ownerId, companyId, true),
+  );
+}
+
 async function readCompanySummary(
   database: OwnerTransaction,
   ownerId: string,

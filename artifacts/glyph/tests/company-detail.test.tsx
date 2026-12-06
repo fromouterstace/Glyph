@@ -40,6 +40,10 @@ vi.mock('@/lib/glyph', async (orig) => ({
   usePoll: () => 10_000,
 }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+// Research has its own contract tests; keep editor tests independent of Clerk.
+vi.mock('@/components/company-research', () => ({
+  CompanyResearchPanel: () => null,
+}));
 import { CompanyLoader } from '../src/pages/company-detail';
 
 const base: Company = {

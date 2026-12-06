@@ -155,7 +155,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 62);
+  assert.equal(names.size, 66);
 });
 
 test('fingerprint alternatives are limited to the reviewed booking round-trip pair', () => {
@@ -190,7 +190,7 @@ test('primary-key and index manifests cover all reviewed application tables', as
   );
   assert.deepEqual([...primaryTables].sort(), Object.keys(shape).sort());
   assert.equal(new Set(primaryTables).size, primaryTables.length);
-  assert.equal(databaseIndexContracts.length, 57);
+  assert.equal(databaseIndexContracts.length, 61);
   assert.deepEqual(
     databaseIndexContracts.find(
       (contract) => contract.name === 'glyph_salesforce_crm_company_idx',

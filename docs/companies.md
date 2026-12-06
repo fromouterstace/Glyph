@@ -1,5 +1,9 @@
 # Companies and points of contact
 
+For Frevana's opt-in MCP research queue, individual ad links, website-platform
+indicators and sourced technology findings, see [company research](company-research.md).
+This separate research surface never overwrites the saved profile described below.
+
 Companies are an owner-local view of existing contacts, not an external company
 directory. `/companies` groups contacts by their normalized, exact business email
 suffix. `/companies/:domain` shows the company summary and paginated points of

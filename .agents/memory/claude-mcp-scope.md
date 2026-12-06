@@ -39,6 +39,16 @@ containing their permission, and require old grants to reconnect and approve
 them. Keep activity owner-private; enrollee reads limited to shared identity and
 status; draft tools may stage only and must not approve, enroll, send, or delete.
 
+Company-research permission is optional and must be requested separately; it is
+not another mandatory scope to append to every authorization.
+
+**Why:** Research grants let an external worker create durable findings and
+configure discovery. Existing client consent must not silently expand to this
+new write capability.
+
+**How to apply:** Keep the four established normalized scopes, require explicit
+research consent, and preserve exact existing permissions when refreshing tokens.
+
 Keep MCP connection/discovery budgets separate from tool-execution budgets.
 
 **Why:** A burst of legitimate Claude requests exhausted the shared account

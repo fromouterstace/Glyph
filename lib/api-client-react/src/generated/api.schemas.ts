@@ -5,6 +5,189 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface CompanyResearchSettingsInput {
+  enabled: boolean;
+}
+
+export interface CompanyResearchSettings {
+  enabled: boolean;
+  baselineComplete: boolean;
+}
+
+export type ResearchTechnologyCategory = typeof ResearchTechnologyCategory[keyof typeof ResearchTechnologyCategory];
+
+
+export const ResearchTechnologyCategory = {
+  platform: 'platform',
+  framework: 'framework',
+  commerce: 'commerce',
+  analytics: 'analytics',
+  advertising: 'advertising',
+  crm: 'crm',
+  support: 'support',
+  other: 'other',
+} as const;
+
+export type ResearchTechnologyStatus = typeof ResearchTechnologyStatus[keyof typeof ResearchTechnologyStatus];
+
+
+export const ResearchTechnologyStatus = {
+  detected: 'detected',
+  not_detected: 'not_detected',
+  unable_to_verify: 'unable_to_verify',
+} as const;
+
+export interface ResearchTechnology {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  category: ResearchTechnologyCategory;
+  status: ResearchTechnologyStatus;
+  /** @maxItems 5 */
+  evidenceUrls: string[];
+}
+
+export type ResearchWebsitePlatformName = typeof ResearchWebsitePlatformName[keyof typeof ResearchWebsitePlatformName];
+
+
+export const ResearchWebsitePlatformName = {
+  shopify: 'shopify',
+  wix: 'wix',
+  wordpress: 'wordpress',
+  woocommerce: 'woocommerce',
+  webflow: 'webflow',
+  squarespace: 'squarespace',
+} as const;
+
+export type ResearchWebsitePlatformStatus = typeof ResearchWebsitePlatformStatus[keyof typeof ResearchWebsitePlatformStatus];
+
+
+export const ResearchWebsitePlatformStatus = {
+  detected: 'detected',
+  not_detected: 'not_detected',
+  unable_to_verify: 'unable_to_verify',
+} as const;
+
+export interface ResearchWebsitePlatform {
+  name: ResearchWebsitePlatformName;
+  status: ResearchWebsitePlatformStatus;
+  /** @maxItems 5 */
+  evidenceUrls: string[];
+}
+
+export type CompanyResearchAdStatus = typeof CompanyResearchAdStatus[keyof typeof CompanyResearchAdStatus];
+
+
+export const CompanyResearchAdStatus = {
+  active: 'active',
+  inactive: 'inactive',
+  unknown: 'unknown',
+} as const;
+
+export interface CompanyResearchAd {
+  url: string;
+  /** @maxLength 160 */
+  adId?: string;
+  /**
+     * @minLength 1
+     * @maxLength 240
+     */
+  title: string;
+  /** @maxLength 80 */
+  format?: string;
+  status: CompanyResearchAdStatus;
+  firstShownAt?: string;
+  lastShownAt?: string;
+  featured: boolean;
+  needsImprovement: boolean;
+}
+
+export type CompanyResearchAdPlatformPlatform = typeof CompanyResearchAdPlatformPlatform[keyof typeof CompanyResearchAdPlatformPlatform];
+
+
+export const CompanyResearchAdPlatformPlatform = {
+  google: 'google',
+  meta: 'meta',
+} as const;
+
+export type CompanyResearchAdPlatformStatus = typeof CompanyResearchAdPlatformStatus[keyof typeof CompanyResearchAdPlatformStatus];
+
+
+export const CompanyResearchAdPlatformStatus = {
+  active_ads_found: 'active_ads_found',
+  no_active_ads_found: 'no_active_ads_found',
+  unable_to_verify: 'unable_to_verify',
+} as const;
+
+export interface CompanyResearchAdPlatform {
+  platform: CompanyResearchAdPlatformPlatform;
+  status: CompanyResearchAdPlatformStatus;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  market: string;
+  /** @maxLength 200 */
+  advertiserName?: string;
+  libraryUrl?: string;
+  /** @maxItems 6 */
+  ads: CompanyResearchAd[];
+}
+
+export interface CompanyResearchResult {
+  checkedAt: string;
+  /**
+     * @minItems 2
+     * @maxItems 2
+     */
+  adPlatforms: CompanyResearchAdPlatform[];
+  /**
+     * @minItems 6
+     * @maxItems 6
+     */
+  websitePlatforms: ResearchWebsitePlatform[];
+  /** @maxItems 40 */
+  technologies: ResearchTechnology[];
+}
+
+export type CompanyResearchJobStatus = typeof CompanyResearchJobStatus[keyof typeof CompanyResearchJobStatus];
+
+
+export const CompanyResearchJobStatus = {
+  observed: 'observed',
+  pending: 'pending',
+  claimed: 'claimed',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export interface CompanyResearchJob {
+  id: string;
+  companyId: string;
+  companyName: string;
+  /** @nullable */
+  domain: string | null;
+  website: string;
+  status: CompanyResearchJobStatus;
+  attempts: number;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  claimExpiresAt?: string | null;
+  /** @nullable */
+  failureCode?: string | null;
+}
+
+export interface CompanyResearchView {
+  companyId: string;
+  job: CompanyResearchJob | null;
+  result: CompanyResearchResult | null;
+  /** @nullable */
+  completedAt: string | null;
+}
+
 export interface SalesforceObject {
   name: string;
   label: string;

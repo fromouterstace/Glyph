@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 // silently pass after one of them is deleted or excluded from discovery.
 export const composerSuites = {
   ui: [
+    'artifacts/glyph/tests/company-research.test.tsx',
     'artifacts/glyph/tests/account-security-settings.test.tsx',
     'artifacts/glyph/tests/dashboard-customization.test.tsx',
     'artifacts/glyph/tests/dashboard-preferences.test.tsx',
@@ -66,6 +67,7 @@ export const composerSuites = {
     'artifacts/glyph/tests/individual-bulk-approval.test.tsx',
   ],
   integration: [
+    'scripts/tests/company-research.integration.test.mjs',
     'scripts/tests/gmail-connector-sdk.integration.test.mjs',
     'scripts/tests/crm.integration.test.mjs',
     'scripts/tests/slack-alerts.integration.test.mjs',

@@ -38,11 +38,13 @@ export const MCP_ACTIVITY_SCOPE = 'glyph:activity:read';
 export const MCP_SEQUENCE_DRAFT_SCOPE = 'glyph:sequence:draft';
 export const MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE =
   'glyph:sequence:enrollments:read';
+export const MCP_COMPANY_RESEARCH_SCOPE = 'glyph:company:research';
 export const MCP_SUPPORTED_SCOPES = [
   MCP_SCOPE,
   MCP_ACTIVITY_SCOPE,
   MCP_SEQUENCE_DRAFT_SCOPE,
   MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE,
+  MCP_COMPANY_RESEARCH_SCOPE,
 ] as const;
 export const MCP_CONSENT_COOKIE = 'glyph_mcp_consent';
 const CODE_TTL_MS = 5 * 60_000;
@@ -223,6 +225,7 @@ export function renderMcpConsent(response: Response, state: ConsentState) {
 ${state.scopes.includes(MCP_ACTIVITY_SCOPE) ? '<p>This client can also read activity metadata from your own sent messages (including approximate opens and clicks) and your confirmed meeting times. It cannot read message content or clicked links.</p>' : ''}
 ${state.scopes.includes(MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE) ? '<p>This client can read names, email addresses, and enrollment status for people enrolled in shared sequences. It cannot read personalized message copy, sender mailbox details, or provider diagnostics.</p>' : ''}
 ${state.scopes.includes(MCP_SEQUENCE_DRAFT_SCOPE) ? '<p>This client can stage private, personalized Salesforce Lead sequence drafts and request a batch-complete review notification. Only the designated reviewer can approve them in Glyph. This permission cannot approve, enroll, send sequence emails, change the sender, or delete anything.</p>' : ''}
+${state.scopes.includes(MCP_COMPANY_RESEARCH_SCOPE) ? '<p>This client can enable company research, discover and claim jobs for your account, and save ad-library links and website technology findings. Completed findings are shared with signed-in Glyph users. Existing company fields, contacts and Salesforce records are not changed. This permission cannot send, enroll or delete. Frevana performs the external research; Glyph only queues and stores it.</p>' : ''}
 <p>This client cannot send outreach email, enroll recipients, change CRM data, book meetings, access your Gmail mailbox or read credentials.</p>
 <p>Redirecting to: <strong>${escapedHost}</strong></p>
 ${localRedirect ? '<p role="note">This local application can receive the authorization response on your device.</p>' : ''}
@@ -278,7 +281,7 @@ function requestedScopes(scopes: string[] | undefined) {
     )
   )
     throw new InvalidScopeError(
-      'Supported scopes are glyph:read, glyph:activity:read, glyph:sequence:draft and glyph:sequence:enrollments:read.',
+      'Supported scopes are glyph:read, glyph:activity:read, glyph:sequence:draft, glyph:sequence:enrollments:read and glyph:company:research.',
     );
   return values;
 }

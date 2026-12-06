@@ -85,7 +85,11 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
    ino.id, ino.owner_id, ino.batch_id, ino.channel, ino.status,
    ino.provider_id, ino.last_error, ino.updated_at,
    sg.id, sg.owner_id, sg.name, sg.revision, sg.created_at, sg.updated_at,
-   sgm.owner_id, sgm.group_id, sgm.sequence_id, sgm.removed_at
+   sgm.owner_id, sgm.group_id, sgm.sequence_id, sgm.removed_at,
+   crs.owner_id, crs.enabled, crs.baseline_complete, crs.cursor, crs.updated_at,
+   crj.id, crj.owner_id, crj.company_id, crj.company_name, crj.domain, crj.website,
+   crj.status, crj.attempts, crj.claim_id, crj.claim_expires_at, crj.failure_code,
+   crj.result, crj.result_hash, crj.completed_at, crj.created_at, crj.updated_at
   FROM glyph_messages m LEFT JOIN glyph_events e ON false
   LEFT JOIN glyph_links l ON false LEFT JOIN glyph_system_events s ON false
   LEFT JOIN glyph_gmail_connections g ON false
@@ -121,7 +125,9 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
    LEFT JOIN glyph_individual_drafts ids ON false
    LEFT JOIN glyph_individual_notifications ino ON false
    LEFT JOIN glyph_sequence_groups sg ON false
-   LEFT JOIN glyph_sequence_group_members sgm ON false LIMIT 0`;
+   LEFT JOIN glyph_sequence_group_members sgm ON false
+   LEFT JOIN glyph_company_research_settings crs ON false
+   LEFT JOIN glyph_company_research_jobs crj ON false LIMIT 0`;
 
 // Constraint/index names are diagnostic labels. Runtime readiness compares
 // catalog semantics so equivalent PostgreSQL-generated names remain valid.

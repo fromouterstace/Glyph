@@ -16,3 +16,13 @@ recommendations with website-platform and technology-stack identification.
 revising the Frevana/Glyph research integration. This does not remove the
 previously requested ad groups or authorize sending messages, deleting records,
 or broadening unrelated MCP permissions.
+
+New-company automation should not silently become an existing-directory
+research backfill. Initial setup baselines existing companies; researching them
+requires an explicit request.
+
+**Why:** The requested trigger is adding a new company. Bulk research of existing
+records would expand that scope and could cause unapproved external research work.
+
+**How to apply:** Preserve opt-in and baseline behavior when changing discovery
+or adding a Frevana scheduler. Offer explicit backfill separately if requested.

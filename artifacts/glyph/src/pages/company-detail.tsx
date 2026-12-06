@@ -23,6 +23,7 @@ import {
   sinceLabel,
   toPayload,
 } from '@/components/company-profile';
+import { CompanyResearchPanel } from '@/components/company-research';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { errorText, stamp, usePoll, useSession } from '@/lib/glyph';
@@ -255,6 +256,7 @@ function CompanyContent({
           />
         )}
         <CompanyCaveat />
+        <CompanyResearchPanel companyId={c.id} />
       </div>
       <section className="border border-border bg-card self-start">
         <h2 className="flex items-baseline justify-between border-b border-border px-4 py-2.5">

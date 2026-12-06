@@ -8,6 +8,196 @@
 import * as zod from 'zod';
 
 
+export const GetCompanyResearchSettingsResponse = zod.object({
+  "enabled": zod.boolean(),
+  "baselineComplete": zod.boolean()
+})
+
+
+export const UpdateCompanyResearchSettingsBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const UpdateCompanyResearchSettingsResponse = zod.object({
+  "enabled": zod.boolean(),
+  "baselineComplete": zod.boolean()
+})
+
+
+export const getCompanyResearchPathCompanyIdMax = 253;
+
+
+
+export const GetCompanyResearchParams = zod.object({
+  "companyId": zod.coerce.string().min(1).max(getCompanyResearchPathCompanyIdMax)
+})
+
+export const getCompanyResearchResponseResultOneAdPlatformsItemMarketMax = 80;
+
+export const getCompanyResearchResponseResultOneAdPlatformsItemAdvertiserNameMax = 200;
+
+export const getCompanyResearchResponseResultOneAdPlatformsItemAdsItemAdIdMax = 160;
+
+export const getCompanyResearchResponseResultOneAdPlatformsItemAdsItemTitleMax = 240;
+
+export const getCompanyResearchResponseResultOneAdPlatformsItemAdsItemFormatMax = 80;
+
+export const getCompanyResearchResponseResultOneAdPlatformsItemAdsMax = 6;
+
+export const getCompanyResearchResponseResultOneAdPlatformsMin = 2;
+export const getCompanyResearchResponseResultOneAdPlatformsMax = 2;
+
+export const getCompanyResearchResponseResultOneWebsitePlatformsItemEvidenceUrlsMax = 5;
+
+export const getCompanyResearchResponseResultOneWebsitePlatformsMin = 6;
+export const getCompanyResearchResponseResultOneWebsitePlatformsMax = 6;
+
+export const getCompanyResearchResponseResultOneTechnologiesItemNameMax = 100;
+
+export const getCompanyResearchResponseResultOneTechnologiesItemEvidenceUrlsMax = 5;
+
+export const getCompanyResearchResponseResultOneTechnologiesMax = 40;
+
+
+
+export const GetCompanyResearchResponse = zod.object({
+  "companyId": zod.string(),
+  "job": zod.union([zod.object({
+  "id": zod.uuid(),
+  "companyId": zod.string(),
+  "companyName": zod.string(),
+  "domain": zod.string().nullable(),
+  "website": zod.string(),
+  "status": zod.enum(['observed', 'pending', 'claimed', 'completed', 'failed']),
+  "attempts": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "claimExpiresAt": zod.coerce.date().nullish(),
+  "failureCode": zod.string().nullish()
+}),zod.null()]),
+  "result": zod.union([zod.object({
+  "checkedAt": zod.coerce.date(),
+  "adPlatforms": zod.array(zod.object({
+  "platform": zod.enum(['google', 'meta']),
+  "status": zod.enum(['active_ads_found', 'no_active_ads_found', 'unable_to_verify']),
+  "market": zod.string().min(1).max(getCompanyResearchResponseResultOneAdPlatformsItemMarketMax),
+  "advertiserName": zod.string().max(getCompanyResearchResponseResultOneAdPlatformsItemAdvertiserNameMax).optional(),
+  "libraryUrl": zod.url().optional(),
+  "ads": zod.array(zod.object({
+  "url": zod.url(),
+  "adId": zod.string().max(getCompanyResearchResponseResultOneAdPlatformsItemAdsItemAdIdMax).optional(),
+  "title": zod.string().min(1).max(getCompanyResearchResponseResultOneAdPlatformsItemAdsItemTitleMax),
+  "format": zod.string().max(getCompanyResearchResponseResultOneAdPlatformsItemAdsItemFormatMax).optional(),
+  "status": zod.enum(['active', 'inactive', 'unknown']),
+  "firstShownAt": zod.coerce.date().optional(),
+  "lastShownAt": zod.coerce.date().optional(),
+  "featured": zod.boolean(),
+  "needsImprovement": zod.boolean()
+})).max(getCompanyResearchResponseResultOneAdPlatformsItemAdsMax)
+})).min(getCompanyResearchResponseResultOneAdPlatformsMin).max(getCompanyResearchResponseResultOneAdPlatformsMax),
+  "websitePlatforms": zod.array(zod.object({
+  "name": zod.enum(['shopify', 'wix', 'wordpress', 'woocommerce', 'webflow', 'squarespace']),
+  "status": zod.enum(['detected', 'not_detected', 'unable_to_verify']),
+  "evidenceUrls": zod.array(zod.url()).max(getCompanyResearchResponseResultOneWebsitePlatformsItemEvidenceUrlsMax)
+})).min(getCompanyResearchResponseResultOneWebsitePlatformsMin).max(getCompanyResearchResponseResultOneWebsitePlatformsMax),
+  "technologies": zod.array(zod.object({
+  "name": zod.string().min(1).max(getCompanyResearchResponseResultOneTechnologiesItemNameMax),
+  "category": zod.enum(['platform', 'framework', 'commerce', 'analytics', 'advertising', 'crm', 'support', 'other']),
+  "status": zod.enum(['detected', 'not_detected', 'unable_to_verify']),
+  "evidenceUrls": zod.array(zod.url()).max(getCompanyResearchResponseResultOneTechnologiesItemEvidenceUrlsMax)
+})).max(getCompanyResearchResponseResultOneTechnologiesMax)
+}),zod.null()]),
+  "completedAt": zod.coerce.date().nullable()
+})
+
+
+export const requestCompanyResearchPathCompanyIdMax = 253;
+
+
+
+export const RequestCompanyResearchParams = zod.object({
+  "companyId": zod.coerce.string().min(1).max(requestCompanyResearchPathCompanyIdMax)
+})
+
+export const requestCompanyResearchResponseResultOneAdPlatformsItemMarketMax = 80;
+
+export const requestCompanyResearchResponseResultOneAdPlatformsItemAdvertiserNameMax = 200;
+
+export const requestCompanyResearchResponseResultOneAdPlatformsItemAdsItemAdIdMax = 160;
+
+export const requestCompanyResearchResponseResultOneAdPlatformsItemAdsItemTitleMax = 240;
+
+export const requestCompanyResearchResponseResultOneAdPlatformsItemAdsItemFormatMax = 80;
+
+export const requestCompanyResearchResponseResultOneAdPlatformsItemAdsMax = 6;
+
+export const requestCompanyResearchResponseResultOneAdPlatformsMin = 2;
+export const requestCompanyResearchResponseResultOneAdPlatformsMax = 2;
+
+export const requestCompanyResearchResponseResultOneWebsitePlatformsItemEvidenceUrlsMax = 5;
+
+export const requestCompanyResearchResponseResultOneWebsitePlatformsMin = 6;
+export const requestCompanyResearchResponseResultOneWebsitePlatformsMax = 6;
+
+export const requestCompanyResearchResponseResultOneTechnologiesItemNameMax = 100;
+
+export const requestCompanyResearchResponseResultOneTechnologiesItemEvidenceUrlsMax = 5;
+
+export const requestCompanyResearchResponseResultOneTechnologiesMax = 40;
+
+
+
+export const RequestCompanyResearchResponse = zod.object({
+  "companyId": zod.string(),
+  "job": zod.union([zod.object({
+  "id": zod.uuid(),
+  "companyId": zod.string(),
+  "companyName": zod.string(),
+  "domain": zod.string().nullable(),
+  "website": zod.string(),
+  "status": zod.enum(['observed', 'pending', 'claimed', 'completed', 'failed']),
+  "attempts": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "claimExpiresAt": zod.coerce.date().nullish(),
+  "failureCode": zod.string().nullish()
+}),zod.null()]),
+  "result": zod.union([zod.object({
+  "checkedAt": zod.coerce.date(),
+  "adPlatforms": zod.array(zod.object({
+  "platform": zod.enum(['google', 'meta']),
+  "status": zod.enum(['active_ads_found', 'no_active_ads_found', 'unable_to_verify']),
+  "market": zod.string().min(1).max(requestCompanyResearchResponseResultOneAdPlatformsItemMarketMax),
+  "advertiserName": zod.string().max(requestCompanyResearchResponseResultOneAdPlatformsItemAdvertiserNameMax).optional(),
+  "libraryUrl": zod.url().optional(),
+  "ads": zod.array(zod.object({
+  "url": zod.url(),
+  "adId": zod.string().max(requestCompanyResearchResponseResultOneAdPlatformsItemAdsItemAdIdMax).optional(),
+  "title": zod.string().min(1).max(requestCompanyResearchResponseResultOneAdPlatformsItemAdsItemTitleMax),
+  "format": zod.string().max(requestCompanyResearchResponseResultOneAdPlatformsItemAdsItemFormatMax).optional(),
+  "status": zod.enum(['active', 'inactive', 'unknown']),
+  "firstShownAt": zod.coerce.date().optional(),
+  "lastShownAt": zod.coerce.date().optional(),
+  "featured": zod.boolean(),
+  "needsImprovement": zod.boolean()
+})).max(requestCompanyResearchResponseResultOneAdPlatformsItemAdsMax)
+})).min(requestCompanyResearchResponseResultOneAdPlatformsMin).max(requestCompanyResearchResponseResultOneAdPlatformsMax),
+  "websitePlatforms": zod.array(zod.object({
+  "name": zod.enum(['shopify', 'wix', 'wordpress', 'woocommerce', 'webflow', 'squarespace']),
+  "status": zod.enum(['detected', 'not_detected', 'unable_to_verify']),
+  "evidenceUrls": zod.array(zod.url()).max(requestCompanyResearchResponseResultOneWebsitePlatformsItemEvidenceUrlsMax)
+})).min(requestCompanyResearchResponseResultOneWebsitePlatformsMin).max(requestCompanyResearchResponseResultOneWebsitePlatformsMax),
+  "technologies": zod.array(zod.object({
+  "name": zod.string().min(1).max(requestCompanyResearchResponseResultOneTechnologiesItemNameMax),
+  "category": zod.enum(['platform', 'framework', 'commerce', 'analytics', 'advertising', 'crm', 'support', 'other']),
+  "status": zod.enum(['detected', 'not_detected', 'unable_to_verify']),
+  "evidenceUrls": zod.array(zod.url()).max(requestCompanyResearchResponseResultOneTechnologiesItemEvidenceUrlsMax)
+})).max(requestCompanyResearchResponseResultOneTechnologiesMax)
+}),zod.null()]),
+  "completedAt": zod.coerce.date().nullable()
+})
+
+
 export const ListSalesforceObjectsResponse = zod.object({
   "organizationId": zod.string(),
   "objects": zod.array(zod.object({

@@ -26,6 +26,7 @@ import { libraryCohorts } from './library';
 import { withSharedReadTransaction } from './shared-read-database';
 import { registerGlyphActivityMcpTools } from './mcp-activity-tools';
 import { registerIndividualSequenceTools } from './mcp-individual-sequence-tools';
+import { registerCompanyResearchTools } from './mcp-company-research-tools';
 
 const querySchema = z.object({
   query: z.string().trim().max(120).optional(),
@@ -207,7 +208,9 @@ export function registerGlyphMcpTools(
   activityAccess = false,
   individualDraftAccess = false,
   sequenceEnrollmentReadAccess = false,
+  companyResearchAccess = false,
 ) {
+  if (companyResearchAccess) registerCompanyResearchTools(server, userId);
   if (activityAccess) registerGlyphActivityMcpTools(server, userId);
   if (individualDraftAccess) registerIndividualSequenceTools(server, userId);
   if (sequenceEnrollmentReadAccess)

@@ -716,6 +716,26 @@ host/platform pairing. PostgreSQL also rejects malformed entries and
 unsupported/mismatched platform URLs; this constraint must be separately
 published and verified in production.
 
+### Company research boundary
+
+Frevana may use Glyph's optional `glyph:company:research` MCP permission to
+discover and claim its account's company-research jobs and save findings. The
+first full scan baselines existing companies without automatic backfill; later
+scans queue new company identities, and existing companies need explicit requests.
+Frevana, not Glyph, browses sources and schedules this work. Research jobs and
+configuration remain owner-only; completed company business findings are shared
+with signed-in users. New consent is required; token refresh never expands
+old permissions. Research does not update company profiles, Salesforce, mailbox,
+sending, enrollment or deletion permissions.
+
+Store each selected ad's direct link, attributed library status/market/date,
+up to three featured examples per platform and three creative-review candidates
+overall. Do not claim proven performance rankings, include selection reasons,
+or supply improvement recommendations. Platform and tech-stack checks require
+evidence; unavailable sources remain unknown and “not detected” applies only to
+inspected pages. A tracking pixel cannot establish active advertising.
+See [the research contract](company-research.md).
+
 ## 8. Required review checklist
 
 Maintainability is a safety concern: run `pnpm check:structure`, preserve the

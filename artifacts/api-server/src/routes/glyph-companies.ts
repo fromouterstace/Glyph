@@ -12,9 +12,11 @@ import {
 } from '@workspace/api-zod';
 import { listCompanies, companyDetail, saveCompany } from '../lib/companies';
 import { companyProfile } from '../lib/company-policy';
+import companyResearchRouter from './glyph-company-research';
 
 // Nested inside glyphRouter: authenticated, owner-derived, same-origin writes.
 const router = Router();
+router.use(companyResearchRouter);
 router.get('/glyph/companies', async (req, res): Promise<void> => {
   const parsed = ListCompaniesQueryParams.safeParse(req.query);
   if (!parsed.success) {

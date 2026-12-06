@@ -31,6 +31,12 @@ Prisma solely to apply this guidance to an existing Drizzle app.
 
 ## Automated guardrails
 
+Schema review 32 adds opt-in company-research settings and owner-bound durable
+jobs with retained completed findings. It adds only independent tables and
+indexes, does not backfill the company directory and changes no existing records.
+Research OAuth scope expansion requires new consent. Isolated-schema tests
+rehearse the new queue; production recovery and Publish diff review still apply.
+
 Schema review 31 expands reporting with `glyph_sequence_groups` and
 `glyph_sequence_group_members` only. Composite foreign keys enforce same-owner
 membership, and a partial unique index permits one current group per sequence

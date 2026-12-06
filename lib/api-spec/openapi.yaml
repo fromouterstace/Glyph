@@ -11,6 +11,64 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /glyph/company-research/settings:
+    get:
+      operationId: getCompanyResearchSettings
+      responses:
+        '200':
+          description: This account's automatic company research configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyResearchSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      operationId: updateCompanyResearchSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              { $ref: '#/components/schemas/CompanyResearchSettingsInput' }
+      responses:
+        '200':
+          description: Configuration saved; Frevana must poll MCP to discover new companies
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyResearchSettings' }
+        '400': { description: Invalid configuration }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /glyph/companies/{companyId}/research:
+    parameters:
+      - in: path
+        name: companyId
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 253 }
+    get:
+      operationId: getCompanyResearch
+      responses:
+        '200':
+          description: Shared completed findings and this account's private queue status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyResearchView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Company not found }
+    post:
+      operationId: requestCompanyResearch
+      responses:
+        '200':
+          description: Research queued without calling Frevana or sending messages
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyResearchView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Company not found }
+        '409':
+          {
+            description: Completed research is retained and cannot be overwritten,
+          }
   /glyph/salesforce/objects:
     get:
       operationId: listSalesforceObjects
@@ -1807,6 +1865,153 @@ components:
             properties:
               error: { type: string }
   schemas:
+    CompanyResearchSettingsInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    CompanyResearchSettings:
+      type: object
+      required: [enabled, baselineComplete]
+      properties:
+        enabled: { type: boolean }
+        baselineComplete: { type: boolean }
+    ResearchTechnology:
+      type: object
+      required: [name, category, status, evidenceUrls]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        category:
+          {
+            type: string,
+            enum:
+              [
+                platform,
+                framework,
+                commerce,
+                analytics,
+                advertising,
+                crm,
+                support,
+                other,
+              ],
+          }
+        status:
+          { type: string, enum: [detected, not_detected, unable_to_verify] }
+        evidenceUrls:
+          type: array
+          maxItems: 5
+          items: { type: string, format: uri }
+    ResearchWebsitePlatform:
+      type: object
+      required: [name, status, evidenceUrls]
+      properties:
+        name:
+          {
+            type: string,
+            enum: [shopify, wix, wordpress, woocommerce, webflow, squarespace],
+          }
+        status:
+          { type: string, enum: [detected, not_detected, unable_to_verify] }
+        evidenceUrls:
+          type: array
+          maxItems: 5
+          items: { type: string, format: uri }
+    CompanyResearchAd:
+      type: object
+      required: [url, title, status, featured, needsImprovement]
+      properties:
+        url: { type: string, format: uri }
+        adId: { type: string, maxLength: 160 }
+        title: { type: string, minLength: 1, maxLength: 240 }
+        format: { type: string, maxLength: 80 }
+        status: { type: string, enum: [active, inactive, unknown] }
+        firstShownAt: { type: string, format: date-time }
+        lastShownAt: { type: string, format: date-time }
+        featured: { type: boolean }
+        needsImprovement: { type: boolean }
+    CompanyResearchAdPlatform:
+      type: object
+      required: [platform, status, market, ads]
+      properties:
+        platform: { type: string, enum: [google, meta] }
+        status:
+          {
+            type: string,
+            enum: [active_ads_found, no_active_ads_found, unable_to_verify],
+          }
+        market: { type: string, minLength: 1, maxLength: 80 }
+        advertiserName: { type: string, maxLength: 200 }
+        libraryUrl: { type: string, format: uri }
+        ads:
+          type: array
+          maxItems: 6
+          items: { $ref: '#/components/schemas/CompanyResearchAd' }
+    CompanyResearchResult:
+      type: object
+      required: [checkedAt, adPlatforms, websitePlatforms, technologies]
+      properties:
+        checkedAt: { type: string, format: date-time }
+        adPlatforms:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { $ref: '#/components/schemas/CompanyResearchAdPlatform' }
+        websitePlatforms:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items: { $ref: '#/components/schemas/ResearchWebsitePlatform' }
+        technologies:
+          type: array
+          maxItems: 40
+          items: { $ref: '#/components/schemas/ResearchTechnology' }
+    CompanyResearchJob:
+      type: object
+      required:
+        [
+          id,
+          companyId,
+          companyName,
+          domain,
+          website,
+          status,
+          attempts,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        companyId: { type: string }
+        companyName: { type: string }
+        domain: { type: string, nullable: true }
+        website: { type: string }
+        status:
+          {
+            type: string,
+            enum: [observed, pending, claimed, completed, failed],
+          }
+        attempts: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        claimExpiresAt: { type: string, format: date-time, nullable: true }
+        failureCode: { type: string, nullable: true }
+    CompanyResearchView:
+      type: object
+      required: [companyId, job, result, completedAt]
+      properties:
+        companyId: { type: string }
+        job:
+          {
+            allOf: [{ $ref: '#/components/schemas/CompanyResearchJob' }],
+            nullable: true,
+          }
+        result:
+          {
+            allOf: [{ $ref: '#/components/schemas/CompanyResearchResult' }],
+            nullable: true,
+          }
+        completedAt: { type: string, format: date-time, nullable: true }
     SalesforceObject:
       type: object
       required: [name, label]

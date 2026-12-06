@@ -1,5 +1,10 @@
 # Claude remote MCP access
 
+Frevana company research uses a separate optional `glyph:company:research`
+permission and six research tools. See [company research](company-research.md)
+for setup, schemas, claim recovery and the worker prompt. Existing grants do
+not gain this permission on refresh; reauthorization must request it explicitly.
+
 Glyph's built-in MCP server is separate from the external MCP-Rib connection.
 It uses stateless Streamable HTTP at the published endpoint:
 

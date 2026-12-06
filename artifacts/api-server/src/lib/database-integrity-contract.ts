@@ -39,6 +39,11 @@ import {
   sequenceGroupIndexContracts,
   sequenceGroupReferenceContracts,
 } from './sequence-group-integrity';
+import {
+  researchCheckContracts,
+  researchIndexContracts,
+  researchPrimaryKeyContracts,
+} from './company-research-integrity';
 
 export type DatabaseCheckContract = {
   name: string;
@@ -83,6 +88,7 @@ function check(
 // pg_get_expr may format the same associative weekday predicate differently
 // across dev/prod catalogs. Only those two reviewed forms are accepted.
 export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
+  ...researchCheckContracts,
   ...sequenceGroupCheckContracts,
   ...individualCheckContracts,
   ...calendarSalesforceConversionCheckContracts,
@@ -460,6 +466,7 @@ function primaryKey(
 export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] =
   [
     ...sequenceGroupPrimaryKeyContracts,
+    ...researchPrimaryKeyContracts,
     ...individualPrimaryKeyContracts,
     ...sequencePrimaryKeyContracts,
     ...slackPrimaryKeyContracts,
@@ -563,6 +570,7 @@ function index(
 // ordered key columns, access method, uniqueness and predicate semantics.
 export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
   ...sequenceGroupIndexContracts,
+  ...researchIndexContracts,
   ...individualIndexContracts,
   ...sequenceIndexContracts,
   ...slackIndexContracts,
