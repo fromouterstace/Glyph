@@ -62,19 +62,19 @@ export const glyphMcpOAuthProvider: OAuthServerProvider = {
       }
       const clientId = newOpaqueToken(32);
       const createdAt = new Date();
-      const clientName = (client.client_name ?? 'Claude MCP client')
+      const clientName = (client.client_name ?? 'MCP client')
         .trim()
         .slice(0, 120);
       const redirectUris = client.redirect_uris.map(String);
       await db.insert(glyphMcpClients).values({
         clientId,
-        clientName: clientName || 'Claude MCP client',
+        clientName: clientName || 'MCP client',
         redirectUris,
         createdAt,
       });
       return normalizeClient(
         clientId,
-        clientName || 'Claude MCP client',
+        clientName || 'MCP client',
         redirectUris,
         createdAt,
       );
@@ -105,6 +105,7 @@ export const glyphMcpOAuthProvider: OAuthServerProvider = {
       nonce: newOpaqueToken(18),
       userId,
       clientId: client.client_id,
+      clientName: client.client_name ?? 'MCP client',
       redirectUri: params.redirectUri,
       state: params.state,
       challenge: params.codeChallenge,

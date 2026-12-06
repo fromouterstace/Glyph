@@ -69,12 +69,17 @@ export function pkcePair() {
   return { verifier, challenge };
 }
 
-export async function beginAuthorization(user, state = randomUUID(), scopes) {
+export async function beginAuthorization(
+  user,
+  state = randomUUID(),
+  scopes,
+  redirectUri = callback,
+) {
   const { verifier, challenge } = pkcePair();
   const values = {
     response_type: 'code',
     client_id: clientId,
-    redirect_uri: callback,
+    redirect_uri: redirectUri,
     code_challenge: challenge,
     code_challenge_method: 'S256',
     resource,
@@ -257,7 +262,7 @@ export async function setupMcpTestContext() {
   const registration = await appRequest('/register', {
     method: 'POST',
     body: {
-      client_name: 'Claude integration test',
+      client_name: 'Frevana MCP Client',
       redirect_uris: [callback, 'http://localhost:10222/callback'],
       token_endpoint_auth_method: 'none',
       grant_types: ['authorization_code', 'refresh_token'],

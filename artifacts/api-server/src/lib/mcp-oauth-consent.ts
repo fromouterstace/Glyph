@@ -22,6 +22,7 @@ export type ConsentState = {
   nonce: string;
   userId: string;
   clientId: string;
+  clientName: string;
   redirectUri: string;
   state?: string;
   challenge: string;
@@ -44,9 +45,11 @@ function validConsentIdentity(parsed: ConsentState) {
     parsed.nonce,
     parsed.userId,
     parsed.clientId,
+    parsed.clientName,
     parsed.redirectUri,
     parsed.challenge,
-  ].every((value) => typeof value === 'string' && value.length > 0);
+  ].every((value) => typeof value === 'string' && value.length > 0) &&
+    parsed.clientName.length <= 120
 }
 
 function validConsentScopeAndLifetime(parsed: ConsentState) {
@@ -117,6 +120,7 @@ export function renderMcpConsent(response: Response, state: ConsentState) {
   const hostname = new URL(state.redirectUri).hostname;
   const localRedirect = hostname === 'localhost' || hostname === '127.0.0.1';
   const escapedHost = escapeHtml(hostname);
+  const escapedClientName = escapeHtml(state.clientName);
   response.cookie(MCP_CONSENT_COOKIE, encodeConsent(state), {
     httpOnly: true,
     secure:
@@ -127,18 +131,18 @@ export function renderMcpConsent(response: Response, state: ConsentState) {
   });
   response.status(200).type('html').set('Cache-Control', 'no-store')
     .send(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connect Claude to Glyph</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connect ${escapedClientName} to Glyph</title></head>
 <body style="font:16px system-ui,sans-serif;max-width:38rem;margin:4rem auto;padding:0 1rem;color:#152238">
-<main><h1>Connect Claude to Glyph</h1>
-<p>Allow this Claude client to read shared Glyph business records, sequences, and Library documents, plus your own opportunities.</p>
+<main><h1>Connect ${escapedClientName} to Glyph</h1>
+<p>Allow ${escapedClientName} to read shared Glyph business records, sequences, and Library documents, plus your own opportunities.</p>
 <p>Scopes requested: ${state.scopes.map((scope) => `<code>${escapeHtml(scope)}</code>`).join(', ')}.</p>
 ${state.scopes.includes(MCP_ACTIVITY_SCOPE) ? '<p>This client can also read activity metadata from your own sent messages (including approximate opens and clicks) and your confirmed meeting times. It cannot read message content or clicked links.</p>' : ''}
 ${state.scopes.includes(MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE) ? '<p>This client can read names, email addresses, and enrollment status for people enrolled in shared sequences. It cannot read personalized message copy, sender mailbox details, or provider diagnostics.</p>' : ''}
 ${state.scopes.includes(MCP_SEQUENCE_DRAFT_SCOPE) ? '<p>This client can stage private, personalized Salesforce Lead sequence drafts and request a batch-complete review notification. Only the designated reviewer can approve them in Glyph. This permission cannot approve, enroll, send sequence emails, change the sender, or delete anything.</p>' : ''}
-${state.scopes.includes(MCP_COMPANY_RESEARCH_SCOPE) ? '<p>This client can enable company research, discover and claim jobs for your account, and save ad-library links and website technology findings. Completed findings are shared with signed-in Glyph users. Existing company fields, contacts and Salesforce records are not changed. This permission cannot send, enroll or delete. Frevana performs the external research; Glyph only queues and stores it.</p>' : ''}
+${state.scopes.includes(MCP_COMPANY_RESEARCH_SCOPE) ? '<p>This client can enable company research, discover and claim jobs for your account, and save ad-library links and website technology findings. Completed findings are shared with signed-in Glyph users. Existing company fields, contacts and Salesforce records are not changed. This permission cannot send, enroll or delete. The authorized client performs the external research; Glyph only queues and stores it.</p>' : ''}
 <p>This client cannot send outreach email, enroll recipients, change CRM data, book meetings, access your Gmail mailbox or read credentials.</p>
 <p>Redirecting to: <strong>${escapedHost}</strong></p>
-${localRedirect ? '<p role="note">This local application can receive the authorization response on your device.</p>' : ''}
+${localRedirect ? '<p role="note">After approval, this browser redirects to a local callback on this device. Keep ' + escapedClientName + ' running so it can receive the authorization response and finish connecting.</p>' : ''}
 <form method="post" action="/api/mcp/consent">
 <input type="hidden" name="nonce" value="${escapeHtml(state.nonce)}">
 <button name="decision" value="approve" type="submit">Allow requested access</button>

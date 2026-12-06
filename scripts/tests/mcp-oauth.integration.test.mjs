@@ -6,6 +6,7 @@ import {
   beginAuthorization,
   aliceOpportunity,
   bobOpportunity,
+  callback,
   clientId,
   exchangeCode,
   h,
@@ -26,6 +27,59 @@ import {
 
 beforeAll(setupMcpTestContext);
 afterAll(teardownMcpTestContext);
+
+test('loopback consent names Frevana and warns that its callback must be running', async () => {
+  const pending = await beginAuthorization(
+    ownerOne,
+    randomUUID(),
+    ['glyph:read'],
+    'http://localhost:10222/callback',
+  );
+
+  expect(pending.html).toContain(
+    '<title>Connect Frevana MCP Client to Glyph</title>',
+  );
+  expect(pending.html).toContain(
+    '<h1>Connect Frevana MCP Client to Glyph</h1>',
+  );
+  expect(pending.html).toContain(
+    'Keep Frevana MCP Client running so it can receive the authorization response',
+  );
+  expect(pending.html).not.toContain('Connect Claude to Glyph');
+});
+
+test('consent safely escapes the registered client name', async () => {
+  const registration = await appRequest('/register', {
+    method: 'POST',
+    body: {
+      client_name: '<img src=x onerror=alert(1)>',
+      redirect_uris: [callback],
+      token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+    },
+  });
+  expect(registration.status).toBe(201);
+  const client = await registration.json();
+  const { challenge } = pkcePair();
+  const values = new URLSearchParams({
+    response_type: 'code',
+    client_id: client.client_id,
+    redirect_uri: callback,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    resource,
+    scope: 'glyph:read',
+  });
+  const response = await appRequest(`/authorize?${values}`, {
+    user: ownerOne,
+  });
+  const html = await response.text();
+
+  expect(response.status).toBe(200);
+  expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  expect(html).not.toContain('<img src=x onerror=alert(1)>');
+});
 
 test('discovery, registration limits, and unauthenticated requests are guarded', async () => {
   const discovery = await appRequest('/.well-known/oauth-authorization-server');

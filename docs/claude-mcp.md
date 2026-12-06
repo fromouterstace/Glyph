@@ -14,12 +14,12 @@ It uses stateless Streamable HTTP at the published endpoint:
 - OAuth authorization-server metadata:
   `https://glyph.rocks/.well-known/oauth-authorization-server`
 
-Claude discovers OAuth and performs Dynamic Client Registration at
+MCP clients discover OAuth and perform Dynamic Client Registration at
 `/register`. Authorization, token exchange, refresh and revocation use
-`/authorize`, `/token` and `/revoke` on the published origin. Only Claude's
-hosted callback and Claude Code loopback callbacks are accepted. OAuth uses
-authorization-code flow with S256 PKCE; Glyph never asks Claude users for a
-shared API key or accepts bearer tokens in URLs.
+`/authorize`, `/token` and `/revoke` on the published origin. Redirects must
+match a registered URI allowed by Glyph. OAuth uses authorization-code flow
+with S256 PKCE; Glyph never asks users for a shared API key or accepts bearer
+tokens in URLs.
 
 ## Connect
 
@@ -115,6 +115,13 @@ client supplies its registered redirect URI, fresh OAuth state and S256 PKCE
 challenge, and retains the matching verifier. The URL requires normal Glyph
 sign-in and explicit owner consent; it cannot alter the current token or grant
 research access by itself.
+
+For Frevana's registered loopback callback
+`http://localhost:10222/callback`, the Frevana client must have its local
+callback listener running before the owner approves consent. Approval redirects
+the browser to that device; the client must receive the authorization code and
+exchange it with its retained PKCE verifier before its grant changes. A browser
+connection-refused page means this callback and token exchange did not complete.
 
 **No deletion:** The user explicitly requires that the MCP server never delete
 Glyph records or files. No destructive tool or file-removal operation is exposed.
