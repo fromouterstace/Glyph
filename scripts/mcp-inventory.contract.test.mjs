@@ -30,7 +30,7 @@ test('MCP integration inventory pins auth, shared reads, scope and paging bounda
     'discovery, registration limits',
     'MCP sign-in return stays same-origin',
     'PKCE consent binds users',
-    'new OAuth requests receive every scope',
+    'Frevana defaults include research',
     'new grants expose draft tools',
     'refresh rotates stored hashes',
     'tool bursts do not block connection discovery',

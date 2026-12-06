@@ -37,6 +37,15 @@ tokens in URLs.
    owner-private activity data, shared-sequence enrollee identities, and
    draft-staging limits before approval.
 
+   Frevana's MCP registration additionally defaults to
+   `glyph:company:research` when its registered name is exactly
+   `Frevana MCP Client` and its sole redirect URI is
+   `http://localhost:10222/callback`. Other clients must explicitly request
+   research or use `request_company_research_reauthorization`. Client names
+   and redirect URIs are self-registered OAuth metadata, not cryptographic
+   proof of application identity; the owner must still review and approve the
+   consent screen.
+
 Existing grants do not gain activity, draft, or enrollee identity access on
 refresh. Reconnect the client and approve the expanded consent to enable those
 tools.
@@ -108,7 +117,7 @@ and status only. Per-recipient rendered copy, message links and provider
 diagnostics stay private. Opportunities, email activity and bookings remain
 limited to the owning Glyph account.
 
-Clients without `glyph:company:research` can call
+Non-Frevana clients without `glyph:company:research` can call
 `request_company_research_reauthorization` to obtain an authorization URL that
 preserves their current scopes and requests the optional research scope. The
 client supplies its registered redirect URI, fresh OAuth state and S256 PKCE

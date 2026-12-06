@@ -9,6 +9,8 @@ export const MCP_SEQUENCE_DRAFT_SCOPE = 'glyph:sequence:draft';
 export const MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE =
   'glyph:sequence:enrollments:read';
 export const MCP_COMPANY_RESEARCH_SCOPE = 'glyph:company:research';
+export const MCP_FREVANA_CLIENT_NAME = 'Frevana MCP Client';
+export const MCP_FREVANA_REDIRECT_URI = 'http://localhost:10222/callback';
 export const MCP_SUPPORTED_SCOPES = [
   MCP_SCOPE,
   MCP_ACTIVITY_SCOPE,
@@ -85,15 +87,32 @@ export function resourceMatches(value: URL | undefined) {
   );
 }
 
-export function requestedScopes(scopes: string[] | undefined) {
+export function isFrevanaMcpClient(
+  client: Pick<OAuthClientInformationFull, 'client_name' | 'redirect_uris'>,
+  requestedRedirectUri: string,
+) {
+  return (
+    client.client_name === MCP_FREVANA_CLIENT_NAME &&
+    requestedRedirectUri === MCP_FREVANA_REDIRECT_URI &&
+    client.redirect_uris.length === 1 &&
+    client.redirect_uris[0] === MCP_FREVANA_REDIRECT_URI
+  );
+}
+
+export function requestedScopes(
+  scopes: string[] | undefined,
+  includeCompanyResearchDefault = false,
+) {
   const requested = scopes?.length ? scopes : [MCP_SCOPE];
+  const defaultScopes = [
+    MCP_ACTIVITY_SCOPE,
+    MCP_SEQUENCE_DRAFT_SCOPE,
+    MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE,
+    ...(includeCompanyResearchDefault ? [MCP_COMPANY_RESEARCH_SCOPE] : []),
+  ];
   const values = [
     ...requested,
-    ...[
-      MCP_ACTIVITY_SCOPE,
-      MCP_SEQUENCE_DRAFT_SCOPE,
-      MCP_SEQUENCE_ENROLLMENTS_READ_SCOPE,
-    ].filter((scope) => !requested.includes(scope)),
+    ...defaultScopes.filter((scope) => !requested.includes(scope)),
   ];
   if (
     values.length < 1 ||

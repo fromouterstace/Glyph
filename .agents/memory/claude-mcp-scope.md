@@ -39,15 +39,20 @@ containing their permission, and require old grants to reconnect and approve
 them. Keep activity owner-private; enrollee reads limited to shared identity and
 status; draft tools may stage only and must not approve, enroll, send, or delete.
 
-Company-research permission is optional and must be requested separately; it is
-not another mandatory scope to append to every authorization.
+Company research defaults only for Frevana's exact dynamic-registration
+profile: client name `Frevana MCP Client` and sole redirect
+`http://localhost:10222/callback`. Other clients must request it separately.
+This profile uses self-asserted OAuth metadata, so owner consent remains
+mandatory and must clearly show the research permission.
 
-**Why:** Research grants let an external worker create durable findings and
-configure discovery. Existing client consent must not silently expand to this
-new write capability.
+**Why:** The user explicitly asked for Frevana's default consent to include
+research, while keeping that access out of other clients' defaults. Research
+grants let an external worker configure discovery and save durable findings.
 
-**How to apply:** Keep the four established normalized scopes, require explicit
-research consent, and preserve exact existing permissions when refreshing tokens.
+**How to apply:** Add research only for the exact Frevana name-and-callback
+profile during new authorization. Keep other clients at the four established
+defaults, require owner approval, and preserve exact existing permissions when
+refreshing tokens.
 
 Keep MCP connection/discovery budgets separate from tool-execution budgets.
 

@@ -23,11 +23,14 @@ queued even if Frevana has never made a discovery call.
    through Replit Publish. Review the actual proposed schema diff and the
    recovery prerequisites in [database safety](database-safety.md). Do not run
    the review SQL or a custom migration runner against production.
-2. Reauthorize Frevana at `https://glyph.rocks/api/mcp`, explicitly requesting
-   `glyph:read glyph:company:research`. Glyph retains the existing consent
-   normalization for activity, individual draft intake and enrollment reads.
-   Research is an **optional additional scope**, not an automatic expansion of
-   existing grants. Refreshing an old token cannot add it.
+2. Reauthorize Frevana at `https://glyph.rocks/api/mcp`. New Frevana
+   authorizations default to `glyph:company:research` in addition to Glyph's
+   four baseline scopes when the registered client name is `Frevana MCP Client`
+   and its sole redirect URI is `http://localhost:10222/callback`. Verify the
+   research permission appears on the consent screen before approval. Other
+   clients must explicitly request the research scope or call the
+   reauthorization helper. This default does not expand existing grants;
+   refreshing an old token cannot add research.
 3. Approve the consent screen. The existing registered redirect policy applies,
    including the previously approved `http://localhost:10222/callback`.
     That loopback callback is not a public HTTP service. Frevana must have its
@@ -157,9 +160,12 @@ verification by Glyph. A website advertising pixel **does not prove active ads**
 
 ## Frevana worker prompt
 
-> Connect to Glyph's MCP server at https://glyph.rocks/api/mcp using OAuth with
-> glyph:read and glyph:company:research. Inspect the live tool schemas. Stop and
-> ask me to reauthorize if the research tools are missing. Do not use MCP-Rib.
+> Connect to Glyph's MCP server at https://glyph.rocks/api/mcp using OAuth.
+> Frevana's registered client should receive glyph:read,
+> glyph:activity:read, glyph:sequence:draft,
+> glyph:sequence:enrollments:read, and glyph:company:research by default.
+> Inspect the consent screen and live tool schemas. Stop and ask me to
+> reauthorize if the research tools are missing. Do not use MCP-Rib.
 >
 > After I enable company research, poll list_company_research_jobs, advancing
 > scans until scanComplete. Do not bulk-queue existing companies or enable

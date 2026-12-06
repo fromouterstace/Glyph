@@ -718,15 +718,21 @@ published and verified in production.
 
 ### Company research boundary
 
-Frevana may use Glyph's optional `glyph:company:research` MCP permission to
-discover and claim its account's company-research jobs and save findings. The
+Frevana's matching MCP registration defaults to the
+`glyph:company:research` permission to discover and claim its account's
+company-research jobs and save findings. Other clients keep research optional.
+The default matches the exact registered client name `Frevana MCP Client` and
+its sole redirect URI `http://localhost:10222/callback`; dynamic OAuth metadata
+is self-asserted, so this is a convenience profile rather than cryptographic
+client identity. Consent still names the scope and requires explicit owner
+approval. Existing grants never gain research automatically. The
 initial enabling baselines existing companies without automatic backfill before
 returning enabled. Glyph's server-side detector checks every five seconds and
 queues new company identities independently of MCP polling; existing companies
 need explicit requests. Frevana must still run a worker to consume those jobs.
-Clients without research access may request a reauthorization URL, but the owner
-must sign in and explicitly approve the additional scope; the current grant is
-never silently expanded.
+Non-Frevana clients without research access may request a reauthorization URL,
+but the owner must sign in and explicitly approve the additional scope; the
+current grant is never silently expanded.
 Frevana, not Glyph, browses sources and schedules this work. Research jobs and
 configuration remain owner-only; completed company business findings are shared
 with signed-in users. New consent is required; token refresh never expands

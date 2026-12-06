@@ -27,6 +27,7 @@ import {
   CONSENT_TTL_SECONDS,
   clientIsSafe,
   hashOpaqueToken,
+  isFrevanaMcpClient,
   MCP_RESOURCE_URL,
   newOpaqueToken,
   normalizeClient,
@@ -96,7 +97,10 @@ export const glyphMcpOAuthProvider: OAuthServerProvider = {
       throw new InvalidTargetError(
         'This authorization request targets another resource.',
       );
-    const scopes = requestedScopes(params.scopes);
+    const scopes = requestedScopes(
+      params.scopes,
+      isFrevanaMcpClient(client, params.redirectUri),
+    );
     if (params.state && params.state.length > 1024)
       throw new InvalidRequestError('Authorization state is too long.');
 

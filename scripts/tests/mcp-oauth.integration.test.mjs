@@ -29,11 +29,24 @@ beforeAll(setupMcpTestContext);
 afterAll(teardownMcpTestContext);
 
 test('loopback consent names Frevana and warns that its callback must be running', async () => {
+  const registration = await appRequest('/register', {
+    method: 'POST',
+    body: {
+      client_name: 'Frevana MCP Client',
+      redirect_uris: ['http://localhost:10222/callback'],
+      token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+    },
+  });
+  expect(registration.status).toBe(201);
+  const frevanaClient = await registration.json();
   const pending = await beginAuthorization(
     ownerOne,
     randomUUID(),
     ['glyph:read'],
     'http://localhost:10222/callback',
+    frevanaClient.client_id,
   );
 
   expect(pending.html).toContain(
@@ -45,7 +58,25 @@ test('loopback consent names Frevana and warns that its callback must be running
   expect(pending.html).toContain(
     'Keep Frevana MCP Client running so it can receive the authorization response',
   );
+  expect(pending.html).toContain('<code>glyph:company:research</code>');
+  expect(pending.html).toContain('save ad-library links');
   expect(pending.html).not.toContain('Connect Claude to Glyph');
+
+  const approved = await approveAuthorization(ownerOne, pending);
+  expect(approved.status).toBe(303);
+  const code = new URL(approved.headers.get('location')).searchParams.get(
+    'code',
+  );
+  const tokenResponse = await exchangeCode(
+    code,
+    pending.verifier,
+    'http://localhost:10222/callback',
+    frevanaClient.client_id,
+  );
+  expect(tokenResponse.status).toBe(200);
+  expect((await tokenResponse.json()).scope).toContain(
+    'glyph:company:research',
+  );
 });
 
 test('consent safely escapes the registered client name', async () => {
@@ -247,7 +278,7 @@ test('PKCE consent binds users and scoped MCP tools remain discoverable', async 
   expect(wrongOrigin.status).toBe(401);
 });
 
-test('new OAuth requests receive every scope; already-issued grants stay unchanged', async () => {
+test('Frevana defaults include research while other clients retain the baseline scopes', async () => {
   const pending = await beginAuthorization(ownerTwo, randomUUID(), [
     'glyph:read',
   ]);
@@ -257,6 +288,7 @@ test('new OAuth requests receive every scope; already-issued grants stay unchang
   expect(pending.html).toContain(
     '<code>glyph:sequence:enrollments:read</code>',
   );
+  expect(pending.html).not.toContain('<code>glyph:company:research</code>');
   expect(pending.html).toContain(
     'names, email addresses, and enrollment status',
   );
@@ -276,6 +308,7 @@ test('new OAuth requests receive every scope; already-issued grants stay unchang
   expect(token.scope).toContain('glyph:activity:read');
   expect(token.scope).toContain('glyph:sequence:draft');
   expect(token.scope).toContain('glyph:sequence:enrollments:read');
+  expect(token.scope).not.toContain('glyph:company:research');
   const available = await mcpRequest(token.access_token, 38, 'tools/list');
   const names = available.body.result.tools.map((tool) => tool.name);
   expect(names).toContain('search_my_email_activity');

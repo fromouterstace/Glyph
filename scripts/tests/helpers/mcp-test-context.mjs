@@ -74,11 +74,12 @@ export async function beginAuthorization(
   state = randomUUID(),
   scopes,
   redirectUri = callback,
+  authorizationClientId = clientId,
 ) {
   const { verifier, challenge } = pkcePair();
   const values = {
     response_type: 'code',
-    client_id: clientId,
+    client_id: authorizationClientId,
     redirect_uri: redirectUri,
     code_challenge: challenge,
     code_challenge_method: 'S256',
@@ -114,12 +115,17 @@ export async function approveAuthorization(
   });
 }
 
-export async function exchangeCode(code, verifier, redirectUri = callback) {
+export async function exchangeCode(
+  code,
+  verifier,
+  redirectUri = callback,
+  exchangeClientId = clientId,
+) {
   return appRequest('/token', {
     method: 'POST',
     body: new URLSearchParams({
       grant_type: 'authorization_code',
-      client_id: clientId,
+      client_id: exchangeClientId,
       code,
       code_verifier: verifier,
       redirect_uri: redirectUri,
@@ -262,7 +268,7 @@ export async function setupMcpTestContext() {
   const registration = await appRequest('/register', {
     method: 'POST',
     body: {
-      client_name: 'Frevana MCP Client',
+      client_name: 'Glyph MCP Test Client',
       redirect_uris: [callback, 'http://localhost:10222/callback'],
       token_endpoint_auth_method: 'none',
       grant_types: ['authorization_code', 'refresh_token'],
