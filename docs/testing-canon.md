@@ -113,6 +113,15 @@ Salesforce activity export must retain the
 isolated PostgreSQL claims and mocked writes; read-only native connection verification
 is not evidence of end-to-end Task creation in Salesforce.
 
+The calendar-click workflow must retain exact-HTTPS-link and single-recipient
+unit coverage, database constraints and owner/consent fencing, one-Lead matching,
+field-permission checks, quota/backoff and uncertain-write reconciliation tests,
+plus settings UI and route authorization coverage. Prove that a group email,
+duplicate Lead, automated scanner, changed consent generation, changed Salesforce
+identity, disabled workflow, or unavailable checkbox never produces an unsafe
+write. Mocked Salesforce success does not prove the live custom field is
+updateable or that the org's quota has recovered.
+
 ## Salesforce CRM mirror and email-to-Contacted automation
 
 The automatic Lead/Opportunity mirror and approved Lead status automation must

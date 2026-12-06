@@ -17,6 +17,7 @@ import {
   pendingSalesforceActivity,
   salesforceConsentStillValid,
 } from './salesforce-store';
+import { runSalesforceCalendarClickBatch } from './salesforce-calendar-click-worker';
 
 type Pending = Awaited<ReturnType<typeof pendingSalesforceActivity>>[number];
 async function processDelivery(row: Pending, stopping: () => boolean) {
@@ -154,6 +155,7 @@ export async function runSalesforceBatch(
   try {
     await holdInterruptedSalesforceActivity();
     await enqueueSalesforceActivity();
+    await runSalesforceCalendarClickBatch(stopping);
     for (const row of await pendingSalesforceActivity()) {
       if (stopping()) break;
       await processDelivery(row, stopping);

@@ -254,7 +254,10 @@ export interface SalesforceRecordValues {
 }
 
 export interface SalesforceSubscription {
-  enabled: boolean;
+  enabled?: boolean;
+  calendarClickEnabled?: boolean;
+  /** @maxLength 2048 */
+  calendarClickUrl?: string;
 }
 
 export interface SalesforceVerification {
@@ -420,6 +423,8 @@ export interface SalesforceEnrollmentResult {
 
 export type SalesforceSettingsStateCounts = {[key: string]: number};
 
+export type SalesforceSettingsStateCalendarClickCounts = {[key: string]: number};
+
 export interface SalesforceDeliveryResult {
   eventId: string;
   status: string;
@@ -433,7 +438,10 @@ export interface SalesforceSettingsState {
   enabled: boolean;
   configured: boolean;
   workerEnabled: boolean;
+  calendarClickEnabled: boolean;
+  calendarClickUrl: string;
   counts: SalesforceSettingsStateCounts;
+  calendarClickCounts: SalesforceSettingsStateCalendarClickCounts;
   recent: SalesforceDeliveryResult[];
 }
 

@@ -7,5 +7,8 @@
  */
 
 export interface SalesforceSubscription {
-  enabled: boolean;
+  enabled?: boolean;
+  calendarClickEnabled?: boolean;
+  /** @maxLength 2048 */
+  calendarClickUrl?: string;
 }

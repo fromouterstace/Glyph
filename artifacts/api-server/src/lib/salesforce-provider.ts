@@ -16,11 +16,14 @@ const providerResult = z.object({
   organization_id: z.string().optional(),
   user_id: z.string().optional(),
   createable: z.boolean().optional(),
+  updateable: z.boolean().optional(),
   fields: z
     .array(
       z.object({
         name: z.string(),
         createable: z.boolean(),
+        updateable: z.boolean().optional(),
+        type: z.string().optional(),
         picklistValues: z
           .array(z.object({ value: z.string(), active: z.boolean() }))
           .optional(),
@@ -189,6 +192,77 @@ export async function verifySalesforceAccess() {
   )
     throw new SalesforceError('task_permission_required');
   return identity;
+}
+
+export async function verifySalesforceCalendarClickAccess() {
+  const identity = await salesforceIdentity();
+  const lead = await salesforceRequest(`${base}/sobjects/Lead/describe`);
+  const field = lead.fields?.find(
+    (candidate) => candidate.name === 'Calendar_to_LinkedIn_Task__c',
+  );
+  if (!lead.updateable || field?.type !== 'boolean' || !field.updateable)
+    throw new SalesforceError('calendar_click_field_unavailable');
+  return identity;
+}
+
+export async function findSalesforceCalendarClickLead(email: string) {
+  if (
+    !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email) ||
+    email.length > 254
+  )
+    throw new SalesforceError('recipient_not_single_address');
+  const literal = email.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
+  const records = await query(
+    `SELECT Id, Calendar_to_LinkedIn_Task__c FROM Lead WHERE Email = '${literal}' AND IsConverted = false LIMIT 2`,
+  );
+  if (records.length > 1) return { kind: 'ambiguous' as const };
+  const lead = records[0];
+  if (!lead) return { kind: 'unmatched' as const };
+  if (
+    !validId(lead.Id) ||
+    !lead.Id.startsWith('00Q') ||
+    typeof lead.Calendar_to_LinkedIn_Task__c !== 'boolean'
+  )
+    throw new SalesforceError('invalid_lead_record');
+  return {
+    kind: 'matched' as const,
+    id: lead.Id,
+    checked: lead.Calendar_to_LinkedIn_Task__c,
+  };
+}
+
+export async function readSalesforceCalendarClickFlag(id: string) {
+  if (!validId(id) || !id.startsWith('00Q'))
+    throw new SalesforceError('invalid_lead_record');
+  const response = await salesforceFetch(
+    `${base}/sobjects/Lead/${id}?fields=Id,Calendar_to_LinkedIn_Task__c`,
+    { method: 'GET' },
+  );
+  const record: unknown = await withinDeadline(response.json(), 5000);
+  if (
+    !record ||
+    typeof record !== 'object' ||
+    !('Calendar_to_LinkedIn_Task__c' in record) ||
+    typeof record.Calendar_to_LinkedIn_Task__c !== 'boolean'
+  )
+    throw new SalesforceError('invalid_lead_record');
+  return record.Calendar_to_LinkedIn_Task__c;
+}
+
+export async function setSalesforceCalendarClickFlag(id: string) {
+  if (!validId(id) || !id.startsWith('00Q'))
+    throw new SalesforceError('invalid_lead_record');
+  const response = await salesforceFetch(
+    `${base}/sobjects/Lead/${id}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ Calendar_to_LinkedIn_Task__c: true }),
+    },
+    true,
+  );
+  if (response.status !== 204)
+    throw new Error('Salesforce Lead update outcome unknown');
 }
 function validId(value: unknown): value is string {
   return (

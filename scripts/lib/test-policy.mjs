@@ -30,6 +30,7 @@ export const criticalModules = [
   'gmail-label-parser',
   'mcp-oauth-policy',
   'mcp-rate-limit',
+  'salesforce-calendar-click-policy',
 ];
 
 // Discovery is a separate invariant from coverage percentages: absent tests
@@ -94,6 +95,7 @@ export const requiredUnitSuites = [
   'test-web-recipients.mjs',
   'test-web-replies.mjs',
   'test-mcp-security.mjs',
+  'test-salesforce-calendar-click.mjs',
 ];
 
 export const requiredQualityChains = {

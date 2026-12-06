@@ -59,6 +59,11 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   sf.owner_id, sf.enabled, sf.enabled_since, sf.consent_id, sf.organization_id, sf.user_id, sf.updated_at,
   sfd.event_id, sfd.consent_id, sfd.organization_id, sfd.user_id, sfd.status, sfd.attempts,
   sfd.targets, sfd.error_code, sfd.next_at, sfd.updated_at,
+   sfccs.owner_id, sfccs.enabled, sfccs.url, sfccs.enabled_since, sfccs.consent_id,
+   sfccs.organization_id, sfccs.user_id, sfccs.updated_at,
+   sfccd.message_id, sfccd.event_id, sfccd.owner_id, sfccd.consent_id, sfccd.organization_id,
+   sfccd.user_id, sfccd.email_consent_at, sfccd.lead_id, sfccd.status, sfccd.attempts, sfccd.error_code,
+   sfccd.next_at, sfccd.updated_at,
   crm.owner_id, crm.contact_email, crm.stage, crm.closed_outcome, crm.notes, crm.updated_at,
   sfcrm.organization_id, sfcrm.object_type, sfcrm.salesforce_id, sfcrm.name, sfcrm.email,
   sfcrm.company, sfcrm.title, sfcrm.phone, sfcrm.company_name, sfcrm.website,
@@ -115,6 +120,8 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_slack_deliveries sd ON false
   LEFT JOIN glyph_salesforce_settings sf ON false
   LEFT JOIN glyph_salesforce_deliveries sfd ON false
+   LEFT JOIN glyph_salesforce_calendar_click_settings sfccs ON false
+   LEFT JOIN glyph_salesforce_calendar_click_deliveries sfccd ON false
   LEFT JOIN glyph_crm_records crm ON false
   LEFT JOIN glyph_salesforce_crm_records sfcrm ON false
   LEFT JOIN glyph_salesforce_crm_sync sfcrms ON false

@@ -46,6 +46,10 @@ administrator opt-in for the native shared connection, conservative email matchi
 all-linked-opportunity logging, safe metadata-only payloads and durable receipts.
 Connecting Salesforce or viewing shared Glyph records is not export consent.
 Never guess between duplicate recipient records or replay uncertain writes.
+The calendar-click workflow is separately enabled by each administrator, matches
+only a configured exact HTTPS link, and may set only the designated Lead checkbox
+when one recipient maps to exactly one Lead. Clicks remain approximate signals,
+not proof of recipient identity; ambiguous recipients and duplicate Leads are held.
 
 ## Salesforce fields are controlled copy inputs
 

@@ -37,6 +37,12 @@ indexes, does not backfill the company directory and changes no existing records
 Research OAuth scope expansion requires new consent. Isolated-schema tests
 rehearse the new queue; production recovery and Publish diff review still apply.
 
+Schema review 33 adds the separately opt-in Salesforce calendar-click settings
+and durable click-update queue. Both tables are additive; the workflow defaults
+off, has no historical backfill, and stores only owner/consent/connection
+generations plus message/event references and the matched Lead ID. Production
+schema changes still require review of the actual Replit Publish diff.
+
 Schema review 31 expands reporting with `glyph_sequence_groups` and
 `glyph_sequence_group_members` only. Composite foreign keys enforce same-owner
 membership, and a partial unique index permits one current group per sequence

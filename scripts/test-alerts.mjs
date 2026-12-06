@@ -55,6 +55,35 @@ test('email delivery requires explicit consent, a mailbox and an allowed live si
   );
   assert.match(alertCaveat, /not proof.*human read/);
 });
+test('the configured exact calendar URL can alert while general click alerts are off', () => {
+  const click = {
+    ...event,
+    type: 'click',
+    url: 'https://calendar.notion.so/meet/owner/chat?source=email',
+  };
+  const calendar = {
+    enabled: true,
+    url: 'https://calendar.notion.so/meet/owner/chat',
+  };
+  assert.equal(
+    wantsEmailAlert(
+      { ...settings, notifyClicks: false },
+      click,
+      undefined,
+      calendar,
+    ),
+    true,
+  );
+  assert.equal(
+    wantsEmailAlert(
+      { ...settings, notifyClicks: false },
+      { ...click, url: 'https://calendar.notion.so/meet/other/chat' },
+      undefined,
+      calendar,
+    ),
+    false,
+  );
+});
 
 function fixture({
   claim = true,

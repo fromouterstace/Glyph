@@ -482,6 +482,63 @@ test('sent deliveries require their Gmail confirmation ID', async () => {
   );
 });
 
+test('calendar-click settings and delivery rows require bounded consent and results', async () => {
+  await verifyCase(
+    'glyph_salesforce_calendar_click_settings_consent_check',
+    ['owner_id', 'enabled', 'url'],
+    ['calendar-settings-valid', false, ''],
+    ['calendar-settings-invalid', true, ''],
+  );
+  const columns = [
+    'message_id',
+    'event_id',
+    'owner_id',
+    'consent_id',
+    'email_consent_at',
+    'organization_id',
+    'user_id',
+    'status',
+    'attempts',
+    'lead_id',
+  ];
+  const row = (status, attempts = 0, leadId = null) => [
+    message.id,
+    integrityEventId,
+    message.ownerId,
+    'calendar-consent',
+    new Date(),
+    'calendar-org',
+    'calendar-user',
+    status,
+    attempts,
+    leadId,
+  ];
+  await verifyCase(
+    'glyph_salesforce_calendar_click_deliveries_status_check',
+    columns,
+    row('pending'),
+    row('invalid'),
+  );
+  await verifyCase(
+    'glyph_salesforce_calendar_click_deliveries_attempts_check',
+    columns,
+    row('pending', 0),
+    row('pending', 9),
+  );
+  await verifyCase(
+    'glyph_salesforce_calendar_click_deliveries_claim_check',
+    columns,
+    row('pending', 0),
+    row('sending', 0),
+  );
+  await verifyCase(
+    'glyph_salesforce_calendar_click_deliveries_sent_lead_check',
+    columns,
+    row('sent', 1, '00Q000000000001AAA'),
+    row('sent', 1),
+  );
+});
+
 const confirmation = (status, payload, gmailId = null) => [
   bookingOfferId,
   status,

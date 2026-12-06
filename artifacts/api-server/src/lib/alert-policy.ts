@@ -1,4 +1,6 @@
 // Used both when accepting a signal and immediately before sending its alert.
+import { isCalendarClickUrl } from './salesforce-calendar-click-policy';
+
 export function wantsEmailAlert(
   settings:
     | {
@@ -9,9 +11,19 @@ export function wantsEmailAlert(
         notifyClicks: boolean;
       }
     | undefined,
-  event: { type: string; automated: boolean; occurredAt: Date },
+  event: {
+    type: string;
+    automated: boolean;
+    occurredAt: Date;
+    url?: string | null;
+  },
   consentAt?: Date,
+  calendarClick?: { enabled?: boolean; url?: string } | null,
 ) {
+  const calendarClickMatch =
+    event.type === 'click' &&
+    !!calendarClick?.enabled &&
+    isCalendarClickUrl(event.url, calendarClick.url);
   return (
     !!settings?.emailAlerts &&
     !!settings.emailAlertsSince &&
@@ -21,7 +33,8 @@ export function wantsEmailAlert(
     (!consentAt ||
       consentAt.getTime() === settings.emailAlertsSince.getTime()) &&
     ((event.type === 'open' && settings.notifyOpens) ||
-      (event.type === 'click' && settings.notifyClicks))
+      (event.type === 'click' &&
+        (settings.notifyClicks || calendarClickMatch)))
   );
 }
 

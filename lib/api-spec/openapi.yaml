@@ -2094,9 +2094,10 @@ components:
     SalesforceSubscription:
       type: object
       additionalProperties: false
-      required: [enabled]
       properties:
         enabled: { type: boolean }
+        calendarClickEnabled: { type: boolean }
+        calendarClickUrl: { type: string, maxLength: 2048 }
     SalesforceVerification:
       type: object
       required: [verified]
@@ -2239,12 +2240,27 @@ components:
         skipped: { type: integer }
     SalesforceSettingsState:
       type: object
-      required: [enabled, configured, workerEnabled, counts, recent]
+      required:
+        [
+          enabled,
+          configured,
+          workerEnabled,
+          counts,
+          calendarClickEnabled,
+          calendarClickUrl,
+          calendarClickCounts,
+          recent,
+        ]
       properties:
         enabled: { type: boolean }
         configured: { type: boolean }
         workerEnabled: { type: boolean }
+        calendarClickEnabled: { type: boolean }
+        calendarClickUrl: { type: string }
         counts:
+          type: object
+          additionalProperties: { type: integer }
+        calendarClickCounts:
           type: object
           additionalProperties: { type: integer }
         recent:

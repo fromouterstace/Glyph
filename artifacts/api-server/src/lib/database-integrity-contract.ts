@@ -44,6 +44,12 @@ import {
   researchIndexContracts,
   researchPrimaryKeyContracts,
 } from './company-research-integrity';
+import {
+  salesforceCalendarClickCheckContracts,
+  salesforceCalendarClickIndexContracts,
+  salesforceCalendarClickPrimaryKeyContracts,
+  salesforceCalendarClickReferenceContracts,
+} from './salesforce-calendar-click-integrity';
 
 export type DatabaseCheckContract = {
   name: string;
@@ -88,6 +94,7 @@ function check(
 // pg_get_expr may format the same associative weekday predicate differently
 // across dev/prod catalogs. Only those two reviewed forms are accepted.
 export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
+  ...salesforceCalendarClickCheckContracts,
   ...researchCheckContracts,
   ...sequenceGroupCheckContracts,
   ...individualCheckContracts,
@@ -465,6 +472,7 @@ function primaryKey(
 
 export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] =
   [
+    ...salesforceCalendarClickPrimaryKeyContracts,
     ...sequenceGroupPrimaryKeyContracts,
     ...researchPrimaryKeyContracts,
     ...individualPrimaryKeyContracts,
@@ -569,6 +577,7 @@ function index(
 // Names are diagnostic labels only. Readiness matches the index's table,
 // ordered key columns, access method, uniqueness and predicate semantics.
 export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
+  ...salesforceCalendarClickIndexContracts,
   ...sequenceGroupIndexContracts,
   ...researchIndexContracts,
   ...individualIndexContracts,
@@ -839,6 +848,7 @@ function reference(
 // references remain staged specifications, exercised only in fixture rehearsals.
 export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
   [
+    ...salesforceCalendarClickReferenceContracts,
     ...sequenceGroupReferenceContracts,
     ...individualReferenceContracts,
     ...sequenceReferenceContracts,

@@ -15,6 +15,9 @@ const h = vi.hoisted(() => ({
     configured: false,
     workerEnabled: true,
     counts: {},
+    calendarClickEnabled: false,
+    calendarClickUrl: '',
+    calendarClickCounts: {},
     recent: [],
   } as SalesforceSettingsState,
   mutate: vi.fn(),
@@ -76,6 +79,9 @@ afterEach(() => {
     configured: false,
     workerEnabled: true,
     counts: {},
+    calendarClickEnabled: false,
+    calendarClickUrl: '',
+    calendarClickCounts: {},
     recent: [],
   };
 });
@@ -141,6 +147,39 @@ it('submits only the ownerless enable contract and refreshes the owner-specific 
   await h.options?.mutation?.onSettled?.();
   expect(h.invalidate).toHaveBeenCalledWith({
     queryKey: ['/salesforce/settings', 'owner-a'],
+  });
+});
+it('requires an exact configured HTTPS link and discloses the single-recipient matching rule', () => {
+  render(<SalesforceSettings />);
+  const input = screen.getByTestId('salesforce-calendar-click-url');
+  fireEvent.change(input, {
+    target: { value: 'https://calendar.notion.so/meet/stacybradford/chat' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Enable workflow' }));
+  expect(h.mutate).toHaveBeenCalledWith({
+    data: {
+      calendarClickEnabled: true,
+      calendarClickUrl: 'https://calendar.notion.so/meet/stacybradford/chat',
+    },
+  });
+  expect(
+    screen.getByTestId('settings-salesforce').textContent,
+  ).toContain('exactly one recipient');
+  expect(
+    screen.getByTestId('settings-salesforce').textContent,
+  ).toContain('approximate');
+});
+it('allows disabling a previously enabled calendar workflow after admin access is removed', () => {
+  h.admin = false;
+  h.data.calendarClickEnabled = true;
+  h.data.calendarClickUrl =
+    'https://calendar.notion.so/meet/stacybradford/chat';
+  render(<SalesforceSettings />);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Disable workflow' }),
+  );
+  expect(h.mutate).toHaveBeenCalledWith({
+    data: { calendarClickEnabled: false },
   });
 });
 it('Preview prevents activation while allowing read-only connection verification', () => {

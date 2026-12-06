@@ -5,6 +5,7 @@ import {
   glyphEvents,
   glyphMessages,
   glyphSettings,
+  glyphSalesforceCalendarClickSettings,
 } from '@workspace/db';
 import {
   escapeHtml,
@@ -21,6 +22,7 @@ import {
   wantsEmailAlert,
   withinDeadline,
 } from './alert-policy';
+import { isCalendarClickUrl } from './salesforce-calendar-click-policy';
 
 let running = false;
 
@@ -51,6 +53,12 @@ export async function drainAlerts() {
           .select()
           .from(glyphSettings)
           .where(eq(glyphSettings.ownerId, delivery.ownerId));
+        const [calendarConfig] = await db
+          .select()
+          .from(glyphSalesforceCalendarClickSettings)
+          .where(
+            eq(glyphSalesforceCalendarClickSettings.ownerId, delivery.ownerId),
+          );
         const [row] = await db
           .select({ event: glyphEvents, message: glyphMessages })
           .from(glyphEvents)
@@ -59,7 +67,12 @@ export async function drainAlerts() {
         if (!row) return;
         if (delivery.status === 'pending') {
           if (
-            !wantsEmailAlert(settings, row.event, delivery.consentAt) ||
+            !wantsEmailAlert(
+              settings,
+              row.event,
+              delivery.consentAt,
+              calendarConfig,
+            ) ||
             now.getTime() - delivery.createdAt.getTime() > 24 * 60 * 60_000
           ) {
             await db
@@ -98,6 +111,7 @@ export async function drainAlerts() {
             .where(eq(glyphDeliveries.id, delivery.id));
           return;
         }
+        let claimedCalendarMatch = false;
         await deliverAlert(delivery.status, {
           claim: async () =>
             db.transaction(async (tx) => {
@@ -106,11 +120,33 @@ export async function drainAlerts() {
                 .from(glyphSettings)
                 .where(eq(glyphSettings.ownerId, delivery.ownerId))
                 .for('update');
+              const [currentCalendarConfig] = await tx
+                .select()
+                .from(glyphSalesforceCalendarClickSettings)
+                .where(
+                  eq(
+                    glyphSalesforceCalendarClickSettings.ownerId,
+                    delivery.ownerId,
+                  ),
+                )
+                .for('update');
               if (
-                !wantsEmailAlert(current, row.event, delivery.consentAt) ||
+                !wantsEmailAlert(
+                  current,
+                  row.event,
+                  delivery.consentAt,
+                  currentCalendarConfig,
+                ) ||
                 current.alertMailbox !== delivery.mailbox
               )
                 return false;
+              claimedCalendarMatch =
+                delivery.type === 'click' &&
+                !!currentCalendarConfig?.enabled &&
+                isCalendarClickUrl(
+                  row.event.url,
+                  currentCalendarConfig.url,
+                );
               const [recent] = await tx
                 .select()
                 .from(glyphDeliveries)
@@ -142,8 +178,11 @@ export async function drainAlerts() {
             }),
           send: async () => {
             const mailbox = delivery.mailbox;
-            const title = `Glyph: ${delivery.type === 'open' ? 'Open' : 'Click'} signal`;
-            const body = `${title}\n\nTracked email: ${row.message.subject}\nAddressed to: ${row.message.recipientEmail}\nSignal received: ${row.event.occurredAt.toISOString()}\n\n${alertCaveat}\n\nOne alert per signal type per email. Manage email alerts in Glyph Settings.`;
+            const title = `Glyph: ${claimedCalendarMatch ? 'Calendar link click' : delivery.type === 'open' ? 'Open' : 'Click'} signal`;
+            const caveat = claimedCalendarMatch
+              ? `${alertCaveat}\n\nA click does not prove the intended recipient clicked; scanners and forwarded messages can generate this signal.`
+              : alertCaveat;
+            const body = `${title}\n\nTracked email: ${row.message.subject}\nAddressed to: ${row.message.recipientEmail}\nSignal received: ${row.event.occurredAt.toISOString()}\n\n${caveat}\n\nAt most one click alert is sent per tracked email. Manage email alerts in Glyph Settings.`;
             // No tracking pixel or tracked links: self-notifications can't loop.
             const response = await withinDeadline(
               userGmailRequest(delivery.ownerId, '/messages/send', {

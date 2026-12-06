@@ -21,6 +21,9 @@ function assertProbeQuery(text) {
       'glyph_message_attachments',
       'glyph_settings',
       'glyph_tracking_budgets',
+      'glyph_salesforce_calendar_click_settings',
+      'glyph_salesforce_calendar_click_deliveries',
+      'sfccd.email_consent_at',
       'glyph_contacts',
       'contacts.email_suffix',
       'glyph_label_imports',
@@ -57,6 +60,8 @@ const requiredIntegrityMarkers = [
   'glyph_gmail_connections_pkey',
   'glyph_gmail_oauth_states_pkey',
   'glyph_deliveries_pkey',
+  'glyph_salesforce_calendar_click_settings_pkey',
+  'glyph_salesforce_calendar_click_deliveries_pkey',
   'glyph_tracking_budgets_message_id_kind_pk',
   'glyph_messages_pixel_token_unique',
   'glyph_events_fingerprint_unique',
@@ -71,6 +76,10 @@ const requiredIntegrityMarkers = [
   'glyph_calendar_salesforce_conversions_offer_fk',
   'glyph_calendar_salesforce_conversions_pkey',
   'glyph_calendar_salesforce_conversions_due_idx',
+  'glyph_salesforce_calendar_click_deliveries_message_id_glyph_messages_id_fk',
+  'glyph_salesforce_calendar_click_deliveries_event_id_glyph_events_id_fk',
+  'glyph_salesforce_calendar_click_event_idx',
+  'glyph_salesforce_calendar_click_due_idx',
   'glyph_deliveries_message_fk',
   'glyph_deliveries_event_fk',
   'glyph_events_message_fk',
@@ -83,6 +92,11 @@ const requiredIntegrityMarkers = [
   'glyph_messages_sent_at_check',
   'glyph_deliveries_status_check',
   'glyph_deliveries_sent_gmail_id_check',
+  'glyph_salesforce_calendar_click_settings_consent_check',
+  'glyph_salesforce_calendar_click_deliveries_status_check',
+  'glyph_salesforce_calendar_click_deliveries_attempts_check',
+  'glyph_salesforce_calendar_click_deliveries_claim_check',
+  'glyph_salesforce_calendar_click_deliveries_sent_lead_check',
   'required_primary_keys',
   'required_indexes',
   'access_method',
@@ -155,7 +169,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 66);
+  assert.equal(names.size, 71);
 });
 
 test('fingerprint alternatives are limited to the reviewed booking round-trip pair', () => {
@@ -190,7 +204,7 @@ test('primary-key and index manifests cover all reviewed application tables', as
   );
   assert.deepEqual([...primaryTables].sort(), Object.keys(shape).sort());
   assert.equal(new Set(primaryTables).size, primaryTables.length);
-  assert.equal(databaseIndexContracts.length, 61);
+  assert.equal(databaseIndexContracts.length, 63);
   assert.deepEqual(
     databaseIndexContracts.find(
       (contract) => contract.name === 'glyph_salesforce_crm_company_idx',
@@ -237,6 +251,8 @@ const reviewedReferenceNames = [
   'glyph_individual_notifications_batch_fk',
   'glyph_slack_deliveries_event_id_glyph_events_id_fk',
   'glyph_salesforce_deliveries_event_id_glyph_events_id_fk',
+  'glyph_salesforce_calendar_click_deliveries_event_id_glyph_events_id_fk',
+  'glyph_salesforce_calendar_click_deliveries_message_id_glyph_messages_id_fk',
 ].sort();
 
 test('reference manifest covers all foreign keys and records their actions', async () => {
