@@ -17,6 +17,15 @@ import {
   tokensTwoReadOnly,
 } from './helpers/mcp-test-context.mjs';
 
+const researchToolNames = [
+  'configure_company_research',
+  'list_company_research_jobs',
+  'claim_company_research',
+  'complete_company_research',
+  'fail_company_research',
+  'get_company_research',
+];
+
 beforeAll(setupMcpTestContext);
 afterAll(teardownMcpTestContext);
 
@@ -26,15 +35,15 @@ test('company research tools require explicit new consent and do not escalate ex
     9501,
     'tools/list',
   );
+  const previousNames = previous.body.result.tools.map((tool) => tool.name);
   expect(
-    previous.body.result.tools.some(
-      (tool) => tool.name === 'claim_company_research',
-    ),
-  ).toBe(false);
+    previousNames.filter((name) => researchToolNames.includes(name)),
+  ).toEqual([]);
   const pending = await beginAuthorization(ownerTwo, randomUUID(), [
     'glyph:read',
     'glyph:company:research',
   ]);
+  expect(pending.html).toContain('<code>glyph:company:research</code>');
   expect(pending.html).toContain('save ad-library links');
   expect(pending.html).toContain('cannot send, enroll or delete');
   const tokens = await issueTokens(ownerTwo, [
@@ -44,16 +53,9 @@ test('company research tools require explicit new consent and do not escalate ex
   expect(tokens.scope).toContain('glyph:company:research');
   const listing = await mcpRequest(tokens.access_token, 9502, 'tools/list');
   const names = listing.body.result.tools.map((tool) => tool.name);
-  expect(names).toEqual(
-    expect.arrayContaining([
-      'configure_company_research',
-      'list_company_research_jobs',
-      'claim_company_research',
-      'complete_company_research',
-      'fail_company_research',
-      'get_company_research',
-    ]),
-  );
+  expect(
+    names.filter((name) => researchToolNames.includes(name)).sort(),
+  ).toEqual([...researchToolNames].sort());
   expect(names).not.toContain('request_company_research_reauthorization');
   const configured = await mcpRequest(tokens.access_token, 9503, 'tools/call', {
     name: 'configure_company_research',
