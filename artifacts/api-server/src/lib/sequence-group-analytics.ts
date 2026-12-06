@@ -12,6 +12,24 @@ import {
   publicGroup,
 } from './sequence-groups';
 import { collectSignals, emptyVariant, recordSent } from './sequence-analytics';
+import { listCohortReports } from './sequence-cohort-reports';
+import { SequenceError } from './sequences';
+
+async function reportingGroup(
+  tx: OwnerTransaction,
+  ownerId: string,
+  id: string,
+) {
+  try {
+    const group = await ownSequenceGroup(tx, ownerId, id);
+    return publicGroup(group, await groupSequenceIds(tx, ownerId, id));
+  } catch (error) {
+    if (!(error instanceof SequenceError) || error.status !== 404) throw error;
+    const [cohort] = await listCohortReports(tx, ownerId, id);
+    if (!cohort) throw error;
+    return cohort;
+  }
+}
 
 async function groupAttempts(
   tx: OwnerTransaction,
@@ -74,8 +92,8 @@ async function groupSignals(
 
 export async function sequenceGroupDetail(ownerId: string, id: string) {
   return withOwnerTransaction(ownerId, async (tx) => {
-    const group = await ownSequenceGroup(tx, ownerId, id);
-    const ids = await groupSequenceIds(tx, ownerId, id);
+    const group = await reportingGroup(tx, ownerId, id);
+    const ids = group.sequenceIds;
     const rows = ids.length
       ? await tx
           .select()
@@ -131,7 +149,7 @@ export async function sequenceGroupDetail(ownerId: string, id: string) {
       if (step) recordSent(step, signal);
     }
     return {
-      group: publicGroup(group, ids),
+      group,
       total,
       statusCounts,
       leads,

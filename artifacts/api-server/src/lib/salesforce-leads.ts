@@ -3,12 +3,14 @@ import { ListSalesforceLeadsResponse } from '@workspace/api-zod';
 import { normalizeLead } from './crm-lead-validation';
 import {
   describedSalesforceObject,
+  invalidateSalesforceDescription,
   selectSalesforceFields,
 } from './salesforce-field-metadata';
 import {
   SalesforceError,
   salesforceIdentity,
   salesforceRequest,
+  type SalesforceIdentity,
 } from './salesforce-provider';
 import {
   SalesforceTextError,
@@ -87,44 +89,67 @@ function leadFieldValues(
   }
   return values;
 }
+type LeadFieldSelection = string[] | { optional: string[] };
+async function requestedLeadFields(
+  selection: LeadFieldSelection,
+  identity: SalesforceIdentity,
+) {
+  const required = Array.isArray(selection);
+  const names = required ? selection : selection.optional;
+  if (!names.length) return [];
+  const metadata = await describedSalesforceObject(
+    'Lead',
+    required ? undefined : identity,
+  );
+  const readable = new Set(
+    metadata.fields.map((field) => field.name.toLowerCase()),
+  );
+  return selectSalesforceFields(
+    metadata.fields,
+    required ? names : names.filter((name) => readable.has(name.toLowerCase())),
+  );
+}
 async function readLeads(
   conditions: string,
   expectedOrganization?: string,
-  extraFieldNames: string[] = [],
+  extraFieldNames: LeadFieldSelection = [],
 ) {
   const identity = await salesforceIdentity();
   if (expectedOrganization && identity.organizationId !== expectedOrganization)
     throw new SalesforceError('organization_changed');
-  const extras = extraFieldNames.length
-    ? selectSalesforceFields(
-        (await describedSalesforceObject('Lead')).fields,
-        extraFieldNames,
-      )
-    : [];
-  const selected = [
-    ...new Set([...fields.split(',').map((field) => field.trim()), ...extras]),
-  ];
-  const soql = `SELECT ${selected.join(', ')} FROM Lead ${conditions}`;
-  const result = await salesforceRequest(
-    `/services/data/v66.0/query?q=${encodeURIComponent(soql)}`,
-  );
-  if (!result.records || result.done !== true || result.records.length > 50)
-    throw new SalesforceError('incomplete_lead_results');
-  const unsafe: string[] = [];
-  const leads = result.records.map((record) => {
-    const lead = presentLead(record);
-    if (extras.length)
-      lead.salesforceFields = leadFieldValues(record, extras, lead, unsafe);
-    return lead;
-  });
-  if (unsafe.length) throw new SalesforceTextError(unsafe);
-  const after = await salesforceIdentity();
-  if (
-    after.organizationId !== identity.organizationId ||
-    after.userId !== identity.userId
-  )
-    throw new SalesforceError('connection_changed');
-  return { organizationId: identity.organizationId, leads };
+  try {
+    const extras = await requestedLeadFields(extraFieldNames, identity);
+    const selected = [
+      ...new Set([
+        ...fields.split(',').map((field) => field.trim()),
+        ...extras,
+      ]),
+    ];
+    const soql = `SELECT ${selected.join(', ')} FROM Lead ${conditions}`;
+    const result = await salesforceRequest(
+      `/services/data/v66.0/query?q=${encodeURIComponent(soql)}`,
+    );
+    if (!result.records || result.done !== true || result.records.length > 50)
+      throw new SalesforceError('incomplete_lead_results');
+    const unsafe: string[] = [];
+    const leads = result.records.map((record) => {
+      const lead = presentLead(record);
+      if (extras.length)
+        lead.salesforceFields = leadFieldValues(record, extras, lead, unsafe);
+      return lead;
+    });
+    if (unsafe.length) throw new SalesforceTextError(unsafe);
+    const after = await salesforceIdentity();
+    if (
+      after.organizationId !== identity.organizationId ||
+      after.userId !== identity.userId
+    )
+      throw new SalesforceError('connection_changed');
+    return { organizationId: identity.organizationId, leads };
+  } catch (error) {
+    invalidateSalesforceDescription('Lead', identity);
+    throw error;
+  }
 }
 export async function listSalesforceLeadPage(search: string, after?: string) {
   if (/\p{Cc}/u.test(search)) throw new SalesforceError('invalid_search');
@@ -154,7 +179,7 @@ export async function listSalesforceLeadPage(search: string, after?: string) {
 export async function selectedSalesforceLeads(
   ids: string[],
   organizationId: string,
-  extraFieldNames: string[] = [],
+  extraFieldNames: LeadFieldSelection = [],
   allowIneligible = false,
 ) {
   // This module is also used independently of HTTP validation.

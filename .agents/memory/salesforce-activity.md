@@ -100,3 +100,15 @@ for current connection identity and permission checks.
 
 **How to apply:** Accept equivalent Salesforce 15-/18-character identifiers;
 fail closed on a different or unverified organization and explain the blocker.
+
+Treat Salesforce field metadata as principal-specific, not organization-wide.
+Metadata caching is a latency optimization, never an approval or sending grant.
+
+**Why:** Users in the same Salesforce organization can have different field
+permissions. An organization-only metadata cache could reuse another connected
+principal's field visibility; cached Lead eligibility could miss a new opt-out.
+
+**How to apply:** Scope reusable metadata to the verified organization and
+Salesforce user. Preserve current identity, live Lead eligibility and mailbox
+checks; provider field-access failures must stop approval rather than use
+previously fetched values.

@@ -77,7 +77,7 @@ export function useIndividualBulkApproval() {
     await cache.invalidateQueries({
       predicate: ({ queryKey }) =>
         typeof queryKey[0] === 'string' &&
-        /^\/api\/glyph\/(?:individual-sequences|sequences|contacts)(?:\/|$)/.test(
+        /^\/api\/glyph\/(?:individual-sequences|sequences|sequence-groups|contacts)(?:\/|$)/.test(
           queryKey[0],
         ),
     });

@@ -2389,6 +2389,10 @@ components:
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        reportType:
+          type: string
+          enum: [group, cohort]
+          description: Cohort reports automatically include approved children and cannot be edited through group mutations.
         revision: { type: integer, minimum: 1 }
         sequenceIds:
           type: array

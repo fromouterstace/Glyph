@@ -37,7 +37,7 @@ export function GroupRow({ g }: { g: SequenceGroup }) {
           {g.sequenceIds.length} sequences · reporting only
         </span>
         <span className="font-mono text-[10px] uppercase text-primary">
-          group
+          {g.reportType === 'cohort' ? 'cohort' : 'group'}
         </span>
         <span className="hidden text-right font-mono text-[11px] text-muted-foreground md:inline">
           {stamp(g.updatedAt)}

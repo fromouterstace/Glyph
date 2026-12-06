@@ -62,7 +62,22 @@ async function individual(who, email) {
       enrollmentId,
     ],
   );
-  return { sequenceId, enrollmentId, draftId };
+  return { sequenceId, enrollmentId, draftId, batchId };
+}
+async function namedCohort() {
+  await h.sql(
+    'UPDATE glyph_individual_batches SET batch_name=$1,lead_ids=$2 WHERE id=$3',
+    [
+      'Shopify pilot',
+      JSON.stringify(['fixture-lead', 'second-lead']),
+      first.batchId,
+    ],
+  );
+  await h.sql(
+    'UPDATE glyph_individual_drafts SET batch_id=$1,lead_id=$2 WHERE id=$3',
+    [first.batchId, 'second-lead', second.draftId],
+  );
+  return first.batchId;
 }
 const request = (path = '', options = {}) =>
   h.request(`/sequence-groups${path}`, { user: owner, ...options });
@@ -105,6 +120,105 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await h?.close();
+});
+
+test('existing named cohorts appear automatically without writing or changing sending records', async () => {
+  const id = await namedCohort();
+  const before = await snapshot();
+  const response = await request();
+  expect(response.status).toBe(200);
+  const { groups } = await response.json();
+  expect(groups).toHaveLength(1);
+  expect(groups[0]).toMatchObject({
+    id,
+    name: 'Shopify pilot',
+    reportType: 'cohort',
+    sequenceIds: [first.sequenceId, second.sequenceId].sort(),
+  });
+  expect((await (await request()).json()).groups).toEqual(groups);
+  expect(await snapshot()).toEqual(before);
+  const stored = await h.sql(
+    'SELECT (SELECT count(*) FROM glyph_sequence_groups)::int AS groups, (SELECT count(*) FROM glyph_sequence_group_members)::int AS members',
+  );
+  expect(stored.rows).toEqual([{ groups: 0, members: 0 }]);
+  expect(edge.proxy).not.toHaveBeenCalled();
+});
+
+test('cohort details aggregate actual signals and preserve independent sending history', async () => {
+  const id = await namedCohort();
+  await sentSignal(first, 'click');
+  await sentSignal(second, 'open');
+  const before = await snapshot();
+  const response = await request(`/${id}`);
+  expect(response.status).toBe(200);
+  const detail = await response.json();
+  expect(detail.group).toMatchObject({
+    id,
+    name: 'Shopify pilot',
+    reportType: 'cohort',
+  });
+  expect(detail.total).toMatchObject({
+    assigned: 2,
+    sent: 2,
+    messagesWithClicks: 1,
+    pixelLoads: 1,
+    messagesWithPixelLoads: 1,
+  });
+  expect(detail.statusCounts).toEqual({ active: 2 });
+  expect(detail.leads).toHaveLength(2);
+  expect(detail.steps).toEqual([{ step: 1, metrics: detail.total }]);
+  expect(JSON.stringify(detail)).not.toContain('PRIVATE_INDIVIDUAL_COPY');
+  expect(await snapshot()).toEqual(before);
+});
+
+test('cohort reports remain owner-private and reject group edits', async () => {
+  const id = await namedCohort();
+  const before = await snapshot();
+  expect((await request(`/${id}`, { user: 'other-owner' })).status).toBe(404);
+  expect((await request(`/${id}`, { user: null })).status).toBe(401);
+  expect(
+    (await (await request('', { user: 'other-owner' })).json()).groups,
+  ).toEqual([]);
+  expect(
+    (
+      await request(`/${id}`, {
+        method: 'PATCH',
+        body: { revision: 1, name: 'Overwrite cohort' },
+      })
+    ).status,
+  ).toBe(404);
+  expect(await snapshot()).toEqual(before);
+});
+
+test('cohort membership follows approvals, retains archived history and coexists with manual groups', async () => {
+  const id = await namedCohort();
+  await h.sql(
+    "UPDATE glyph_individual_drafts SET status='pending_review',sequence_id=NULL,enrollment_id=NULL,approved_by=NULL,approved_at=NULL WHERE id=$1",
+    [second.draftId],
+  );
+  let detail = await (await request(`/${id}`)).json();
+  expect(detail.group.sequenceIds).toEqual([first.sequenceId]);
+  await h.sql(
+    "UPDATE glyph_individual_drafts SET status='approved',sequence_id=$1,enrollment_id=$2,approved_by=$3,approved_at=now() WHERE id=$4",
+    [second.sequenceId, second.enrollmentId, owner, second.draftId],
+  );
+  await h.sql(
+    'UPDATE glyph_individual_drafts SET archived_at=now() WHERE id=$1',
+    [first.draftId],
+  );
+  detail = await (await request(`/${id}`)).json();
+  expect(detail.group.sequenceIds).toEqual(
+    [first.sequenceId, second.sequenceId].sort(),
+  );
+  expect(detail.total.assigned).toBe(2);
+  await h.sql(
+    'UPDATE glyph_individual_drafts SET archived_at=NULL WHERE id=$1',
+    [first.draftId],
+  );
+  const saved = await (await create()).json();
+  const listed = (await (await request()).json()).groups;
+  expect(listed.map((g) => g.id).sort()).toEqual([id, saved.id].sort());
+  expect((await (await request(`/${id}`)).json()).total.assigned).toBe(2);
 });
 
 test('creating and reloading a group persists selected membership without changing sending state', async () => {

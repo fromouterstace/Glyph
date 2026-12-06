@@ -64,6 +64,19 @@ from the session and reuses the existing Salesforce validation, owner-scoped
 intake and batch completion services. Schema review 0033 adds a nullable private
 cohort name; older unnamed batches display a generic fallback.
 
+Named, completed cohorts with approved children automatically appear on the
+Sequences page as owner-private cohort reports. The report uses the saved cohort
+name and the existing reporting totals, per-step signals and per-enrollment
+progress. It is a read-only projection of approved drafts and their existing
+sequences, so existing named cohorts need no backfill, migration, reapproval or
+reenrollment. Viewing or refreshing a report cannot change sending state, copy
+or schedules. Archived intake records retain their approved children's history.
+Pending drafts are excluded; later approvals appear on refresh. Individual and
+bulk approval invalidate the directory's reporting cache, and reports refresh
+every 30 seconds. Automatic cohort reports cannot be renamed or have their
+membership edited through the manual reporting-group API. Manual reporting
+groups remain independent views and may overlap a cohort's reporting.
+
 Requests contain at most ten drafts and are bounded below the JSON body limit.
 The batch is not atomic across requests: earlier saved chunks remain visible
 if a later chunk fails or the user stops/leaves the page. No automatic retry
@@ -232,6 +245,21 @@ identity or connection failures show as failed. Workers do not send
 notifications in Preview.
 
 ## Database and verification
+
+Approval reuses only Salesforce Lead field-description metadata for up to
+30 seconds, keyed by the verified Salesforce organization, user and object.
+Concurrent metadata reads share one provider request; failures are not cached
+and the cache retains at most 32 keys per process. Unpinned metadata callers
+continue to read the provider directly. Optional City/State/Country selection
+and its validation share the same description rather than fetching it twice.
+
+Every approval still reads current Salesforce identity before and after the
+live Lead query, checks current opt-out/conversion/email/location values, and
+validates the sender mailbox. Provider queries enforce current field access;
+failed reads and identity changes invalidate cached metadata. No Lead records,
+mailbox decisions or approval permissions are cached. Fixed-name timing logs
+record Salesforce/mailbox preflight stage, elapsed milliseconds and outcome,
+without recipient identifiers, message copy, credentials or raw errors.
 
 Schema review 0029 adds draft batches, private drafts, and notification rows.
 No historical schema reviews or existing database objects are modified.

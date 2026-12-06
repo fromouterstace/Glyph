@@ -586,6 +586,7 @@ export const ListSequenceGroupsResponse = zod.object({
   "groups": zod.array(zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
+  "reportType": zod.enum(['group', 'cohort']).optional().describe('Cohort reports automatically include approved children and cannot be edited through group mutations.'),
   "revision": zod.int().min(1),
   "sequenceIds": zod.array(zod.uuid()),
   "createdAt": zod.coerce.date(),
@@ -612,6 +613,7 @@ export const CreateSequenceGroupBody = zod.object({
 export const CreateSequenceGroupResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
+  "reportType": zod.enum(['group', 'cohort']).optional().describe('Cohort reports automatically include approved children and cannot be edited through group mutations.'),
   "revision": zod.int().min(1),
   "sequenceIds": zod.array(zod.uuid()),
   "createdAt": zod.coerce.date(),
@@ -679,6 +681,7 @@ export const GetSequenceGroupResponse = zod.object({
   "group": zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
+  "reportType": zod.enum(['group', 'cohort']).optional().describe('Cohort reports automatically include approved children and cannot be edited through group mutations.'),
   "revision": zod.int().min(1),
   "sequenceIds": zod.array(zod.uuid()),
   "createdAt": zod.coerce.date(),
@@ -749,6 +752,7 @@ export const UpdateSequenceGroupBody = zod.object({
 export const UpdateSequenceGroupResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
+  "reportType": zod.enum(['group', 'cohort']).optional().describe('Cohort reports automatically include approved children and cannot be edited through group mutations.'),
   "revision": zod.int().min(1),
   "sequenceIds": zod.array(zod.uuid()),
   "createdAt": zod.coerce.date(),

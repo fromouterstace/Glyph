@@ -5,10 +5,13 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SequenceGroupReportType } from './sequenceGroupReportType';
 
 export interface SequenceGroup {
   id: string;
   name: string;
+  /** Cohort reports automatically include approved children and cannot be edited through group mutations. */
+  reportType?: SequenceGroupReportType;
   /** @minimum 1 */
   revision: number;
   sequenceIds: string[];

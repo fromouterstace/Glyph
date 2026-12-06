@@ -34,7 +34,7 @@
 - [Slack activity destination](slack-activity-destination.md) — user chose ops-sales for activity notifications, including opens, clicks and replies.
 - [CRM terminology](crm-terminology.md) — keep the user's exact funnel names and distinct marketing aliases; support automatic and manual management.
 - [Shared business records](shared-record-access.md) — five sections and Library contents are globally readable to signed-in users; changes and sending remain owner-only.
-- [Salesforce rules](salesforce-activity.md) — native connection, all-opportunity activity, and full-directory Lead search separate from enrollment limits.
+- [Salesforce rules](salesforce-activity.md) — native connection, all-opportunity activity, full-directory Lead search and principal-scoped metadata caching.
 - [OpenAPI parameter exports](openapi-parameters.md) — Orval path/query parameter names can collide across generated Zod and type barrels.
 - [Glyph-owned Claude MCP](claude-mcp-scope.md) — Glyph-hosted, separate from MCP-Rib; the user explicitly forbids MCP deletion of records or files.
 - [Salesforce mis-encoded text](salesforce-text-encoding.md) — CSV mojibake control chars block enrollment; list all affected records, never auto-strip.

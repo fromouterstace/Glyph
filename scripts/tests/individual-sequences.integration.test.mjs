@@ -56,7 +56,7 @@ const reviewer = 'stacy@frevana.com';
 const originalAdmins = process.env.GLYPH_ADMIN_EMAILS;
 const org = '00D000000000001AAA';
 const leadId = (n) => `00Q${String(n).padStart(12, '0')}`;
-let h, api, leadRows, completedBatch, pendingDraft;
+let h, api, metadata, leadRows, completedBatch, pendingDraft;
 function provider(integration, path, options) {
   if (integration !== 'salesforce')
     return defaultProvider(integration, path, options);
@@ -158,8 +158,14 @@ beforeAll(async () => {
   h = await serviceHarness();
   api =
     await import('../../artifacts/api-server/src/lib/individual-sequence-intake.ts');
+  metadata =
+    await import('../../artifacts/api-server/src/lib/salesforce-field-metadata.ts');
 });
 beforeEach(async () => {
+  metadata.invalidateSalesforceDescription('Lead', {
+    organizationId: org,
+    userId: '005000000000001AAA',
+  });
   await h.sql(
     'TRUNCATE glyph_individual_notifications, glyph_individual_drafts, glyph_individual_batches, glyph_sequence_attempts, glyph_sequence_enrollments, glyph_sequences, glyph_contacts CASCADE',
   );
@@ -201,6 +207,175 @@ afterAll(async () => {
   if (originalAdmins === undefined) delete process.env.GLYPH_ADMIN_EMAILS;
   else process.env.GLYPH_ADMIN_EMAILS = originalAdmins;
   await h?.close();
+});
+
+test('approval reuses metadata while keeping both identity checks and fresh Lead eligibility reads', async () => {
+  const secondId = await stageLeadForReview(leadId(2));
+  edge.proxy.mockClear();
+  const approve = (id, revision = 1) =>
+    request(`/${id}/approve`, {
+      method: 'POST',
+      body: { revision, permissionConfirmed: true },
+    });
+  expect((await approve(pendingDraft.id, pendingDraft.revision)).status).toBe(
+    200,
+  );
+  expect((await approve(secondId)).status).toBe(200);
+  const sfPaths = edge.proxy.mock.calls
+    .filter(([name]) => name === 'salesforce')
+    .map(([, path]) => path);
+  expect(
+    sfPaths.filter((path) => path.endsWith('/Lead/describe')),
+  ).toHaveLength(1);
+  expect(
+    sfPaths.filter((path) => path === '/services/oauth2/userinfo'),
+  ).toHaveLength(4);
+  expect(sfPaths.filter((path) => path.includes('/query?'))).toHaveLength(2);
+  expect(mocked.prepare).toHaveBeenCalledTimes(2);
+  expect((await counts()).enrollments).toBe(2);
+});
+
+test('warm metadata never bypasses a new opt-out or connection identity change', async () => {
+  const secondId = await stageLeadForReview(leadId(2));
+  expect(
+    (
+      await request(`/${pendingDraft.id}/approve`, {
+        method: 'POST',
+        body: { revision: pendingDraft.revision, permissionConfirmed: true },
+      })
+    ).status,
+  ).toBe(200);
+  leadRows[1].HasOptedOutOfEmail = true;
+  edge.proxy.mockClear();
+  const blocked = await request(`/${secondId}/approve`, {
+    method: 'POST',
+    body: { revision: 1, permissionConfirmed: true },
+  });
+  expect(blocked.status).not.toBe(200);
+  expect((await counts()).enrollments).toBe(1);
+  expect(
+    edge.proxy.mock.calls.some(([, path]) => path.endsWith('/Lead/describe')),
+  ).toBe(false);
+  leadRows[1].HasOptedOutOfEmail = false;
+  let identities = 0;
+  edge.proxy.mockImplementation((integration, path, options) => {
+    if (integration === 'salesforce' && path === '/services/oauth2/userinfo') {
+      identities++;
+      return json({
+        organization_id: org,
+        user_id: identities === 1 ? '005000000000001AAA' : '005000000000002AAA',
+      });
+    }
+    return provider(integration, path, options);
+  });
+  const changed = await request(`/${secondId}/approve`, {
+    method: 'POST',
+    body: { revision: 1, permissionConfirmed: true },
+  });
+  expect(changed.status).not.toBe(200);
+  expect((await counts()).enrollments).toBe(1);
+  expect(mocked.send).not.toHaveBeenCalled();
+});
+
+test('metadata cache coalesces cold reads, clones results and expires after thirty seconds', async () => {
+  let now = 0;
+  const read = vi.fn(async (name) => ({
+    name,
+    label: name,
+    queryable: true,
+    fields: [],
+  }));
+  const cache = metadata.createSalesforceDescriptionCache(read, () => now);
+  const identity = { organizationId: org, userId: '005000000000001AAA' };
+  const [one, two] = await Promise.all([
+    cache.describe('Lead', identity),
+    cache.describe('Lead', identity),
+  ]);
+  expect(read).toHaveBeenCalledTimes(1);
+  one.fields.push({ name: 'Changed' });
+  expect(two.fields).toEqual([]);
+  now = 29_999;
+  expect((await cache.describe('Lead', identity)).fields).toEqual([]);
+  expect(read).toHaveBeenCalledTimes(1);
+  now = 30_000;
+  await cache.describe('Lead', identity);
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+test('metadata cache separates organization, Salesforce user and object, and bounds retained keys', async () => {
+  const read = vi.fn(async (name) => ({
+    name,
+    label: name,
+    queryable: true,
+    fields: [],
+  }));
+  const cache = metadata.createSalesforceDescriptionCache(read);
+  const identity = { organizationId: org, userId: '005000000000001AAA' };
+  for (const [object, who] of [
+    ['Lead', identity],
+    ['Lead', { ...identity, organizationId: '00D000000000002AAA' }],
+    ['Lead', { ...identity, userId: '005000000000002AAA' }],
+    ['Account', identity],
+  ])
+    await cache.describe(object, who);
+  expect(read).toHaveBeenCalledTimes(4);
+  for (let n = 3; n < 40; n++)
+    await cache.describe('Lead', { ...identity, userId: String(n) });
+  const before = read.mock.calls.length;
+  await cache.describe('Lead', identity);
+  expect(read).toHaveBeenCalledTimes(before + 1);
+});
+
+test('failed or unpinned metadata reads are not retained and invalid names fail before a read', async () => {
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('provider unavailable'))
+    .mockResolvedValue({
+      name: 'Lead',
+      label: 'Lead',
+      queryable: true,
+      fields: [],
+    });
+  const cache = metadata.createSalesforceDescriptionCache(read);
+  const identity = { organizationId: org, userId: '005000000000001AAA' };
+  await expect(cache.describe('Lead', identity)).rejects.toThrow(
+    'provider unavailable',
+  );
+  await cache.describe('Lead', identity);
+  expect(read).toHaveBeenCalledTimes(2);
+  await cache.describe('Lead');
+  await cache.describe('Lead');
+  expect(read).toHaveBeenCalledTimes(4);
+  await expect(cache.describe('../Lead', identity)).rejects.toThrow();
+  expect(read).toHaveBeenCalledTimes(4);
+});
+
+test('invalidating pending metadata cannot let an old completion replace the new cache entry', async () => {
+  let finish;
+  const read = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValue({
+      name: 'Lead',
+      label: 'New metadata',
+      queryable: true,
+      fields: [],
+    });
+  const cache = metadata.createSalesforceDescriptionCache(read);
+  const identity = { organizationId: org, userId: '005000000000001AAA' };
+  const old = cache.describe('Lead', identity);
+  await Promise.resolve();
+  cache.invalidate('Lead', identity);
+  await cache.describe('Lead', identity);
+  finish({ name: 'Lead', label: 'Old metadata', queryable: true, fields: [] });
+  await old;
+  expect((await cache.describe('Lead', identity)).label).toBe('New metadata');
+  expect(read).toHaveBeenCalledTimes(2);
 });
 
 function importInput() {

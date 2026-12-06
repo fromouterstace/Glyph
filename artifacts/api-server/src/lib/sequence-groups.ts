@@ -12,6 +12,7 @@ import type {
 } from '@workspace/api-zod';
 import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { SequenceError } from './sequences';
+import { listCohortReports } from './sequence-cohort-reports';
 
 export async function ownSequenceGroup(
   tx: OwnerTransaction,
@@ -53,6 +54,7 @@ export function publicGroup(
   return {
     id: group.id,
     name: group.name,
+    reportType: 'group' as const,
     revision: group.revision,
     sequenceIds,
     createdAt: group.createdAt.toISOString(),
@@ -73,14 +75,17 @@ export async function listSequenceGroups(ownerId: string) {
       .where(and(eq(members.ownerId, ownerId), isNull(members.removedAt)))
       .orderBy(members.sequenceId);
     return {
-      groups: rows.map((row) =>
-        publicGroup(
-          row,
-          associations
-            .filter((member) => member.groupId === row.id)
-            .map((member) => member.sequenceId),
+      groups: [
+        ...rows.map((row) =>
+          publicGroup(
+            row,
+            associations
+              .filter((member) => member.groupId === row.id)
+              .map((member) => member.sequenceId),
+          ),
         ),
-      ),
+        ...(await listCohortReports(tx, ownerId)),
+      ].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     };
   });
 }

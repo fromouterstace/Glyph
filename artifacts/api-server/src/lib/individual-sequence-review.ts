@@ -16,7 +16,6 @@ import {
   individualEditInput,
   IndividualSequenceError,
 } from './individual-sequence-policy';
-import { individualLocationFields } from './individual-sequence-intake';
 import {
   individualLeadTimeZone,
   resolveIndividualSchedules,
@@ -24,6 +23,30 @@ import {
 import { selectedSalesforceLeads } from './salesforce-leads';
 import { prepareSequenceEnrollment } from './sequence-enrollment';
 import { renderSequenceSteps } from './sequence-personalization';
+import { logger } from './logger';
+
+async function approvalPreflight<T>(
+  stage: 'salesforce' | 'mailbox',
+  read: () => Promise<T>,
+) {
+  const started = performance.now();
+  let outcome = 'failed';
+  try {
+    const result = await read();
+    outcome = 'completed';
+    return result;
+  } finally {
+    logger.info(
+      {
+        operation: 'individual_approval_preflight',
+        stage,
+        outcome,
+        durationMs: Math.round(performance.now() - started),
+      },
+      'Individual approval preflight timing',
+    );
+  }
+}
 
 function reviewedSchedules(
   steps: { sendDate: string; sendTime: string }[],
@@ -214,10 +237,14 @@ async function approvalContext(
   // Both preflights are read-only and independent. Keep network I/O outside
   // the enrollment transaction; neither result alone authorizes enrollment.
   const [[lead], sender] = await Promise.all([
-    individualLocationFields().then((fields) =>
-      selectedSalesforceLeads([draft.leadId], batch.organizationId, fields),
+    approvalPreflight('salesforce', () =>
+      selectedSalesforceLeads([draft.leadId], batch.organizationId, {
+        optional: ['City', 'State', 'Country'],
+      }),
     ),
-    prepareSequenceEnrollment(ownerId, origin),
+    approvalPreflight('mailbox', () =>
+      prepareSequenceEnrollment(ownerId, origin),
+    ),
   ]);
   if (lead.email !== draft.email)
     throw new IndividualSequenceError(

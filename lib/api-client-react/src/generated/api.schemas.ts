@@ -549,9 +549,22 @@ export interface SequenceGroupUpdate {
   sequenceIds?: string[];
 }
 
+/**
+ * Cohort reports automatically include approved children and cannot be edited through group mutations.
+ */
+export type SequenceGroupReportType = typeof SequenceGroupReportType[keyof typeof SequenceGroupReportType];
+
+
+export const SequenceGroupReportType = {
+  group: 'group',
+  cohort: 'cohort',
+} as const;
+
 export interface SequenceGroup {
   id: string;
   name: string;
+  /** Cohort reports automatically include approved children and cannot be edited through group mutations. */
+  reportType?: SequenceGroupReportType;
   /** @minimum 1 */
   revision: number;
   sequenceIds: string[];

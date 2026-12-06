@@ -3,6 +3,7 @@ import {
   readSalesforceResource,
   salesforceIdentity,
   SalesforceError,
+  type SalesforceIdentity,
 } from './salesforce-provider';
 
 export const sfName = /^[A-Za-z][A-Za-z0-9_]{0,79}$/;
@@ -23,7 +24,7 @@ const descriptionSchema = z.object({
   queryable: z.boolean(),
   fields: z.array(fieldSchema).max(10000),
 });
-export async function describedSalesforceObject(objectName: string) {
+async function loadDescription(objectName: string) {
   if (!sfName.test(objectName))
     throw new SalesforceError('invalid_object_name');
   const result = descriptionSchema.parse(
@@ -40,6 +41,55 @@ export async function describedSalesforceObject(objectName: string) {
     ),
   };
 }
+// Cache only schema metadata, never Lead records or authorization decisions.
+// A live identity must be supplied by the enclosing, identity-pinned read.
+export function createSalesforceDescriptionCache(
+  read = loadDescription,
+  now = () => Date.now(),
+) {
+  const entries = new Map<
+    string,
+    {
+      expiresAt: number;
+      promise: ReturnType<typeof loadDescription>;
+    }
+  >();
+  const keyFor = (objectName: string, identity: SalesforceIdentity) =>
+    JSON.stringify([identity.organizationId, identity.userId, objectName]);
+  return {
+    invalidate(objectName: string, identity: SalesforceIdentity) {
+      entries.delete(keyFor(objectName, identity));
+    },
+    async describe(objectName: string, identity?: SalesforceIdentity) {
+      if (!sfName.test(objectName))
+        throw new SalesforceError('invalid_object_name');
+      if (!identity) return read(objectName);
+      const key = keyFor(objectName, identity);
+      const cached = entries.get(key);
+      if (cached && cached.expiresAt > now())
+        return structuredClone(await cached.promise);
+      // Pending reads coalesce until the provider's existing deadline settles.
+      const entry = {
+        expiresAt: Number.POSITIVE_INFINITY,
+        promise: Promise.resolve().then(() => read(objectName)),
+      };
+      if (entries.size >= 32) entries.delete(entries.keys().next().value!);
+      entries.set(key, entry);
+      try {
+        const result = await entry.promise;
+        entry.expiresAt = now() + 30_000;
+        return structuredClone(result);
+      } catch (error) {
+        if (entries.get(key) === entry) entries.delete(key);
+        throw error;
+      }
+    },
+  };
+}
+const descriptions = createSalesforceDescriptionCache();
+export const describedSalesforceObject = descriptions.describe;
+export const invalidateSalesforceDescription = descriptions.invalidate;
+
 export async function withSalesforceRead<T>(
   read: (organizationId: string) => Promise<T>,
   expectedOrganization?: string,

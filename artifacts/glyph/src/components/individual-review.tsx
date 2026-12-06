@@ -5,6 +5,8 @@ import { ArrowUpRight, Check, Clock, Globe, Lock } from 'lucide-react';
 import {
   getGetIndividualSequenceQueryKey,
   getListIndividualSequencesQueryKey,
+  getListSequenceGroupsQueryKey,
+  getListSequencesQueryKey,
   useApproveIndividualSequence,
   useEditIndividualSequence,
   type GetIndividualSequence200,
@@ -142,6 +144,8 @@ export function IndividualReview({ data }: { data: GetIndividualSequence200 }) {
   }
 
   function refreshList() {
+    void qc.invalidateQueries({ queryKey: getListSequenceGroupsQueryKey() });
+    void qc.invalidateQueries({ queryKey: getListSequencesQueryKey() });
     void qc.invalidateQueries({
       queryKey: getListIndividualSequencesQueryKey(),
     });

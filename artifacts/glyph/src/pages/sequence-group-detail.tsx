@@ -47,13 +47,15 @@ function SequenceGroupView({ id }: { id: string }) {
       </div>
     );
   const { group } = q.data;
+  const isCohort = group.reportType === 'cohort';
   return (
     <div className="rise space-y-6">
       {back}
       <SectionHead
-        kicker={`Reporting group · ${group.sequenceIds.length} sequences`}
+        kicker={`${isCohort ? 'Cohort report' : 'Reporting group'} · ${group.sequenceIds.length} sequences`}
         title={<span data-testid="text-group-name">{group.name}</span>}
         right={
+          !isCohort &&
           !editing && (
             <button
               onClick={() => setEditing(true)}
@@ -66,8 +68,10 @@ function SequenceGroupView({ id }: { id: string }) {
         }
       />
       <p className="text-xs text-muted-foreground">
-        Private to you. Member sequences stay shared and keep sending on their
-        own schedules; this group only combines their reporting.
+        Private to you.{' '}
+        {isCohort
+          ? 'Automatically includes the approved individual sequences from this cohort. Copy, schedules, enrollments and sending state are unchanged.'
+          : 'Member sequences stay shared and keep sending on their own schedules; this group only combines their reporting.'}
         {q.isFetching ? ' Refreshing.' : ''}
       </p>
       {q.isError && (
@@ -78,7 +82,7 @@ function SequenceGroupView({ id }: { id: string }) {
           />
         </div>
       )}
-      {editing && (
+      {!isCohort && editing && (
         <SequenceGroupPicker
           key={group.id}
           group={group}

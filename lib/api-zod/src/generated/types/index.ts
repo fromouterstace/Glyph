@@ -215,6 +215,7 @@ export * from './sequenceGroupDetailStatusCounts';
 export * from './sequenceGroupDetailStepsItem';
 export * from './sequenceGroupInput';
 export * from './sequenceGroupLead';
+export * from './sequenceGroupReportType';
 export * from './sequenceGroupUpdate';
 export * from './sequenceInput';
 export * from './sequenceStatus';

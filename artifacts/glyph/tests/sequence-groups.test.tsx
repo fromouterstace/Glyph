@@ -92,6 +92,24 @@ it('replaces member rows with one group row and is not blank when only groups', 
   expect(screen.queryByTestId('state-empty')).toBeNull();
 });
 
+it('shows the cohort name instead of generic child sequence rows', () => {
+  h.sequences = [seq('a'), seq('b')];
+  h.groups = {
+    data: {
+      groups: [{ ...group, name: 'Shopify pilot', reportType: 'cohort' }],
+    },
+    isSuccess: true,
+    isError: false,
+  };
+  wrap(<SequencesPage />);
+  expect(screen.getByTestId('link-group-g1').textContent).toContain(
+    'Shopify pilot',
+  );
+  expect(screen.getByTestId('link-group-g1').textContent).toContain('cohort');
+  expect(screen.queryByTestId('link-sequence-a')).toBeNull();
+  expect(screen.queryByTestId('link-sequence-b')).toBeNull();
+});
+
 it('shows member rows and an error when groups fail to load', () => {
   h.sequences = [seq('a')];
   h.groups = {
@@ -229,6 +247,26 @@ it('group detail renders combined signals, lead progress and original sequence l
   expect(screen.getByTestId('row-group-lead-e1').textContent).toContain(
     'replied',
   );
+  expect(screen.getByTestId('link-group-member-a').getAttribute('href')).toBe(
+    '/sequences/a',
+  );
+});
+it('cohort detail shows reporting without offering membership or sending changes', () => {
+  h.detail = {
+    data: {
+      ...detail,
+      group: { ...group, name: 'Shopify pilot', reportType: 'cohort' },
+    },
+    isError: false,
+    isLoading: false,
+  };
+  wrap(<SequenceGroupPage />);
+  expect(screen.getByTestId('text-group-name').textContent).toBe(
+    'Shopify pilot',
+  );
+  expect(screen.getByTestId('group-totals')).toBeTruthy();
+  expect(screen.queryByTestId('button-edit-group')).toBeNull();
+  expect(screen.getByText(/Automatically includes the approved/)).toBeTruthy();
   expect(screen.getByTestId('link-group-member-a').getAttribute('href')).toBe(
     '/sequences/a',
   );
