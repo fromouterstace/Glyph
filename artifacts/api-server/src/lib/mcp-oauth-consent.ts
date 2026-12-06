@@ -40,16 +40,18 @@ function encodeConsent(value: ConsentState) {
 }
 
 function validConsentIdentity(parsed: ConsentState) {
-  return [
-    parsed.id,
-    parsed.nonce,
-    parsed.userId,
-    parsed.clientId,
-    parsed.clientName,
-    parsed.redirectUri,
-    parsed.challenge,
-  ].every((value) => typeof value === 'string' && value.length > 0) &&
+  return (
+    [
+      parsed.id,
+      parsed.nonce,
+      parsed.userId,
+      parsed.clientId,
+      parsed.clientName,
+      parsed.redirectUri,
+      parsed.challenge,
+    ].every((value) => typeof value === 'string' && value.length > 0) &&
     parsed.clientName.length <= 120
+  );
 }
 
 function validConsentScopeAndLifetime(parsed: ConsentState) {
