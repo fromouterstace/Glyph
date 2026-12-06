@@ -466,10 +466,7 @@ export const GetSalesforceSettingsResponse = zod.object({
   "enabled": zod.boolean(),
   "configured": zod.boolean(),
   "workerEnabled": zod.boolean(),
-  "calendarClickEnabled": zod.boolean(),
-  "calendarClickUrl": zod.string(),
   "counts": zod.record(zod.string(), zod.int()),
-  "calendarClickCounts": zod.record(zod.string(), zod.int()),
   "recent": zod.array(zod.object({
   "eventId": zod.string(),
   "status": zod.string(),
@@ -480,24 +477,15 @@ export const GetSalesforceSettingsResponse = zod.object({
 })
 
 
-export const updateSalesforceSettingsBodyCalendarClickUrlMax = 2048;
-
-
-
 export const UpdateSalesforceSettingsBody = zod.object({
-  "enabled": zod.boolean().optional(),
-  "calendarClickEnabled": zod.boolean().optional(),
-  "calendarClickUrl": zod.string().max(updateSalesforceSettingsBodyCalendarClickUrlMax).optional()
+  "enabled": zod.boolean()
 })
 
 export const UpdateSalesforceSettingsResponse = zod.object({
   "enabled": zod.boolean(),
   "configured": zod.boolean(),
   "workerEnabled": zod.boolean(),
-  "calendarClickEnabled": zod.boolean(),
-  "calendarClickUrl": zod.string(),
   "counts": zod.record(zod.string(), zod.int()),
-  "calendarClickCounts": zod.record(zod.string(), zod.int()),
   "recent": zod.array(zod.object({
   "eventId": zod.string(),
   "status": zod.string(),

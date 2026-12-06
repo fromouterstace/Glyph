@@ -6,16 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SalesforceDeliveryResult } from './salesforceDeliveryResult';
-import type { SalesforceSettingsStateCalendarClickCounts } from './salesforceSettingsStateCalendarClickCounts';
 import type { SalesforceSettingsStateCounts } from './salesforceSettingsStateCounts';
 
 export interface SalesforceSettingsState {
   enabled: boolean;
   configured: boolean;
   workerEnabled: boolean;
-  calendarClickEnabled: boolean;
-  calendarClickUrl: string;
   counts: SalesforceSettingsStateCounts;
-  calendarClickCounts: SalesforceSettingsStateCalendarClickCounts;
   recent: SalesforceDeliveryResult[];
 }

@@ -19,7 +19,6 @@ import {
 } from '../lib/salesforce-provider';
 import {
   salesforceSettingsState,
-  updateSalesforceCalendarClickSubscription,
   updateSalesforceSubscription,
 } from '../lib/salesforce-settings';
 import {
@@ -58,11 +57,7 @@ router.use('/glyph/salesforce', async (req, res, next) => {
   }
   if (
     ['GET', 'HEAD'].includes(req.method) ||
-    (req.method === 'PUT' &&
-      (req.body?.enabled === false ||
-        req.body?.calendarClickEnabled === false) &&
-      req.body?.enabled !== true &&
-      req.body?.calendarClickEnabled !== true)
+    (req.method === 'PUT' && req.body?.enabled === false)
   ) {
     next();
     return;
@@ -85,62 +80,33 @@ router.get('/glyph/salesforce/settings', async (req, res) => {
 });
 router.put('/glyph/salesforce/settings', async (req, res) => {
   const body = UpdateSalesforceSettingsBody.strict().safeParse(req.body);
-  if (
-    !body.success ||
-    !Object.keys(body.data).length ||
-    (body.success &&
-      body.data.enabled !== undefined &&
-      body.data.calendarClickEnabled !== undefined) ||
-    (body.success &&
-      body.data.calendarClickUrl !== undefined &&
-      body.data.calendarClickEnabled !== true)
-  ) {
-    res.status(400).json({ error: 'Provide one Salesforce setting update.' });
+  if (!body.success) {
+    res.status(400).json({ error: 'Provide an enabled boolean.' });
     return;
   }
-  if (
-    (body.data.enabled === true || body.data.calendarClickEnabled === true) &&
-    process.env.NODE_ENV !== 'production'
-  ) {
+  if (body.data.enabled && process.env.NODE_ENV !== 'production') {
     res.status(409).json({
       error:
-        'Enable Salesforce workflows in published Glyph. Preview never forwards activity.',
+        'Enable Salesforce activity in published Glyph. Preview never forwards activity.',
     });
     return;
   }
   try {
-    if (body.data.enabled !== undefined) {
-      res.json(
-        UpdateSalesforceSettingsResponse.parse(
-          await updateSalesforceSubscription(
-            getAuth(req).userId!,
-            body.data.enabled,
-          ),
-        ),
-      );
-      return;
-    }
     res.json(
       UpdateSalesforceSettingsResponse.parse(
-        await updateSalesforceCalendarClickSubscription(
+        await updateSalesforceSubscription(
           getAuth(req).userId!,
-          body.data.calendarClickEnabled ?? true,
-          body.data.calendarClickUrl,
+          body.data.enabled,
         ),
       ),
     );
   } catch (error) {
     logSafeError(req.log, error, 'Salesforce setting could not be verified');
-    const code = error instanceof SalesforceError ? error.code : null;
     res.status(error instanceof SalesforceError ? 409 : 503).json({
       error:
-        code === 'email_alert_consent_required'
-          ? 'Enable Glyph email alerts before enabling calendar-click notifications.'
-          : code === 'invalid_calendar_click_url'
-            ? 'Enter a valid HTTPS calendar URL without credentials or a fragment.'
-            : code
-              ? `Salesforce unavailable (${code}).`
-              : 'Could not verify the saved setting. Refresh before retrying.',
+        error instanceof SalesforceError
+          ? `Salesforce unavailable (${error.code}).`
+          : 'Could not verify the saved setting. Refresh before retrying.',
     });
   }
 });

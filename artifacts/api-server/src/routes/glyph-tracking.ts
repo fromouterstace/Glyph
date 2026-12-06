@@ -8,15 +8,12 @@ import {
   glyphEvents,
   glyphLinks,
   glyphMessages,
-  glyphSalesforceCalendarClickDeliveries,
-  glyphSalesforceCalendarClickSettings,
 } from '@workspace/db';
 import { syncNative } from '../lib/gmail-native';
 import { transparentGif } from '../lib/tracking-pixel';
 import { logSafeError } from '../lib/logger';
 import { consumeTrackingBudget } from '../lib/tracking-budget';
 import { wantsEmailAlert } from '../lib/alert-policy';
-import { isCalendarClickUrl } from '../lib/salesforce-calendar-click-policy';
 
 const router = Router();
 
@@ -59,57 +56,21 @@ export async function recordSignal(
       .select()
       .from(glyphSettings)
       .where(eq(glyphSettings.ownerId, message.ownerId));
-    const [calendarConfig] = await tx
-      .select()
-      .from(glyphSalesforceCalendarClickSettings)
-      .where(eq(glyphSalesforceCalendarClickSettings.ownerId, message.ownerId));
-    const isCalendarClick =
-      type === 'click' &&
-      !automated &&
-      !!calendarConfig?.enabled &&
-      !!settings?.emailAlerts &&
-      !!settings?.emailAlertsSince &&
-      !!settings?.alertMailbox &&
-      !!calendarConfig.enabledSince &&
-      !!calendarConfig.consentId &&
-      !!calendarConfig.organizationId &&
-      !!calendarConfig.userId &&
-      isCalendarClickUrl(url, calendarConfig.url);
-    if (
-      isCalendarClick &&
-      calendarConfig?.consentId &&
-      calendarConfig.organizationId &&
-      calendarConfig.userId
-    ) {
-      await tx
-        .insert(glyphSalesforceCalendarClickDeliveries)
-        .values({
-          messageId,
-          eventId: event.id,
-          ownerId: message.ownerId,
-          consentId: calendarConfig.consentId,
-          emailConsentAt: settings!.emailAlertsSince!,
-          organizationId: calendarConfig.organizationId,
-          userId: calendarConfig.userId,
-        })
-        .onConflictDoNothing();
-    }
-    if (wantsEmailAlert(settings, event, undefined, calendarConfig)) {
-      const deliveryId = randomUUID();
-      await tx
-        .insert(glyphDeliveries)
-        .values({
-          id: deliveryId,
-          messageId,
-          eventId: event.id,
-          ownerId: message.ownerId,
-          type,
-          consentAt: settings!.emailAlertsSince!,
-          mailbox: settings!.alertMailbox!,
-          rfcMessageId: `glyph-alert-${deliveryId}@notifications.glyph.invalid`,
-        })
-        .onConflictDoNothing();
-    }
+    if (!wantsEmailAlert(settings, event)) return;
+    const deliveryId = randomUUID();
+    await tx
+      .insert(glyphDeliveries)
+      .values({
+        id: deliveryId,
+        messageId,
+        eventId: event.id,
+        ownerId: message.ownerId,
+        type,
+        consentAt: settings.emailAlertsSince!,
+        mailbox: settings.alertMailbox!,
+        rfcMessageId: `glyph-alert-${deliveryId}@notifications.glyph.invalid`,
+      })
+      .onConflictDoNothing();
   });
   return true;
 }

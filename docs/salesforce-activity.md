@@ -10,32 +10,6 @@ activity in Settings. Connecting the integration alone does not opt anyone in.
 Status and disabling remain available to the owner after administrator removal
 or a provider outage. Shared business-record visibility does not authorize export.
 
-## Calendar-click Lead checkbox
-
-The separate calendar-click workflow is explicitly enabled per administrator in
-Salesforce Settings. The administrator supplies one HTTPS URL; matching compares
-its exact origin and path, ignoring query parameters. It acts only on new Glyph
-tracked-link events, only after the sent message is confirmed, and only while the
-owner's email-alert consent and the same Salesforce connection identity remain
-valid.
-
-Clicks are aggregate, approximate signals. Known automated scanners are excluded,
-but forwarding, privacy tools and unknown scanners can still generate requests.
-The event cannot identify a person in a multi-recipient message. Glyph therefore
-sets `Calendar_to_LinkedIn_Task__c` only when the sent message has exactly one
-To/Cc/Bcc recipient and exactly one unconverted Lead matches that email. Missing
-or duplicate recipients/Leads are held without a Salesforce update. The only
-Salesforce write is that one checkbox; Glyph does not create a Task, Contact,
-Lead, or other CRM record.
-
-Email alerts use the owner's existing verified Gmail and explicit email-alert
-consent. Alerts are subject to the one-click-alert-per-tracked-message limit; if
-another click on that message already generated its click alert, Glyph does not
-send a second one. No historical click backfill occurs. Disabling the workflow
-suppresses pending jobs; an already-submitted Salesforce update may still finish.
-Uncertain checkbox updates are reconciled by reading the same Lead field before
-any idempotent retry, and all requests use the shared Salesforce quota gate.
-
 ## Selecting Salesforce Leads for sequences
 
 An editable, active sequence offers **Add contacts or leads → Add Salesforce

@@ -3,20 +3,11 @@ import { and, count, desc, eq, sql } from 'drizzle-orm';
 import {
   glyphSalesforceSettings as settings,
   glyphSalesforceDeliveries as deliveries,
-  glyphSalesforceCalendarClickDeliveries as calendarClickDeliveries,
-  glyphSalesforceCalendarClickSettings as calendarClickSettings,
   glyphEvents as events,
-  glyphSettings,
   glyphMessages as messages,
 } from '@workspace/db';
 import { withOwnerTransaction } from './owner-database';
-import {
-  SalesforceError,
-  verifySalesforceAccess,
-  verifySalesforceCalendarClickAccess,
-} from './salesforce-provider';
-import { normalizeCalendarClickUrl } from './salesforce-calendar-click-policy';
-import { suppressSalesforceCalendarClicks } from './salesforce-calendar-click-store';
+import { SalesforceError, verifySalesforceAccess } from './salesforce-provider';
 
 export function salesforceSettingsState(ownerId: string) {
   return withOwnerTransaction(ownerId, async (tx) => {
@@ -24,10 +15,6 @@ export function salesforceSettingsState(ownerId: string) {
       .select()
       .from(settings)
       .where(eq(settings.ownerId, ownerId));
-    const [calendarConfig] = await tx
-      .select()
-      .from(calendarClickSettings)
-      .where(eq(calendarClickSettings.ownerId, ownerId));
     const predicate = eq(messages.ownerId, ownerId);
     const joined = () =>
       tx
@@ -43,14 +30,6 @@ export function salesforceSettingsState(ownerId: string) {
       .innerJoin(messages, eq(messages.id, events.messageId))
       .where(predicate)
       .groupBy(deliveries.status);
-    const calendarClickRows = await tx
-      .select({
-        status: calendarClickDeliveries.status,
-        n: count(),
-      })
-      .from(calendarClickDeliveries)
-      .where(eq(calendarClickDeliveries.ownerId, ownerId))
-      .groupBy(calendarClickDeliveries.status);
     const recent = await joined()
       .orderBy(desc(deliveries.updatedAt), deliveries.eventId)
       .limit(10);
@@ -59,11 +38,6 @@ export function salesforceSettingsState(ownerId: string) {
       configured: !!config,
       workerEnabled: process.env.NODE_ENV === 'production',
       counts: Object.fromEntries(rows.map((r) => [r.status, r.n])),
-      calendarClickEnabled: calendarConfig?.enabled ?? false,
-      calendarClickUrl: calendarConfig?.url ?? '',
-      calendarClickCounts: Object.fromEntries(
-        calendarClickRows.map((r) => [r.status, r.n]),
-      ),
       recent: recent.map(({ glyph_salesforce_deliveries: row }) => ({
         eventId: row.eventId,
         status: row.status,
@@ -125,92 +99,5 @@ export async function updateSalesforceSubscription(
         ),
       );
   });
-  return salesforceSettingsState(ownerId);
-}
-
-export async function updateSalesforceCalendarClickSubscription(
-  ownerId: string,
-  enabled: boolean,
-  url?: string,
-) {
-  if (!enabled) {
-    await withOwnerTransaction(ownerId, async (tx) => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtext('glyph-salesforce-settings'),hashtext(${ownerId}))`,
-      );
-      const [current] = await tx
-        .select()
-        .from(calendarClickSettings)
-        .where(eq(calendarClickSettings.ownerId, ownerId))
-        .for('update');
-      if (!current?.enabled) return;
-      await tx
-        .update(calendarClickSettings)
-        .set({
-          enabled: false,
-          consentId: randomUUID(),
-          updatedAt: new Date(),
-        })
-        .where(eq(calendarClickSettings.ownerId, ownerId));
-    });
-    await suppressSalesforceCalendarClicks(ownerId);
-    return salesforceSettingsState(ownerId);
-  }
-
-  const normalizedUrl = url ? normalizeCalendarClickUrl(url) : null;
-  if (!normalizedUrl) throw new SalesforceError('invalid_calendar_click_url');
-  const [current] = await withOwnerTransaction(ownerId, (tx) =>
-    tx.select().from(calendarClickSettings).where(eq(calendarClickSettings.ownerId, ownerId)),
-  );
-  const [mailSettings] = await withOwnerTransaction(ownerId, (tx) =>
-    tx.select().from(glyphSettings).where(eq(glyphSettings.ownerId, ownerId)),
-  );
-  if (
-    !mailSettings?.emailAlerts ||
-    !mailSettings.emailAlertsSince ||
-    !mailSettings.alertMailbox
-  )
-    throw new SalesforceError('email_alert_consent_required');
-  if (
-    current?.enabled &&
-    current.url === normalizedUrl &&
-    current.consentId &&
-    current.organizationId &&
-    current.userId
-  )
-    return salesforceSettingsState(ownerId);
-
-  const identity = await verifySalesforceCalendarClickAccess();
-  await withOwnerTransaction(ownerId, async (tx) => {
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(hashtext('glyph-salesforce-settings'),hashtext(${ownerId}))`,
-    );
-    const [locked] = await tx
-      .select()
-      .from(calendarClickSettings)
-      .where(eq(calendarClickSettings.ownerId, ownerId))
-      .for('update');
-    const now = new Date();
-    const calendarValues = {
-      enabled: true,
-      url: normalizedUrl,
-      enabledSince: now,
-      consentId: randomUUID(),
-      organizationId: identity.organizationId,
-      userId: identity.userId,
-      updatedAt: now,
-    };
-    if (locked)
-      await tx
-        .update(calendarClickSettings)
-        .set(calendarValues)
-        .where(eq(calendarClickSettings.ownerId, ownerId));
-    else
-      await tx.insert(calendarClickSettings).values({
-        ownerId,
-        ...calendarValues,
-      });
-  });
-  await suppressSalesforceCalendarClicks(ownerId);
   return salesforceSettingsState(ownerId);
 }

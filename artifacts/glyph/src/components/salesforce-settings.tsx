@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { IntegrationAccessNotice } from './integration-access-notice';
 import { useUser } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -112,14 +112,6 @@ export function SalesforceSettings() {
         busy={busy}
         admin={admin}
       />
-      {data && (
-        <SalesforceCalendarClickControls
-          data={data}
-          update={update}
-          busy={busy}
-          admin={admin}
-        />
-      )}
       {data && <SalesforceRecent rows={data.recent} />}
     </section>
   );
@@ -186,113 +178,6 @@ function toggleDisabled(
   if (busy || !data) return true;
   return !data.enabled && (!admin || !data.workerEnabled);
 }
-
-function SalesforceCalendarClickControls({
-  data,
-  update,
-  busy,
-  admin,
-}: {
-  data: SalesforceSettingsState;
-  update: ReturnType<typeof useSalesforceEditor>['update'];
-  busy: boolean;
-  admin: boolean;
-}) {
-  const [url, setUrl] = useState(data.calendarClickUrl);
-  const [dirty, setDirty] = useState(false);
-  useEffect(() => {
-    if (!dirty) setUrl(data.calendarClickUrl);
-  }, [data.calendarClickUrl, dirty]);
-  useEffect(() => {
-    if (update.isSuccess) setDirty(false);
-  }, [update.isSuccess]);
-  const workflowBusy = busy || update.isPending;
-  const counts = data.calendarClickCounts;
-  return (
-    <div className="space-y-3 border-t border-border pt-4">
-      <h3 className="font-display font-bold">Calendar-link Salesforce workflow</h3>
-      <p className="text-sm text-muted-foreground">
-        When Glyph records a click on this HTTPS link in a tracked, confirmed
-        email, it checks <code>Calendar_to_LinkedIn_Task</code> on a Salesforce
-        Lead only when the message has exactly one recipient and exactly one
-        matching Lead. Ambiguous recipients or duplicate Leads are not updated.
-      </p>
-      <p className="text-xs text-muted-foreground">
-        Click tracking is approximate: scanners, forwarding, or privacy tools
-        may generate signals. Email alerts use your existing Glyph email-alert
-        consent and verified mailbox, with at most one click alert per tracked
-        email. This only applies to future tracked clicks.
-      </p>
-      <p
-        className="font-mono text-xs"
-        data-testid="salesforce-calendar-click-status"
-      >
-        {data.calendarClickEnabled ? 'Enabled' : 'Disabled'} ·{' '}
-        {counts.pending ?? 0} queued · {counts.sent ?? 0} leads updated/already
-        checked · {counts.uncertain ?? 0} uncertain ·{' '}
-        {counts.blocked ?? 0} held · {counts.unmatched ?? 0} unmatched
-      </p>
-      <label className="block space-y-1 text-sm">
-        <span>Calendar link to monitor</span>
-        <input
-          type="url"
-          value={url}
-          onChange={(event) => {
-            setUrl(event.target.value);
-            setDirty(true);
-          }}
-          maxLength={2048}
-          placeholder="https://calendar.notion.so/meet/..."
-          className="w-full rounded-sm border border-border bg-background px-3 py-2"
-          disabled={workflowBusy}
-          data-testid="salesforce-calendar-click-url"
-        />
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
-          disabled={
-            workflowBusy ||
-            !data.workerEnabled ||
-            !admin ||
-            !url.trim() ||
-            (data.calendarClickEnabled &&
-              !dirty &&
-              url.trim() === data.calendarClickUrl)
-          }
-          onClick={() =>
-            update.mutate({
-              data: {
-                calendarClickEnabled: true,
-                calendarClickUrl: url.trim(),
-              },
-            })
-          }
-        >
-          {update.isPending
-            ? 'Checking and saving…'
-            : data.calendarClickEnabled
-              ? 'Update monitored link'
-              : 'Enable workflow'}
-        </button>
-        {data.calendarClickEnabled && (
-          <button
-            type="button"
-            className="rounded-sm border border-border px-3 py-2 text-sm disabled:opacity-40"
-            disabled={workflowBusy}
-            onClick={() =>
-              update.mutate({ data: { calendarClickEnabled: false } })
-            }
-          >
-            Disable workflow
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function SalesforceRecent({ rows }: { rows: SalesforceDeliveryResult[] }) {
   return rows.length > 0 ? (
     <div className="space-y-1 text-xs" data-testid="salesforce-recent">

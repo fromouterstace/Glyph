@@ -186,7 +186,6 @@ export * from './salesforceReportRecipientObjectName';
 export * from './salesforceSequencePreview';
 export * from './salesforceSequencePreviewInput';
 export * from './salesforceSettingsState';
-export * from './salesforceSettingsStateCalendarClickCounts';
 export * from './salesforceSettingsStateCounts';
 export * from './salesforceSubscription';
 export * from './salesforceVerification';
