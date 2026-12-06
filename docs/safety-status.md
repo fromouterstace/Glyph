@@ -29,6 +29,24 @@ message bodies, pixel tokens or signed URLs.
 | Retention and erasure          | Archived/retired records and attachments preserve history with documented limits                                                                                                                                                                                    | No promised universal retention period, automatic database purge or complete account-erasure/export contract. Do not silently invent one.                                                                                                                                                    |
 | Privacy compliance             | Documented minimization and access controls are engineering safeguards                                                                                                                                                                                              | No GDPR/CCPA/CPRA compliance certification follows from tests; legal applicability, policies, contracts and operational rights handling need independent review.                                                                                                                             |
 
+## Current production OAuth evidence — 2026-12-06
+
+This observation supersedes the earlier production-readiness note in the
+Claude remote MCP row above.
+
+- **Environment/build:** public Production at `https://glyph.rocks`, successful
+  build `11bfba86-8d48-448b-9121-c4a959d45e9b`.
+- **Direct probes (2026-12-06 14:18:35 UTC):** `GET /api/readyz` returned
+  `200 {"status":"ready"}`; OAuth authorization-server metadata returned 200
+  and advertised S256 plus `glyph:company:research`.
+- **User-reported checks (time not independently captured):** the published
+  Gmail page showed Connected; a Claude read-only company search worked; Frevana
+  recovered and displayed all six company-research tools. No email was sent,
+  no grant was changed, and no research job was claimed or completed.
+- **Limit:** production telemetry did not attribute the transient Frevana error
+  to a Glyph request. Its root cause remains unknown; tool visibility does not
+  verify the research claim or result-save paths.
+
 See [security activation](security-activation.md) for staged script-source
 protection, structural RLS checks, the remote branch-policy checker and the
 user-confirmed seven-day PITR setting. None is proof that production RLS,
