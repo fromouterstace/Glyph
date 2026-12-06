@@ -58,9 +58,9 @@ export function ReportSearch({ wizard }: Props) {
       </form>
       <p className="text-xs text-muted-foreground">
         Searches report names, not Lead names. Report searches and recipient
-        pages use Salesforce API calls and cannot run during its quota cooldown.
-        No polling or automatic retries. Changing the source or report clears
-        your selection.
+        loading use Salesforce API calls and cannot run during its quota
+        cooldown. No polling or automatic retries. Changing the source or report
+        clears your selection.
       </p>
       {query.isFetching && <p role="status">Loading Salesforce reports…</p>}
       {query.isError && <p role="alert">{wizardErrorMessage(query.error)}</p>}
@@ -124,9 +124,11 @@ function ReportNotice({ wizard }: Props) {
       Report: {reports.chosen.name}. Select eligible Leads below. Contacts are
       shown but cannot be selected here; use “Salesforce reports” on an existing
       group sequence to enroll both Leads and Contacts. Selection is a snapshot;
-      eligibility is rechecked before enrollment.
+      eligibility is rechecked before enrollment. All returned recipients appear
+      in one scrollable list, up to 2,000. Your sequence selection limit still
+      applies.
       {reports.complete === false &&
-        ' Salesforce returned partial results. Refine the report; selection is disabled.'}
+        ' Salesforce returned partial results or more than this view can load. Refine the report; selection is disabled.'}
     </p>
   );
 }

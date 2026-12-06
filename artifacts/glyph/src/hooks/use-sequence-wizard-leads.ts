@@ -7,6 +7,7 @@ import {
   type SalesforceLead,
 } from '@workspace/api-client-react';
 import { useSequenceWizardReports } from './use-sequence-wizard-reports';
+import { verifiedSequenceSalesforceOrganization } from '@/lib/sequence-salesforce-organization';
 
 export type LeadSelection = {
   scope: string;
@@ -97,15 +98,17 @@ export function useSequenceWizardLeads(userId: string, maxLeads: number) {
   const reports = useSequenceWizardReports(
     userId,
     admin && source === 'report',
-    page.after,
   );
   const leads = source === 'mirror' ? mirror : reports.leads;
   const scope =
     source === 'mirror'
       ? 'mirror'
       : `${reports.chosen?.id ?? ''}:${reports.fingerprint}:${reports.complete}`;
-  const organizationId =
+  const observedOrganizationId =
     leads.data?.organizationId ?? selection.organizationId ?? '';
+  const organizationId = verifiedSequenceSalesforceOrganization(
+    observedOrganizationId,
+  );
   const selectedIds = scopedIds(selection, userId, organizationId, scope);
   const selectedLeads = selectedIds
     .map((id) => selection.leadsById[id])
@@ -138,6 +141,7 @@ export function useSequenceWizardLeads(userId: string, maxLeads: number) {
   }
 
   function selectEligiblePage() {
+    if (!organizationId) return;
     const ids = [
       ...new Set([...selectedIds, ...eligibleOnPage.map((lead) => lead.id)]),
     ].slice(0, maxLeads);
@@ -182,6 +186,7 @@ export function useSequenceWizardLeads(userId: string, maxLeads: number) {
   }
 
   return {
+    observedOrganizationId,
     source,
     changeSource,
     reports,

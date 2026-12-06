@@ -21,13 +21,15 @@ const h = vi.hoisted(() => ({
   recipientReads: vi.fn(),
   fingerprint: 'report-version-1',
   reportComplete: true,
+  organizationId: '00Diw000004VvfeAAA',
+  reportNextOffset: null as number | null,
 }));
 vi.mock('@/lib/tracking-origin', async (original) => ({
   ...(await original<object>()),
   validTrackingOrigin: () => h.published,
 }));
 
-const org = '00D000000000001AAA';
+const org = '00Diw000004VvfeAAA';
 const firstLead: SalesforceLead = {
   id: '00Q000000000001AAA',
   firstName: 'Avery',
@@ -72,7 +74,7 @@ vi.mock('@workspace/api-client-react', () => ({
   }),
   useListSalesforceLeads: (params: { after?: string; source?: string }) => ({
     data: {
-      organizationId: org,
+      organizationId: h.organizationId,
       source: params.source,
       lastCompleteSyncAt: '2026-12-06T19:28:33.140Z',
       quotaRetryAt: '2026-12-06T20:23:01.166Z',
@@ -95,7 +97,7 @@ function mockReports(
     refetch: h.reportRefresh,
     data: options.query.enabled
       ? {
-          organizationId: org,
+          organizationId: h.organizationId,
           reports: [
             {
               id: '00O000000000001AAA',
@@ -121,26 +123,25 @@ function mockRecipients(
     data: options.query.enabled
       ? {
           ...params,
-          organizationId: org,
+          organizationId: h.organizationId,
           fingerprint: h.fingerprint,
           complete: h.reportComplete,
-          recipients: params.offset
-            ? [{ ...secondLead, objectName: 'Lead' }]
-            : [
-                { ...firstLead, objectName: 'Lead' },
-                {
-                  ...secondLead,
-                  id: '003000000000001AAA',
-                  objectName: 'Contact',
-                },
-                {
-                  ...secondLead,
-                  id: '00Q000000000003AAA',
-                  objectName: 'Lead',
-                  disabledReason: 'Opted out',
-                },
-              ],
-          nextOffset: params.offset ? null : 25,
+          recipients: [
+            { ...firstLead, objectName: 'Lead' },
+            { ...secondLead, objectName: 'Lead' },
+            {
+              ...secondLead,
+              id: '003000000000001AAA',
+              objectName: 'Contact',
+            },
+            {
+              ...secondLead,
+              id: '00Q000000000003AAA',
+              objectName: 'Lead',
+              disabledReason: 'Opted out',
+            },
+          ],
+          nextOffset: h.reportNextOffset,
         }
       : undefined,
     isPending: !options.query.enabled,
@@ -189,6 +190,8 @@ afterEach(() => {
   h.published = true;
   h.fingerprint = 'report-version-1';
   h.reportComplete = true;
+  h.organizationId = org;
+  h.reportNextOffset = null;
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
@@ -244,6 +247,84 @@ it('uses saved Leads and labels their freshness and quota cooldown', () => {
   expect(notice).toContain('fresh Salesforce validation');
 });
 
+it('explains a missing sequence name next to Continue and enables it after naming', () => {
+  setup();
+  chooseLead();
+  const button = screen.getByTestId(
+    'button-continue-to-copy',
+  ) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  expect(screen.getByTestId('status-audience-readiness').textContent).toContain(
+    'Enter a sequence name',
+  );
+  expect(
+    screen.getByTestId('status-audience-readiness').textContent,
+  ).not.toContain('Select at least');
+  expect(button.getAttribute('aria-describedby')).toBe(
+    'sequence-audience-readiness',
+  );
+  fireEvent.change(screen.getByTestId('input-sequence-name'), {
+    target: { value: 'Beauty launch' },
+  });
+  expect(button.disabled).toBe(false);
+  expect(screen.queryByTestId('status-audience-readiness')).toBeNull();
+  fireEvent.click(button);
+  expect(screen.getByTestId('button-submit-sequence-creation')).toBeTruthy();
+});
+
+it('accepts the pinned 15-character Salesforce organization without inventing verification', () => {
+  h.organizationId = '00Diw000004Vvfe';
+  setup();
+  chooseLead();
+  fireEvent.change(screen.getByTestId('input-sequence-name'), {
+    target: { value: 'Pinned organization' },
+  });
+  expect(
+    (screen.getByTestId('button-continue-to-copy') as HTMLButtonElement)
+      .disabled,
+  ).toBe(false);
+});
+
+it('blocks a different Salesforce organization even when a sequence is named', () => {
+  h.organizationId = '00D000000000001AAA';
+  setup();
+  fireEvent.change(screen.getByTestId('input-sequence-name'), {
+    target: { value: 'Wrong organization' },
+  });
+  expect(
+    (
+      screen.getByTestId(
+        `checkbox-salesforce-lead-${firstLead.id}`,
+      ) as HTMLInputElement
+    ).disabled,
+  ).toBe(true);
+  expect(screen.getByTestId('status-audience-readiness').textContent).toContain(
+    'does not match the pinned organization 00Diw000004Vvfe',
+  );
+  expect(
+    (screen.getByTestId('button-continue-to-copy') as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(h.enroll).not.toHaveBeenCalled();
+});
+
+it('does not pretend a report is complete when the response has another recipient page', () => {
+  h.reportNextOffset = 2000;
+  setup();
+  chooseReport();
+  expect(
+    (
+      screen.getByTestId(
+        `checkbox-salesforce-lead-${firstLead.id}`,
+      ) as HTMLInputElement
+    ).disabled,
+  ).toBe(true);
+  expect(screen.getByTestId('status-wizard-report').textContent).toContain(
+    'more than this view can load',
+  );
+  expect(screen.queryByTestId('button-salesforce-next-page')).toBeNull();
+});
+
 function chooseReport() {
   fireEvent.change(screen.getByTestId('select-audience-source'), {
     target: { value: 'report' },
@@ -257,7 +338,7 @@ function chooseReport() {
   );
 }
 
-it('searches report names only on demand and selects eligible report Leads across pages', () => {
+it('loads report recipients together on demand and selects only eligible Leads', () => {
   setup();
   expect(h.reportSearches.mock.calls.every((call) => call[1] === false)).toBe(
     true,
@@ -283,9 +364,16 @@ it('searches report names only on demand and selects eligible report Leads acros
     ).disabled,
   ).toBe(true);
   chooseLead();
-  fireEvent.click(screen.getByTestId('button-salesforce-next-page'));
+  expect(
+    screen.getByTestId(`checkbox-salesforce-lead-${secondLead.id}`),
+  ).toBeTruthy();
+  expect(screen.queryByTestId('button-salesforce-next-page')).toBeNull();
   expect(h.recipientReads).toHaveBeenCalledWith(
-    expect.objectContaining({ offset: 25, reportId: '00O000000000001AAA' }),
+    expect.objectContaining({
+      offset: 0,
+      limit: 2000,
+      reportId: '00O000000000001AAA',
+    }),
     true,
   );
   expect(

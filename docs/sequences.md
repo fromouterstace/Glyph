@@ -11,15 +11,27 @@ an administrator sync in Settings, not automatic unbounded live retries.
 
 The audience step also offers **Salesforce Report** as an explicit alternative.
 Search by report name, choose an accessible report, then select eligible Leads
-across its recipient pages before preparing shared copy or individualized CSV
+from one scrollable recipient list before preparing shared copy or individualized CSV
 drafts. This is a report-membership snapshot, not a live subscription. Changed
 membership, organization, report or source invalidates the selection; incomplete
-report results cannot be selected. Report search and recipient pages use live
+report results cannot be selected. Load up to 2,000 report recipients together;
+if Salesforce reports truncation or another page, refine the report rather than
+selecting a misleading subset. The group/individual selection limits remain
+50/200. Report search and recipient loading use live
 Salesforce reads, so provider permissions and quota cooldowns still apply.
 There is no background polling or automatic retry. Contacts are visible but
 disabled in this Lead-only creation workflow; use **Salesforce reports** on an
 existing group sequence's detail page for the established Lead-and-Contact
 enrollment flow. Neither report browsing nor selection enrolls or sends.
+
+The sequence wizard pins the expected Salesforce organization to `00Diw000004Vvfe`.
+Its returned 15- or 18-character organization ID must match that exact,
+case-sensitive 15-character prefix. The pin is not an authorization fallback:
+missing verification or a different organization blocks selection and continuation.
+Backend connection and enrollment checks still verify the actual connected account.
+The audience step lists unmet requirements beside **Continue to copy**, including
+a missing sequence name, unverified/mismatched organization, no selected eligible
+Leads, or an operation still running.
 
 ## User workflow
 

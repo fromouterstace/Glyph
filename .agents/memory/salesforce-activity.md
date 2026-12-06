@@ -90,3 +90,13 @@ without spending more quota or treating cached opt-out information as current.
 enrollment. A quota retry deadline is only the next allowed attempt, not proof
 that Salesforce's rolling usage has recovered. Never claim the Lead mirror
 contains report membership or Contacts; those need the explicit report workflow.
+
+Pin sequence creation to the user's expected Salesforce organization, but do
+not treat that pin as evidence that the connected account has been verified.
+
+**Why:** The user asked to hardcode their organization while addressing blocked
+sequence creation. A known organization identifier must not become a substitute
+for current connection identity and permission checks.
+
+**How to apply:** Accept equivalent Salesforce 15-/18-character identifiers;
+fail closed on a different or unverified organization and explain the blocker.

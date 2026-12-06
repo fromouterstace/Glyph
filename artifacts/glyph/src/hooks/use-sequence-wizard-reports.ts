@@ -32,18 +32,14 @@ function leadPage(
       disabledReason: reportDisabledReason(
         row.objectName,
         row.disabledReason,
-        page.complete,
+        page.complete && page.nextOffset === null,
       ),
     })),
-    nextAfter: page.nextOffset === null ? null : String(page.nextOffset),
+    nextAfter: null,
   };
 }
 
-export function useSequenceWizardReports(
-  userId: string,
-  enabled: boolean,
-  after?: string,
-) {
+export function useSequenceWizardReports(userId: string, enabled: boolean) {
   const [text, setText] = useState('');
   const [search, setSearch] = useState<{
     search: string;
@@ -66,8 +62,8 @@ export function useSequenceWizardReports(
   const recipientParams = {
     reportId: chosen?.id ?? '',
     organizationId: chosen?.organizationId ?? '',
-    offset: Number(after ?? 0),
-    limit: 25,
+    offset: 0,
+    limit: 2000,
   };
   const recipients = useGetSalesforceReportRecipients(recipientParams, {
     query: {
@@ -90,7 +86,7 @@ export function useSequenceWizardReports(
     setChosen,
     reports,
     fingerprint: page?.fingerprint ?? '',
-    complete: page?.complete,
+    complete: page ? page.complete && page.nextOffset === null : undefined,
     leads: { ...recipients, data: leadPage(page) },
   };
 }

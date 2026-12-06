@@ -3,6 +3,7 @@ import type { SequenceCreationWizardState } from '@/hooks/use-sequence-creation-
 import { wizardErrorMessage } from '@/hooks/use-individual-draft-csv';
 import { LeadOption } from '@/components/sequence-wizard/lead-option';
 import { AudienceSource, ReportSearch } from './report-search';
+import { AudienceReadiness } from './audience-readiness';
 import {
   SalesforceAccess,
   SequenceDetails,
@@ -93,7 +94,10 @@ function LeadList({ wizard }: Props) {
             lead={lead}
             checked={checked}
             disabled={
-              wizard.busy || !!lead.disabledReason || (!checked && full)
+              wizard.busy ||
+              !wizard.leads.organizationId ||
+              !!lead.disabledReason ||
+              (!checked && full)
             }
             onToggle={() => wizard.toggleLead(lead.id)}
           />
@@ -143,6 +147,32 @@ function Paging({ wizard }: Props) {
   );
 }
 
+function MirrorNotice({ wizard }: Props) {
+  const { leads } = wizard.leads;
+  if (leads.data?.source !== 'mirror') return null;
+  return (
+    <p
+      role="status"
+      data-testid="status-salesforce-mirror"
+      className="mt-3 border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
+    >
+      Saved Salesforce Leads — searching and paging use no Salesforce API calls.
+      Last complete sync:{' '}
+      {leads.data.lastCompleteSyncAt
+        ? new Date(leads.data.lastCompleteSyncAt).toLocaleString()
+        : 'not completed yet'}
+      .
+      {leads.data.mirrorPartial ? ' The current mirror may be incomplete.' : ''}{' '}
+      Changes since sync are not shown. Copy preview and enrollment still
+      require fresh Salesforce validation; selecting Leads does not enroll or
+      send.
+      {leads.data.quotaRetryAt
+        ? ` Salesforce API cooldown: next eligible retry ${new Date(leads.data.quotaRetryAt).toLocaleString()}. Recovery is not guaranteed at that time.`
+        : ''}
+    </p>
+  );
+}
+
 function LeadResults({ wizard }: Props) {
   const { leads, selectedIds, eligibleOnPage } = wizard.leads;
   const count = leads.data?.leads.length ?? 0;
@@ -151,52 +181,46 @@ function LeadResults({ wizard }: Props) {
   );
   return (
     <>
-      {leads.data?.source === 'mirror' && (
-        <p
-          role="status"
-          data-testid="status-salesforce-mirror"
-          className="mt-3 border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
-        >
-          Saved Salesforce Leads — searching and paging use no Salesforce API
-          calls. Last complete sync:{' '}
-          {leads.data.lastCompleteSyncAt
-            ? new Date(leads.data.lastCompleteSyncAt).toLocaleString()
-            : 'not completed yet'}
-          .
-          {leads.data.mirrorPartial
-            ? ' The current mirror may be incomplete.'
-            : ''}{' '}
-          Changes since sync are not shown. Copy preview and enrollment still
-          require fresh Salesforce validation; selecting Leads does not enroll
-          or send.
-          {leads.data.quotaRetryAt
-            ? ` Salesforce API cooldown: next eligible retry ${new Date(leads.data.quotaRetryAt).toLocaleString()}. Recovery is not guaranteed at that time.`
-            : ''}
-        </p>
-      )}
+      <MirrorNotice wizard={wizard} />
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-y border-border py-2 text-xs">
         <p
           className="text-muted-foreground"
           role="status"
           data-testid="status-salesforce-result-count"
         >
-          {count} Leads on this page
+          {count}{' '}
+          {wizard.leads.source === 'report'
+            ? 'recipients in this report'
+            : 'Leads on this page'}
           {leads.data?.nextAfter ? ' · more available' : ''}
         </p>
         <button
           type="button"
           onClick={wizard.selectEligiblePage}
           disabled={
-            wizard.busy || selectedIds.length >= wizard.maxLeads || allSelected
+            wizard.busy ||
+            !wizard.leads.organizationId ||
+            selectedIds.length >= wizard.maxLeads ||
+            allSelected
           }
           data-testid="button-select-eligible-page"
           className="font-semibold text-primary underline underline-offset-4 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Select eligible on page
+          {wizard.leads.source === 'report'
+            ? 'Select eligible Leads'
+            : 'Select eligible on page'}
         </button>
       </div>
       <LeadList wizard={wizard} />
-      <Paging wizard={wizard} />
+      {wizard.leads.source === 'mirror' && <Paging wizard={wizard} />}
+      {wizard.leads.source === 'report' && (
+        <p
+          data-testid="text-selected-across-pages"
+          className="mt-3 text-xs text-muted-foreground"
+        >
+          {selectedIds.length} selected in this report
+        </p>
+      )}
     </>
   );
 }
@@ -302,6 +326,7 @@ function SelectLeads({ wizard }: Props) {
           {wizard.selectionMessage}
         </p>
       )}
+      <AudienceReadiness wizard={wizard} />
       <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
         <p
           className="text-xs text-muted-foreground"
@@ -314,6 +339,11 @@ function SelectLeads({ wizard }: Props) {
           type="button"
           onClick={wizard.continueToCopy}
           disabled={!wizard.audienceReady || wizard.busy}
+          aria-describedby={
+            !wizard.audienceReady || wizard.busy
+              ? 'sequence-audience-readiness'
+              : undefined
+          }
           data-testid="button-continue-to-copy"
           className="inline-flex items-center justify-center gap-2 rounded-sm bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45"
         >
