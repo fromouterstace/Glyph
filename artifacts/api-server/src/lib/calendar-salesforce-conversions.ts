@@ -243,7 +243,7 @@ export function startCalendarSalesforceConversionWorker() {
   void drainCalendarSalesforceConversions();
   const timer = setInterval(
     () => void drainCalendarSalesforceConversions(),
-    15_000,
+    60_000,
   );
   timer.unref();
   return () => clearInterval(timer);

@@ -126,7 +126,7 @@ export function startSalesforceCrmWorker() {
       });
   };
   run();
-  const timer = setInterval(run, 15_000);
+  const timer = setInterval(run, 60_000);
   timer.unref();
   return () => {
     stopped = true;

@@ -176,7 +176,7 @@ export function startSalesforceWorker() {
     void runSalesforceBatch(() => stopped);
   };
   run();
-  const timer = setInterval(run, 30_000);
+  const timer = setInterval(run, 60_000);
   timer.unref();
   return () => {
     stopped = true;
