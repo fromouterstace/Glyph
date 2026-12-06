@@ -2,6 +2,7 @@ import { ArrowRight, RefreshCw, Search } from 'lucide-react';
 import type { SequenceCreationWizardState } from '@/hooks/use-sequence-creation-wizard';
 import { wizardErrorMessage } from '@/hooks/use-individual-draft-csv';
 import { LeadOption } from '@/components/sequence-wizard/lead-option';
+import { AudienceSource, ReportSearch } from './report-search';
 import {
   SalesforceAccess,
   SequenceDetails,
@@ -72,7 +73,9 @@ function LeadList({ wizard }: Props) {
           No Salesforce Leads match this search.
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Try another name, email address or company.
+          {wizard.leads.source === 'report'
+            ? 'This report page has no recipients. Try another report.'
+            : 'Try another name, email address or company.'}
         </p>
       </div>
     );
@@ -201,6 +204,8 @@ function LeadResults({ wizard }: Props) {
 function LeadsBody({ wizard }: Props) {
   const { admin, leads } = wizard.leads;
   if (!admin) return null;
+  if (wizard.leads.source === 'report' && !wizard.leads.reports.chosen)
+    return null;
   if (leads.isError) return <LeadsError wizard={wizard} />;
   if (leads.isPending || leads.isFetching) return <LeadSkeleton />;
   if (leads.data) return <LeadResults wizard={wizard} />;
@@ -273,13 +278,19 @@ function SelectLeads({ wizard }: Props) {
           <span className="text-muted-foreground"> / {wizard.maxLeads}</span>
         </div>
       </div>
-      <SearchForm wizard={wizard} />
+      <AudienceSource wizard={wizard} />
+      {wizard.leads.source === 'report' ? (
+        <ReportSearch wizard={wizard} />
+      ) : (
+        <SearchForm wizard={wizard} />
+      )}
       <p
         className="mt-2 text-xs leading-relaxed text-muted-foreground"
         data-testid="text-search-selection-note"
       >
-        Searching again clears the current selection. Paging through the same
-        search keeps selected Leads.
+        Searching again clears the current selection. Paging through unchanged
+        results keeps selected Leads. Changed report membership clears the
+        selection.
       </p>
       <LeadsBody wizard={wizard} />
       {wizard.selectionMessage && (

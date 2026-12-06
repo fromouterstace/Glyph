@@ -16,6 +16,11 @@ const h = vi.hoisted(() => ({
   enroll: vi.fn(),
   stage: vi.fn(),
   published: true,
+  reportSearches: vi.fn(),
+  reportRefresh: vi.fn(),
+  recipientReads: vi.fn(),
+  fingerprint: 'report-version-1',
+  reportComplete: true,
 }));
 vi.mock('@/lib/tracking-origin', async (original) => ({
   ...(await original<object>()),
@@ -44,6 +49,16 @@ vi.mock('@clerk/react', () => ({
   useUser: () => ({ user: { id: 'user-1' } }),
 }));
 vi.mock('@workspace/api-client-react', () => ({
+  getListSalesforceReportsQueryKey: (params: unknown) => [
+    '/salesforce/reports',
+    params,
+  ],
+  getGetSalesforceReportRecipientsQueryKey: (params: unknown) => [
+    '/salesforce/reports/recipients',
+    params,
+  ],
+  useListSalesforceReports: mockReports,
+  useGetSalesforceReportRecipients: mockRecipients,
   getGetSystemAccessQueryKey: () => ['/system/access'],
   getListSalesforceLeadsQueryKey: (params: { after?: string }) => [
     '/salesforce/leads',
@@ -70,6 +85,70 @@ vi.mock('@workspace/api-client-react', () => ({
     refetch: vi.fn(),
   }),
 }));
+
+function mockReports(
+  params: unknown,
+  options: { query: { enabled: boolean } },
+) {
+  h.reportSearches(params, options.query.enabled);
+  return {
+    refetch: h.reportRefresh,
+    data: options.query.enabled
+      ? {
+          organizationId: org,
+          reports: [
+            {
+              id: '00O000000000001AAA',
+              name: 'Beauty prospects',
+              folder: 'Sales',
+            },
+          ],
+          nextAfter: null,
+        }
+      : undefined,
+    isFetching: false,
+    isPending: !options.query.enabled,
+    isError: false,
+  };
+}
+
+function mockRecipients(
+  params: { reportId: string; offset: number },
+  options: { query: { enabled: boolean } },
+) {
+  h.recipientReads(params, options.query.enabled);
+  return {
+    data: options.query.enabled
+      ? {
+          ...params,
+          organizationId: org,
+          fingerprint: h.fingerprint,
+          complete: h.reportComplete,
+          recipients: params.offset
+            ? [{ ...secondLead, objectName: 'Lead' }]
+            : [
+                { ...firstLead, objectName: 'Lead' },
+                {
+                  ...secondLead,
+                  id: '003000000000001AAA',
+                  objectName: 'Contact',
+                },
+                {
+                  ...secondLead,
+                  id: '00Q000000000003AAA',
+                  objectName: 'Lead',
+                  disabledReason: 'Opted out',
+                },
+              ],
+          nextOffset: params.offset ? null : 25,
+        }
+      : undefined,
+    isPending: !options.query.enabled,
+    isFetching: false,
+    isError: false,
+    refetch: vi.fn(),
+  };
+}
 vi.mock('@/components/sequence-steps-editor', () => ({
   SequenceStepsEditor: ({
     onChange,
@@ -108,6 +187,8 @@ vi.mock('@/components/salesforce-copy-preview', () => ({
 afterEach(() => {
   cleanup();
   h.published = true;
+  h.fingerprint = 'report-version-1';
+  h.reportComplete = true;
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
@@ -163,6 +244,103 @@ it('uses saved Leads and labels their freshness and quota cooldown', () => {
   expect(notice).toContain('fresh Salesforce validation');
 });
 
+function chooseReport() {
+  fireEvent.change(screen.getByTestId('select-audience-source'), {
+    target: { value: 'report' },
+  });
+  fireEvent.change(screen.getByTestId('input-wizard-report-search'), {
+    target: { value: 'Beauty' },
+  });
+  fireEvent.click(screen.getByTestId('button-wizard-report-search'));
+  fireEvent.click(
+    screen.getByTestId('button-wizard-report-00O000000000001AAA'),
+  );
+}
+
+it('searches report names only on demand and selects eligible report Leads across pages', () => {
+  setup();
+  expect(h.reportSearches.mock.calls.every((call) => call[1] === false)).toBe(
+    true,
+  );
+  chooseLead();
+  chooseReport();
+  expect(h.reportSearches).toHaveBeenCalledWith({ search: 'Beauty' }, true);
+  expect(
+    screen.getByTestId('text-selected-across-pages').textContent,
+  ).toContain('0 selected');
+  expect(
+    (
+      screen.getByTestId(
+        'checkbox-salesforce-lead-003000000000001AAA',
+      ) as HTMLInputElement
+    ).disabled,
+  ).toBe(true);
+  expect(
+    (
+      screen.getByTestId(
+        'checkbox-salesforce-lead-00Q000000000003AAA',
+      ) as HTMLInputElement
+    ).disabled,
+  ).toBe(true);
+  chooseLead();
+  fireEvent.click(screen.getByTestId('button-salesforce-next-page'));
+  expect(h.recipientReads).toHaveBeenCalledWith(
+    expect.objectContaining({ offset: 25, reportId: '00O000000000001AAA' }),
+    true,
+  );
+  expect(
+    screen.getByTestId('text-selected-across-pages').textContent,
+  ).toContain('1 selected');
+  fireEvent.change(screen.getByTestId('select-audience-source'), {
+    target: { value: 'mirror' },
+  });
+  expect(
+    screen.getByTestId('text-selected-across-pages').textContent,
+  ).toContain('0 selected');
+  expect(h.enroll).not.toHaveBeenCalled();
+});
+
+it('clears report selections on changed membership and blocks partial report results', () => {
+  const view = setup();
+  chooseReport();
+  chooseLead();
+  h.fingerprint = 'report-version-2';
+  view.rerender(
+    <Router>
+      <SequenceCreationWizard
+        onCancel={vi.fn()}
+        onPrepareGroup={h.prepare}
+        onEnrollGroup={h.enroll}
+        onStageIndividual={h.stage}
+      />
+    </Router>,
+  );
+  expect(
+    screen.getByTestId('text-selected-across-pages').textContent,
+  ).toContain('0 selected');
+  h.reportComplete = false;
+  view.rerender(
+    <Router>
+      <SequenceCreationWizard
+        onCancel={vi.fn()}
+        onPrepareGroup={h.prepare}
+        onEnrollGroup={h.enroll}
+        onStageIndividual={h.stage}
+      />
+    </Router>,
+  );
+  expect(
+    (
+      screen.getByTestId(
+        `checkbox-salesforce-lead-${firstLead.id}`,
+      ) as HTMLInputElement
+    ).disabled,
+  ).toBe(true);
+  expect(screen.getByTestId('status-wizard-report').textContent).toContain(
+    'partial results',
+  );
+});
+
 it('keeps group sequences paused until a personalized preview and final consent', async () => {
   h.prepare.mockResolvedValue('sequence-1');
   h.enroll.mockResolvedValue(undefined);
@@ -170,6 +348,7 @@ it('keeps group sequences paused until a personalized preview and final consent'
   fireEvent.change(screen.getByTestId('input-sequence-name'), {
     target: { value: 'Northwind launch' },
   });
+  chooseReport();
   chooseLead();
   fireEvent.click(screen.getByTestId('button-continue-to-copy'));
   fireEvent.click(screen.getByTestId('test-fill-group-copy'));
@@ -205,6 +384,16 @@ it('keeps group sequences paused until a personalized preview and final consent'
   );
 });
 
+it('allows a deliberate repeat search instead of leaving an earlier report result stuck', () => {
+  setup();
+  chooseReport();
+  fireEvent.click(screen.getByTestId('button-wizard-report-search'));
+  expect(h.reportRefresh).toHaveBeenCalledOnce();
+  expect(screen.queryByTestId('status-wizard-report')).toBeNull();
+  expect(h.enroll).not.toHaveBeenCalled();
+  expect(h.stage).not.toHaveBeenCalled();
+});
+
 it('stages individual drafts only when the CSV matches the selected Leads', async () => {
   vi.stubGlobal('crypto', webcrypto);
   const csv = [
@@ -217,6 +406,7 @@ it('stages individual drafts only when the CSV matches the selected Leads', asyn
     target: { value: 'Northwind tailored outreach' },
   });
   fireEvent.click(screen.getByTestId('radio-sequence-individual'));
+  chooseReport();
   chooseLead();
   fireEvent.click(screen.getByTestId('button-continue-to-copy'));
   fireEvent.change(screen.getByTestId('input-individual-drafts-csv'), {

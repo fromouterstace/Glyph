@@ -1,6 +1,6 @@
 # Automatic email sequences
 
-The guided creation wizard browses the saved Salesforce Lead mirror, not live
+By default, the guided creation wizard browses the saved Salesforce Lead mirror, not live
 Salesforce queries. Search and keyset paging consume no Salesforce API calls.
 The picker labels the last complete sync, incomplete scans and any active quota
 cooldown; it never silently substitutes saved rows for a live lookup. Saved
@@ -8,6 +8,18 @@ opt-outs and unknown eligibility cannot be selected. Copy preview and enrollment
 still re-read Salesforce and enforce current identity, eligibility and permissions;
 a saved selection is not authorization to enroll or send. Missing mirrors need
 an administrator sync in Settings, not automatic unbounded live retries.
+
+The audience step also offers **Salesforce Report** as an explicit alternative.
+Search by report name, choose an accessible report, then select eligible Leads
+across its recipient pages before preparing shared copy or individualized CSV
+drafts. This is a report-membership snapshot, not a live subscription. Changed
+membership, organization, report or source invalidates the selection; incomplete
+report results cannot be selected. Report search and recipient pages use live
+Salesforce reads, so provider permissions and quota cooldowns still apply.
+There is no background polling or automatic retry. Contacts are visible but
+disabled in this Lead-only creation workflow; use **Salesforce reports** on an
+existing group sequence's detail page for the established Lead-and-Contact
+enrollment flow. Neither report browsing nor selection enrolls or sends.
 
 ## User workflow
 

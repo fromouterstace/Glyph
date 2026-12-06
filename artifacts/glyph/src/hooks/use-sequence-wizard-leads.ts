@@ -6,8 +6,10 @@ import {
   useListSalesforceLeads,
   type SalesforceLead,
 } from '@workspace/api-client-react';
+import { useSequenceWizardReports } from './use-sequence-wizard-reports';
 
 export type LeadSelection = {
+  scope: string;
   userId: string;
   organizationId: string;
   ids: string[];
@@ -20,6 +22,7 @@ const emptySelection = (
   userId: string,
   organizationId: string,
 ): LeadSelection => ({
+  scope: '',
   userId,
   organizationId,
   ids: [],
@@ -30,13 +33,16 @@ function scopedIds(
   selection: LeadSelection,
   userId: string,
   organizationId: string,
+  scope: string,
 ) {
   const sameScope =
-    selection.userId === userId && selection.organizationId === organizationId;
+    selection.userId === userId &&
+    selection.organizationId === organizationId &&
+    selection.scope === scope;
   return sameScope && !!organizationId ? selection.ids : [];
 }
 
-function useSalesforceQueries(userId: string, page: LeadPage) {
+function useSalesforceQueries(userId: string, page: LeadPage, source: string) {
   const params = { ...page, source: 'mirror' as const };
   const access = useGetSystemAccess({
     query: {
@@ -51,7 +57,7 @@ function useSalesforceQueries(userId: string, page: LeadPage) {
   const leads = useListSalesforceLeads(params, {
     query: {
       queryKey: [...getListSalesforceLeadsQueryKey(params), userId],
-      enabled: admin,
+      enabled: admin && source === 'mirror',
       retry: false,
       refetchOnWindowFocus: false,
     },
@@ -63,28 +69,44 @@ function useScopeReset(
   userId: string,
   organizationId: string,
   reset: (next: LeadSelection) => void,
+  selectionKey: string,
 ) {
   const priorScope = useRef('');
   useEffect(() => {
-    if (!userId || !organizationId) return;
-    const scope = `${userId}:${organizationId}`;
+    if (!userId || !organizationId || !selectionKey) return;
+    const scope = `${userId}:${organizationId}:${selectionKey}`;
     if (priorScope.current && scope !== priorScope.current) {
       reset(emptySelection(userId, organizationId));
     }
     priorScope.current = scope;
-  }, [userId, organizationId, reset]);
+  }, [userId, organizationId, reset, selectionKey]);
 }
 
 export function useSequenceWizardLeads(userId: string, maxLeads: number) {
+  const [source, setSource] = useState<'mirror' | 'report'>('mirror');
   const [searchText, setSearchText] = useState('');
   const [page, setPage] = useState<LeadPage>({ search: '' });
   const [selection, setSelection] = useState<LeadSelection>(
     emptySelection('', ''),
   );
-  const { access, admin, leads } = useSalesforceQueries(userId, page);
+  const {
+    access,
+    admin,
+    leads: mirror,
+  } = useSalesforceQueries(userId, page, source);
+  const reports = useSequenceWizardReports(
+    userId,
+    admin && source === 'report',
+    page.after,
+  );
+  const leads = source === 'mirror' ? mirror : reports.leads;
+  const scope =
+    source === 'mirror'
+      ? 'mirror'
+      : `${reports.chosen?.id ?? ''}:${reports.fingerprint}:${reports.complete}`;
   const organizationId =
     leads.data?.organizationId ?? selection.organizationId ?? '';
-  const selectedIds = scopedIds(selection, userId, organizationId);
+  const selectedIds = scopedIds(selection, userId, organizationId, scope);
   const selectedLeads = selectedIds
     .map((id) => selection.leadsById[id])
     .filter((lead): lead is SalesforceLead => !!lead);
@@ -93,7 +115,12 @@ export function useSequenceWizardLeads(userId: string, maxLeads: number) {
     () => (pageLeads ?? []).filter((lead) => !lead.disabledReason),
     [pageLeads],
   );
-  useScopeReset(userId, organizationId, setSelection);
+  useScopeReset(
+    userId,
+    organizationId,
+    setSelection,
+    source === 'mirror' || reports.fingerprint ? scope : '',
+  );
 
   function toggleLead(id: string) {
     if (!organizationId || !userId) return false;
@@ -106,7 +133,7 @@ export function useSequenceWizardLeads(userId: string, maxLeads: number) {
     const ids = alreadySelected
       ? selectedIds.filter((value) => value !== id)
       : [...selectedIds, id];
-    setSelection({ userId, organizationId, ids, leadsById });
+    setSelection({ userId, organizationId, scope, ids, leadsById });
     return true;
   }
 
@@ -118,7 +145,7 @@ export function useSequenceWizardLeads(userId: string, maxLeads: number) {
     for (const lead of eligibleOnPage) {
       if (ids.includes(lead.id)) leadsById[lead.id] = lead;
     }
-    setSelection({ userId, organizationId, ids, leadsById });
+    setSelection({ userId, organizationId, scope, ids, leadsById });
   }
 
   function searchLeads(event: FormEvent<HTMLFormElement>) {
@@ -131,7 +158,35 @@ export function useSequenceWizardLeads(userId: string, maxLeads: number) {
     setSelection(emptySelection(userId, organizationId));
   }
 
+  function changeSource(next: 'mirror' | 'report') {
+    clearSelection();
+    setPage({ search: '' });
+    setSource(next);
+  }
+
+  function chooseReport(id: string, name: string) {
+    const org = reports.reports.data?.organizationId;
+    if (!org) return;
+    clearSelection();
+    setPage({ search: '' });
+    reports.setChosen({ id, name, organizationId: org });
+  }
+
+  function searchReports() {
+    clearSelection();
+    setPage({ search: '' });
+    reports.setChosen(null);
+    if (reports.search?.search === reports.text.trim() && !reports.search.after)
+      void reports.reports.refetch();
+    reports.setSearch({ search: reports.text.trim() });
+  }
+
   return {
+    source,
+    changeSource,
+    reports,
+    chooseReport,
+    searchReports,
     access,
     admin,
     leads,

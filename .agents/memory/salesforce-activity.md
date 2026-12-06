@@ -78,9 +78,9 @@ and Contacts.
 source records, preserving opt-outs, ownership, personalized copy and existing
 contact identities. Report selection alone must not authorize automatic sends.
 
-Keep new sequence audience browsing mirror-backed and explicitly label saved
-data. Reserve live Salesforce reads for personalized preview and enrollment
-validation; do not silently fall back to live directory scans.
+Keep default sequence audience browsing mirror-backed and explicitly label saved
+data. Live report browsing must be a separate, user-selected source with a
+quota disclosure, not a silent fallback to live directory scans.
 
 **Why:** The shared Salesforce organization has a 15,000-call daily budget.
 Audience searches and pagination must remain usable during provider cooldowns
@@ -88,4 +88,5 @@ without spending more quota or treating cached opt-out information as current.
 
 **How to apply:** Preserve fresh identity, eligibility and field checks before
 enrollment. A quota retry deadline is only the next allowed attempt, not proof
-that Salesforce's rolling usage has recovered.
+that Salesforce's rolling usage has recovered. Never claim the Lead mirror
+contains report membership or Contacts; those need the explicit report workflow.
