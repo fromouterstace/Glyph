@@ -322,3 +322,17 @@ mtime_ms = 1796595000117
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/9eb517c3-7408-4420-afd1-ba805eef39c0/3ba55e53-1a69-48b4-9007-0a76920d8834"
 storage_version_token = "1796595011301360"
 content_type = "text/csv"
+
+[[outputs]]
+id = "fiKMNRKowSH_4DgGrTxgb"
+uri = "file://.agents/outputs/Frevana_Email_Sequences_Day1_Day3_Day7.csv"
+type = "table"
+title = "Frevana sequences — day 1, 3 and 7"
+description = "96 rows with relative delays of 0, 2 and 4 days. All other cells preserved; four missing Lead IDs still need attention."
+logical_id = "34c90a4d-bdf8-4d44-8cdf-42ff502923c5"
+content_hash = "sha256:0ab4be771acba84699b4446e4752929282d34b3e7639c5ccdefae2f7c0f386c5"
+size = 162415
+mtime_ms = 1796595103885
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/34c90a4d-bdf8-4d44-8cdf-42ff502923c5/9a6de6e0-a4a7-4a0e-8e29-0ce032dea165"
+storage_version_token = "1796595169177633"
+content_type = "text/csv"

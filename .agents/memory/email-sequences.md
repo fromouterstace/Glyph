@@ -187,6 +187,14 @@ Use CSV as the primary format for importing leads with their personalized outrea
 multiline email copy and one sequence per lead. Keep older JSON batches compatible,
 but do not require users to convert their CSV to JSON.
 
+Default individualized CSV email timing to day 1, day 3 and day 7.
+
+**Why:** The user explicitly corrected the default timing cadence.
+
+**How to apply:** Use relative waits of 0, 2 and 4 days when CSV delays are
+missing or blank. Preserve explicit overrides; do not reschedule existing
+drafts or enrollments just because the import default changed.
+
 Sequence creation should start with a name and a choice between a cohort of
 individualized sequences and a regular group sequence with A/B testing, then
 Lead selection followed by CSV outreach copy or shared copy respectively.

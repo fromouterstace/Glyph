@@ -194,13 +194,37 @@ it('reads BOM CSV, quoted commas, newlines and signatures without changing outre
   expect(first.drafts[0].steps[0].body).toBe(
     'Line one,\n"Quoted" second line\n🚀,\nStacy Bradford\nFounding GTM at Frevana',
   );
-  expect(first.drafts[0].steps.map((s) => s.delayDays)).toEqual([0, 1, 1]);
+  expect(first.drafts[0].steps.map((s) => s.delayDays)).toEqual([0, 2, 4]);
   expect(first.drafts[0].researchSummary).toContain(
     'Specific campaign evidence',
   );
   expect(first.drafts[0].researchSources).toEqual([
     'https://example.invalid/evidence',
   ]);
+});
+it('preserves explicit CSV timing overrides instead of applying the default cadence', async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  const file = await parseDraftCsv(
+    csvFile({
+      Email1_DelayDays: '0',
+      Email2_DelayDays: '3',
+      Email3_DelayDays: '5',
+    }),
+    async () => payload().organizationId,
+  );
+  expect(file.drafts[0].steps.map((step) => step.delayDays)).toEqual([0, 3, 5]);
+});
+it('uses day 1, day 3 and day 7 when optional delay cells are blank', async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  const file = await parseDraftCsv(
+    csvFile({
+      Email1_DelayDays: '',
+      Email2_DelayDays: ' ',
+      Email3_DelayDays: '',
+    }),
+    async () => payload().organizationId,
+  );
+  expect(file.drafts[0].steps.map((step) => step.delayDays)).toEqual([0, 2, 4]);
 });
 it('honors CSV batch metadata so JSON and CSV retries share the same identity', async () => {
   const lookup = vi.fn();

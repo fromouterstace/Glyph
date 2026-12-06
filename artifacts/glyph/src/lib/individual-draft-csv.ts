@@ -7,6 +7,8 @@ const COPY_COLUMNS = [
   ['Email2_Subject', 'Email2_Body'],
   ['Email3_Breakup_Subject', 'Email3_Breakup_Body'],
 ] as const;
+// Relative waits: first email on day 1, then day 3, then day 7.
+const DEFAULT_DELAY_DAYS = [0, 2, 4] as const;
 
 function csvRows(raw: string): CsvRow[] {
   let rows: CsvRow[];
@@ -119,9 +121,7 @@ export async function parseDraftCsv(
           body: row[body],
           delayDays: row[`Email${index + 1}_DelayDays`]?.trim()
             ? Number(row[`Email${index + 1}_DelayDays`])
-            : index === 0
-              ? 0
-              : 1,
+            : DEFAULT_DELAY_DAYS[index],
         })),
       })),
     }),

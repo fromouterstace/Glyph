@@ -137,7 +137,10 @@ export function IndividualDraftImport({
         Required CSV columns: SalesforceLeadId, Email1_Subject, Email1_Body,
         Email2_Subject, Email2_Body, Email3_Breakup_Subject,
         Email3_Breakup_Body. Research columns are preserved when provided.
-        Previously prepared JSON batches are also supported.
+        Without delay columns, emails default to day 1, day 3 and day 7.
+        Explicit Email1_DelayDays, Email2_DelayDays and Email3_DelayDays values
+        override these relative waits (0, 2 and 4 days). Previously prepared
+        JSON batches are also supported.
       </p>
       {file && (
         <>

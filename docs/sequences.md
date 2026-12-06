@@ -35,6 +35,13 @@ Leads, or an operation still running.
 
 ## User workflow
 
+Individualized CSV imports default to emails on day 1, day 3 and day 7:
+`Email1_DelayDays=0`, `Email2_DelayDays=2`, `Email3_DelayDays=4`.
+These values are waits relative to the previous email, not absolute day numbers.
+Missing or blank delay cells use those defaults; explicit CSV delays override
+them. This default applies only to new CSV parsing and does not reschedule
+existing drafts, approved sequences or enrollments.
+
 ### Group individual sequences for tracking
 
 On **Sequences**, choose **Group sequences**, name the group, and select
