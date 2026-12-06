@@ -43,6 +43,7 @@ function draft(over: Record<string, unknown> = {}) {
   return {
     id: 'd1',
     batchId: 'b1',
+    batchName: 'Spring outreach',
     leadId: '00Q000000000001',
     email: 'ana@kelpworks.io',
     firstName: 'Ana',

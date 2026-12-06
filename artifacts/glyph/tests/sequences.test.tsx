@@ -255,46 +255,6 @@ it('does not enroll a paused target through another active sequence', () => {
   expect(h.enroll).not.toHaveBeenCalled();
 });
 
-it('validates and creates a sequence from the list page', () => {
-  wrap(<SequencesPage />);
-  expect(screen.getByTestId('state-empty')).toBeTruthy();
-  expect(screen.getByTestId('text-sequence-pacing').textContent).toContain(
-    '1 email per minute',
-  );
-  expect(screen.getByTestId('text-sequence-pacing').textContent).toContain(
-    '1,500 per rolling 24 hours',
-  );
-  expect(screen.getByTestId('text-preview-limit')).toBeTruthy();
-  fireEvent.click(screen.getByTestId('button-new-sequence'));
-  fireEvent.click(screen.getByTestId('button-save-sequence'));
-  expect(screen.getByTestId('text-create-error').textContent).toBe(
-    'Name the sequence.',
-  );
-  fireEvent.change(screen.getByTestId('input-sequence-name'), {
-    target: { value: 'Intro' },
-  });
-  fireEvent.change(screen.getByTestId('input-step-subject-0'), {
-    target: { value: 'Hello' },
-  });
-  act(() => {
-    stepEditor(0).commands.setContent('<p>Body</p>');
-  });
-  fireEvent.click(screen.getByTestId('button-save-sequence'));
-  expect(h.create.mock.calls[0][0]).toEqual({
-    data: {
-      name: 'Intro',
-      steps: [
-        {
-          subject: 'Hello',
-          body: 'Body',
-          bodyHtml: '<p>Body</p>',
-          delayHours: 0,
-        },
-      ],
-    },
-  });
-});
-
 it('preserves rich editor content through step reorder and removal', () => {
   function Harness() {
     const [steps, setSteps] = useState(

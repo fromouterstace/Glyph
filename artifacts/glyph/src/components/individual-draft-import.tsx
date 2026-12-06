@@ -21,6 +21,7 @@ export function IndividualDraftImport({
 }) {
   const cache = useQueryClient();
   const [file, setFile] = useState<DraftImportFile | null>(null);
+  const [batchName, setBatchName] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -63,13 +64,13 @@ export function IndividualDraftImport({
     }
   }
   async function save() {
-    if (!file || !confirmed || busy) return;
+    if (!file || !batchName.trim() || !confirmed || busy) return;
     const abort = new AbortController();
     controller.current = abort;
     setBusy(true);
     setError('');
     try {
-      for (const request of draftImportRequests(file)) {
+      for (const request of draftImportRequests(file, batchName)) {
         abort.signal.throwIfAborted();
         const result = await importIndividualDrafts(request, {
           signal: abort.signal,
@@ -111,6 +112,18 @@ export function IndividualDraftImport({
         defaults; review them before approval.
       </p>
       <label className="block text-xs font-medium">
+        Cohort name
+        <input
+          value={batchName}
+          maxLength={120}
+          disabled={busy}
+          onChange={(event) => setBatchName(event.target.value)}
+          data-testid="input-individual-batch-name"
+          className="mt-2 block w-full border border-input bg-background px-2 py-1.5"
+          placeholder="Name this outreach cohort"
+        />
+      </label>
+      <label className="block text-xs font-medium">
         Leads and outreach CSV
         <input
           type="file"
@@ -145,7 +158,7 @@ export function IndividualDraftImport({
           </label>
           <button
             type="button"
-            disabled={!confirmed || busy}
+        disabled={!batchName.trim() || !confirmed || busy}
             onClick={() => void save()}
             className="bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
           >

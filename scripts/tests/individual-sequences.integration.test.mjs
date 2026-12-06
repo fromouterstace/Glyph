@@ -206,6 +206,7 @@ afterAll(async () => {
 function importInput() {
   return {
     externalId: randomUUID(),
+    batchName: 'Spring acquisition',
     organizationId: org,
     leadIds: [leadId(2)],
     complete: true,
@@ -241,6 +242,7 @@ test('browser import persists separate pending copy and exact replay does not du
   const queue = await (await request('')).json();
   const draft = queue.drafts.find((row) => row.leadId === leadId(2));
   expect(draft).toMatchObject({
+    batchName: 'Spring acquisition',
     status: 'pending_review',
     sequenceId: null,
     enrollmentId: null,
@@ -248,6 +250,8 @@ test('browser import persists separate pending copy and exact replay does not du
   expect(draft.steps.map((step) => step.body)).toEqual(
     body.drafts[0].steps.map((step) => step.body),
   );
+  const detail = await (await request(`/${draft.id}`)).json();
+  expect(detail.draft.batchName).toBe('Spring acquisition');
   expect(await counts()).toEqual({ enrollments: 0, notifications: 4 });
   expect(mocked.send).not.toHaveBeenCalled();
 });
@@ -285,6 +289,10 @@ test('browser import rejects invalid copy before writes and changed replay prese
   changed.drafts[0].steps[0].body = 'Replacement copy';
   expect(
     (await request('/import', { method: 'POST', body: changed })).status,
+  ).toBe(409);
+  const renamed = { ...body, batchName: 'Changed cohort name' };
+  expect(
+    (await request('/import', { method: 'POST', body: renamed })).status,
   ).toBe(409);
   const stored = (
     await h.sql('SELECT steps FROM glyph_individual_drafts WHERE lead_id=$1', [

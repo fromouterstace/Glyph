@@ -1132,6 +1132,8 @@ export const UpdateSequenceEnrollmentResponse = zod.object({
 })
 
 
+export const importIndividualDraftsBodyBatchNameMax = 120;
+
 export const importIndividualDraftsBodyLeadIdsMax = 200;
 
 export const importIndividualDraftsBodyDraftsItemResearchSummaryMax = 4000;
@@ -1153,6 +1155,7 @@ export const importIndividualDraftsBodyDraftsMax = 10;
 
 export const ImportIndividualDraftsBody = zod.object({
   "externalId": zod.uuid(),
+  "batchName": zod.string().min(1).max(importIndividualDraftsBodyBatchNameMax).optional(),
   "organizationId": zod.string(),
   "leadIds": zod.array(zod.string()).min(1).max(importIndividualDraftsBodyLeadIdsMax),
   "drafts": zod.array(zod.object({
@@ -1190,6 +1193,8 @@ export const ListIndividualSequencesQueryParams = zod.object({
   "offset": zod.coerce.number().int().min(listIndividualSequencesQueryOffsetMin).max(listIndividualSequencesQueryOffsetMax).default(listIndividualSequencesQueryOffsetDefault)
 })
 
+export const listIndividualSequencesResponseDraftsItemBatchNameMax = 120;
+
 export const listIndividualSequencesResponseDraftsItemStepsItemSubjectMax = 998;
 
 export const listIndividualSequencesResponseDraftsItemStepsItemBodyMax = 20000;
@@ -1205,6 +1210,7 @@ export const ListIndividualSequencesResponse = zod.object({
   "drafts": zod.array(zod.object({
   "id": zod.uuid(),
   "batchId": zod.uuid(),
+  "batchName": zod.string().min(1).max(listIndividualSequencesResponseDraftsItemBatchNameMax),
   "leadId": zod.string(),
   "email": zod.email(),
   "firstName": zod.string(),
@@ -1311,6 +1317,8 @@ export const GetIndividualSequenceParams = zod.object({
   "id": zod.uuid()
 })
 
+export const getIndividualSequenceResponseDraftBatchNameMax = 120;
+
 export const getIndividualSequenceResponseDraftStepsItemSubjectMax = 998;
 
 export const getIndividualSequenceResponseDraftStepsItemBodyMax = 20000;
@@ -1326,6 +1334,7 @@ export const GetIndividualSequenceResponse = zod.object({
   "draft": zod.object({
   "id": zod.uuid(),
   "batchId": zod.uuid(),
+  "batchName": zod.string().min(1).max(getIndividualSequenceResponseDraftBatchNameMax),
   "leadId": zod.string(),
   "email": zod.email(),
   "firstName": zod.string(),
@@ -1377,6 +1386,8 @@ export const EditIndividualSequenceBody = zod.object({
 })).min(1).max(editIndividualSequenceBodyStepsMax)
 })
 
+export const editIndividualSequenceResponseBatchNameMax = 120;
+
 export const editIndividualSequenceResponseStepsItemSubjectMax = 998;
 
 export const editIndividualSequenceResponseStepsItemBodyMax = 20000;
@@ -1391,6 +1402,7 @@ export const editIndividualSequenceResponseStepsMax = 12;
 export const EditIndividualSequenceResponse = zod.object({
   "id": zod.uuid(),
   "batchId": zod.uuid(),
+  "batchName": zod.string().min(1).max(editIndividualSequenceResponseBatchNameMax),
   "leadId": zod.string(),
   "email": zod.email(),
   "firstName": zod.string(),
@@ -1427,6 +1439,8 @@ export const ApproveIndividualSequenceBody = zod.object({
   "permissionConfirmed": zod.literal(true)
 })
 
+export const approveIndividualSequenceResponseDraftBatchNameMax = 120;
+
 export const approveIndividualSequenceResponseDraftStepsItemSubjectMax = 998;
 
 export const approveIndividualSequenceResponseDraftStepsItemBodyMax = 20000;
@@ -1442,6 +1456,7 @@ export const ApproveIndividualSequenceResponse = zod.object({
   "draft": zod.object({
   "id": zod.uuid(),
   "batchId": zod.uuid(),
+  "batchName": zod.string().min(1).max(approveIndividualSequenceResponseDraftBatchNameMax),
   "leadId": zod.string(),
   "email": zod.email(),
   "firstName": zod.string(),

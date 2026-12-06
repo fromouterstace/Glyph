@@ -75,9 +75,14 @@ export function parseDraftImport(raw: string): DraftImportFile {
 
 export function draftImportRequests(
   file: DraftImportFile,
+  batchName = 'Individual lead cohort',
 ): IndividualImportInput[] {
+  const normalizedName = batchName.trim();
+  if (!normalizedName || normalizedName.length > 120)
+    throw new Error('Enter a cohort name of 1–120 characters.');
   const base = {
     externalId: file.externalId,
+    batchName: normalizedName,
     organizationId: file.organizationId,
     leadIds: file.drafts.map((draft) => draft.leadId),
   };

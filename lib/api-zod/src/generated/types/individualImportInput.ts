@@ -9,6 +9,11 @@ import type { IndividualImportDraft } from './individualImportDraft';
 
 export interface IndividualImportInput {
   externalId: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  batchName?: string;
   organizationId: string;
   /**
      * @minItems 1

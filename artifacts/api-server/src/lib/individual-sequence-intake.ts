@@ -95,7 +95,9 @@ export async function startIndividualBatch(ownerId: string, value: unknown) {
       assertActiveBatch(existing);
       if (
         existing.organizationId !== input.organizationId ||
-        JSON.stringify(existing.leadIds) !== JSON.stringify(leadIds)
+        JSON.stringify(existing.leadIds) !== JSON.stringify(leadIds) ||
+        (input.batchName !== undefined &&
+          existing.batchName !== input.batchName)
       )
         throw new IndividualSequenceError(
           409,
@@ -109,6 +111,7 @@ export async function startIndividualBatch(ownerId: string, value: unknown) {
         id: randomUUID(),
         ownerId,
         externalId: input.externalId,
+        batchName: input.batchName ?? null,
         organizationId: input.organizationId,
         leadIds,
       })

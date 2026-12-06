@@ -296,7 +296,8 @@ function ReviewHeader({
     <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
       <div className="min-w-0">
         <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-primary">
-          {draft.company || 'No company'} / Lead {draft.leadId}
+          {draft.batchName} · {draft.company || 'No company'} / Lead{' '}
+          {draft.leadId}
         </div>
         <h2
           className="font-display mt-1 text-2xl font-extrabold"

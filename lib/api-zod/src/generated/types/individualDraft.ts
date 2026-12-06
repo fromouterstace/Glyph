@@ -12,6 +12,11 @@ import type { IndividualDraftTimeZoneSource } from './individualDraftTimeZoneSou
 export interface IndividualDraft {
   id: string;
   batchId: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  batchName: string;
   leadId: string;
   email: string;
   firstName: string;

@@ -207,6 +207,12 @@ function QueueBody({
             <div className="truncate text-xs text-muted-foreground">
               {d.company}
             </div>
+            <div
+              className="truncate text-[11px] font-medium text-primary"
+              data-testid={`text-batch-name-${d.id}`}
+            >
+              {d.batchName}
+            </div>
             <div className="mt-1 flex justify-between font-mono text-[10px] text-muted-foreground">
               <span>{zoneLabel(d)}</span>
               <span>{stamp(d.createdAt)}</span>

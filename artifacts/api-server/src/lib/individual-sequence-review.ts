@@ -83,8 +83,12 @@ export async function listIndividualDrafts(
     );
   return withOwnerTransaction(ownerId, async (tx) => {
     const rows = await tx
-      .select()
+      .select({ draft: drafts, batchName: batches.batchName })
       .from(drafts)
+      .innerJoin(
+        batches,
+        and(eq(batches.ownerId, drafts.ownerId), eq(batches.id, drafts.batchId)),
+      )
       .where(
         and(
           eq(drafts.ownerId, ownerId),
@@ -114,7 +118,10 @@ export async function listIndividualDrafts(
       .orderBy(desc(notifications.updatedAt))
       .limit(50);
     return {
-      drafts: rows.slice(0, 25),
+      drafts: rows.slice(0, 25).map(({ draft, batchName }) => ({
+        ...draft,
+        batchName: batchName ?? 'Individual lead cohort',
+      })),
       nextOffset: rows.length > 25 ? offset + 25 : null,
       notifications: alerts,
     };
@@ -125,10 +132,16 @@ export async function getIndividualDraft(ownerId: string, id: string) {
   return withOwnerTransaction(ownerId, async (tx) => {
     const draft = await readIndividualDraft(tx, ownerId, id);
     const [batch] = await tx
-      .select({ status: batches.status })
+      .select({ status: batches.status, batchName: batches.batchName })
       .from(batches)
       .where(and(eq(batches.ownerId, ownerId), eq(batches.id, draft.batchId)));
-    return { draft, batchStatus: batch.status };
+    return {
+      draft: {
+        ...draft,
+        batchName: batch.batchName ?? 'Individual lead cohort',
+      },
+      batchStatus: batch.status,
+    };
   });
 }
 export async function editIndividualDraft(

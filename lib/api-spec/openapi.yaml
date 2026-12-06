@@ -2575,6 +2575,10 @@ components:
         externalId:
           type: string
           format: uuid
+        batchName:
+          type: string
+          minLength: 1
+          maxLength: 120
         organizationId:
           type: string
         leadIds:
@@ -2699,6 +2703,7 @@ components:
         [
           id,
           batchId,
+          batchName,
           leadId,
           email,
           firstName,
@@ -2719,6 +2724,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         batchId: { type: string, format: uuid }
+        batchName: { type: string, minLength: 1, maxLength: 120 }
         leadId: { type: string }
         email: { type: string, format: email }
         firstName: { type: string }

@@ -37,11 +37,13 @@ export function SalesforceCopyPreview({
   organizationId,
   leads,
   disabled,
+  onPreviewChange,
 }: {
   sequenceId: string;
   organizationId: string;
   leads: SalesforceLead[];
   disabled: boolean;
+  onPreviewChange?: (ready: boolean) => void;
 }) {
   const [leadId, setLeadId] = useState('');
   const preview = usePreviewSalesforceSequence();
@@ -67,6 +69,7 @@ export function SalesforceCopyPreview({
             onChange={(event) => {
               setLeadId(event.target.value);
               preview.reset();
+              onPreviewChange?.(false);
             }}
             className="w-full border border-input bg-background p-2"
           >
@@ -83,9 +86,12 @@ export function SalesforceCopyPreview({
           disabled={disabled || !chosen || preview.isPending}
           className="border border-border px-3 py-2 disabled:opacity-40"
           onClick={() =>
-            preview.mutate({
-              data: { sequenceId, organizationId, leadId: chosen },
-            })
+            preview.mutate(
+              {
+                data: { sequenceId, organizationId, leadId: chosen },
+              },
+              { onSuccess: () => onPreviewChange?.(true) },
+            )
           }
         >
           {preview.isPending ? 'Preparing preview…' : 'Preview saved copy'}

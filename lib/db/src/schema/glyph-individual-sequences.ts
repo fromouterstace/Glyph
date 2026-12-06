@@ -24,6 +24,7 @@ export const glyphIndividualBatches = pgTable(
     id: text('id').primaryKey(),
     ownerId: text('owner_id').notNull(),
     externalId: text('external_id').notNull(),
+    batchName: text('batch_name'),
     organizationId: text('organization_id').notNull(),
     leadIds: jsonb('lead_ids').$type<string[]>().notNull(),
     status: text('status').notNull().default('open'),

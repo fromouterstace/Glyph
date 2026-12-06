@@ -1,17 +1,26 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'wouter';
 import { Layers, Plus } from 'lucide-react';
 import {
+  getGetSequenceAnalyticsQueryKey,
+  getGetSequenceQueryKey,
+  getListContactsQueryKey,
+  getListIndividualSequencesQueryKey,
   getListSequenceGroupsQueryKey,
   getListSequencesQueryKey,
+  importIndividualDrafts,
   useCreateSequence,
+  useEnrollSalesforceLeads,
   useListSequenceGroups,
   useListSequences,
+  useUpdateSequence,
   type SequenceGroup,
+  type SequenceStepInput,
 } from '@workspace/api-client-react';
 import { EmptyState, ErrorState, SectionHead } from '@/components/bits';
 import { AutomationNotice } from '@/components/sequence-bits';
+import { SequenceCreationWizard } from '@/components/sequence-creation-wizard';
 import {
   DirectoryLoading,
   GroupRow,
@@ -20,93 +29,11 @@ import {
   splitDirectory,
 } from '@/components/sequence-directory-rows';
 import { SequenceGroupPicker } from '@/components/sequence-group-picker';
-import { SequenceStepsEditor } from '@/components/sequence-steps-editor';
 import { errorText } from '@/lib/glyph';
-import { blankStep, parseSteps, type StepDraft } from '@/lib/sequences';
-
-function CreateSequence({ onClose }: { onClose: () => void }) {
-  const qc = useQueryClient();
-  const [, go] = useLocation();
-  const create = useCreateSequence();
-  const [name, setName] = useState('');
-  const [steps, setSteps] = useState<StepDraft[]>([blankStep(true)]);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!name.trim()) return setProblem('Name the sequence.');
-    const parsed = parseSteps(steps);
-    if (!parsed.steps) return setProblem(parsed.problem);
-    setProblem(null);
-    create.mutate(
-      { data: { name: name.trim(), steps: parsed.steps } },
-      {
-        onSuccess: (s) => {
-          void qc.invalidateQueries({ queryKey: getListSequencesQueryKey() });
-          go(`/sequences/${s.id}`);
-        },
-        onError: (err) => setProblem(errorText(err)),
-      },
-    );
-  }
-
-  return (
-    <form
-      onSubmit={submit}
-      className="rise space-y-4 border border-border bg-card p-4"
-      data-testid="form-create-sequence"
-    >
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="min-w-0 flex-1 text-xs font-medium">
-          Sequence name
-          <input
-            value={name}
-            maxLength={120}
-            onChange={(e) => setName(e.target.value)}
-            data-testid="input-sequence-name"
-            className="mt-1 w-full rounded-sm border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </label>
-        <p className="pb-2 text-xs text-muted-foreground">
-          New sequences start paused. Nothing sends until you activate and
-          enroll.
-        </p>
-      </div>
-      <SequenceStepsEditor
-        steps={steps}
-        onChange={setSteps}
-        disabled={create.isPending}
-      />
-      {problem && (
-        <p
-          role="alert"
-          className="text-xs text-destructive"
-          data-testid="text-create-error"
-        >
-          {problem}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={create.isPending}
-          data-testid="button-save-sequence"
-          className="rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-        >
-          {create.isPending ? 'Creating' : 'Create paused sequence'}
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          data-testid="button-cancel-create"
-          className="rounded-sm border border-border px-4 py-2 text-sm font-medium"
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
-}
+import {
+  draftImportRequests,
+  type DraftImportFile,
+} from '@/lib/individual-draft-import';
 
 function HeaderActions({
   grouping,
@@ -182,6 +109,7 @@ function SequenceDirectory({
 }
 
 export default function SequencesPage() {
+  const qc = useQueryClient();
   const gq = useListSequenceGroups({
     query: {
       queryKey: getListSequenceGroupsQueryKey(),
@@ -191,7 +119,60 @@ export default function SequencesPage() {
   const [creating, setCreating] = useState(false);
   const [grouping, setGrouping] = useState(false);
   const [, go] = useLocation();
+  const createSequence = useCreateSequence();
+  const updateSequence = useUpdateSequence();
+  const enrollLeads = useEnrollSalesforceLeads();
   const groups = gq.isSuccess ? gq.data?.groups : undefined;
+
+  async function prepareGroup(input: {
+    name: string;
+    steps: SequenceStepInput[];
+  }) {
+    const sequence = await createSequence.mutateAsync({
+      data: { name: input.name, steps: input.steps },
+    });
+    void qc.invalidateQueries({ queryKey: getListSequencesQueryKey() });
+    return sequence.id;
+  }
+
+  async function enrollGroup(input: {
+    sequenceId: string;
+    organizationId: string;
+    leadIds: string[];
+  }) {
+    await updateSequence.mutateAsync({
+      id: input.sequenceId,
+      data: { status: 'active' },
+    });
+    await enrollLeads.mutateAsync({
+      data: {
+        sequenceId: input.sequenceId,
+        organizationId: input.organizationId,
+        leadIds: input.leadIds,
+        permissionConfirmed: true,
+      },
+    });
+    void qc.invalidateQueries({ queryKey: getGetSequenceQueryKey(input.sequenceId) });
+    void qc.invalidateQueries({
+      queryKey: getGetSequenceAnalyticsQueryKey(input.sequenceId),
+    });
+    void qc.invalidateQueries({ queryKey: getListContactsQueryKey() });
+    void qc.invalidateQueries({ queryKey: getListSequencesQueryKey() });
+  }
+
+  async function stageIndividual(input: {
+    name: string;
+    file: DraftImportFile;
+  }) {
+    const requests = draftImportRequests(input.file, input.name);
+    for (const request of requests) {
+      await importIndividualDrafts(request);
+    }
+    void qc.invalidateQueries({
+      queryKey: getListIndividualSequencesQueryKey(),
+    });
+  }
+
   return (
     <div className="rise space-y-6">
       <SectionHead
@@ -208,7 +189,14 @@ export default function SequencesPage() {
         }
       />
       <AutomationNotice />
-      {creating && <CreateSequence onClose={() => setCreating(false)} />}
+      {creating && (
+        <SequenceCreationWizard
+          onCancel={() => setCreating(false)}
+          onPrepareGroup={prepareGroup}
+          onEnrollGroup={enrollGroup}
+          onStageIndividual={stageIndividual}
+        />
+      )}
       {grouping && (
         <SequenceGroupPicker
           onDone={(g) => go(`/sequences/groups/${g.id}`)}

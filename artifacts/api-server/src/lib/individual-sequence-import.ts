@@ -14,6 +14,7 @@ export async function importIndividualDrafts(ownerId: string, value: unknown) {
   const envelope = z
     .object({
       externalId: z.unknown(),
+      batchName: z.unknown().optional(),
       organizationId: z.unknown(),
       leadIds: z.unknown(),
       drafts: individualStageInput.shape.drafts,
@@ -23,6 +24,9 @@ export async function importIndividualDrafts(ownerId: string, value: unknown) {
     .parse(value);
   const batchInput = individualBatchInput.parse({
     externalId: envelope.externalId,
+    ...(envelope.batchName === undefined
+      ? {}
+      : { batchName: envelope.batchName }),
     organizationId: envelope.organizationId,
     leadIds: envelope.leadIds,
   });

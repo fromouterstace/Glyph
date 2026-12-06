@@ -763,6 +763,11 @@ export interface IndividualImportDraft {
 
 export interface IndividualImportInput {
   externalId: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  batchName?: string;
   organizationId: string;
   /**
      * @minItems 1
@@ -849,6 +854,11 @@ export const IndividualDraftStatus = {
 export interface IndividualDraft {
   id: string;
   batchId: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  batchName: string;
   leadId: string;
   email: string;
   firstName: string;

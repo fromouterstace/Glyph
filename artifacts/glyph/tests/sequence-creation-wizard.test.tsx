@@ -1,0 +1,214 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { webcrypto } from 'node:crypto';
+import { Router } from 'wouter';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { SalesforceLead } from '@workspace/api-client-react';
+import { SequenceCreationWizard } from '@/components/sequence-creation-wizard';
+
+const h = vi.hoisted(() => ({
+  prepare: vi.fn(),
+  enroll: vi.fn(),
+  stage: vi.fn(),
+}));
+
+const org = '00D000000000001AAA';
+const firstLead: SalesforceLead = {
+  id: '00Q000000000001AAA',
+  firstName: 'Avery',
+  lastName: 'Ng',
+  email: 'avery@example.com',
+  company: 'Northwind',
+  disabledReason: null,
+};
+const secondLead: SalesforceLead = {
+  id: '00Q000000000002AAA',
+  firstName: 'Sam',
+  lastName: 'Rivera',
+  email: 'sam@example.com',
+  company: 'Contoso',
+  disabledReason: null,
+};
+
+vi.mock('@clerk/react', () => ({
+  useUser: () => ({ user: { id: 'user-1' } }),
+}));
+vi.mock('@workspace/api-client-react', () => ({
+  getGetSystemAccessQueryKey: () => ['/system/access'],
+  getListSalesforceLeadsQueryKey: (params: { after?: string }) => [
+    '/salesforce/leads',
+    params.after ?? 'first',
+  ],
+  useGetSystemAccess: () => ({
+    data: { isSystemAdmin: true },
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useListSalesforceLeads: (params: { after?: string }) => ({
+    data: {
+      organizationId: org,
+      leads: params.after ? [secondLead] : [firstLead],
+      nextAfter: params.after ? null : 'next-page',
+    },
+    isPending: false,
+    isFetching: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock('@/components/sequence-steps-editor', () => ({
+  SequenceStepsEditor: ({
+    onChange,
+  }: {
+    onChange: (steps: unknown[]) => void;
+  }) => (
+    <button
+      type="button"
+      data-testid="test-fill-group-copy"
+      onClick={() =>
+        onChange([
+          { subject: 'Hello', body: 'A personal message', delayHours: 0 },
+        ])
+      }
+    >
+      Fill group copy
+    </button>
+  ),
+}));
+vi.mock('@/components/salesforce-copy-preview', () => ({
+  SalesforceCopyPreview: ({
+    onPreviewChange,
+  }: {
+    onPreviewChange: (ready: boolean) => void;
+  }) => (
+    <button
+      type="button"
+      data-testid="test-preview-copy"
+      onClick={() => onPreviewChange(true)}
+    >
+      Preview sample
+    </button>
+  ),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function setup() {
+  return render(
+    <Router>
+      <SequenceCreationWizard
+        onCancel={vi.fn()}
+        onPrepareGroup={h.prepare}
+        onEnrollGroup={h.enroll}
+        onStageIndividual={h.stage}
+      />
+    </Router>,
+  );
+}
+
+function chooseLead() {
+  fireEvent.click(screen.getByTestId(`checkbox-salesforce-lead-${firstLead.id}`));
+}
+
+it('keeps the selected Salesforce Lead while paging through results', () => {
+  setup();
+  fireEvent.change(screen.getByTestId('input-sequence-name'), {
+    target: { value: 'Northwind launch' },
+  });
+  chooseLead();
+  expect(screen.getByTestId('text-selected-across-pages').textContent).toContain('1 selected');
+  fireEvent.click(screen.getByTestId('button-salesforce-next-page'));
+  expect(screen.getByTestId('text-selected-across-pages').textContent).toContain('1 selected');
+  fireEvent.click(screen.getByTestId('button-salesforce-first-page'));
+  expect(
+    (screen.getByTestId(`checkbox-salesforce-lead-${firstLead.id}`) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
+});
+
+it('keeps group sequences paused until a personalized preview and final consent', async () => {
+  h.prepare.mockResolvedValue('sequence-1');
+  h.enroll.mockResolvedValue(undefined);
+  setup();
+  fireEvent.change(screen.getByTestId('input-sequence-name'), {
+    target: { value: 'Northwind launch' },
+  });
+  chooseLead();
+  fireEvent.click(screen.getByTestId('button-continue-to-copy'));
+  fireEvent.click(screen.getByTestId('test-fill-group-copy'));
+  fireEvent.click(screen.getByTestId('button-submit-sequence-creation'));
+
+  await waitFor(() => expect(h.prepare).toHaveBeenCalledOnce());
+  expect(h.prepare).toHaveBeenCalledWith({
+    name: 'Northwind launch',
+    steps: [
+      { subject: 'Hello', body: 'A personal message', delayHours: 0 },
+    ],
+  });
+  expect(h.enroll).not.toHaveBeenCalled();
+  expect(
+    (screen.getByTestId('button-activate-and-enroll') as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+
+  fireEvent.click(screen.getByTestId('checkbox-group-permission'));
+  expect(
+    (screen.getByTestId('button-activate-and-enroll') as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByTestId('test-preview-copy'));
+  fireEvent.click(screen.getByTestId('button-activate-and-enroll'));
+
+  await waitFor(() => expect(h.enroll).toHaveBeenCalledOnce());
+  expect(h.enroll).toHaveBeenCalledWith({
+    sequenceId: 'sequence-1',
+    organizationId: org,
+    leadIds: [firstLead.id],
+  });
+  expect(screen.getByTestId('status-sequence-created').textContent).toContain(
+    'reviewed shared sequence is active',
+  );
+});
+
+it('stages individual drafts only when the CSV matches the selected Leads', async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  const csv = [
+    'SalesforceLeadId,Company,Email1_Subject,Email1_Body,Email2_Subject,Email2_Body,Email3_Breakup_Subject,Email3_Breakup_Body',
+    `${firstLead.id},Northwind,Hello,A personal email,Follow up,One follow up,Closing,Final note`,
+  ].join('\n');
+  h.stage.mockResolvedValue(undefined);
+  setup();
+  fireEvent.change(screen.getByTestId('input-sequence-name'), {
+    target: { value: 'Northwind tailored outreach' },
+  });
+  fireEvent.click(screen.getByTestId('radio-sequence-individual'));
+  chooseLead();
+  fireEvent.click(screen.getByTestId('button-continue-to-copy'));
+  fireEvent.change(screen.getByTestId('input-individual-drafts-csv'), {
+    target: {
+      files: [{ name: 'northwind.csv', text: async () => csv }],
+    },
+  });
+  await screen.findByTestId('status-csv-lead-match');
+  expect(screen.getByTestId('status-csv-lead-match').textContent).toContain(
+    '1 CSV rows match',
+  );
+  fireEvent.click(screen.getByTestId('button-submit-sequence-creation'));
+
+  await waitFor(() => expect(h.stage).toHaveBeenCalledOnce());
+  const staged = h.stage.mock.calls[0][0];
+  expect(staged.name).toBe('Northwind tailored outreach');
+  expect(staged.organizationId).toBe(org);
+  expect(staged.leadIds).toEqual([firstLead.id]);
+  expect(staged.file.drafts).toHaveLength(1);
+  expect(staged.file.drafts[0].steps[0].body).toBe('A personal email');
+  expect(staged.file).not.toHaveProperty('raw');
+  expect(h.enroll).not.toHaveBeenCalled();
+  expect(screen.getByTestId('status-sequence-created').textContent).toContain(
+    'Reviewer approval is still required',
+  );
+});

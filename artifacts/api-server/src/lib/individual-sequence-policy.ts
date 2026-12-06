@@ -7,6 +7,7 @@ export const individualLeadId = z
 export const individualBatchInput = z
   .object({
     externalId: z.string().uuid(),
+    batchName: z.string().trim().min(1).max(120).optional(),
     organizationId: z.string().regex(/^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/),
     leadIds: z.array(individualLeadId).min(1).max(200),
   })

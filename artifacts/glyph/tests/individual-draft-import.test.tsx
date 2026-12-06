@@ -115,6 +115,9 @@ it('requires confirmation, saves via the real input contract and refreshes the q
   calls.save.mockResolvedValue({ stagedCount: 1, expectedCount: 1 });
   const { cache, done } = setup();
   await choose(payload());
+  fireEvent.change(screen.getByTestId('input-individual-batch-name'), {
+    target: { value: 'Spring outreach' },
+  });
   expect(calls.save).not.toHaveBeenCalled();
   expect(
     (
@@ -129,7 +132,7 @@ it('requires confirmation, saves via the real input contract and refreshes the q
   );
   await waitFor(() => expect(done).toHaveBeenCalledOnce());
   expect(calls.save.mock.calls[0][0]).toEqual(
-    draftImportRequests(parseDraftImport(JSON.stringify(payload())))[0],
+    draftImportRequests(parseDraftImport(JSON.stringify(payload())), 'Spring outreach')[0],
   );
   expect(
     cache.getQueryState(['/api/glyph/individual-sequences'])?.isInvalidated,
@@ -142,6 +145,9 @@ it('stops on a failed chunk, retains the file and never automatically retries', 
   calls.save.mockRejectedValue(new Error('Eligibility failed'));
   const { done } = setup();
   await choose(payload(11));
+  fireEvent.change(screen.getByTestId('input-individual-batch-name'), {
+    target: { value: 'Spring outreach' },
+  });
   fireEvent.click(screen.getByRole('checkbox'));
   fireEvent.click(
     screen.getByRole('button', { name: 'Import pending drafts' }),
