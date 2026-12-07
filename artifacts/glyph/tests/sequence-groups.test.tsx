@@ -247,6 +247,9 @@ it('group detail renders combined signals, lead progress and original sequence l
   expect(screen.getByTestId('row-group-lead-e1').textContent).toContain(
     'replied',
   );
+  expect(
+    screen.getByTestId('link-manage-sequence-a').getAttribute('href'),
+  ).toBe('/sequences/a');
   expect(screen.getByTestId('link-group-member-a').getAttribute('href')).toBe(
     '/sequences/a',
   );
@@ -267,6 +270,12 @@ it('cohort detail shows reporting without offering membership or sending changes
   expect(screen.getByTestId('group-totals')).toBeTruthy();
   expect(screen.queryByTestId('button-edit-group')).toBeNull();
   expect(screen.getByText(/Automatically includes the approved/)).toBeTruthy();
+  expect(
+    screen.getByTestId('link-manage-sequence-a').getAttribute('href'),
+  ).toBe('/sequences/a');
+  expect(
+    screen.getByText(/does not control sending for the whole cohort/),
+  ).toBeTruthy();
   expect(screen.getByTestId('link-group-member-a').getAttribute('href')).toBe(
     '/sequences/a',
   );

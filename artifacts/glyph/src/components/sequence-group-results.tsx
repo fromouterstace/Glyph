@@ -2,6 +2,7 @@ import type {
   SequenceGroupDetail,
   SequenceVariantAnalytics,
 } from '@workspace/api-client-react';
+import { Link } from 'wouter';
 import { stamp } from '@/lib/glyph';
 
 const rate = (v: number, sent: number) =>
@@ -111,6 +112,11 @@ export function SequenceGroupResults({
       </section>
       <section className="space-y-3">
         <h2 className="font-display text-xl font-bold">Lead progress</h2>
+        <p className="text-xs text-muted-foreground">
+          This report does not control sending for the whole cohort. Manage an
+          individual sequence to pause or activate its sending, or to resume a
+          paused enrollment.
+        </p>
         <div className="overflow-x-auto border border-border bg-card">
           {!detail.leads.length ? (
             <p
@@ -143,6 +149,9 @@ export function SequenceGroupResults({
                   </th>
                   <th scope="col" className="px-3 py-2 text-right">
                     Pixel loads
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right">
+                    Sequence
                   </th>
                 </tr>
               </thead>
@@ -193,6 +202,16 @@ export function SequenceGroupResults({
                     </td>
                     <td className="px-3 py-2 text-right font-mono">
                       {l.total.pixelLoads}
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <Link
+                        href={`/sequences/${l.sequenceId}`}
+                        data-testid={`link-manage-sequence-${l.sequenceId}`}
+                        aria-label={`Manage sequence for ${l.contactName || l.contactEmail}`}
+                        className="inline-flex rounded-sm border border-border px-2 py-1 text-[11px] font-medium hover:border-primary hover:text-primary"
+                      >
+                        Manage
+                      </Link>
                     </td>
                   </tr>
                 ))}
