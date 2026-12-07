@@ -10,6 +10,48 @@ activity in Settings. Connecting the integration alone does not opt anyone in.
 Status and disabling remain available to the owner after administrator removal
 or a provider outage. Shared business-record visibility does not authorize export.
 
+### Frevana My Domain and transport audit
+
+The intended Salesforce API origin is **`https://frevana.my.salesforce.com`**.
+Configure the managed Salesforce connection's `instance_url` to this My Domain,
+not an infrastructure-dependent instance such as `https://na24.salesforce.com`.
+Glyph does not own this connection setting: adding an app secret or changing the
+connectors SDK's `baseUrl` does not configure Salesforce's destination. The SDK
+`baseUrl` identifies the connector proxy itself.
+
+All application Salesforce traffic passes through
+`artifacts/api-server/src/lib/salesforce-provider.ts`, using relative `/services/`
+paths and the managed connection's OAuth authorization. The transport rejects
+absolute URLs (including My Domain URLs), protocol-relative URLs, fragments,
+backslashes and normalized path escapes before quota checks or provider I/O.
+This preserves the connection's configured host across pagination and every
+HTTP method; it does not itself prove that the connection setting is correct.
+
+Audited consumers of this boundary:
+
+| Feature                                                                | Provider callers                                                                         |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Connection identity and activity permissions                           | `salesforceIdentity`, `verifySalesforceAccess`                                           |
+| Lead/Opportunity mirror and company data                               | `salesforce-crm-provider.ts`, `salesforce-company-data.ts`                               |
+| Email activity lookup and Contacted updates                            | `salesforce-lead-email.ts`, `salesforce-lead-status.ts`                                  |
+| Activity delivery and recipient/opportunity matching                   | `findSalesforceTargets`, `createSalesforceActivity`                                      |
+| Field discovery and personalization                                    | `salesforce-fields.ts`, `salesforce-field-metadata.ts`                                   |
+| Lead search, selection, individual draft intake/review and send guards | `salesforce-leads.ts` and its enrollment/individual-sequence callers                     |
+| CSV repair Salesforce lookups                                          | `csv-repair-salesforce.ts`                                                               |
+| Report discovery and Lead/Contact membership                           | `salesforce-reports.ts`, `salesforce-report-results.ts`, `salesforce-report-contacts.ts` |
+| Calendar booking conversion                                            | `salesforce-lead-conversion.ts`, called by `calendar-salesforce-conversions.ts`          |
+
+No Salesforce instance host or direct Salesforce fetch was found in the shipped
+frontend or these callers. Existing mirror rows, organization IDs, record IDs,
+enrollments and reports do not need rewriting for a domain change.
+
+After changing the managed connection, verify a read-only identity request and
+the expected organization before resuming work. A connector status of healthy
+is not proof of successful API access. An HTTP 403 alone cannot distinguish a
+quota hold, an authorization restriction or a connection configuration error;
+inspect the provider error before recommending reauthorization. Never retry
+uncertain writes or bypass shared quota holds to test a domain change.
+
 ## Selecting Salesforce Leads for sequences
 
 An editable, active sequence offers **Add contacts or leads → Add Salesforce

@@ -24,6 +24,61 @@ beforeEach(async () => {
   await h.sql('TRUNCATE glyph_salesforce_crm_sync');
 });
 const request = () => provider.readSalesforceResource(path);
+test.each([
+  'https://frevana.my.salesforce.com/services/data/v66.0/limits',
+  'https://na24.salesforce.com/services/data/v66.0/limits',
+  '//na24.salesforce.com/services/data/v66.0/limits',
+  '/services/../../other',
+  '/services/%2e%2e/other',
+  '/services/data\\other',
+  '/services/data/v66.0/limits#fragment',
+])(
+  'rejects a non-relative or escaping Salesforce target: %s',
+  async (target) => {
+    await expect(provider.readSalesforceResource(target)).rejects.toMatchObject(
+      { code: 'invalid_salesforce_path' },
+    );
+    expect(edge.proxy).not.toHaveBeenCalled();
+    expect(await held()).toHaveLength(0);
+  },
+);
+test('all Salesforce transport entrypoints leave the destination domain to the managed connection', async () => {
+  response = () => json({});
+  await provider.readSalesforceResource(path);
+  await provider.salesforceRequest(identityPath);
+  await provider.salesforceAction(
+    '/services/data/v66.0/actions/standard/convertLead',
+    { inputs: [] },
+  );
+  response = () => new Response(null, { status: 204 });
+  await provider.updateSalesforceLeadStatus(
+    '00Q000000000001AAA',
+    'Contacted',
+    '2026-11-27T12:00:00Z',
+  );
+  expect(
+    edge.proxy.mock.calls.map(([connector, target, init]) => ({
+      connector,
+      target,
+      method: init.method,
+      host: init.headers?.Host,
+      authorization: init.headers?.Authorization,
+    })),
+  ).toEqual([
+    { connector: 'salesforce', target: path, method: 'GET' },
+    { connector: 'salesforce', target: identityPath, method: 'GET' },
+    {
+      connector: 'salesforce',
+      target: '/services/data/v66.0/actions/standard/convertLead',
+      method: 'POST',
+    },
+    {
+      connector: 'salesforce',
+      target: '/services/data/v66.0/sobjects/Lead/00Q000000000001AAA',
+      method: 'PATCH',
+    },
+  ]);
+});
 async function held() {
   return (
     await h.sql(

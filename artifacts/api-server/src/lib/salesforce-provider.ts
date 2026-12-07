@@ -59,6 +59,14 @@ async function salesforceFetch(
   options: NonNullable<Parameters<ReplitConnectors['proxy']>[2]>,
   leadUpdate = false,
 ) {
+  // The managed connection owns the My Domain and OAuth credential. Never
+  // pass a provider-supplied absolute URL or a normalized escape to its proxy.
+  if (
+    !path.startsWith('/services/') ||
+    /[\\#]/.test(path) ||
+    new URL(path, 'https://salesforce.invalid').pathname !== path.split('?')[0]
+  )
+    throw new SalesforceError('invalid_salesforce_path');
   const probe = await beginSalesforceRequest(path.startsWith(base));
   let succeeded = false;
   try {
