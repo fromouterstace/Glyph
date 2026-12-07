@@ -67,15 +67,26 @@ cohort name; older unnamed batches display a generic fallback.
 Named, completed cohorts with approved children automatically appear on the
 Sequences page as owner-private cohort reports. The report uses the saved cohort
 name and the existing reporting totals, per-step signals and per-enrollment
-progress. It is a read-only projection of approved drafts and their existing
-sequences, so existing named cohorts need no backfill, migration, reapproval or
-reenrollment. Viewing or refreshing a report cannot change sending state, copy
-or schedules. Archived intake records retain their approved children's history.
-Pending drafts are excluded; later approvals appear on refresh. Individual and
-bulk approval invalidate the directory's reporting cache, and reports refresh
-every 30 seconds. Automatic cohort reports cannot be renamed or have their
-membership edited through the manual reporting-group API. Manual reporting
-groups remain independent views and may overlap a cohort's reporting.
+progress. It is a projection of approved drafts and their existing sequences, so
+existing named cohorts need no backfill, migration, reapproval or reenrollment.
+Viewing or refreshing a report cannot change sending state, copy or schedules.
+Archived intake records retain their approved children's history. Pending drafts
+are excluded; later approvals appear on refresh. Individual and bulk approval
+invalidate the directory's reporting cache, and reports refresh every 30 seconds.
+Automatic cohort reports cannot be renamed or have their membership edited
+through the manual reporting-group API. Manual reporting groups remain
+independent views and may overlap a cohort's reporting.
+
+The owner can explicitly choose **Start cohort** or **Stop cohort** on an
+automatic cohort report, then confirm. Start activates non-archived member
+sequences with existing active, paused or processing enrollments and resumes
+their paused enrollments. It never approves drafts, adds recipients or resumes
+`needs_attention`, replied, completed or cancelled enrollments. Stop pauses
+eligible member sequences and active enrollments; it leaves processing sends
+untouched. Starting may automatically send already-due email under the current
+pacing. A send already being submitted to Gmail may still complete after Stop.
+The action preserves each enrollment's copy, next step, saved schedule, reply
+suppression and no-automatic-retry behavior.
 
 Requests contain at most ten drafts and are bounded below the JSON body limit.
 The batch is not atomic across requests: earlier saved chunks remain visible

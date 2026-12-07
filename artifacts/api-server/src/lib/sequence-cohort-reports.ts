@@ -6,7 +6,8 @@ import {
 } from '@workspace/db';
 import type { OwnerTransaction } from './owner-database';
 
-// These are read-only views of existing intake records, not new sending groups.
+// These report IDs derive from approved intake records, not stored sending
+// groups. Their dedicated control route is separate from report reads.
 // Archived intake records retain reporting for their already-approved children.
 export async function listCohortReports(
   tx: OwnerTransaction,

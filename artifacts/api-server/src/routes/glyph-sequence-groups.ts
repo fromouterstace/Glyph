@@ -7,6 +7,8 @@ import {
   ListSequenceGroupCandidatesResponse,
   GetSequenceGroupParams,
   GetSequenceGroupResponse,
+  ControlSequenceGroupBody,
+  ControlSequenceGroupResponse,
   UpdateSequenceGroupBody,
   UpdateSequenceGroupResponse,
 } from '@workspace/api-zod';
@@ -18,6 +20,7 @@ import {
   saveSequenceGroup,
 } from '../lib/sequence-groups';
 import { sequenceGroupDetail } from '../lib/sequence-group-analytics';
+import { controlSequenceCohort } from '../lib/sequence-cohort-control';
 
 const router = Router();
 router.use('/glyph/sequence-groups', requireSequenceSession);
@@ -82,6 +85,26 @@ router.get(
     res.json(
       GetSequenceGroupResponse.parse(
         await sequenceGroupDetail(ownerId, params.data.id),
+      ),
+    );
+  }),
+);
+router.post(
+  '/glyph/sequence-groups/:id/control',
+  guarded(async (req, res, ownerId) => {
+    const params = GetSequenceGroupParams.safeParse(req.params);
+    const body = ControlSequenceGroupBody.safeParse(req.body);
+    if (!params.success || !body.success) {
+      res.status(400).json({ error: 'Choose start or stop for this cohort.' });
+      return;
+    }
+    res.json(
+      ControlSequenceGroupResponse.parse(
+        await controlSequenceCohort(
+          ownerId,
+          params.data.id,
+          body.data.action,
+        ),
       ),
     );
   }),

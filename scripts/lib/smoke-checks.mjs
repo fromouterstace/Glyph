@@ -359,6 +359,11 @@ async function checkProtectedWrites(read) {
         body: { revision: 1, name: 'Denied smoke update' },
       },
       {
+        path: '/api/glyph/sequence-groups/00000000-0000-4000-8000-000000000000/control',
+        method: 'POST',
+        body: { action: 'start' },
+      },
+      {
         path: '/api/glyph/crm/salesforce/sync',
         method: 'POST',
         body: {},

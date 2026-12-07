@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   candidates: [] as unknown[],
   create: vi.fn(),
   update: vi.fn(),
+  control: vi.fn(),
   detail: {} as Record<string, unknown>,
   candidatesError: false,
 }));
@@ -39,6 +40,7 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
   }),
   useCreateSequenceGroup: () => ({ mutate: h.create, isPending: false }),
   useUpdateSequenceGroup: () => ({ mutate: h.update, isPending: false }),
+  useControlSequenceGroup: () => ({ mutate: h.control, isPending: false }),
   useGetSequenceGroup: () => h.detail,
 }));
 import SequencesPage from '../src/pages/sequences';
@@ -278,6 +280,46 @@ it('cohort detail shows reporting without offering membership or sending changes
   ).toBeTruthy();
   expect(screen.getByTestId('link-group-member-a').getAttribute('href')).toBe(
     '/sequences/a',
+  );
+});
+it('cohort start waits for confirmation and warns that scheduled emails may send', () => {
+  h.detail = {
+    data: {
+      ...detail,
+      group: { ...group, name: 'Shopify pilot', reportType: 'cohort' },
+      statusCounts: { paused: 64, active: 6 },
+    },
+    isError: false,
+    isLoading: false,
+  };
+  wrap(<SequenceGroupPage />);
+  fireEvent.click(screen.getByTestId('button-start-cohort'));
+  expect(screen.getByText(/Due emails may be sent automatically/)).toBeTruthy();
+  expect(h.control).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('button-confirm-cohort-control'));
+  expect(h.control).toHaveBeenCalledWith(
+    { id: group.id, data: { action: 'start' } },
+    expect.objectContaining({ onSuccess: expect.any(Function) }),
+  );
+});
+it('cohort stop requires confirmation and warns that an in-flight send may finish', () => {
+  h.detail = {
+    data: {
+      ...detail,
+      group: { ...group, name: 'Shopify pilot', reportType: 'cohort' },
+      statusCounts: { active: 6, processing: 1 },
+    },
+    isError: false,
+    isLoading: false,
+  };
+  wrap(<SequenceGroupPage />);
+  fireEvent.click(screen.getByTestId('button-stop-cohort'));
+  expect(screen.getByText(/Processing sends cannot be recalled/)).toBeTruthy();
+  expect(h.control).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('button-confirm-cohort-control'));
+  expect(h.control).toHaveBeenCalledWith(
+    { id: group.id, data: { action: 'stop' } },
+    expect.objectContaining({ onSuccess: expect.any(Function) }),
   );
 });
 it('background refresh failures preserve edits and show the last known results', () => {

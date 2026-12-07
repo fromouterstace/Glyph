@@ -91,6 +91,10 @@ for (const suffix of [
 for (const [path, method] of [
   ['/api/glyph/sequence-groups', 'POST'],
   ['/api/glyph/sequence-groups/00000000-0000-4000-8000-000000000000', 'PATCH'],
+  [
+    '/api/glyph/sequence-groups/00000000-0000-4000-8000-000000000000/control',
+    'POST',
+  ],
 ]) {
   test(`smoke rejects an anonymous or forged ${method} to tracking groups`, async () => {
     const calls = [];

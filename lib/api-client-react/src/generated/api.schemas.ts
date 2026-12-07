@@ -549,6 +549,40 @@ export interface SequenceGroupUpdate {
   sequenceIds?: string[];
 }
 
+export type SequenceCohortControlInputAction = typeof SequenceCohortControlInputAction[keyof typeof SequenceCohortControlInputAction];
+
+
+export const SequenceCohortControlInputAction = {
+  start: 'start',
+  stop: 'stop',
+} as const;
+
+export interface SequenceCohortControlInput {
+  action: SequenceCohortControlInputAction;
+}
+
+export type SequenceCohortControlResultAction = typeof SequenceCohortControlResultAction[keyof typeof SequenceCohortControlResultAction];
+
+
+export const SequenceCohortControlResultAction = {
+  start: 'start',
+  stop: 'stop',
+} as const;
+
+export interface SequenceCohortControlResult {
+  action: SequenceCohortControlResultAction;
+  /** @minimum 0 */
+  updatedSequences: number;
+  /** @minimum 0 */
+  updatedEnrollments: number;
+  /** @minimum 0 */
+  skippedArchivedSequences: number;
+  /** @minimum 0 */
+  skippedNeedsAttention: number;
+  /** @minimum 0 */
+  leftProcessing: number;
+}
+
 /**
  * Cohort reports automatically include approved children and cannot be edited through group mutations.
  */

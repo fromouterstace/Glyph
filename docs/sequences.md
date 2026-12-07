@@ -107,13 +107,26 @@ sequence can be in one current group. Membership removal retains the previous
 association rather than deleting it. Concurrent edits require the saved revision;
 a conflict preserves the form and requires an explicit reload/review.
 
-Grouping never approves pending drafts, moves enrollments, changes personalized
-copy or send times, restarts sending, bypasses limits or alters stop-on-reply.
-Status counts describe the original enrollments, and sent-message signals come
-from their existing messages and events. Pixel loads remain image requests—not
-verified human opens. Clicks/replies never create an inferred open. Known automated
-clicks/replies and unsent messages are excluded from aggregate engagement.
-No provider calls or emails are triggered by group reads or edits.
+Manual group reads and edits never approve drafts, move enrollments, change
+personalized copy or send times, restart sending, bypass limits or alter
+stop-on-reply. Status counts describe the original enrollments, and sent-message
+signals come from their existing messages and events. Pixel loads remain image
+requests—not verified human opens. Clicks/replies never create an inferred open.
+Known automated clicks/replies and unsent messages are excluded from aggregate
+engagement. No provider calls or emails are triggered by report reads or manual
+group edits.
+
+Named automatic cohorts have separate owner-only **Start cohort** and **Stop
+cohort** actions. Both require confirmation. Start activates only non-archived
+member sequences that have existing active, paused or processing enrollments,
+then resumes their paused enrollments. It does not approve drafts or enroll new
+recipients; `needs_attention`, replied, completed and cancelled enrollments are
+not resumed. Stop pauses eligible sequences and active enrollments, while leaving
+processing sends untouched. Starting may cause already-due emails to send under
+the existing pacing. A send already being submitted to Gmail may still complete
+after Stop; neither action changes a confirmed send, next step, saved schedule,
+copy, reply suppression, or retry behavior. Named personal reporting groups do
+not receive these cohort controls.
 
 ### Create and manage a sending sequence
 

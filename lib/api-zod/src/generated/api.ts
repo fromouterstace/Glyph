@@ -760,6 +760,36 @@ export const UpdateSequenceGroupResponse = zod.object({
 })
 
 
+export const ControlSequenceGroupParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ControlSequenceGroupBody = zod.object({
+  "action": zod.enum(['start', 'stop'])
+})
+
+export const controlSequenceGroupResponseUpdatedSequencesMin = 0;
+
+export const controlSequenceGroupResponseUpdatedEnrollmentsMin = 0;
+
+export const controlSequenceGroupResponseSkippedArchivedSequencesMin = 0;
+
+export const controlSequenceGroupResponseSkippedNeedsAttentionMin = 0;
+
+export const controlSequenceGroupResponseLeftProcessingMin = 0;
+
+
+
+export const ControlSequenceGroupResponse = zod.object({
+  "action": zod.enum(['start', 'stop']),
+  "updatedSequences": zod.int().min(controlSequenceGroupResponseUpdatedSequencesMin),
+  "updatedEnrollments": zod.int().min(controlSequenceGroupResponseUpdatedEnrollmentsMin),
+  "skippedArchivedSequences": zod.int().min(controlSequenceGroupResponseSkippedArchivedSequencesMin),
+  "skippedNeedsAttention": zod.int().min(controlSequenceGroupResponseSkippedNeedsAttentionMin),
+  "leftProcessing": zod.int().min(controlSequenceGroupResponseLeftProcessingMin)
+})
+
+
 export const listSequencesResponseSequencesItemStepsItemSubjectMax = 998;
 
 export const listSequencesResponseSequencesItemStepsItemBodyMax = 20000;

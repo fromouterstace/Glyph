@@ -136,6 +136,8 @@ import type {
   SalesforceVerification,
   Sequence,
   SequenceAnalyticsResponse,
+  SequenceCohortControlInput,
+  SequenceCohortControlResult,
   SequenceEnrollment,
   SequenceGroup,
   SequenceGroupDetail,
@@ -2479,6 +2481,89 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateSequenceGroupMutationOptions(options), queryClient);
+    }
+
+export const getControlSequenceGroupUrl = (id: string,) => {
+
+
+
+
+  return `/api/glyph/sequence-groups/${id}/control`
+}
+
+export const controlSequenceGroup = async (id: string,
+    sequenceCohortControlInput: SequenceCohortControlInput, options?: Parameters<typeof customFetch>[1]): Promise<SequenceCohortControlResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SequenceCohortControlResult>(getControlSequenceGroupUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sequenceCohortControlInput)
+  }
+);}
+
+
+
+
+
+export const getControlSequenceGroupMutationKey = () => ['controlSequenceGroup'] as const;
+
+export const getControlSequenceGroupMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlSequenceGroup>>, TError,ControlSequenceGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlSequenceGroup>>, TError,ControlSequenceGroupMutationVariables, TContext> => {
+
+const mutationKey = getControlSequenceGroupMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlSequenceGroup>>, ControlSequenceGroupMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  controlSequenceGroup(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlSequenceGroupMutationResult = NonNullable<Awaited<ReturnType<typeof controlSequenceGroup>>>
+    export type ControlSequenceGroupMutationBody = BodyType<SequenceCohortControlInput>
+    export type ControlSequenceGroupMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type ControlSequenceGroupMutationVariables = {id: string;data: BodyType<SequenceCohortControlInput>}
+
+    export const useControlSequenceGroup = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlSequenceGroup>>, TError,ControlSequenceGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlSequenceGroup>>,
+        TError,
+        ControlSequenceGroupMutationVariables,
+        TContext
+      > => {
+      return useMutation(getControlSequenceGroupMutationOptions(options), queryClient);
     }
 
 export const getListSequencesUrl = () => {

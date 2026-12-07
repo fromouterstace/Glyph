@@ -533,6 +533,31 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Group not found }
         '409': { description: Stale revision or unavailable selection }
+  /glyph/sequence-groups/{id}/control:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: controlSequenceGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SequenceCohortControlInput' }
+      responses:
+        '200':
+          description: Started or stopped eligible sequences in an owned cohort
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SequenceCohortControlResult'
+        '400': { description: Invalid cohort action }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Owned cohort not found }
+        '409': { description: Bulk controls are available only for named cohorts }
   /glyph/sequences:
     get:
       operationId: listSequences
@@ -2382,6 +2407,31 @@ components:
           maxItems: 1000
           uniqueItems: true
           items: { type: string, format: uuid }
+    SequenceCohortControlInput:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: { type: string, enum: [start, stop] }
+    SequenceCohortControlResult:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          action,
+          updatedSequences,
+          updatedEnrollments,
+          skippedArchivedSequences,
+          skippedNeedsAttention,
+          leftProcessing,
+        ]
+      properties:
+        action: { type: string, enum: [start, stop] }
+        updatedSequences: { type: integer, minimum: 0 }
+        updatedEnrollments: { type: integer, minimum: 0 }
+        skippedArchivedSequences: { type: integer, minimum: 0 }
+        skippedNeedsAttention: { type: integer, minimum: 0 }
+        leftProcessing: { type: integer, minimum: 0 }
     SequenceGroup:
       type: object
       additionalProperties: false

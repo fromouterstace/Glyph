@@ -190,6 +190,121 @@ test('cohort reports remain owner-private and reject group edits', async () => {
   expect(await snapshot()).toEqual(before);
 });
 
+test('starting an owned cohort resumes paused work but never clears send uncertainty', async () => {
+  const id = await namedCohort();
+  await h.sql(
+    "UPDATE glyph_sequences SET status='paused' WHERE id=ANY($1::text[])",
+    [[first.sequenceId, second.sequenceId]],
+  );
+  await h.sql(
+    "UPDATE glyph_sequence_enrollments SET status='paused' WHERE id=$1",
+    [first.enrollmentId],
+  );
+  await h.sql(
+    "UPDATE glyph_sequence_enrollments SET status='needs_attention' WHERE id=$1",
+    [second.enrollmentId],
+  );
+
+  const response = await request(`/${id}/control`, {
+    method: 'POST',
+    body: { action: 'start' },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    action: 'start',
+    updatedSequences: 1,
+    updatedEnrollments: 1,
+    skippedArchivedSequences: 0,
+    skippedNeedsAttention: 1,
+    leftProcessing: 0,
+  });
+  const state = await h.sql(
+    `SELECT s.status AS sequence_status,e.status AS enrollment_status
+     FROM glyph_sequences s JOIN glyph_sequence_enrollments e
+       ON e.owner_id=s.owner_id AND e.sequence_id=s.id
+     WHERE s.id=ANY($1::text[]) ORDER BY array_position($1::text[],s.id)`,
+    [[first.sequenceId, second.sequenceId]],
+  );
+  expect(state.rows.map((row) => [row.sequence_status, row.enrollment_status]))
+    .toEqual([['active', 'active'], ['paused', 'needs_attention']]);
+  expect(edge.proxy).not.toHaveBeenCalled();
+});
+
+test('stopping an owned cohort pauses active work and leaves processing untouched', async () => {
+  const id = await namedCohort();
+  await h.sql(
+    "UPDATE glyph_sequence_enrollments SET status='processing',claimed_at=now() WHERE id=$1",
+    [second.enrollmentId],
+  );
+
+  const response = await request(`/${id}/control`, {
+    method: 'POST',
+    body: { action: 'stop' },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    action: 'stop',
+    updatedSequences: 2,
+    updatedEnrollments: 1,
+    skippedArchivedSequences: 0,
+    skippedNeedsAttention: 0,
+    leftProcessing: 1,
+  });
+  const state = await h.sql(
+    `SELECT s.status AS sequence_status,e.status AS enrollment_status
+     FROM glyph_sequences s JOIN glyph_sequence_enrollments e
+       ON e.owner_id=s.owner_id AND e.sequence_id=s.id
+     WHERE s.id=ANY($1::text[]) ORDER BY array_position($1::text[],s.id)`,
+    [[first.sequenceId, second.sequenceId]],
+  );
+  expect(state.rows.map((row) => [row.sequence_status, row.enrollment_status]))
+    .toEqual([['paused', 'paused'], ['paused', 'processing']]);
+  const other = await h.sql(
+    'SELECT status FROM glyph_sequence_enrollments WHERE id=$1',
+    [foreign.enrollmentId],
+  );
+  expect(other.rows[0].status).toBe('active');
+});
+
+test('bulk controls reject manual groups, foreign cohorts, and invalid actions', async () => {
+  const cohortId = await namedCohort();
+  const personalGroup = await (await create()).json();
+  expect(
+    (
+      await request(`/${personalGroup.id}/control`, {
+        method: 'POST',
+        body: { action: 'start' },
+      })
+    ).status,
+  ).toBe(409);
+  expect(
+    (
+      await request(`/${cohortId}/control`, {
+        user: 'other-owner',
+        method: 'POST',
+        body: { action: 'start' },
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await request(`/${cohortId}/control`, {
+        method: 'POST',
+        body: { action: 'send' },
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await request(`/${cohortId}/control`, {
+        user: null,
+        method: 'POST',
+        body: { action: 'stop' },
+      })
+    ).status,
+  ).toBe(401);
+});
+
 test('cohort membership follows approvals, retains archived history and coexists with manual groups', async () => {
   const id = await namedCohort();
   await h.sql(

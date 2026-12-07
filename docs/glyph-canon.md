@@ -114,13 +114,24 @@ They never automatically retry and are not atomic as a group; completed
 enrollments remain active. Manual stop and leaving the page stop later requests.
 
 Named personal tracking groups may aggregate selected, already-approved
-individual sequences for their owner. Groups are reporting associations, not a
-new sending sequence: never reparent enrollments, approve drafts, restart steps,
-rewrite copy or schedules, or change reply stopping, limits or message history.
-Only the owner can read or edit their group and its private aggregate signals.
-The underlying signed-in shared sequence directory remains shared. Membership
-changes retain past associations and require the current saved group revision;
-each individual sequence belongs to at most one current group per owner.
+individual sequences for their owner. These manual groups remain reporting-only:
+never reparent enrollments, approve drafts, restart steps, rewrite copy or
+schedules, or change reply stopping, limits or message history. Only the owner
+can read or edit their group and its private aggregate signals. The underlying
+signed-in shared sequence directory remains shared. Membership changes retain
+past associations and require the current saved group revision; each individual
+sequence belongs to at most one current group per owner.
+
+The owner may explicitly start or stop an automatic individualized cohort from
+its report. Start activates only non-archived member sequences with existing
+active, paused or processing enrollments, and resumes their paused enrollments;
+it never resumes `needs_attention` or terminal enrollments, approves drafts, or
+adds recipients. Stop pauses eligible member sequences and active enrollments,
+but leaves processing sends unchanged. Due messages may be sent automatically
+after Start under the existing pacing; Gmail submissions already in progress
+cannot be recalled. Keep the action atomic, owner-scoped and separate from manual
+reporting-group edits. Preserve each enrollment's next step, copy, schedule and
+reply suppression; never resend a confirmed step.
 
 ## Authentication is not mailbox authorization
 

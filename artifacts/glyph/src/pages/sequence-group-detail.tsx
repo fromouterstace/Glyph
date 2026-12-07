@@ -8,6 +8,7 @@ import {
 import { ErrorState, SectionHead } from '@/components/bits';
 import { SequenceGroupPicker } from '@/components/sequence-group-picker';
 import { SequenceGroupResults } from '@/components/sequence-group-results';
+import { SequenceCohortControls } from '@/components/sequence-cohort-controls';
 import { errorText } from '@/lib/glyph';
 
 export default function SequenceGroupPage() {
@@ -82,6 +83,10 @@ function SequenceGroupView({ id }: { id: string }) {
           />
         </div>
       )}
+      <SequenceCohortControls
+        group={group}
+        statusCounts={q.data.statusCounts}
+      />
       {!isCohort && editing && (
         <SequenceGroupPicker
           key={group.id}
