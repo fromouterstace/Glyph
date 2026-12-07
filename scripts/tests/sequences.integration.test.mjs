@@ -70,11 +70,17 @@ test('sequence worker diagnostics report due-queue stalls without personal data'
   observer.batchFinished(summary, 20, 1_000);
   observer.runStarted(301_001);
   observer.batchFinished(summary, 20, 301_001);
-  expect(events.map(({ fields }) => fields.outcome)).toContain(
-    'due_queue_no_progress',
-  );
-  expect(events.find(({ fields }) => fields.outcome === 'due_queue_no_progress')?.fields)
-    .toMatchObject({ worker: 'sequences', dueQueueTotal: 53 });
+  observer.runStarted(500_000);
+  observer.overdue(681_000);
+  const outcomes = events.map(({ fields }) => fields.outcome);
+  expect(outcomes).toContain('started');
+  expect(outcomes).toContain('no_claims');
+  expect(outcomes).toContain('due_queue_no_progress');
+  expect(outcomes).toContain('run_overdue');
+  expect(
+    events.find(({ fields }) => fields.outcome === 'due_queue_no_progress')
+      ?.fields,
+  ).toMatchObject({ worker: 'sequences', dueQueueTotal: 53 });
   expect(JSON.stringify(events)).not.toMatch(
     /ownerId|recipient|email|subject|body|token|providerUrl/i,
   );
