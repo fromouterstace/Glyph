@@ -364,3 +364,17 @@ mtime_ms = 1796618519657
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/224e0ef9-1af1-4566-85ce-cb128a93a935/2abe7cd8-4c36-48b7-b9a0-d964e7a16e89"
 storage_version_token = "1796618544378506"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "DPgHpvLG1qZYr58TXpKpF"
+uri = "file://docs/modularization-roadmap.md"
+type = "text"
+title = "Glyph modularization roadmap"
+description = "Phase 0 safety baseline followed by six ordered refactor phases, with prerequisites and behavior-preserving exit gates."
+logical_id = "db6fb858-48a8-4577-adf5-25da7213629c"
+content_hash = "sha256:445926d01ade4271e81d7c8a484f3987c7b81047bf5e4b00bc83fa7501d38e26"
+size = 10199
+mtime_ms = 1796620716561
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/db6fb858-48a8-4577-adf5-25da7213629c/e2da8a25-dfe2-492b-9b90-d386d137a807"
+storage_version_token = "1796620754907663"
+content_type = "text/markdown"
