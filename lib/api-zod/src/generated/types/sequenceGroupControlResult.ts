@@ -5,10 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { SequenceCohortControlResultAction } from './sequenceCohortControlResultAction';
+import type { SequenceGroupControlResultAction } from './sequenceGroupControlResultAction';
 
-export interface SequenceCohortControlResult {
-  action: SequenceCohortControlResultAction;
+export interface SequenceGroupControlResult {
+  action: SequenceGroupControlResultAction;
   /** @minimum 0 */
   updatedSequences: number;
   /** @minimum 0 */

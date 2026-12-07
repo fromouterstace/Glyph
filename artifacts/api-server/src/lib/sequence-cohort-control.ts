@@ -6,16 +6,23 @@ import {
 } from '@workspace/db';
 import { withOwnerTransaction } from './owner-database';
 import { listCohortReports } from './sequence-cohort-reports';
+import { groupSequenceIds } from './sequence-groups';
 import { SequenceError } from './sequences';
 
-export type SequenceCohortAction = 'start' | 'stop';
+export type SequenceGroupControlAction = 'start' | 'stop';
 
-export async function controlSequenceCohort(
+export async function controlSequenceGroup(
   ownerId: string,
-  cohortId: string,
-  action: SequenceCohortAction,
+  groupOrCohortId: string,
+  action: SequenceGroupControlAction,
+  expectedRevision?: number,
 ) {
   return withOwnerTransaction(ownerId, async (tx) => {
+    // Serialize with membership edits before locking sending, so confirmation
+    // applies to the exact owner-visible group revision the user reviewed.
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${ownerId + ':sequence-groups'}, 0))`,
+    );
     // Serialize with worker claims so no new send can start halfway through
     // this all-member state change. Already-processing Gmail work is untouched.
     await tx.execute(
@@ -23,20 +30,24 @@ export async function controlSequenceCohort(
     );
 
     const [savedGroup] = await tx
-      .select({ id: groups.id })
+      .select({ id: groups.id, revision: groups.revision })
       .from(groups)
-      .where(and(eq(groups.ownerId, ownerId), eq(groups.id, cohortId)))
+      .where(and(eq(groups.ownerId, ownerId), eq(groups.id, groupOrCohortId)))
       .for('update');
-    if (savedGroup)
-      throw new SequenceError(
-        409,
-        'Bulk start and stop controls are available only for named cohorts.',
-      );
-
-    const cohort = (await listCohortReports(tx, ownerId, cohortId))[0];
-    if (!cohort) throw new SequenceError(404, 'Cohort report not found.');
-
-    const ids = cohort.sequenceIds;
+    let ids: string[];
+    if (savedGroup) {
+      if (expectedRevision !== savedGroup.revision)
+        throw new SequenceError(
+          409,
+          'This reporting group changed. Refresh it before starting or stopping.',
+        );
+      ids = await groupSequenceIds(tx, ownerId, groupOrCohortId);
+    } else {
+      const cohort = (await listCohortReports(tx, ownerId, groupOrCohortId))[0];
+      if (!cohort)
+        throw new SequenceError(404, 'Sequence group or cohort not found.');
+      ids = cohort.sequenceIds;
+    }
     if (!ids.length)
       return {
         action,
@@ -56,7 +67,7 @@ export async function controlSequenceCohort(
     if (sequenceRows.length !== ids.length)
       throw new SequenceError(
         409,
-        'The cohort changed while applying the action. Refresh and try again.',
+        'The sequence group or cohort changed while applying the action. Refresh and try again.',
       );
 
     const eligibleIds = sequenceRows

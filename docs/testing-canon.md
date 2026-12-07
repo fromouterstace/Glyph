@@ -179,6 +179,17 @@ must remain in discovery. Production acceptance is separate from isolated tests:
 use the explicitly designated sender/recipient, never silently substitute an
 account, and never run real sends from Preview.
 
+Named reporting-group and automatic-cohort Start/Stop coverage must exercise
+owner isolation, explicit confirmation, and serialization with membership edits
+and worker claims. Saved-group controls require the revision the owner reviewed;
+stale or missing revisions must not change state. Start may resume only eligible
+paused enrollments, including when the parent sequence is already active, while
+leaving `needs_attention` and terminal enrollments unchanged. Stop pauses active
+enrollments but leaves processing sends untouched. Verify controls do not change
+membership, recipients, copy, schedules, reply suppression or retry behavior.
+UI tests must explain that Start can release due email and that in-flight sends
+cannot be recalled by Stop.
+
 Sequence authoring must reuse the rich email editor and retain sanitized HTML
 plus plain text through save/reload, immutable enrollment snapshots and actual
 outgoing MIME. Keep legacy text-only steps supported. Cover editor identity

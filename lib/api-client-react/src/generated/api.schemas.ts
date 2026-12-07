@@ -549,28 +549,33 @@ export interface SequenceGroupUpdate {
   sequenceIds?: string[];
 }
 
-export type SequenceCohortControlInputAction = typeof SequenceCohortControlInputAction[keyof typeof SequenceCohortControlInputAction];
+export type SequenceGroupControlInputAction = typeof SequenceGroupControlInputAction[keyof typeof SequenceGroupControlInputAction];
 
 
-export const SequenceCohortControlInputAction = {
+export const SequenceGroupControlInputAction = {
   start: 'start',
   stop: 'stop',
 } as const;
 
-export interface SequenceCohortControlInput {
-  action: SequenceCohortControlInputAction;
+export interface SequenceGroupControlInput {
+  action: SequenceGroupControlInputAction;
+  /**
+     * Required for saved reporting groups; ignored for cohorts.
+     * @minimum 1
+     */
+  revision?: number;
 }
 
-export type SequenceCohortControlResultAction = typeof SequenceCohortControlResultAction[keyof typeof SequenceCohortControlResultAction];
+export type SequenceGroupControlResultAction = typeof SequenceGroupControlResultAction[keyof typeof SequenceGroupControlResultAction];
 
 
-export const SequenceCohortControlResultAction = {
+export const SequenceGroupControlResultAction = {
   start: 'start',
   stop: 'stop',
 } as const;
 
-export interface SequenceCohortControlResult {
-  action: SequenceCohortControlResultAction;
+export interface SequenceGroupControlResult {
+  action: SequenceGroupControlResultAction;
   /** @minimum 0 */
   updatedSequences: number;
   /** @minimum 0 */
@@ -584,7 +589,7 @@ export interface SequenceCohortControlResult {
 }
 
 /**
- * Cohort reports automatically include approved children and cannot be edited through group mutations.
+ * Saved groups retain owner-edited membership; cohort reports automatically include approved children.
  */
 export type SequenceGroupReportType = typeof SequenceGroupReportType[keyof typeof SequenceGroupReportType];
 
@@ -597,7 +602,7 @@ export const SequenceGroupReportType = {
 export interface SequenceGroup {
   id: string;
   name: string;
-  /** Cohort reports automatically include approved children and cannot be edited through group mutations. */
+  /** Saved groups retain owner-edited membership; cohort reports automatically include approved children. */
   reportType?: SequenceGroupReportType;
   /** @minimum 1 */
   revision: number;

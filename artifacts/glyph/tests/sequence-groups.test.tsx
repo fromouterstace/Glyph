@@ -256,7 +256,7 @@ it('group detail renders combined signals, lead progress and original sequence l
     '/sequences/a',
   );
 });
-it('cohort detail shows reporting without offering membership or sending changes', () => {
+it('cohort detail shows sending controls without offering membership edits', () => {
   h.detail = {
     data: {
       ...detail,
@@ -271,13 +271,13 @@ it('cohort detail shows reporting without offering membership or sending changes
   );
   expect(screen.getByTestId('group-totals')).toBeTruthy();
   expect(screen.queryByTestId('button-edit-group')).toBeNull();
+  expect(screen.getByTestId('sequence-sending-controls')).toBeTruthy();
   expect(screen.getByText(/Automatically includes the approved/)).toBeTruthy();
   expect(
     screen.getByTestId('link-manage-sequence-a').getAttribute('href'),
   ).toBe('/sequences/a');
-  expect(
-    screen.getByText(/does not control sending for the whole cohort/),
-  ).toBeTruthy();
+  expect(screen.getByTestId('button-start-cohort')).toBeTruthy();
+  expect(screen.getByTestId('button-stop-cohort')).toBeTruthy();
   expect(screen.getByTestId('link-group-member-a').getAttribute('href')).toBe(
     '/sequences/a',
   );
@@ -296,7 +296,7 @@ it('cohort start waits for confirmation and warns that scheduled emails may send
   fireEvent.click(screen.getByTestId('button-start-cohort'));
   expect(screen.getByText(/Due emails may be sent automatically/)).toBeTruthy();
   expect(h.control).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByTestId('button-confirm-cohort-control'));
+  fireEvent.click(screen.getByTestId('button-confirm-sequence-control'));
   expect(h.control).toHaveBeenCalledWith(
     { id: group.id, data: { action: 'start' } },
     expect.objectContaining({ onSuccess: expect.any(Function) }),
@@ -316,9 +316,53 @@ it('cohort stop requires confirmation and warns that an in-flight send may finis
   fireEvent.click(screen.getByTestId('button-stop-cohort'));
   expect(screen.getByText(/Processing sends cannot be recalled/)).toBeTruthy();
   expect(h.control).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByTestId('button-confirm-cohort-control'));
+  fireEvent.click(screen.getByTestId('button-confirm-sequence-control'));
   expect(h.control).toHaveBeenCalledWith(
     { id: group.id, data: { action: 'stop' } },
+    expect.objectContaining({ onSuccess: expect.any(Function) }),
+  );
+});
+it('reporting-group start requires confirmation and sends the reviewed revision', () => {
+  h.detail = {
+    data: {
+      ...detail,
+      group: { ...group, reportType: 'group' },
+      statusCounts: { paused: 221, active: 33 },
+    },
+    isError: false,
+    isLoading: false,
+  };
+  wrap(<SequenceGroupPage />);
+  expect(screen.getByTestId('button-start-group')).toBeTruthy();
+  expect(screen.getByTestId('button-stop-group')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('button-start-group'));
+  expect(screen.getByText(/Due emails may be sent automatically/)).toBeTruthy();
+  expect(h.control).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('button-confirm-sequence-control'));
+  expect(h.control).toHaveBeenCalledWith(
+    { id: group.id, data: { action: 'start', revision: group.revision } },
+    expect.objectContaining({ onSuccess: expect.any(Function) }),
+  );
+});
+it('reporting-group stop requires confirmation and preserves in-flight sends', () => {
+  h.detail = {
+    data: {
+      ...detail,
+      group: { ...group, reportType: 'group' },
+      statusCounts: { active: 33, processing: 1 },
+    },
+    isError: false,
+    isLoading: false,
+  };
+  wrap(<SequenceGroupPage />);
+  fireEvent.click(screen.getByTestId('button-stop-group'));
+  expect(
+    screen.getByText(/already being submitted to Gmail may still send/),
+  ).toBeTruthy();
+  expect(h.control).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('button-confirm-sequence-control'));
+  expect(h.control).toHaveBeenCalledWith(
+    { id: group.id, data: { action: 'stop', revision: group.revision } },
     expect.objectContaining({ onSuccess: expect.any(Function) }),
   );
 });

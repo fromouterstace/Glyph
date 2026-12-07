@@ -246,3 +246,15 @@ first draft blocked the rest of a bulk approval run.
 **How to apply:** Keep per-draft approval and sending safeguards. Record each
 failure and continue to the next draft without automatically retrying the failed
 request. Preserve explicit user stop and navigation cancellation.
+
+Owners may start or stop the current membership of a named individual-sequence
+reporting group from that group's page.
+
+**Why:** The user approved group-level send controls after seeing that the page
+was reporting-only; they were told Start may send due emails.
+
+**How to apply:** Require explicit confirmation and the reviewed saved-group
+revision. Serialize the update with membership edits and worker claims; resume
+paused enrollments only, never `needs_attention` or terminal enrollments. Stop
+leaves already-processing sends untouched. Do not change membership, copy,
+schedules, reply suppression, recipients or retry behavior.

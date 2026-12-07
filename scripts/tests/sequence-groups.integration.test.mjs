@@ -274,17 +274,143 @@ test('stopping an owned cohort pauses active work and leaves processing untouche
   expect(other.rows[0].status).toBe('active');
 });
 
-test('bulk controls reject manual groups, foreign cohorts, and invalid actions', async () => {
-  const cohortId = await namedCohort();
-  const personalGroup = await (await create()).json();
+test('starting an owned reporting group resumes paused members, not uncertainty', async () => {
+  const group = await (await create()).json();
+  await h.sql(
+    "UPDATE glyph_sequence_enrollments SET status='paused' WHERE id=$1",
+    [first.enrollmentId],
+  );
+  await h.sql(
+    "UPDATE glyph_sequence_enrollments SET status='needs_attention' WHERE id=$1",
+    [second.enrollmentId],
+  );
+  const membersBefore = await h.sql(
+    'SELECT sequence_id,removed_at FROM glyph_sequence_group_members WHERE group_id=$1 ORDER BY sequence_id',
+    [group.id],
+  );
+
+  const response = await request(`/${group.id}/control`, {
+    method: 'POST',
+    body: { action: 'start', revision: group.revision },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    action: 'start',
+    updatedSequences: 0,
+    updatedEnrollments: 1,
+    skippedArchivedSequences: 0,
+    skippedNeedsAttention: 1,
+    leftProcessing: 0,
+  });
+  const state = await h.sql(
+    `SELECT s.status AS sequence_status,e.status AS enrollment_status
+     FROM glyph_sequences s JOIN glyph_sequence_enrollments e
+       ON e.owner_id=s.owner_id AND e.sequence_id=s.id
+     WHERE s.id=ANY($1::text[]) ORDER BY array_position($1::text[],s.id)`,
+    [[first.sequenceId, second.sequenceId]],
+  );
+  expect(
+    state.rows.map((row) => [row.sequence_status, row.enrollment_status]),
+  ).toEqual([
+    ['active', 'active'],
+    ['active', 'needs_attention'],
+  ]);
   expect(
     (
-      await request(`/${personalGroup.id}/control`, {
+      await h.sql(
+        'SELECT sequence_id,removed_at FROM glyph_sequence_group_members WHERE group_id=$1 ORDER BY sequence_id',
+        [group.id],
+      )
+    ).rows,
+  ).toEqual(membersBefore.rows);
+  expect(edge.proxy).not.toHaveBeenCalled();
+});
+
+test('stopping an owned reporting group pauses active members but not in-flight sends', async () => {
+  const group = await (await create()).json();
+  await h.sql(
+    "UPDATE glyph_sequence_enrollments SET status='processing',claimed_at=now() WHERE id=$1",
+    [second.enrollmentId],
+  );
+
+  const response = await request(`/${group.id}/control`, {
+    method: 'POST',
+    body: { action: 'stop', revision: group.revision },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    action: 'stop',
+    updatedSequences: 2,
+    updatedEnrollments: 1,
+    skippedArchivedSequences: 0,
+    skippedNeedsAttention: 0,
+    leftProcessing: 1,
+  });
+  const state = await h.sql(
+    `SELECT s.status AS sequence_status,e.status AS enrollment_status
+     FROM glyph_sequences s JOIN glyph_sequence_enrollments e
+       ON e.owner_id=s.owner_id AND e.sequence_id=s.id
+     WHERE s.id=ANY($1::text[]) ORDER BY array_position($1::text[],s.id)`,
+    [[first.sequenceId, second.sequenceId]],
+  );
+  expect(
+    state.rows.map((row) => [row.sequence_status, row.enrollment_status]),
+  ).toEqual([
+    ['paused', 'paused'],
+    ['paused', 'processing'],
+  ]);
+  const other = await h.sql(
+    'SELECT status FROM glyph_sequence_enrollments WHERE id=$1',
+    [foreign.enrollmentId],
+  );
+  expect(other.rows[0].status).toBe('active');
+});
+
+test('stale reporting-group control cannot act on changed membership', async () => {
+  const group = await (await create()).json();
+  expect(
+    (
+      await request(`/${group.id}/control`, {
         method: 'POST',
         body: { action: 'start' },
       })
     ).status,
   ).toBe(409);
+  await request(`/${group.id}`, {
+    method: 'PATCH',
+    body: { revision: group.revision, name: 'Changed pilot' },
+  });
+  const before = await snapshot();
+  const response = await request(`/${group.id}/control`, {
+    method: 'POST',
+    body: { action: 'start', revision: group.revision },
+  });
+  expect(response.status).toBe(409);
+  expect((await response.json()).error).toContain('group changed');
+  expect(await snapshot()).toEqual(before);
+});
+
+test('bulk controls reject foreign groups/cohorts and invalid actions', async () => {
+  const cohortId = await namedCohort();
+  const personalGroup = await (await create()).json();
+  expect(
+    (
+      await request(`/${personalGroup.id}/control`, {
+        user: 'other-owner',
+        method: 'POST',
+        body: { action: 'start', revision: personalGroup.revision },
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await request(`/${personalGroup.id}/control`, {
+        user: null,
+        method: 'POST',
+        body: { action: 'start', revision: personalGroup.revision },
+      })
+    ).status,
+  ).toBe(401);
   expect(
     (
       await request(`/${cohortId}/control`, {

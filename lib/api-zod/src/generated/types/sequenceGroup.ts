@@ -10,7 +10,7 @@ import type { SequenceGroupReportType } from './sequenceGroupReportType';
 export interface SequenceGroup {
   id: string;
   name: string;
-  /** Cohort reports automatically include approved children and cannot be edited through group mutations. */
+  /** Saved groups retain owner-edited membership; cohort reports automatically include approved children. */
   reportType?: SequenceGroupReportType;
   /** @minimum 1 */
   revision: number;

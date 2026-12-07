@@ -586,7 +586,7 @@ export const ListSequenceGroupsResponse = zod.object({
   "groups": zod.array(zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
-  "reportType": zod.enum(['group', 'cohort']).optional().describe('Cohort reports automatically include approved children and cannot be edited through group mutations.'),
+  "reportType": zod.enum(['group', 'cohort']).optional().describe('Saved groups retain owner-edited membership; cohort reports automatically include approved children.'),
   "revision": zod.int().min(1),
   "sequenceIds": zod.array(zod.uuid()),
   "createdAt": zod.coerce.date(),
@@ -613,7 +613,7 @@ export const CreateSequenceGroupBody = zod.object({
 export const CreateSequenceGroupResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
-  "reportType": zod.enum(['group', 'cohort']).optional().describe('Cohort reports automatically include approved children and cannot be edited through group mutations.'),
+  "reportType": zod.enum(['group', 'cohort']).optional().describe('Saved groups retain owner-edited membership; cohort reports automatically include approved children.'),
   "revision": zod.int().min(1),
   "sequenceIds": zod.array(zod.uuid()),
   "createdAt": zod.coerce.date(),
@@ -681,7 +681,7 @@ export const GetSequenceGroupResponse = zod.object({
   "group": zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
-  "reportType": zod.enum(['group', 'cohort']).optional().describe('Cohort reports automatically include approved children and cannot be edited through group mutations.'),
+  "reportType": zod.enum(['group', 'cohort']).optional().describe('Saved groups retain owner-edited membership; cohort reports automatically include approved children.'),
   "revision": zod.int().min(1),
   "sequenceIds": zod.array(zod.uuid()),
   "createdAt": zod.coerce.date(),
@@ -752,7 +752,7 @@ export const UpdateSequenceGroupBody = zod.object({
 export const UpdateSequenceGroupResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
-  "reportType": zod.enum(['group', 'cohort']).optional().describe('Cohort reports automatically include approved children and cannot be edited through group mutations.'),
+  "reportType": zod.enum(['group', 'cohort']).optional().describe('Saved groups retain owner-edited membership; cohort reports automatically include approved children.'),
   "revision": zod.int().min(1),
   "sequenceIds": zod.array(zod.uuid()),
   "createdAt": zod.coerce.date(),
@@ -764,8 +764,12 @@ export const ControlSequenceGroupParams = zod.object({
   "id": zod.uuid()
 })
 
+
+
+
 export const ControlSequenceGroupBody = zod.object({
-  "action": zod.enum(['start', 'stop'])
+  "action": zod.enum(['start', 'stop']),
+  "revision": zod.int().min(1).optional().describe('Required for saved reporting groups; ignored for cohorts.')
 })
 
 export const controlSequenceGroupResponseUpdatedSequencesMin = 0;

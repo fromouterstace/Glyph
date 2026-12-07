@@ -7,7 +7,7 @@
  */
 
 /**
- * Cohort reports automatically include approved children and cannot be edited through group mutations.
+ * Saved groups retain owner-edited membership; cohort reports automatically include approved children.
  */
 export type SequenceGroupReportType = typeof SequenceGroupReportType[keyof typeof SequenceGroupReportType];
 

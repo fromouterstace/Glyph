@@ -545,20 +545,19 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SequenceCohortControlInput' }
+            schema: { $ref: '#/components/schemas/SequenceGroupControlInput' }
       responses:
         '200':
-          description: Started or stopped eligible sequences in an owned cohort
+          description: Started or stopped eligible sequences in an owned reporting group or cohort
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SequenceCohortControlResult'
-        '400': { description: Invalid cohort action }
+                $ref: '#/components/schemas/SequenceGroupControlResult'
+        '400': { description: Invalid sequence group action }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { description: Owned cohort not found }
-        '409':
-          { description: Bulk controls are available only for named cohorts }
+        '404': { description: Owned sequence group or cohort not found }
+        '409': { description: Stale reporting-group revision or changed cohort }
   /glyph/sequences:
     get:
       operationId: listSequences
@@ -2408,13 +2407,17 @@ components:
           maxItems: 1000
           uniqueItems: true
           items: { type: string, format: uuid }
-    SequenceCohortControlInput:
+    SequenceGroupControlInput:
       type: object
       additionalProperties: false
       required: [action]
       properties:
         action: { type: string, enum: [start, stop] }
-    SequenceCohortControlResult:
+        revision:
+          type: integer
+          minimum: 1
+          description: Required for saved reporting groups; ignored for cohorts.
+    SequenceGroupControlResult:
       type: object
       additionalProperties: false
       required:
@@ -2443,7 +2446,7 @@ components:
         reportType:
           type: string
           enum: [group, cohort]
-          description: Cohort reports automatically include approved children and cannot be edited through group mutations.
+          description: Saved groups retain owner-edited membership; cohort reports automatically include approved children.
         revision: { type: integer, minimum: 1 }
         sequenceIds:
           type: array

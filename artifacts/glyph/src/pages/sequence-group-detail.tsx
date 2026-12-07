@@ -72,7 +72,7 @@ function SequenceGroupView({ id }: { id: string }) {
         Private to you.{' '}
         {isCohort
           ? 'Automatically includes the approved individual sequences from this cohort. Copy, schedules, enrollments and sending state are unchanged.'
-          : 'Member sequences stay shared and keep sending on their own schedules; this group only combines their reporting.'}
+          : 'Member sequences stay shared. This group combines reporting and can start or stop member sending; due emails may send automatically after Start.'}
         {q.isFetching ? ' Refreshing.' : ''}
       </p>
       {q.isError && (

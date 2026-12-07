@@ -108,25 +108,27 @@ association rather than deleting it. Concurrent edits require the saved revision
 a conflict preserves the form and requires an explicit reload/review.
 
 Manual group reads and edits never approve drafts, move enrollments, change
-personalized copy or send times, restart sending, bypass limits or alter
-stop-on-reply. Status counts describe the original enrollments, and sent-message
-signals come from their existing messages and events. Pixel loads remain image
-requests—not verified human opens. Clicks/replies never create an inferred open.
-Known automated clicks/replies and unsent messages are excluded from aggregate
+personalized copy or send times, bypass limits or alter stop-on-reply. Status
+counts describe the original enrollments, and sent-message signals come from
+their existing messages and events. Pixel loads remain image requests—not
+verified human opens. Clicks/replies never create an inferred open. Known
+automated clicks/replies and unsent messages are excluded from aggregate
 engagement. No provider calls or emails are triggered by report reads or manual
 group edits.
 
-Named automatic cohorts have separate owner-only **Start cohort** and **Stop
-cohort** actions. Both require confirmation. Start activates only non-archived
-member sequences that have existing active, paused or processing enrollments,
-then resumes their paused enrollments. It does not approve drafts or enroll new
-recipients; `needs_attention`, replied, completed and cancelled enrollments are
-not resumed. Stop pauses eligible sequences and active enrollments, while leaving
-processing sends untouched. Starting may cause already-due emails to send under
-the existing pacing. A send already being submitted to Gmail may still complete
-after Stop; neither action changes a confirmed send, next step, saved schedule,
-copy, reply suppression, or retry behavior. Named personal reporting groups do
-not receive these cohort controls.
+Owners have confirmed **Start group** and **Stop group** actions on named
+reporting groups, and **Start cohort** and **Stop cohort** actions on automatic
+cohort reports. These actions affect only current group membership or current
+approved cohort membership; they do not add recipients, change membership,
+approve drafts, or alter saved copy or schedules. Starting activates eligible
+non-archived member sequences and resumes paused enrollments. Enrollments marked
+`needs_attention`, replied, completed or cancelled are not resumed. Stopping
+pauses eligible sequences and active enrollments while leaving processing sends
+untouched. Due emails may send automatically after Start under existing pacing.
+A Gmail submission already in progress may still complete after Stop. Saved
+reporting-group controls require the revision the owner reviewed; both controls
+serialize with worker claims and preserve each enrollment's next step, reply
+suppression and no-retry behavior.
 
 ### Create and manage a sending sequence
 

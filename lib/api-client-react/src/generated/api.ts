@@ -136,10 +136,10 @@ import type {
   SalesforceVerification,
   Sequence,
   SequenceAnalyticsResponse,
-  SequenceCohortControlInput,
-  SequenceCohortControlResult,
   SequenceEnrollment,
   SequenceGroup,
+  SequenceGroupControlInput,
+  SequenceGroupControlResult,
   SequenceGroupDetail,
   SequenceGroupInput,
   SequenceGroupUpdate,
@@ -2492,7 +2492,7 @@ export const getControlSequenceGroupUrl = (id: string,) => {
 }
 
 export const controlSequenceGroup = async (id: string,
-    sequenceCohortControlInput: SequenceCohortControlInput, options?: Parameters<typeof customFetch>[1]): Promise<SequenceCohortControlResult> => {
+    sequenceGroupControlInput: SequenceGroupControlInput, options?: Parameters<typeof customFetch>[1]): Promise<SequenceGroupControlResult> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -2508,12 +2508,12 @@ export const controlSequenceGroup = async (id: string,
     }
     return headers;
   };
-return customFetch<SequenceCohortControlResult>(getControlSequenceGroupUrl(id),
+return customFetch<SequenceGroupControlResult>(getControlSequenceGroupUrl(id),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(sequenceCohortControlInput)
+    body: JSON.stringify(sequenceGroupControlInput)
   }
 );}
 
@@ -2551,9 +2551,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ControlSequenceGroupMutationResult = NonNullable<Awaited<ReturnType<typeof controlSequenceGroup>>>
-    export type ControlSequenceGroupMutationBody = BodyType<SequenceCohortControlInput>
+    export type ControlSequenceGroupMutationBody = BodyType<SequenceGroupControlInput>
     export type ControlSequenceGroupMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
-    export type ControlSequenceGroupMutationVariables = {id: string;data: BodyType<SequenceCohortControlInput>}
+    export type ControlSequenceGroupMutationVariables = {id: string;data: BodyType<SequenceGroupControlInput>}
 
     export const useControlSequenceGroup = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlSequenceGroup>>, TError,ControlSequenceGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

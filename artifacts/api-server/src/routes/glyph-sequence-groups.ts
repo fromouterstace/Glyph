@@ -20,7 +20,7 @@ import {
   saveSequenceGroup,
 } from '../lib/sequence-groups';
 import { sequenceGroupDetail } from '../lib/sequence-group-analytics';
-import { controlSequenceCohort } from '../lib/sequence-cohort-control';
+import { controlSequenceGroup } from '../lib/sequence-cohort-control';
 
 const router = Router();
 router.use('/glyph/sequence-groups', requireSequenceSession);
@@ -95,12 +95,19 @@ router.post(
     const params = GetSequenceGroupParams.safeParse(req.params);
     const body = ControlSequenceGroupBody.safeParse(req.body);
     if (!params.success || !body.success) {
-      res.status(400).json({ error: 'Choose start or stop for this cohort.' });
+      res.status(400).json({
+        error: 'Choose start or stop for this sequence group.',
+      });
       return;
     }
     res.json(
       ControlSequenceGroupResponse.parse(
-        await controlSequenceCohort(ownerId, params.data.id, body.data.action),
+        await controlSequenceGroup(
+          ownerId,
+          params.data.id,
+          body.data.action,
+          body.data.revision,
+        ),
       ),
     );
   }),

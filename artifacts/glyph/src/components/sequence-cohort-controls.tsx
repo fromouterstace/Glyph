@@ -5,7 +5,7 @@ import {
   getListSequenceGroupsQueryKey,
   getListSequencesQueryKey,
   useControlSequenceGroup,
-  type SequenceCohortControlResult,
+  type SequenceGroupControlResult,
   type SequenceGroup,
 } from '@workspace/api-client-react';
 import { errorText } from '@/lib/glyph';
@@ -22,26 +22,31 @@ import {
 
 type Action = 'start' | 'stop';
 
-function resultText(result: SequenceCohortControlResult) {
+function resultText(
+  result: SequenceGroupControlResult,
+  reportType: 'group' | 'cohort',
+) {
+  const kind = reportType === 'cohort' ? 'Cohort' : 'Group';
   const verb = result.action === 'start' ? 'started' : 'stopped';
   const enrollmentVerb = result.action === 'start' ? 'resumed' : 'paused';
-  return `Cohort ${verb}: ${result.updatedSequences} sequences updated and ${result.updatedEnrollments} enrollments ${enrollmentVerb}. ${result.skippedArchivedSequences} archived sequences skipped; ${result.skippedNeedsAttention} uncertain enrollments remain held for review; ${result.leftProcessing} sends were already in progress.`;
+  return `${kind} ${verb}: ${result.updatedSequences} sequences updated and ${result.updatedEnrollments} enrollments ${enrollmentVerb}. ${result.skippedArchivedSequences} archived sequences skipped; ${result.skippedNeedsAttention} uncertain enrollments remain held for review; ${result.leftProcessing} sends were already in progress.`;
 }
 
-function CohortControlConfirmation({
+function SequenceControlConfirmation({
   action,
-  groupName,
+  group,
   pending,
   onClose,
   onConfirm,
 }: {
   action: Action;
-  groupName: string;
+  group: SequenceGroup;
   pending: boolean;
   onClose: () => void;
   onConfirm: (action: Action) => void;
 }) {
   const starting = action === 'start';
+  const kind = group.reportType === 'cohort' ? 'cohort' : 'group';
 
   return (
     <AlertDialog
@@ -53,7 +58,9 @@ function CohortControlConfirmation({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {starting ? `Start "${groupName}"?` : `Stop "${groupName}"?`}
+            {starting
+              ? `Start ${kind} "${group.name}"?`
+              : `Stop ${kind} "${group.name}"?`}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {starting
@@ -64,11 +71,15 @@ function CohortControlConfirmation({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            data-testid="button-confirm-cohort-control"
+            data-testid="button-confirm-sequence-control"
             disabled={pending}
             onClick={() => onConfirm(action)}
           >
-            {pending ? 'Applying…' : starting ? 'Start cohort' : 'Stop cohort'}
+            {pending
+              ? 'Applying…'
+              : starting
+                ? `Start ${kind}`
+                : `Stop ${kind}`}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -94,16 +105,21 @@ export function SequenceCohortControls({
     (statusCounts.active ?? 0) +
     (statusCounts.paused ?? 0) +
     (statusCounts.processing ?? 0);
+  const kind = group.reportType === 'cohort' ? 'cohort' : 'group';
 
-  if (group.reportType !== 'cohort' || unfinished === 0) return null;
+  if (unfinished === 0) return null;
 
   function apply(action: Action) {
     setMessage(null);
     control.mutate(
-      { id: group.id, data: { action } },
+      {
+        id: group.id,
+        data:
+          kind === 'group' ? { action, revision: group.revision } : { action },
+      },
       {
         onSuccess: (result) => {
-          setMessage({ ok: true, text: resultText(result) });
+          setMessage({ ok: true, text: resultText(result, kind) });
           void queryClient.invalidateQueries({
             queryKey: getGetSequenceGroupQueryKey(group.id),
           });
@@ -122,13 +138,17 @@ export function SequenceCohortControls({
   return (
     <section
       className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card p-4"
-      data-testid="cohort-controls"
+      data-testid="sequence-sending-controls"
     >
       <div className="space-y-1">
-        <h2 className="font-semibold">Cohort sending</h2>
+        <h2 className="font-semibold">
+          {kind === 'cohort' ? 'Cohort sending' : 'Group sending'}
+        </h2>
         <p className="text-xs text-muted-foreground">
-          Start resumes eligible paused enrollments. Stop pauses active
-          enrollments. Emails already being submitted to Gmail may still send.
+          Start resumes eligible paused enrollments. Due emails may send
+          automatically. Stop pauses active enrollments; emails already being
+          submitted to Gmail may still send. Enrollments needing attention
+          remain held for review.
         </p>
         {message && (
           <p
@@ -145,27 +165,27 @@ export function SequenceCohortControls({
       <div className="flex gap-2">
         <button
           type="button"
-          data-testid="button-start-cohort"
+          data-testid={`button-start-${kind}`}
           disabled={control.isPending}
           onClick={() => setConfirm('start')}
           className="rounded-sm bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
-          Start cohort
+          Start {kind}
         </button>
         <button
           type="button"
-          data-testid="button-stop-cohort"
+          data-testid={`button-stop-${kind}`}
           disabled={control.isPending}
           onClick={() => setConfirm('stop')}
           className="rounded-sm border border-border bg-card px-3 py-2 text-xs font-semibold hover:border-foreground/40 disabled:opacity-50"
         >
-          Stop cohort
+          Stop {kind}
         </button>
       </div>
       {confirm && (
-        <CohortControlConfirmation
+        <SequenceControlConfirmation
           action={confirm}
-          groupName={group.name}
+          group={group}
           pending={control.isPending}
           onClose={() => setConfirm(null)}
           onConfirm={(action) => {

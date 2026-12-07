@@ -65,6 +65,11 @@ export function SequenceGroupResults({
   detail: SequenceGroupDetail;
 }) {
   const statuses = Object.entries(detail.statusCounts);
+  const hasUnfinished =
+    (detail.statusCounts.active ?? 0) +
+      (detail.statusCounts.paused ?? 0) +
+      (detail.statusCounts.processing ?? 0) >
+    0;
   return (
     <div className="space-y-6">
       <section
@@ -113,9 +118,11 @@ export function SequenceGroupResults({
       <section className="space-y-3">
         <h2 className="font-display text-xl font-bold">Lead progress</h2>
         <p className="text-xs text-muted-foreground">
-          This report does not control sending for the whole cohort. Manage an
-          individual sequence to pause or activate its sending, or to resume a
-          paused enrollment.
+          {hasUnfinished
+            ? 'Use the group controls above to start or stop eligible member sequences.'
+            : 'There are no active or paused member enrollments to control.'}{' '}
+          Manage an individual sequence to control only its sending or resume
+          one paused enrollment.
         </p>
         <div className="overflow-x-auto border border-border bg-card">
           {!detail.leads.length ? (
