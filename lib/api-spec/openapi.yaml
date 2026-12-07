@@ -1525,6 +1525,28 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ActivityPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/activity/outbound-queue:
+    get:
+      operationId: listOutboundQueue
+      parameters:
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 50 },
+          }
+        - {
+            name: offset,
+            in: query,
+            schema: { type: integer, minimum: 0, maximum: 10000, default: 0 },
+          }
+      responses:
+        '200':
+          description: Read-only owner-scoped outreach queue with status counts, excluding message content
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OutboundQueuePage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { description: Reviewer access could not be verified }
   /glyph/activity/read:
     post:
       operationId: markActivityRead
@@ -3646,6 +3668,83 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Activity' }
         pagination: { $ref: '#/components/schemas/Pagination' }
+    OutboundQueuePage:
+      type: object
+      required: [summary, reviewAccess, items, pagination]
+      properties:
+        summary: { $ref: '#/components/schemas/OutboundQueueSummary' }
+        reviewAccess: { type: string, enum: [available, restricted] }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OutboundQueueItem' }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    OutboundQueueSummary:
+      type: object
+      required:
+        [
+          total,
+          emailDrafts,
+          emailSending,
+          emailUncertain,
+          emailFailed,
+          sequenceActive,
+          sequencePaused,
+          sequenceProcessing,
+          sequenceNeedsAttention,
+          individualPendingReview,
+        ]
+      properties:
+        total: { type: integer, minimum: 0 }
+        emailDrafts: { type: integer, minimum: 0 }
+        emailSending: { type: integer, minimum: 0 }
+        emailUncertain: { type: integer, minimum: 0 }
+        emailFailed: { type: integer, minimum: 0 }
+        sequenceActive: { type: integer, minimum: 0 }
+        sequencePaused: { type: integer, minimum: 0 }
+        sequenceProcessing: { type: integer, minimum: 0 }
+        sequenceNeedsAttention: { type: integer, minimum: 0 }
+        individualPendingReview: { type: integer, minimum: 0 }
+    OutboundQueueItem:
+      type: object
+      required:
+        [
+          id,
+          source,
+          status,
+          recipientName,
+          recipientEmail,
+          label,
+          sequenceId,
+          stepNumber,
+          createdAt,
+          scheduledAt,
+        ]
+      properties:
+        id: { type: string }
+        source: { type: string, enum: [email, sequence, individual_review] }
+        status:
+          {
+            type: string,
+            enum:
+              [
+                draft,
+                sending,
+                uncertain,
+                failed,
+                active,
+                paused,
+                processing,
+                needs_attention,
+                pending_review,
+              ],
+          }
+        recipientName: { type: string }
+        recipientEmail: { type: string }
+        label: { type: string }
+        sequenceId: { type: [string, 'null'] }
+        stepNumber: { type: [integer, 'null'] }
+        createdAt: { type: string, format: date-time }
+        scheduledAt: { type: [string, 'null'], format: date-time }
     TrackedLink:
       type: object
       required: [id, url, clicks]

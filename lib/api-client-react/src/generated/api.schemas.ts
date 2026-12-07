@@ -1823,6 +1823,84 @@ export interface ActivityPage {
   pagination: Pagination;
 }
 
+export type OutboundQueuePageReviewAccess = typeof OutboundQueuePageReviewAccess[keyof typeof OutboundQueuePageReviewAccess];
+
+
+export const OutboundQueuePageReviewAccess = {
+  available: 'available',
+  restricted: 'restricted',
+} as const;
+
+export interface OutboundQueueSummary {
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 0 */
+  emailDrafts: number;
+  /** @minimum 0 */
+  emailSending: number;
+  /** @minimum 0 */
+  emailUncertain: number;
+  /** @minimum 0 */
+  emailFailed: number;
+  /** @minimum 0 */
+  sequenceActive: number;
+  /** @minimum 0 */
+  sequencePaused: number;
+  /** @minimum 0 */
+  sequenceProcessing: number;
+  /** @minimum 0 */
+  sequenceNeedsAttention: number;
+  /** @minimum 0 */
+  individualPendingReview: number;
+}
+
+export type OutboundQueueItemSource = typeof OutboundQueueItemSource[keyof typeof OutboundQueueItemSource];
+
+
+export const OutboundQueueItemSource = {
+  email: 'email',
+  sequence: 'sequence',
+  individual_review: 'individual_review',
+} as const;
+
+export type OutboundQueueItemStatus = typeof OutboundQueueItemStatus[keyof typeof OutboundQueueItemStatus];
+
+
+export const OutboundQueueItemStatus = {
+  draft: 'draft',
+  sending: 'sending',
+  uncertain: 'uncertain',
+  failed: 'failed',
+  active: 'active',
+  paused: 'paused',
+  processing: 'processing',
+  needs_attention: 'needs_attention',
+  pending_review: 'pending_review',
+} as const;
+
+export interface OutboundQueueItem {
+  id: string;
+  source: OutboundQueueItemSource;
+  status: OutboundQueueItemStatus;
+  recipientName: string;
+  recipientEmail: string;
+  label: string;
+  /** @nullable */
+  sequenceId: string | null;
+  /** @nullable */
+  stepNumber: number | null;
+  createdAt: string;
+  /** @nullable */
+  scheduledAt: string | null;
+}
+
+export interface OutboundQueuePage {
+  summary: OutboundQueueSummary;
+  reviewAccess: OutboundQueuePageReviewAccess;
+  items: OutboundQueueItem[];
+  pagination: Pagination;
+}
+
 export interface DailyStat {
   date: string;
   sent: number;
@@ -2375,6 +2453,19 @@ export const ListActivityType = {
   human: 'human',
   automated: 'automated',
 } as const;
+
+export type ListOutboundQueueParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * @minimum 0
+   * @maximum 10000
+   */
+  offset?: number;
+};
 
 export type BeginGmailAuthorization200 = {
   authorizationUrl: string;

@@ -30,6 +30,7 @@ import {
   ActivitySignalIcon,
   SIGNAL_LABEL,
 } from '@/components/activity-signal-icon';
+import { OutboundQueue } from '@/components/outbound-queue';
 
 const FILTERS = [
   'all',
@@ -40,7 +41,7 @@ const FILTERS = [
   'human',
   'automated',
 ] as const;
-function useActivityFeed() {
+function useActivityFeed(active: boolean) {
   const poll = usePoll();
   const { isSignedIn } = useSession();
   const { toast } = useToast();
@@ -54,7 +55,8 @@ function useActivityFeed() {
   };
   const q = useListActivity(params, {
     query: {
-      refetchInterval: poll,
+      enabled: active,
+      refetchInterval: active ? poll : false,
       queryKey: getListActivityQueryKey(params),
     },
   });
@@ -78,6 +80,7 @@ function useActivityFeed() {
 }
 
 export default function ActivityPage() {
+  const [view, setView] = useState<'signals' | 'queue'>('signals');
   const {
     isSignedIn,
     toast,
@@ -90,7 +93,7 @@ export default function ActivityPage() {
     mark,
     readOnly,
     rows,
-  } = useActivityFeed();
+  } = useActivityFeed(view === 'signals');
   return (
     <div className="space-y-6">
       <SectionHead
@@ -101,29 +104,67 @@ export default function ActivityPage() {
           </span>
         }
         right={
-          <button
-            data-testid="button-mark-read"
-            disabled={!isSignedIn || mark.isPending}
-            onClick={() =>
-              mark.mutate(undefined, {
-                onSuccess: () => {
-                  invalidate();
-                  toast({ title: 'All caught up' });
-                },
-                onError: (e) =>
-                  toast({
-                    title: 'Could not mark read',
-                    description: errorText(e),
-                    variant: 'destructive',
-                  }),
-              })
-            }
-            className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-3 py-2 text-sm font-medium hover:border-foreground/40 disabled:opacity-40"
-          >
-            <CheckCheck className="size-4" /> Mark all read
-          </button>
+          view === 'signals' ? (
+            <button
+              data-testid="button-mark-read"
+              disabled={!isSignedIn || mark.isPending}
+              onClick={() =>
+                mark.mutate(undefined, {
+                  onSuccess: () => {
+                    invalidate();
+                    toast({ title: 'All caught up' });
+                  },
+                  onError: (e) =>
+                    toast({
+                      title: 'Could not mark read',
+                      description: errorText(e),
+                      variant: 'destructive',
+                    }),
+                })
+              }
+              className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-3 py-2 text-sm font-medium hover:border-foreground/40 disabled:opacity-40"
+            >
+              <CheckCheck className="size-4" /> Mark all read
+            </button>
+          ) : null
         }
       />
+      <div
+        className="flex border-b border-border"
+        role="tablist"
+        aria-label="Activity views"
+      >
+        {(['signals', 'queue'] as const).map((tab) => (
+          <button
+            key={tab}
+            id={`activity-tab-${tab}`}
+            type="button"
+            role="tab"
+            aria-selected={view === tab}
+            aria-controls="activity-tab-panel"
+            data-testid={`tab-${tab}`}
+            onClick={() => setView(tab)}
+            className={cn(
+              'border-b-2 px-4 py-2 text-sm',
+              view === tab
+                ? 'border-primary font-medium text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {tab === 'signals' ? 'Signals' : 'Unsent email queue'}
+          </button>
+        ))}
+      </div>
+      <div
+        id="activity-tab-panel"
+        role="tabpanel"
+        aria-labelledby={`activity-tab-${view}`}
+        data-testid={`panel-${view}`}
+      >
+        {view === 'queue' ? (
+          <OutboundQueue />
+        ) : (
+          <>
       <Caveat>
         <strong>Source</strong> classifies request patterns; it does not verify
         who fetched a pixel or requested a link. Image proxies (Gmail, Apple
@@ -287,6 +328,9 @@ export default function ActivityPage() {
           className="flex-wrap border bg-card px-4 py-3"
         />
       )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

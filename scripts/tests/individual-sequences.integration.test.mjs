@@ -209,6 +209,70 @@ afterAll(async () => {
   await h?.close();
 });
 
+test('activity outbound queue merges owner drafts, sequence steps and reviewer drafts without copy', async () => {
+  const messageId = randomUUID();
+  const sequenceId = randomUUID();
+  const enrollmentId = randomUUID();
+  const contactId = randomUUID();
+  const steps = [
+    { subject: 'Queued subject', body: 'PRIVATE_QUEUE_COPY', delayHours: 0 },
+  ];
+  await h.sql(
+    `INSERT INTO glyph_messages
+      (id, owner_id, recipient_email, recipient_name, subject, body, pixel_token, rfc_message_id)
+     VALUES ($1, 'reviewer', 'manual@example.invalid', 'Manual Recipient',
+       'Saved email draft', 'PRIVATE_QUEUE_COPY', $2, $3)`,
+    [messageId, randomUUID(), `${messageId}@glyph.mail`],
+  );
+  await h.sql(
+    `INSERT INTO glyph_contacts (id, owner_id, first_name, last_name, email, email_suffix)
+     VALUES ($1, 'reviewer', 'Sequence', 'Recipient', 'sequence@example.invalid', 'example.invalid')`,
+    [contactId],
+  );
+  await h.sql(
+    `INSERT INTO glyph_sequences (id, owner_id, name, steps, status)
+     VALUES ($1, 'reviewer', 'Queue sequence', $2::jsonb, 'active')`,
+    [sequenceId, JSON.stringify(steps)],
+  );
+  await h.sql(
+    `INSERT INTO glyph_sequence_enrollments
+      (id, owner_id, sequence_id, contact_email, contact_name, mailbox_email, origin, steps, status, next_at)
+     VALUES ($1, 'reviewer', $2, 'sequence@example.invalid', 'Sequence Recipient',
+       'stacy@frevana.com', 'https://glyph.example', $3::jsonb, 'active', '2027-01-03T15:00:00Z')`,
+    [enrollmentId, sequenceId, JSON.stringify(steps)],
+  );
+
+  const response = await h.request('/activity/outbound-queue', {
+    user: 'reviewer',
+  });
+  expect(response.status, await response.clone().text()).toBe(200);
+  const queue = await response.json();
+  expect(queue).toMatchObject({
+    reviewAccess: 'available',
+    summary: {
+      total: 3,
+      emailDrafts: 1,
+      sequenceActive: 1,
+      individualPendingReview: 1,
+    },
+  });
+  expect(queue.items.map(({ source }) => source).sort()).toEqual([
+    'email',
+    'individual_review',
+    'sequence',
+  ]);
+  expect(JSON.stringify(queue)).not.toContain('PRIVATE_QUEUE_COPY');
+  expect(JSON.stringify(queue)).not.toContain('lastError');
+
+  const other = await h.request('/activity/outbound-queue', { user: 'other' });
+  expect(other.status).toBe(200);
+  expect(await other.json()).toMatchObject({
+    reviewAccess: 'restricted',
+    summary: { total: 0, individualPendingReview: 0 },
+    items: [],
+  });
+});
+
 test('approval reuses metadata while keeping both identity checks and fresh Lead eligibility reads', async () => {
   const secondId = await stageLeadForReview(leadId(2));
   edge.proxy.mockClear();

@@ -2765,6 +2765,84 @@ export const ListActivityResponse = zod.object({
 })
 
 
+export const listOutboundQueueQueryLimitDefault = 50;
+export const listOutboundQueueQueryLimitMax = 100;
+
+export const listOutboundQueueQueryOffsetDefault = 0;
+export const listOutboundQueueQueryOffsetMin = 0;
+export const listOutboundQueueQueryOffsetMax = 10000;
+
+
+
+export const ListOutboundQueueQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(1).max(listOutboundQueueQueryLimitMax).default(listOutboundQueueQueryLimitDefault),
+  "offset": zod.coerce.number().int().min(listOutboundQueueQueryOffsetMin).max(listOutboundQueueQueryOffsetMax).default(listOutboundQueueQueryOffsetDefault)
+})
+
+export const listOutboundQueueResponseSummaryTotalMin = 0;
+
+export const listOutboundQueueResponseSummaryEmailDraftsMin = 0;
+
+export const listOutboundQueueResponseSummaryEmailSendingMin = 0;
+
+export const listOutboundQueueResponseSummaryEmailUncertainMin = 0;
+
+export const listOutboundQueueResponseSummaryEmailFailedMin = 0;
+
+export const listOutboundQueueResponseSummarySequenceActiveMin = 0;
+
+export const listOutboundQueueResponseSummarySequencePausedMin = 0;
+
+export const listOutboundQueueResponseSummarySequenceProcessingMin = 0;
+
+export const listOutboundQueueResponseSummarySequenceNeedsAttentionMin = 0;
+
+export const listOutboundQueueResponseSummaryIndividualPendingReviewMin = 0;
+
+export const listOutboundQueueResponsePaginationLimitMax = 100;
+
+export const listOutboundQueueResponsePaginationOffsetMin = 0;
+export const listOutboundQueueResponsePaginationOffsetMax = 10000;
+
+export const listOutboundQueueResponsePaginationTotalMin = 0;
+
+
+
+export const ListOutboundQueueResponse = zod.object({
+  "summary": zod.object({
+  "total": zod.int().min(listOutboundQueueResponseSummaryTotalMin),
+  "emailDrafts": zod.int().min(listOutboundQueueResponseSummaryEmailDraftsMin),
+  "emailSending": zod.int().min(listOutboundQueueResponseSummaryEmailSendingMin),
+  "emailUncertain": zod.int().min(listOutboundQueueResponseSummaryEmailUncertainMin),
+  "emailFailed": zod.int().min(listOutboundQueueResponseSummaryEmailFailedMin),
+  "sequenceActive": zod.int().min(listOutboundQueueResponseSummarySequenceActiveMin),
+  "sequencePaused": zod.int().min(listOutboundQueueResponseSummarySequencePausedMin),
+  "sequenceProcessing": zod.int().min(listOutboundQueueResponseSummarySequenceProcessingMin),
+  "sequenceNeedsAttention": zod.int().min(listOutboundQueueResponseSummarySequenceNeedsAttentionMin),
+  "individualPendingReview": zod.int().min(listOutboundQueueResponseSummaryIndividualPendingReviewMin)
+}),
+  "reviewAccess": zod.enum(['available', 'restricted']),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "source": zod.enum(['email', 'sequence', 'individual_review']),
+  "status": zod.enum(['draft', 'sending', 'uncertain', 'failed', 'active', 'paused', 'processing', 'needs_attention', 'pending_review']),
+  "recipientName": zod.string(),
+  "recipientEmail": zod.string(),
+  "label": zod.string(),
+  "sequenceId": zod.string().nullable(),
+  "stepNumber": zod.int().nullable(),
+  "createdAt": zod.coerce.date(),
+  "scheduledAt": zod.coerce.date().nullable()
+})),
+  "pagination": zod.object({
+  "limit": zod.int().min(1).max(listOutboundQueueResponsePaginationLimitMax),
+  "offset": zod.int().min(listOutboundQueueResponsePaginationOffsetMin).max(listOutboundQueueResponsePaginationOffsetMax),
+  "total": zod.int().min(listOutboundQueueResponsePaginationTotalMin),
+  "hasMore": zod.boolean()
+})
+})
+
+
 export const MarkActivityReadResponse = zod.object({
   "ok": zod.boolean()
 })

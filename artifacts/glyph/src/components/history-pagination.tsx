@@ -16,8 +16,8 @@ export function HistoryPagination({
   className,
   noteClassName,
 }: {
-  scope: 'messages' | 'signals' | 'activity';
-  unit: 'messages' | 'signals';
+  scope: 'messages' | 'signals' | 'activity' | 'queue';
+  unit: 'messages' | 'signals' | 'outbound items';
   offset: number;
   total: number;
   itemCount: number;

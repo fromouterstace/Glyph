@@ -93,6 +93,7 @@ import type {
   ListIndividualSequences200,
   ListIndividualSequencesParams,
   ListMessagesParams,
+  ListOutboundQueueParams,
   ListSalesforceCrmRecordsParams,
   ListSalesforceFieldsParams,
   ListSalesforceLeadsParams,
@@ -108,6 +109,7 @@ import type {
   NativeMessageInput,
   NativeSync,
   NativeTracking,
+  OutboundQueuePage,
   Overview,
   PublicCalendarBooking,
   PublicCalendarBookingInput,
@@ -6708,6 +6710,108 @@ export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListOutboundQueueUrl = (params?: ListOutboundQueueParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/glyph/activity/outbound-queue?${stringifiedParams}` : `/api/glyph/activity/outbound-queue`
+}
+
+export const listOutboundQueue = async (params?: ListOutboundQueueParams, options?: Parameters<typeof customFetch>[1]): Promise<OutboundQueuePage> => {
+
+  return customFetch<OutboundQueuePage>(getListOutboundQueueUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOutboundQueueQueryKey = (params?: ListOutboundQueueParams,) => {
+    return [
+    `/api/glyph/activity/outbound-queue`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOutboundQueueQueryOptions = <TData = Awaited<ReturnType<typeof listOutboundQueue>>, TError = ErrorType<UnauthorizedResponse | void>>(params?: ListOutboundQueueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOutboundQueue>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOutboundQueueQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOutboundQueue>>> = ({ signal }) => listOutboundQueue(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOutboundQueue>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOutboundQueueQueryResult = NonNullable<Awaited<ReturnType<typeof listOutboundQueue>>>
+export type ListOutboundQueueQueryError = ErrorType<UnauthorizedResponse | void>
+
+
+export function useListOutboundQueue<TData = Awaited<ReturnType<typeof listOutboundQueue>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ params: undefined |  ListOutboundQueueParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOutboundQueue>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOutboundQueue>>,
+          TError,
+          Awaited<ReturnType<typeof listOutboundQueue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOutboundQueue<TData = Awaited<ReturnType<typeof listOutboundQueue>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ params?: ListOutboundQueueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOutboundQueue>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOutboundQueue>>,
+          TError,
+          Awaited<ReturnType<typeof listOutboundQueue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOutboundQueue<TData = Awaited<ReturnType<typeof listOutboundQueue>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ params?: ListOutboundQueueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOutboundQueue>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListOutboundQueue<TData = Awaited<ReturnType<typeof listOutboundQueue>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ params?: ListOutboundQueueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOutboundQueue>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOutboundQueueQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
