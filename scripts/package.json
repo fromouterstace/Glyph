@@ -17,6 +17,7 @@
     "test:reply-matching": "tsx --test test-reply-matching.mjs",
     "test:tracking-pixel": "tsx --test test-tracking-pixel.mjs",
     "test:tracking-http": "node --test test-tracking-http.mjs test-mcp-http.mjs",
+    "test:http-isolated": "GLYPH_DATABASE_TESTS=1 tsx runtime-check.mjs --http-only",
     "test:runtime": "GLYPH_DATABASE_TESTS=1 tsx runtime-check.mjs",
     "test:gmail-extension": "tsx --test test-gmail-extension.mjs test-gmail-background.mjs",
     "hello": "tsx ./src/hello.ts",

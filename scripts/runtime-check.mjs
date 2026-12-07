@@ -6,7 +6,9 @@ import { isolatedDatabase } from './lib/database-fixture.mjs';
 import { isApiProxyRoute } from './lib/api-proxy-routes.mjs';
 import { startProcess } from './tests/helpers/process-harness.mjs';
 import { createProductionApp } from '../artifacts/glyph/server/app.mjs';
-import { runRuntimeProbes } from './lib/runtime-probes.mjs';
+import { runHttpContracts, runRuntimeProbes } from './lib/runtime-probes.mjs';
+
+const httpOnly = process.argv.includes('--http-only');
 
 async function command(args, overrides = {}) {
   const env = { ...process.env, ...overrides };
@@ -50,17 +52,25 @@ async function main() {
       'Configure valid Clerk test keys before runtime verification',
     );
   // Fresh output avoids accidentally validating an older successful build.
-  await command(['--filter', '@workspace/glyph', 'run', 'build:artifact'], {
-    NODE_ENV: 'production',
-    PORT: '3000',
-    BASE_PATH: '/',
-  });
+  if (!httpOnly)
+    await command(['--filter', '@workspace/glyph', 'run', 'build:artifact'], {
+      NODE_ENV: 'production',
+      PORT: '3000',
+      BASE_PATH: '/',
+    });
   const database = await isolatedDatabase();
   let api, server;
   try {
     const schema = (await database.query('SELECT current_schema() AS name'))
       .rows[0].name;
     api = await startProcess(schema);
+    if (httpOnly) {
+      await runHttpContracts({ base: api.base, command });
+      console.log(
+        'Isolated HTTP contract gate passed: real API auth, disposable schema, no Preview dependency.',
+      );
+      return;
+    }
     const web = createProductionApp({
       root: fileURLToPath(
         new URL('../artifacts/glyph/dist/public/', import.meta.url),
@@ -89,7 +99,9 @@ main().catch((error) => {
     error.message ===
       'Configure valid Clerk test keys before runtime verification'
       ? error.message
-      : 'Isolated runtime gate failed; release readiness is not established.',
+      : httpOnly
+        ? 'Isolated HTTP contract gate failed; API contract acceptance is not established.'
+        : 'Isolated runtime gate failed; release readiness is not established.',
   );
   process.exitCode = 1;
 });

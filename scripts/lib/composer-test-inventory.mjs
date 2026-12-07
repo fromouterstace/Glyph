@@ -150,6 +150,7 @@ export const requiredRunners = {
   'test:process': ['server-process.integration.test.mjs'],
   'test:services': ['vitest.integration.config.mts'],
   'test:tracking-http': ['test-tracking-http.mjs', 'test-mcp-http.mjs'],
+  'test:http-isolated': ['runtime-check.mjs', '--http-only'],
   'test:mcp': [
     'test-mcp-security.mjs',
     'mcp-security.contract.test.mjs',

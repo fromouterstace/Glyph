@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isApiProxyRoute } from './lib/api-proxy-routes.mjs';
-import { runRuntimeProbes } from './lib/runtime-probes.mjs';
+import { runHttpContracts, runRuntimeProbes } from './lib/runtime-probes.mjs';
 
 const base = 'http://127.0.0.1:43210';
 
@@ -79,6 +79,17 @@ test('an HTTP-contract failure prevents smoke and a successful runtime result', 
   };
   await assert.rejects(runRuntimeProbes(f.options), /http_failed/);
   assert.deepEqual(f.calls, []);
+});
+test('the standalone HTTP stage forwards the isolated origin and propagates contract failure', async () => {
+  const f = fixture();
+  await runHttpContracts(f.options);
+  assert.deepEqual(f.calls, [
+    ['http', ['test:tracking-http'], { GLYPH_HTTP_BASE_URL: base }],
+  ]);
+  f.options.command = async () => {
+    throw new Error('http_failed');
+  };
+  await assert.rejects(runHttpContracts(f.options), /http_failed/);
 });
 test('a compiled smoke failure prevents document checks and a successful runtime result', async () => {
   const f = fixture();

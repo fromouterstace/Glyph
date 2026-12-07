@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { runSmoke } from './smoke-checks.mjs';
 import { assertDocumentSecurity } from './document-security.mjs';
 
+export async function runHttpContracts({ base, command }) {
+  await command(['test:tracking-http'], { GLYPH_HTTP_BASE_URL: base });
+}
+
 /** Production-document checks must target the fresh harness, not Vite Preview. */
 export async function runRuntimeProbes({
   base,
@@ -9,7 +13,7 @@ export async function runRuntimeProbes({
   smoke = runSmoke,
   fetchImpl = fetch,
 }) {
-  await command(['test:tracking-http'], { GLYPH_HTTP_BASE_URL: base });
+  await runHttpContracts({ base, command });
   await smoke({ base, requireContactChunks: true, requireWebHealth: true });
   const path = '/companies/smoke-company.example';
   const response = await fetchImpl(`${base}${path}`, {

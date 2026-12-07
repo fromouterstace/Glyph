@@ -24,59 +24,86 @@ test('checked-in CI requires runtime HTTP and smoke with explicit Clerk configur
     assertRuntimeCi(ci.replace('secrets.CLERK_SECRET_KEY', 'secrets.MISSING')),
   );
 });
-test('runtime verification fails explicitly without Clerk keys instead of weakening auth', () => {
-  const env = {
-    ...process.env,
-    NODE_ENV: 'test',
-    GLYPH_DATABASE_TESTS: '1',
-    CLERK_PUBLISHABLE_KEY: '',
-    CLERK_SECRET_KEY: '',
-  };
-  delete env.NODE_TEST_CONTEXT;
-  const result = spawnSync(
-    process.execPath,
-    ['--import', import.meta.resolve('tsx'), 'runtime-check.mjs'],
-    {
-      cwd: new URL('.', import.meta.url),
-      env,
-      encoding: 'utf8',
-      timeout: 15000,
-    },
-  );
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /Configure valid Clerk test keys/);
-  assert.doesNotMatch(result.stdout, /built|runtime gate passed/i);
-});
-test('runtime refuses a production parent before building or connecting a fixture', () => {
+for (const args of [[], ['--http-only']]) {
+  test(`runtime ${args.join(' ')} fails explicitly without Clerk keys instead of weakening auth`, () => {
+    const env = {
+      ...process.env,
+      NODE_ENV: 'test',
+      GLYPH_DATABASE_TESTS: '1',
+      CLERK_PUBLISHABLE_KEY: '',
+      CLERK_SECRET_KEY: '',
+    };
+    delete env.NODE_TEST_CONTEXT;
+    const result = spawnSync(
+      process.execPath,
+      ['--import', import.meta.resolve('tsx'), 'runtime-check.mjs', ...args],
+      {
+        cwd: new URL('.', import.meta.url),
+        env,
+        encoding: 'utf8',
+        timeout: 15000,
+      },
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Configure valid Clerk test keys/);
+    assert.doesNotMatch(result.stdout, /built|gate passed/i);
+  });
+  test(`runtime ${args.join(' ')} refuses a production parent before building or connecting a fixture`, () => {
+    const scripts = JSON.parse(
+      readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+    ).scripts;
+    assert.match(
+      scripts['test:runtime'],
+      /^GLYPH_DATABASE_TESTS=1 tsx runtime-check\.mjs$/,
+    );
+    const source = readFileSync(
+      new URL('./runtime-check.mjs', import.meta.url),
+      'utf8',
+    );
+    assert.match(source, /NODE_ENV: 'production'/);
+    assert.match(source, /PORT: '3000'/);
+    const env = {
+      ...process.env,
+      NODE_ENV: 'production',
+      GLYPH_DATABASE_TESTS: '1',
+    };
+    delete env.NODE_TEST_CONTEXT;
+    const result = spawnSync(
+      process.execPath,
+      ['--import', import.meta.resolve('tsx'), 'runtime-check.mjs', ...args],
+      {
+        cwd: new URL('.', import.meta.url),
+        env,
+        encoding: 'utf8',
+        timeout: 15000,
+      },
+    );
+    assert.equal(result.status, 1);
+    assert.doesNotMatch(result.stdout, /built|gate passed/i);
+  });
+}
+
+test('default HTTP validation owns its API while live contracts remain explicitly selectable', () => {
+  const root = JSON.parse(
+    readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+  ).scripts;
   const scripts = JSON.parse(
     readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
   ).scripts;
-  assert.match(
-    scripts['test:runtime'],
-    /^GLYPH_DATABASE_TESTS=1 tsx runtime-check\.mjs$/,
+  assert.equal(
+    root['check:http'],
+    'pnpm --filter @workspace/scripts test:http-isolated',
   );
-  const source = readFileSync(
-    new URL('./runtime-check.mjs', import.meta.url),
-    'utf8',
+  assert.equal(
+    scripts['test:http-isolated'],
+    'GLYPH_DATABASE_TESTS=1 tsx runtime-check.mjs --http-only',
   );
-  assert.match(source, /NODE_ENV: 'production'/);
-  assert.match(source, /PORT: '3000'/);
-  const env = {
-    ...process.env,
-    NODE_ENV: 'production',
-    GLYPH_DATABASE_TESTS: '1',
-  };
-  delete env.NODE_TEST_CONTEXT;
-  const result = spawnSync(
-    process.execPath,
-    ['--import', import.meta.resolve('tsx'), 'runtime-check.mjs'],
-    {
-      cwd: new URL('.', import.meta.url),
-      env,
-      encoding: 'utf8',
-      timeout: 15000,
-    },
+  assert.equal(
+    root['check:http:live'],
+    'pnpm --filter @workspace/scripts test:tracking-http',
   );
-  assert.equal(result.status, 1);
-  assert.doesNotMatch(result.stdout, /built|runtime gate passed/i);
+  assert.equal(
+    scripts['test:tracking-http'],
+    'node --test test-tracking-http.mjs test-mcp-http.mjs',
+  );
 });

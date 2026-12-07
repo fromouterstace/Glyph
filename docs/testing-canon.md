@@ -640,16 +640,17 @@ state nor exchanges a code, and the following GET can complete the same state.
 `pnpm check:runtime` is also mandatory in `check:all`:
 it requires development/disposable CI PostgreSQL and valid Clerk test keys,
 refuses a production parent and verifies fresh web output with actual API auth.
-The full chain additionally requires the running local app/proxy for the
-separate `check:http` and `check:smoke` stages; a bundle-only build is not release
-acceptance.
+The full chain does not require a running Preview. The independent `check:http`
+gate also owns an isolated API. Only `check:http:live` and `check:smoke` target
+an already-running app/proxy; a bundle-only build is not release acceptance.
 
 | Command                            | Purpose                                                                                                                                                                      | Dependencies                                                 |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `pnpm check`                       | Zero-warning lint, verified formatting, strict TypeScript, unit/CLI checks, local source-contract tests, mocked UI tests, critical coverage and build-gate negative-controls | Installed packages; no Gmail, database, or running app       |
 | `pnpm check:integration`           | Actual PostgreSQL constraints, production tracking router, and browser OAuth journey                                                                                         | Development/test PostgreSQL; schema create/drop; Chromium    |
 | `pnpm check:mcp`                   | Focused MCP unit, contract, PostgreSQL integration, and browser OAuth suites                                                                                                 | Development/test PostgreSQL; schema create/drop; Chromium    |
-| `pnpm check:http`                  | Anonymous access, image responses, authentication/write boundaries, MCP OAuth metadata and anonymous endpoint challenge                                                      | Running local app/proxy on port 80                           |
+| `pnpm check:http`                  | Anonymous access, image responses, authentication/write boundaries, MCP OAuth metadata and anonymous endpoint challenge                                                      | Test database and Clerk test keys; owns an ephemeral API     |
+| `pnpm check:http:live`             | The same HTTP contracts against an explicitly running local target                                                                                                          | Local app/proxy on port 80 or `GLYPH_HTTP_BASE_URL`            |
 | `pnpm check:smoke`                 | Read-only page, entry-asset, extension-download, anonymous API and invalid-token delivery checks                                                                             | Running local app/proxy; bounded startup-health preflight    |
 | `pnpm check:all`                   | Fast checks, database contracts and the fresh production runtime harness, including HTTP and smoke                                                                           | Test database, Clerk test keys, Chromium; no running Preview |
 | `PORT=3000 BASE_PATH=/ pnpm build` | Fast checks followed by both production artifact bundles                                                                                                                     | Installed packages                                           |
@@ -663,13 +664,19 @@ The complete gate also executes smoke and propagates a smoke failure. The UI tes
 entrypoint explicitly selects test mode, with a negative control for inherited
 production mode. HTTP contracts wait up to 15 seconds for healthy API JSON before
 their assertions; they do not retry a failed security or persistence assertion.
+The `http-contracts` validation workflow calls `check:http`, which starts a real
+API on a dynamically assigned loopback port with a disposable database schema.
+It does not depend on the managed API workflow or proxy port 80, does not mock
+Clerk, and refuses missing test credentials or a production parent. It skips only
+the web build/smoke portion of the runtime harness, not any HTTP contracts, and
+always tears down its API and schema after success or failure.
 The Replit `release` validation runs `pnpm check:all` before building both
 production artifacts. `check:all` also requires `pnpm check:runtime`, which
 builds current web output and runs real API HTTP contracts plus compiled-asset
 smoke against isolated PostgreSQL and ephemeral local servers.
 The complete gate does not separately aim production-document smoke checks at
-Vite Preview. Standalone HTTP/smoke commands remain available for an explicit
-target; the release command executes both inside the fresh production harness.
+Vite Preview. `check:http:live` and `check:smoke` remain available for an explicit
+running target; the release command executes both inside the fresh production harness.
 Negative controls verify that either nested HTTP or smoke failure prevents
 runtime success. Production header requirements are not relaxed for Preview.
 GitHub Actions now runs this runtime gate after fast builds and PostgreSQL
