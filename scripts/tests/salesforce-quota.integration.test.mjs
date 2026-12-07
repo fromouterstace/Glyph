@@ -24,6 +24,41 @@ beforeEach(async () => {
   await h.sql('TRUNCATE glyph_salesforce_crm_sync');
 });
 const request = () => provider.readSalesforceResource(path);
+test.each(['read', 'activity', 'conversion', 'status'])(
+  'a proxy redirect rejection stops %s without replay or a false daily quota hold',
+  async (operation) => {
+    response = () =>
+      json(
+        {
+          error: {
+            message:
+              'The provider answered with a redirect, which the proxy does not follow. The provider may have acted.',
+          },
+        },
+        403,
+      );
+    const operations = {
+      read: () => provider.readSalesforceResource(identityPath),
+      activity: () => provider.createSalesforceActivity({ Subject: 'fixture' }),
+      conversion: () =>
+        provider.salesforceAction(
+          '/services/data/v66.0/actions/standard/convertLead',
+          { inputs: [] },
+        ),
+      status: () =>
+        provider.updateSalesforceLeadStatus(
+          '00Q000000000001AAA',
+          'Contacted',
+          '2026-11-27T12:00:00Z',
+        ),
+    };
+    await expect(operations[operation]()).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+    expect(edge.proxy).toHaveBeenCalledTimes(1);
+    expect((await held()).every((row) => row.error_code === null)).toBe(true);
+  },
+);
 test.each([
   'https://frevana.my.salesforce.com/services/data/v66.0/limits',
   'https://na24.salesforce.com/services/data/v66.0/limits',

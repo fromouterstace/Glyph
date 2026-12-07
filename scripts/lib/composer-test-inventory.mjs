@@ -73,6 +73,7 @@ export const composerSuites = {
   integration: [
     'scripts/tests/company-research.integration.test.mjs',
     'scripts/tests/gmail-connector-sdk.integration.test.mjs',
+    'scripts/tests/salesforce-connector-sdk.integration.test.mjs',
     'scripts/tests/crm.integration.test.mjs',
     'scripts/tests/slack-alerts.integration.test.mjs',
     'scripts/tests/salesforce.integration.test.mjs',

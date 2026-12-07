@@ -113,6 +113,19 @@ Salesforce activity export must retain the
 isolated PostgreSQL claims and mocked writes; read-only native connection verification
 is not evidence of end-to-end Task creation in Salesforce.
 
+The installed Salesforce connector SDK has its own required service suite,
+separate from application tests that mock `ReplitConnectors`. It verifies
+relative API paths, connection-identifying headers, redirect-wrapped HTTP 403
+responses and no SDK replay after transport failures. Application quota tests
+separately require redirect-wrapped rejections to stop reads/writes without a
+false daily-quota hold. These fixtures do not verify the managed destination
+setting or actual Salesforce permissions.
+
+Public smoke must also deny anonymous and forged-identity access to report
+discovery, report recipients and object/field/record discovery. These probes
+must stop before provider access; they never verify a connection, run a report,
+enroll recipients, export activity or consume Salesforce quota intentionally.
+
 ## Salesforce CRM mirror and email-to-Contacted automation
 
 The automatic Lead/Opportunity mirror and approved Lead status automation must
