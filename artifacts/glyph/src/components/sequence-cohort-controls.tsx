@@ -25,7 +25,7 @@ type Action = 'start' | 'stop';
 function resultText(result: SequenceCohortControlResult) {
   const verb = result.action === 'start' ? 'started' : 'stopped';
   const enrollmentVerb = result.action === 'start' ? 'resumed' : 'paused';
-  return `Cohort ${verb}: ${result.updatedSequences} sequences updated and ${result.updatedEnrollments} enrollments ${enrollmentVerb}. ${result.skippedArchivedSequences} archived sequences skipped; ${result.skippedNeedsAttention} uncertain enrollments remain stopped; ${result.leftProcessing} sends were already in progress.`;
+  return `Cohort ${verb}: ${result.updatedSequences} sequences updated and ${result.updatedEnrollments} enrollments ${enrollmentVerb}. ${result.skippedArchivedSequences} archived sequences skipped; ${result.skippedNeedsAttention} uncertain enrollments remain held for review; ${result.leftProcessing} sends were already in progress.`;
 }
 
 export function SequenceCohortControls({
