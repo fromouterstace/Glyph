@@ -13,6 +13,18 @@ instance refreshes.
 do not confuse the connector proxy address with the Salesforce API origin or
 treat a domain change as a change to organization identity.
 
+The managed connector can return HTTP 403 when Salesforce returns a redirect;
+this is not necessarily a Salesforce permission or quota rejection.
+
+**Why:** A read-only identity request returned the proxy's explicit explanation
+that provider redirects are not followed and the original request may have acted.
+
+**How to apply:** Inspect the safe error explanation before diagnosing a 403.
+Check the connection's My Domain destination rather than following redirects
+with credentials or retrying writes. Reconnection requires user approval and a
+successful read-only identity check afterward; healthy connector status is not
+proof of working routing.
+
 Use Replit's native Salesforce connection for logging Glyph activity. When a
 matched Salesforce Contact has multiple linked Opportunities, log activity to
 **all linked opportunities**.
