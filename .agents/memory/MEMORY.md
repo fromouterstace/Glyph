@@ -5,7 +5,7 @@
 - [Editable form lifetimes](form-state-lifecycle.md) — preserve edits during polling; reset forms and confirmations when message identity changes.
 - [Composer sender identity](composer-sender-identity.md) — the composer name row must show the actual sender, never a fictional example or recipient name.
 - [Quality-tooling checks](quality-tooling.md) — dependency/format checks, isolated provider-budget fixtures and bounded test concurrency.
-- [Stateful refactoring](stateful-refactoring.md) — preserve checkpoint identities across error boundaries and await actual request starts in deferred-response tests.
+- [Stateful refactoring](stateful-refactoring.md) — preserve checkpoints and async request boundaries; distinguish type-only coupling from runtime cycles.
 - [HTTP contract runner auth](http-contract-ci-auth.md) — direct API HTTP checks need configured Clerk keys; do not bypass auth to make a bare CI server pass.
 - [Database-backed activity](database-backed-activity.md) — persist actual message and engagement data in PostgreSQL; never substitute hardcoded sample records.
 - [Extension lifecycle](extension-lifecycle.md) — extension updates can invalidate open Gmail tabs; guard messaging and offer draft-safe manual recovery.

@@ -350,3 +350,17 @@ mtime_ms = 1796598122221
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/77231d85-feea-4253-9a17-f17f393c9006/953ecbfd-ef08-4718-9091-59328476507e"
 storage_version_token = "1796598138754719"
 content_type = "text/csv"
+
+[[outputs]]
+id = "4ScerRccbmQM29kvocfNQ"
+uri = "file://docs/modularization-refactor-audit-2026-12-06.md"
+type = "text"
+title = "Glyph modularization and refactor audit"
+description = "Comprehensive static architecture review with 18 prioritized findings, source evidence, end-to-end boundaries, risks and acceptance requirements."
+logical_id = "224e0ef9-1af1-4566-85ce-cb128a93a935"
+content_hash = "sha256:e0fa49630ed45e158cb00672dbd2cfe6e3458cbb5aca809cf46fdf7c8d7da871"
+size = 25115
+mtime_ms = 1796618519657
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:cc6730eb-a46e-4876-a74f-839c4e490a6f/224e0ef9-1af1-4566-85ce-cb128a93a935/2abe7cd8-4c36-48b7-b9a0-d964e7a16e89"
+storage_version_token = "1796618544378506"
+content_type = "text/markdown"

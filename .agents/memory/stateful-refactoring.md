@@ -24,3 +24,13 @@ before fetch installed it.
 **How to apply:** Keep immediate loading and stale-record exclusion assertions,
 then await evidence that the deferred request started. Do not add sleeps, remove
 assertions or assume a synchronous render guarantees a network call has begun.
+
+Distinguish type-level dependency coupling from runtime import cycles.
+
+**Why:** A type-inclusive graph can look circular even when the emitted value
+graph is acyclic. Conversely, relative-only resolution can miss the frontend's
+aliased dependencies and misidentify its most coupled modules.
+
+**How to apply:** Resolve imports with each project's TypeScript configuration,
+classify type-only edges separately, and disclose generated-code, dynamic-import
+and extension-global exclusions before assigning architectural risk.

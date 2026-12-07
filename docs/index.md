@@ -49,6 +49,11 @@ Start with the [README](../README.md) for product/setup and
 
 ## Evidence and outstanding work
 
+The [end-to-end modularization audit](modularization-refactor-audit-2026-12-06.md)
+records the source inventory, dependency analysis, prioritized extraction
+opportunities, risky non-refactors and behavior-preservation requirements.
+It is a static architecture audit, not a runtime or production attestation.
+
 The [individual bulk-approval schedule audit](individual-bulk-approval-audit-2026-12-02.md)
 records the DeliOne validation rejection, dated live schedule evidence, and
 preflight/error-message/test gaps for the next implementation pass.
