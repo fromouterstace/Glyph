@@ -2,7 +2,7 @@ import type {
   DatabaseCheckContract,
   DatabasePrimaryKeyContract,
   DatabaseReferenceContract,
-} from './database-integrity-contract';
+} from './database-integrity-types';
 const table = 'glyph_crm_records';
 const source = 'lib/db/src/schema/glyph-crm.ts';
 const specs = [

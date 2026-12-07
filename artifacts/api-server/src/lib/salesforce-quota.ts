@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { glyphSalesforceCrmSync as sync } from '@workspace/db';
-import { withCrmSyncTransaction } from './salesforce-crm-store';
+import { withCrmSyncTransaction } from './salesforce-crm-transaction';
 import { SalesforceError } from './salesforce-error';
 
 // Reuse the shared connector checkpoints: no owner data, credentials or new DDL.

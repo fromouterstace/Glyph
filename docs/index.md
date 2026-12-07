@@ -57,6 +57,10 @@ The [Phase 0 baseline](modularization-phase-zero-baseline-2026-12-06.md) records
 current source-graph evidence, checker controls, existing behavior-preservation
 tests and known validation limits.
 
+The [Phase 1 foundations report](modularization-phase-one-foundations-2026-12-07.md)
+records the extracted integrity and Salesforce boundaries, preserved semantics,
+and local regression results.
+
 The [end-to-end modularization audit](modularization-refactor-audit-2026-12-06.md)
 records the source inventory, dependency analysis, prioritized extraction
 opportunities, risky non-refactors and behavior-preservation requirements.

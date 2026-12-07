@@ -5,8 +5,8 @@ import {
   salesforceIdentity,
   salesforceRequest,
   SalesforceError,
-  type SalesforceIdentity,
 } from './salesforce-provider';
+import type { SalesforceIdentity } from './salesforce-types';
 import { sfId } from './salesforce-field-metadata';
 
 const base = '/services/data/v66.0';

@@ -3,7 +3,7 @@ import type {
   DatabaseIndexContract,
   DatabasePrimaryKeyContract,
   DatabaseReferenceContract,
-} from './database-integrity-contract';
+} from './database-integrity-types';
 const source = 'lib/db/src/schema/glyph-slack.ts';
 const table = 'glyph_slack_deliveries';
 const specs = [

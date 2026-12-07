@@ -13,10 +13,12 @@ The [product canon](glyph-canon.md), [testing canon](testing-canon.md),
 [safety status](safety-status.md) remain authoritative. Audit measurements are
 dated observations, not evidence that today's gates or production are healthy.
 
-**Current status:** Phase 0 is complete. Its baseline and behavior/test matrix
-are recorded in
-[`modularization-phase-zero-baseline-2026-12-06.md`](modularization-phase-zero-baseline-2026-12-06.md).
-Phase 1 is next; later phases are not started. This roadmap is not authorization
+**Current status:** Phases 0 and 1 are complete. Phase 0's baseline and
+behavior/test matrix are recorded in
+[`modularization-phase-zero-baseline-2026-12-06.md`](modularization-phase-zero-baseline-2026-12-06.md);
+Phase 1's extracted interfaces and validation evidence are recorded in
+[`modularization-phase-one-foundations-2026-12-07.md`](modularization-phase-one-foundations-2026-12-07.md).
+Phase 2 is next; later phases are not started. This roadmap is not authorization
 to begin them automatically.
 
 ## Rules for every phase
@@ -85,6 +87,9 @@ provider delivery, verify production, or establish a numerical regression rate.
 
 **Prerequisite:** Phase 0.
 **Audit coverage:** R02, R03, the leaf-type portion of R12.
+
+**Status:** Complete. See the
+[Phase 1 evidence report](modularization-phase-one-foundations-2026-12-07.md).
 
 - Move integrity contract types into a dependency-free module; split base
   contracts from explicit aggregation without changing any accepted semantics.

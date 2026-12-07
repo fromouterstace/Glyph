@@ -1,4 +1,4 @@
-import type { DatabaseCheckContract } from './database-integrity-contract';
+import type { DatabaseCheckContract } from './database-integrity-types';
 
 const table = 'glyph_calendar_salesforce_conversions';
 const source = 'lib/db/src/schema/glyph-calendar-salesforce-conversions.ts';

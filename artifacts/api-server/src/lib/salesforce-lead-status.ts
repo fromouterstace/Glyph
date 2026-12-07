@@ -4,8 +4,8 @@ import {
   salesforceIdentity,
   SalesforceError,
   updateSalesforceLeadStatus,
-  type SalesforceIdentity,
 } from './salesforce-provider';
+import type { SalesforceIdentity } from './salesforce-types';
 import { emailedLeadIds, leadEmailCriteria } from './salesforce-lead-email';
 import { sfId } from './salesforce-field-metadata';
 

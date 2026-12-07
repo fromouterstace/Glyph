@@ -2,7 +2,7 @@ import type {
   DatabaseCheckContract,
   DatabaseIndexContract,
   DatabasePrimaryKeyContract,
-} from './database-integrity-contract';
+} from './database-integrity-types';
 const source = 'lib/db/src/schema/glyph-salesforce-crm.ts';
 const specs = [
   [

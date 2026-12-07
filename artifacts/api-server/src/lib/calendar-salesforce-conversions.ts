@@ -7,11 +7,8 @@ import {
 } from '@workspace/db';
 import { z } from 'zod';
 import { openGmailSecret } from './gmail-oauth-config';
-import {
-  salesforceIdentity,
-  SalesforceError,
-  type SalesforceIdentity,
-} from './salesforce-provider';
+import { salesforceIdentity, SalesforceError } from './salesforce-provider';
+import type { SalesforceIdentity } from './salesforce-types';
 import { convertLeadForBookedMeeting } from './salesforce-lead-conversion';
 import { hasSalesforceAdminAccess } from './salesforce-access';
 import { logger, logSafeError } from './logger';

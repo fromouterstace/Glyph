@@ -1,3 +1,15 @@
+import type {
+  DatabaseCheckContract,
+  DatabaseIndexContract,
+  DatabasePrimaryKeyContract,
+  DatabaseReferenceContract,
+} from './database-integrity-types';
+export type {
+  DatabaseCheckContract,
+  DatabaseIndexContract,
+  DatabasePrimaryKeyContract,
+  DatabaseReferenceContract,
+} from './database-integrity-types';
 import {
   sequenceCheckContracts,
   sequenceIndexContracts,
@@ -44,20 +56,6 @@ import {
   researchIndexContracts,
   researchPrimaryKeyContracts,
 } from './company-research-integrity';
-
-export type DatabaseCheckContract = {
-  name: string;
-  table: string;
-  enforcementOwner: string;
-  meaning: string;
-  source: string;
-  expectedExpressions: readonly string[];
-  expectedExpressionMd5s?: readonly string[];
-  violationPredicate: string;
-  positiveCase: string;
-  negativeCase: string;
-  preflightSql: string;
-};
 
 function check(
   name: string,
@@ -449,12 +447,6 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
   ),
 ];
 
-export type DatabasePrimaryKeyContract = {
-  name: string;
-  table: string;
-  columns: readonly string[];
-};
-
 function primaryKey(
   name: string,
   table: string,
@@ -533,16 +525,6 @@ export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] 
       ['message_id', 'kind'],
     ),
   ];
-
-export type DatabaseIndexContract = {
-  name: string;
-  table: string;
-  columns: readonly string[];
-  accessMethod: 'btree' | 'gin';
-  unique: boolean;
-  uniqueConstraint: boolean;
-  predicateExpressions: readonly string[];
-};
 
 function index(
   name: string,
@@ -758,25 +740,6 @@ export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
     'occurred_at',
   ]),
 ];
-
-export type DatabaseReferenceContract = {
-  rolloutStatus: 'awaiting-support-key-publication' | 'active';
-  name: string;
-  table: string;
-  columns: readonly string[];
-  referencedTable: string;
-  referencedColumns: readonly string[];
-  onDelete: 'cascade' | 'no action';
-  onUpdate: 'no action';
-  matchType: 'simple';
-  deferrable: boolean;
-  enforcementOwner: string;
-  meaning: string;
-  source: string;
-  positiveCase: string;
-  negativeCase: string;
-  preflightSql: string;
-};
 
 function reference(
   name: string,

@@ -2,7 +2,7 @@ import type {
   DatabaseCheckContract,
   DatabaseIndexContract,
   DatabasePrimaryKeyContract,
-} from './database-integrity-contract';
+} from './database-integrity-types';
 const table = 'glyph_company_research_jobs';
 const source = 'lib/db/src/schema/glyph-company-research.ts';
 export const researchPrimaryKeyContracts: DatabasePrimaryKeyContract[] = [

@@ -10,8 +10,8 @@ import {
   SalesforceError,
   salesforceIdentity,
   salesforceRequest,
-  type SalesforceIdentity,
 } from './salesforce-provider';
+import type { SalesforceIdentity } from './salesforce-types';
 import {
   SalesforceTextError,
   collectSafeValue,

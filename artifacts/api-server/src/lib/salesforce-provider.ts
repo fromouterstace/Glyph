@@ -2,6 +2,8 @@ import { ReplitConnectors } from '@replit/connectors-sdk';
 import { withinDeadline } from './alert-policy';
 import { z } from 'zod';
 import { SalesforceError } from './salesforce-error';
+import type { SalesforceIdentity } from './salesforce-types';
+export type { SalesforceIdentity } from './salesforce-types';
 import {
   beginSalesforceRequest,
   finishSalesforceProbe,
@@ -33,7 +35,6 @@ const providerResult = z.object({
   success: z.boolean().optional(),
   id: z.string().optional(),
 });
-export type SalesforceIdentity = { organizationId: string; userId: string };
 export type SalesforceTarget = {
   whoId: string;
   whatId: string | null;

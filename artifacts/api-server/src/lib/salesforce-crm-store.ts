@@ -1,31 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, lte, or, isNull, sql } from 'drizzle-orm';
 import {
-  db,
   glyphSalesforceCrmRecords as records,
   glyphSalesforceCrmSync as sync,
 } from '@workspace/db';
-import type { OwnerTransaction } from './owner-database';
 import type { CrmObject, crmSourcePage } from './salesforce-crm-provider';
 import { SalesforceError } from './salesforce-error';
-import type { SalesforceIdentity } from './salesforce-provider';
-
-/** Narrow internal job scope. Never accepts an HTTP-supplied capability. */
-export function withCrmSyncTransaction<T>(
-  work: (tx: OwnerTransaction) => Promise<T>,
-) {
-  return db.transaction(async (tx) => {
-    // Serialize only short database commits, never provider reads. This also
-    // gives multi-object resets, quota holds and manual requests one lock order.
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(hashtext('glyph-salesforce-crm-identity'))`,
-    );
-    await tx.execute(
-      sql`SELECT set_config('glyph.salesforce_crm_sync','true',true)`,
-    );
-    return work(tx);
-  });
-}
+import type { SalesforceIdentity } from './salesforce-types';
+import { withCrmSyncTransaction } from './salesforce-crm-transaction';
+export { withCrmSyncTransaction } from './salesforce-crm-transaction';
 export type CrmCheckpoint = typeof sync.$inferSelect;
 function held(state: CrmCheckpoint) {
   return and(

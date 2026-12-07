@@ -3,8 +3,8 @@ import {
   readSalesforceResource,
   salesforceIdentity,
   SalesforceError,
-  type SalesforceIdentity,
 } from './salesforce-provider';
+import type { SalesforceIdentity } from './salesforce-types';
 
 export const sfName = /^[A-Za-z][A-Za-z0-9_]{0,79}$/;
 export const sfId = /^[A-Za-z0-9]{15}(?:[A-Za-z0-9]{3})?$/;

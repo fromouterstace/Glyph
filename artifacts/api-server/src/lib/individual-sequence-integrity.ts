@@ -3,7 +3,7 @@ import type {
   DatabaseIndexContract,
   DatabasePrimaryKeyContract,
   DatabaseReferenceContract,
-} from './database-integrity-contract';
+} from './database-integrity-types';
 
 const source = 'lib/db/src/schema/glyph-individual-sequences.ts';
 const batches = 'glyph_individual_batches';
