@@ -13,9 +13,11 @@ The [product canon](glyph-canon.md), [testing canon](testing-canon.md),
 [safety status](safety-status.md) remain authoritative. Audit measurements are
 dated observations, not evidence that today's gates or production are healthy.
 
-**Current status:** Roadmap created. Phase 0 is scoped for execution selection;
-none of the implementation phases below is represented as completed.
-The roadmap is not authorization to start every later phase.
+**Current status:** Phase 0 is complete. Its baseline and behavior/test matrix
+are recorded in
+[`modularization-phase-zero-baseline-2026-12-06.md`](modularization-phase-zero-baseline-2026-12-06.md).
+Phase 1 is next; later phases are not started. This roadmap is not authorization
+to begin them automatically.
 
 ## Rules for every phase
 

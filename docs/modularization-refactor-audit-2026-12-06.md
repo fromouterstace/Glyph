@@ -326,11 +326,12 @@ was run here.
 
 **Evidence:** The expected Salesforce organization appears in frontend sequence
 configuration and the backend acceptance checker; host guidance is also in
-provider errors. The canon now records it. The current safety table still
-describes MCP as read-only and mentions 60/minute, while the maintained MCP
-contract describes scoped draft/research writes and 240 execution/120 discovery
-budgets, matching `routes/glyph-mcp.ts:32–34`. The canon's “only approved automatic Salesforce write” wording is too
-broad when read alongside approved booking conversion and activity export.
+provider errors. The canon records this boundary. Scope-limited MCP draft staging
+and external research-job operations are separate from read-only data tools; the
+MCP implementation enforces 240 tool/other and 120 connection/discovery requests
+per minute per account, per process (`routes/glyph-mcp.ts:32–34`). The CRM canon's
+Lead-status rule is now explicitly scoped to that workflow, distinguishing it
+from separately governed Salesforce activity exports and calendar conversions.
 
 **Opportunity:** Give nonsecret integration invariants a clearly owned typed
 configuration/policy boundary. Reconcile concise summaries with the maintained

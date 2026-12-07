@@ -53,6 +53,10 @@ The [modularization roadmap](modularization-roadmap.md) orders the audit's
 opportunities into a safety-baseline phase and six bounded implementation phases,
 with prerequisites, preserved behavior and explicit exit gates.
 
+The [Phase 0 baseline](modularization-phase-zero-baseline-2026-12-06.md) records
+current source-graph evidence, checker controls, existing behavior-preservation
+tests and known validation limits.
+
 The [end-to-end modularization audit](modularization-refactor-audit-2026-12-06.md)
 records the source inventory, dependency analysis, prioritized extraction
 opportunities, risky non-refactors and behavior-preservation requirements.

@@ -67,7 +67,10 @@ does not authorize a Production account.
 
 ## Available tools and limits
 
-The base and activity tools are read-only:
+Base shared-record, activity, sequence-enrollee and opportunity tools are
+read-only. Separately scoped MCP capabilities allow reviewer-only draft staging
+and Frevana company-research job operations; they do not authorize draft
+approval, sequence enrollment, email sending or Salesforce writes:
 
 - Shared Leads: `search_leads`, `get_lead`
 - Shared Contacts: `search_contacts`, `get_contact`

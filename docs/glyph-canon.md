@@ -49,13 +49,16 @@ the effective schedule.
 ## Salesforce CRM mirror and Contacted status
 
 The [Salesforce CRM contract](salesforce-crm-sync.md) shares imported Leads and
-Opportunities with signed-in users. Its only approved automatic Salesforce
-write is narrow: actual logged email activity may advance an unconverted,
-new/uncontacted Lead to the connected org's Contacted-equivalent status, and
-Glyph must display the value Salesforce confirms. A draft, planned Task,
-sequence enrollment, pixel or click is not logged-email evidence. Preserve
-current qualified/later stages, avoid changing other fields, and never create
-records or treat this rule as export consent or permission to send email.
+Opportunities with signed-in users. Within that CRM-status workflow, the only
+approved automatic Lead-status change is narrow: actual logged email activity
+may advance an unconverted, new/uncontacted Lead to the connected org's
+Contacted-equivalent status, and Glyph must display the value Salesforce
+confirms. A draft, planned Task, sequence enrollment, pixel or click is not
+logged-email evidence. Preserve current qualified/later stages, avoid changing
+other fields, and never create records or treat this rule as export consent or
+permission to send email. Salesforce activity exports and calendar conversions
+are separate approved workflows governed by their own consent and delivery
+contracts; this CRM rule is not a complete inventory of Salesforce writes.
 
 ## Slack forwarding requires owner-scoped consent
 
@@ -132,7 +135,7 @@ credentials between environments or weaken security policy to resolve a 403.
 Diagnose the failing environment and OAuth flow before attributing a Google error
 to an unrelated client's consent configuration.
 
-## Claude's MCP connection is account-bound and read-only
+## Claude's MCP connection is account-bound and scope-gated
 
 The [Claude MCP contract](claude-mcp.md) defines a separate OAuth connection to
 Glyph's hosted Streamable HTTP server. Require explicit consent, S256 PKCE and

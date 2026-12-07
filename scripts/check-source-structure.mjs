@@ -4,7 +4,8 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import {
-  moduleRequests,
+  dependencyCycles,
+  moduleDependencies,
   sourceAuditProjects,
   unreachableSources,
 } from './lib/source-structure.mjs';
@@ -51,13 +52,13 @@ function optionsFor(file) {
 }
 const graph = new Map(
   files.map((file) => {
-    const requests = moduleRequests(
+    const dependencies = moduleDependencies(
       readFileSync(file, 'utf8'),
       file,
       isProductionSource(file),
     );
     const options = optionsFor(file);
-    const dependencies = requests.flatMap((specifier) => {
+    const resolved = dependencies.flatMap(({ specifier }) => {
       const target = ts.resolveModuleName(
         specifier,
         file,
@@ -66,7 +67,7 @@ const graph = new Map(
       ).resolvedModule;
       return target ? [resolve(target.resolvedFileName)] : [];
     });
-    return [file, dependencies];
+    return [file, resolved];
   }),
 );
 const roots = [
@@ -82,6 +83,44 @@ assert.deepEqual(
   [],
   'Unreachable app production sources',
 );
+const valueGraph = new Map(
+  projects.flatMap((project) => {
+    const sources = files.filter(
+      (file) =>
+        file.startsWith(project.prefix) &&
+        isProductionSource(file) &&
+        !file.endsWith('.d.ts'),
+    );
+    return sources.map((file) => {
+      const dependencies = moduleDependencies(
+        readFileSync(file, 'utf8'),
+        file,
+        true,
+      )
+        .filter(({ typeOnly }) => !typeOnly)
+        .flatMap(({ specifier }) => {
+          const target = ts.resolveModuleName(
+            specifier,
+            file,
+            optionsFor(file),
+            ts.sys,
+          ).resolvedModule;
+          if (!target) return [];
+          const resolved = resolve(target.resolvedFileName);
+          return isProductionSource(resolved) && !resolved.endsWith('.d.ts')
+            ? [resolved]
+            : [];
+        });
+      return [file, dependencies];
+    });
+  }),
+);
+const valueCycles = dependencyCycles(valueGraph);
+assert.deepEqual(
+  valueCycles.map((cycle) => cycle.map((file) => relative(root, file))),
+  [],
+  'Runtime value-import cycles in production app sources',
+);
 const summary = projects
   .map(
     (project) =>
@@ -89,5 +128,5 @@ const summary = projects
   )
   .join(', ');
 console.log(
-  `Source structure passed: ${files.length} modules scanned; ${summary} source files reachable from app/test/config roots. No source or dependency is automatically deleted.`,
+  `Source structure passed: ${files.length} modules scanned; ${summary} source files reachable from app/test/config roots; ${valueCycles.length} production value-import cycles. No source or dependency is automatically deleted.`,
 );

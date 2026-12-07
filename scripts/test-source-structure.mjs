@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  dependencyCycles,
+  moduleDependencies,
   moduleRequests,
   sourceAuditProjects,
   unreachableSources,
@@ -26,11 +28,61 @@ test('imports, reexports, side effects and lazy imports are graph edges', () => 
     './b',
   ]);
 });
-test('type-only imports conservatively retain their source', () => {
-  assert.deepEqual(
-    moduleRequests("import type { T } from '@/lib/types'", 'test.ts', true),
-    ['@/lib/types'],
+test('value dependencies distinguish erased imports from runtime loads', () => {
+  const source = [
+    "import type { T } from './import-type';",
+    "import { type A, type B } from './all-types';",
+    "import { type C, value } from './mixed';",
+    "export type { T as U } from './export-type';",
+    "export { type A, type B } from './all-export-types';",
+    "export { type C, value } from './mixed-export';",
+    "import type Namespace = require('./import-equals-type');",
+    "import Runtime = require('./import-equals-runtime');",
+    "const dynamic = import('./dynamic');",
+  ].join('\n');
+  assert.deepEqual(moduleDependencies(source, 'test.ts', true), [
+    { specifier: './import-type', typeOnly: true },
+    { specifier: './all-types', typeOnly: true },
+    { specifier: './mixed', typeOnly: false },
+    { specifier: './export-type', typeOnly: true },
+    { specifier: './all-export-types', typeOnly: true },
+    { specifier: './mixed-export', typeOnly: false },
+    { specifier: './import-equals-type', typeOnly: true },
+    { specifier: './import-equals-runtime', typeOnly: false },
+    { specifier: './dynamic', typeOnly: false },
+  ]);
+  assert.deepEqual(moduleRequests(source, 'test.ts', true), [
+    './import-type',
+    './all-types',
+    './mixed',
+    './export-type',
+    './all-export-types',
+    './mixed-export',
+    './import-equals-type',
+    './import-equals-runtime',
+    './dynamic',
+  ]);
+});
+test('computed import-equals loads fail closed in production sources', () => {
+  assert.throws(
+    () => moduleDependencies('import Module = require(name)', 'app.ts', true),
+    /computed import needs explicit graph support/,
   );
+});
+test('cycle discovery ignores erased edges and reports runtime cycle paths', () => {
+  const graph = new Map([
+    ['a', ['b']],
+    ['b', ['c']],
+    ['c', ['b']],
+    ['isolated', []],
+    ['external', ['not-scanned']],
+  ]);
+  assert.deepEqual(dependencyCycles(graph), [['b', 'c', 'b']]);
+  const erasedTypeCycle = new Map([
+    ['types-a', []],
+    ['types-b', []],
+  ]);
+  assert.deepEqual(dependencyCycles(erasedTypeCycle), []);
 });
 test('opaque import and glob loading cannot silently produce a green app audit', () => {
   for (const source of [
