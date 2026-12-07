@@ -10,6 +10,7 @@ import { ownSequence } from './sequences';
 import {
   dispatchSequenceEnrollment,
   finishEnrollment,
+  type SequenceDispatchPhase,
 } from './sequence-dispatch';
 import {
   MAX_SEQUENCE_SENDS_PER_ROLLING_DAY,
@@ -162,10 +163,13 @@ export async function runSequenceBatch(
       now,
     );
     if (!enrollment) continue;
+    let phase: SequenceDispatchPhase = 'dispatch start';
     try {
-      await dispatchSequenceEnrollment(enrollment);
+      await dispatchSequenceEnrollment(enrollment, (nextPhase) => {
+        phase = nextPhase;
+      });
     } catch (error) {
-      logSafeError(logger, error, 'Sequence step held for review', 'warn');
+      logSafeError(logger, error, `Sequence step held during ${phase}`, 'warn');
       const attempted = await withOwnerTransaction(enrollment.ownerId, (tx) =>
         tx
           .select({ id: glyphSequenceAttempts.id })
@@ -179,12 +183,13 @@ export async function runSequenceBatch(
           )
           .limit(1),
       );
+      const failure = attempted.length
+        ? `Sequence step failed during ${phase}. Check Gmail Sent before taking action; automatic retries are disabled.`
+        : `Pre-send check failed during ${phase}. No message was submitted; verify the related connection or record before resuming.`;
       await finishEnrollment(
         enrollment,
         attempted.length ? 'needs_attention' : 'paused',
-        attempted.length
-          ? 'The step could not be safely confirmed. Review the Gmail connection and Sent folder; automatic retries are disabled.'
-          : 'Gmail or reply verification was unavailable before submission. Check the connection, then resume when ready.',
+        failure,
       );
     }
   }

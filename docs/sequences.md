@@ -280,7 +280,9 @@ filters and does not create ongoing report-triggered enrollment.
   steps. Automated responses and unrelated subjects do not count as replies.
 - Partial reads, pagination beyond the bounded search, throttling and provider
   errors never establish absence of a reply. Incomplete searches postpone work;
-  failures before creating an attempt pause for review.
+  failures before creating an attempt pause for review. Unexpected exceptions
+  record a fixed dispatch phase without storing raw provider, SQL, or message
+  error text, so reviewers can identify the failing check safely.
 - Claims are durable and atomic across instances. There is at most one processing
   enrollment per owner. Each enrollment/step has a unique attempt, persisted
   before Gmail submission. Composer and worker share the same one-shot submission

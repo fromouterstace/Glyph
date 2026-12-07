@@ -24,6 +24,7 @@ let sendMode = 'ok';
 let reply = null;
 let sentMime = '';
 let metadataMode = 'ok';
+let replySearchMode = 'ok';
 const sentMessages = new Map();
 const sentRequests = [];
 const copy = [
@@ -86,11 +87,14 @@ beforeAll(async () => {
     if (metadataId) {
       return sequenceMetadata(metadataId[1]);
     }
-    if (path.includes('/messages?'))
+    if (path.includes('/messages?')) {
+      if (replySearchMode === 'throw')
+        throw new Error('PRIVATE_PROVIDER_DETAIL');
       return json({
         messages: reply ? [{ id: reply.id }] : [],
         ...(sendMode === 'partial' ? { nextPageToken: 'more' } : {}),
       });
+    }
     if (reply && path.includes(`/messages/${reply.id}?`)) return json(reply);
     return defaultProvider(_id, path, options);
   });
@@ -121,6 +125,7 @@ afterEach(async () => {
   );
   sendMode = 'ok';
   metadataMode = 'ok';
+  replySearchMode = 'ok';
   sentMessages.clear();
   sentRequests.length = 0;
   reply = null;
@@ -1008,6 +1013,28 @@ test('pending legacy follow-ups keep the first actual sent subject without rewri
   expect(mime).not.toContain(Buffer.from(legacy[1].subject).toString('base64'));
   expect(mime).toContain(Buffer.from(legacy[1].body).toString('base64'));
   expect((await stored(enrollment.id)).steps).toEqual(legacy);
+});
+
+test('pre-send failures expose only a fixed phase and never retry a held step', async () => {
+  const { enrollment } = await setup();
+  await due(enrollment.id);
+  await runBatch();
+  const sentBeforeFailure = sendCount;
+
+  replySearchMode = 'throw';
+  edge.now += 24 * 3_600_000 + 1;
+  await runBatch();
+
+  const held = await stored(enrollment.id);
+  expect(sendCount).toBe(sentBeforeFailure);
+  expect(held.status).toBe('paused');
+  expect(held.last_error).toContain('Gmail reply search');
+  expect(held.last_error).toContain('No message was submitted');
+  expect(held.last_error).not.toContain('PRIVATE_PROVIDER_DETAIL');
+  replySearchMode = 'ok';
+  await runBatch();
+  expect(sendCount).toBe(sentBeforeFailure);
+  expect((await stored(enrollment.id)).status).toBe('paused');
 });
 
 test('follow-ups cannot thread through an incomplete enrollment history', async () => {

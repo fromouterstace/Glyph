@@ -24,6 +24,23 @@ import { ownSequence } from './sequences';
 import { verifyIndividualSendEligibility } from './individual-sequence-send-guard';
 import { sequenceStepDelay } from './sequence-step-timing';
 
+export type SequenceDispatchPhase =
+  | 'dispatch start'
+  | 'Salesforce eligibility'
+  | 'Gmail sender verification'
+  | 'sequence history'
+  | 'recorded reply check'
+  | 'Gmail reply search'
+  | 'tracking origin'
+  | 'create sequence message'
+  | 'prepare Gmail message'
+  | 'final reply check'
+  | 'claim sequence draft'
+  | 'Gmail submission'
+  | 'schedule next step';
+
+type ReportPhase = (phase: SequenceDispatchPhase) => void;
+
 async function enrollmentMessages(enrollment: SequenceEnrollment) {
   return withOwnerTransaction(enrollment.ownerId, (tx) =>
     tx
@@ -185,8 +202,11 @@ async function ownedTrackingOrigin(enrollment: SequenceEnrollment) {
 /** Claimed jobs never automatically retry an existing step attempt. */
 export async function dispatchSequenceEnrollment(
   enrollment: SequenceEnrollment,
+  reportPhase: ReportPhase = () => {},
 ) {
+  reportPhase('Salesforce eligibility');
   await verifyIndividualSendEligibility(enrollment);
+  reportPhase('Gmail sender verification');
   const from = await userMailboxEmail(enrollment.ownerId);
   if (from.toLowerCase() !== enrollment.mailboxEmail.toLowerCase()) {
     await finishEnrollment(
@@ -196,11 +216,13 @@ export async function dispatchSequenceEnrollment(
     );
     return;
   }
+  reportPhase('sequence history');
   const previous = await enrollmentMessages(enrollment);
   if (!(await confirmSequenceHistory(enrollment, previous))) return;
   const originals = previous.map(({ message }) => message);
-  if (!(await confirmNoSequenceReply(enrollment, originals))) return;
-  await sendSequenceStep(enrollment, originals, from);
+  if (!(await confirmNoSequenceReply(enrollment, originals, reportPhase)))
+    return;
+  await sendSequenceStep(enrollment, originals, from, reportPhase);
 }
 
 async function confirmSequenceHistory(
@@ -232,11 +254,14 @@ async function confirmSequenceHistory(
 async function confirmNoSequenceReply(
   enrollment: SequenceEnrollment,
   originals: GlyphMessage[],
+  reportPhase: ReportPhase,
 ) {
+  reportPhase('recorded reply check');
   if (await hasRecordedReply(enrollment, originals)) {
     await finishEnrollment(enrollment, 'replied');
     return false;
   }
+  reportPhase('Gmail reply search');
   const replies = await sequenceReplies(enrollment, originals);
   if (replies.replied) {
     await finishEnrollment(enrollment, 'replied');
@@ -259,8 +284,11 @@ async function sendSequenceStep(
   enrollment: SequenceEnrollment,
   originals: GlyphMessage[],
   from: string,
+  reportPhase: ReportPhase,
 ) {
+  reportPhase('tracking origin');
   const base = await ownedTrackingOrigin(enrollment);
+  reportPhase('create sequence message');
   const message = await createStepMessage(enrollment, originals);
   if (!message) {
     await finishEnrollment(
@@ -270,19 +298,24 @@ async function sendSequenceStep(
     );
     return;
   }
+  reportPhase('prepare Gmail message');
   const prepared = await prepareWebSend(message, from, base);
   // A reply recorded while MIME was prepared also blocks this new send.
+  reportPhase('final reply check');
   if (await hasRecordedReply(enrollment, originals)) {
     await finishEnrollment(enrollment, 'replied');
     return;
   }
+  reportPhase('claim sequence draft');
   if (!(await claimDraftForSend(message, prepared.links)))
     throw new Error('Sequence draft changed before submission');
+  reportPhase('Gmail submission');
   const submitted = await submitClaimedWebSend(message, prepared.payload);
   if (!submitted.ok) {
     await finishEnrollment(enrollment, 'needs_attention', submitted.error);
     return;
   }
+  reportPhase('schedule next step');
   const next = enrollment.nextStep + 1;
   const delay = sequenceStepDelay(
     enrollment.steps[next] as SequenceSnapshotStep | undefined,
