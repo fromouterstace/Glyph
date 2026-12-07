@@ -23,6 +23,7 @@ Start with the [README](../README.md) for product/setup and
 - [Guardrail register and required change questions](guardrail-register.md)
 - [Authentication, embedded previews and callback boundaries](authentication.md)
 - [Claude remote MCP access and OAuth limits](claude-mcp.md)
+- [Frevana company research queue and worker protocol](company-research.md)
 - [Security activation and remaining evidence](security-activation.md)
 - [Database safety and Publish review](database-safety.md)
 - [Database semantic integrity contract](database-integrity-contract.md)

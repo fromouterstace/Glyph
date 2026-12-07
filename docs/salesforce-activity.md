@@ -12,7 +12,10 @@ or a provider outage. Shared business-record visibility does not authorize expor
 
 ### Frevana My Domain and transport audit
 
-The intended Salesforce API origin is **`https://frevana.my.salesforce.com`**.
+The intended Salesforce API origin is **`https://frevana.my.salesforce.com`** and
+the expected organization is **`00Diw000004Vvfe`** (matching its 15-character
+prefix for a Salesforce 18-character ID). These identify the intended target;
+they are not credentials and must not be treated as secrets.
 Configure the managed Salesforce connection's `instance_url` to this My Domain,
 not an infrastructure-dependent instance such as `https://na24.salesforce.com`.
 Glyph does not own this connection setting: adding an app secret or changing the

@@ -19,6 +19,33 @@ CSV selection and preview are read-only; confirmation revalidates the payload.
 Reject invalid batches atomically and skip duplicates without overwriting
 existing contacts or their manual CRM decisions.
 
+## Salesforce API target and call budget
+
+The connected Salesforce organization is **`00Diw000004Vvfe`** and its
+canonical API My Domain is **`https://frevana.my.salesforce.com`**. Treat the
+organization ID and hostname as public configuration/identity pins, not
+credentials or secrets. Verify both against the currently authenticated
+managed connection before provider-backed work. Configure the Salesforce
+connector's `instance_url` to this My Domain; its SDK `baseUrl` is the Replit
+connector proxy, not Salesforce. Application API calls must use the managed
+connector and validated relative `/services/` paths, never browser-supplied
+hosts, direct-provider fetches, or instance-host fallbacks. See the
+[Salesforce transport and activity contract](salesforce-activity.md).
+
+The user-provided operating budget is **15,000 Salesforce API calls per day
+across the shared organization**. Every app, connected integration and
+administrator's API use competes for that budget. Glyph persists shared
+cooldowns after Salesforce reports quota exhaustion, but it does **not**
+currently maintain an org-wide usage counter or enforce a 15,000-call daily
+ceiling; a cooldown is not proof that the rolling quota has recovered. Review
+the expected calls for every new Salesforce poller, background job and manual
+lookup. The CRM mirror, activity-delivery and calendar-conversion workers
+currently wake once per minute; the mirror schedules a completed per-object
+scan five minutes later. A scheduler check is not an API-call count or a
+guarantee of one request per minute. Do not change Salesforce polling cadence
+or add retries without reviewing the aggregate quota impact and documenting
+the effective schedule.
+
 ## Salesforce CRM mirror and Contacted status
 
 The [Salesforce CRM contract](salesforce-crm-sync.md) shares imported Leads and
@@ -124,6 +151,17 @@ names, email addresses and statuses; it never exposes resolved recipient copy.
 Open and click signals stay labeled approximate.
 Production connection instructions are
 not evidence that the current deployment or database schema is ready.
+
+Frevana's company research is a separate, owner-enabled external-worker flow
+under the [company research contract](company-research.md). Glyph discovers
+companies and persists work; **Frevana must be online, claim the job, perform
+research and save results**. Queueing or listing a job, enabling automation, or
+seeing research tools in an MCP inventory is not evidence that research ran.
+Only the explicitly documented Frevana client profile receives the research
+scope by default; client name and loopback callback are self-asserted metadata,
+not identity proof. Keep explicit owner consent, claim/idempotency rules,
+per-account job privacy and the boundary that research cannot modify
+Salesforce, outreach copy, enrollment, sending or company profile fields.
 
 ## Email conversation invariants
 
@@ -234,9 +272,11 @@ regression checks are specified in [web-composer.md](web-composer.md).
   `/activity`, `/settings`, `/settings/admin`, and `/gmail`, with account-data APIs independently enforcing
   authentication and owner scope. After sign-in or sign-up, send users to the
   Gmail instructions at `/gmail`. Keep `/` as a public, static landing page.
-- The earlier Frevana / QBR / NaturalQuoteTracker identifiers belong to a
-  different product. Do not add QBR strings, contact IDs, or NQT domain concepts
-  to Glyph's message, owner, or event model.
+- Do not import legacy Frevana/QBR/NaturalQuoteTracker contact IDs or
+  NaturalQuoteTracker domain concepts into Glyph's message, owner or event
+  model. Frevana is used only in the explicitly documented Salesforce My
+  Domain, company-research client and booking/sequence branding; it is never a
+  substitute for Glyph user or record identity.
 
 ## 2. Truthful tracking and status semantics
 

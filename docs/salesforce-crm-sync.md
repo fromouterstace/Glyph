@@ -56,7 +56,7 @@ Permission, history-access, validation and unconfirmed-write failures are shown
 in the existing sync status without hiding successfully imported records.
 Provider rate limits still hold both source jobs for their cooldown.
 
-The automatic worker starts with the production API and checks every 15 seconds.
+The automatic worker starts with the production API and checks every 60 seconds.
 Preview does not start a second automatic Salesforce CRM poller against the
 shared connector. Explicit provider-backed operations still use quota checks.
 Preview labels this paused state, disables source refresh, and rejects direct
@@ -64,8 +64,9 @@ refresh requests rather than pretending an unattended job will run.
 The worker processes one
 bounded Salesforce page per object per tick, following validated relative query
 cursors until `done=true`. A completed scan schedules the next full scan five
-minutes later. Search, stage filters and directory pagination query the entire
-cached directory, not just the first page.
+minutes later. This is a per-object checkpoint schedule, not a per-minute
+Salesforce-call limit or a global org-usage budget. Search, stage filters and
+directory pagination query the entire cached directory, not just the first page.
 
 Checkpoints and 120-second leases are stored in PostgreSQL. Each page and its
 cursor commit atomically after connection identity is verified before/after the
