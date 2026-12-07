@@ -16,6 +16,7 @@ import {
 } from '../lib/salesforce-reports';
 import { reportIdPattern } from '../lib/salesforce-report-results';
 import { SalesforceError } from '../lib/salesforce-provider';
+import { SALESFORCE_REDIRECT_MESSAGE } from '../lib/salesforce-error';
 import { SequenceError } from '../lib/sequences';
 import { getTrustedRequestOrigin } from '../middlewares/clerkProxyMiddleware';
 import { logSafeError } from '../lib/logger';
@@ -39,6 +40,7 @@ router.use('/glyph/salesforce/reports', async (req, res, next) => {
   next();
 });
 const messages: Record<string, string> = {
+  connection_redirected: SALESFORCE_REDIRECT_MESSAGE,
   report_requires_recipient_id:
     'Add a Lead ID or Contact ID detail column to this Salesforce report, then refresh. Email-only or summary rows cannot identify recipients safely.',
   report_requires_detail_rows:

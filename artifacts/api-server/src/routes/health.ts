@@ -6,9 +6,20 @@ import {
 import { pool } from '@workspace/db';
 import { createReadinessProbe } from '../lib/database-readiness';
 import { serverState } from '../lib/server-state';
+import { logger } from '../lib/logger';
 
 const router: IRouter = Router();
-const probe = createReadinessProbe(async () => pool.connect());
+let nextDiagnostic = 0;
+const probe = createReadinessProbe(async () => pool.connect(), {
+  onFailure(detail) {
+    if (Date.now() < nextDiagnostic) return;
+    nextDiagnostic = Date.now() + 30_000;
+    logger.warn(
+      { operation: 'database_readiness', ...detail },
+      'Database readiness unavailable',
+    );
+  },
+});
 
 router.get('/healthz', (_req, res) => {
   const data = HealthCheckResponse.parse({ status: 'ok' });

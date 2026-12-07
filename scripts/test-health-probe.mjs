@@ -1,6 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { smokeOrigin, waitForHealth } from './lib/health-probe.mjs';
+import {
+  smokeOrigin,
+  waitForHealth,
+  waitForReadiness,
+} from './lib/health-probe.mjs';
+
+test('startup readiness tolerates a transient 503 but requires ready JSON before proceeding', async () => {
+  let clock = 0;
+  let calls = 0;
+  await waitForReadiness({
+    base: 'http://localhost',
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+    fetchImpl: async (url) => {
+      assert.equal(url, 'http://localhost/api/readyz');
+      calls++;
+      return Response.json(
+        { status: calls === 1 ? 'not_ready' : 'ready' },
+        { status: calls === 1 ? 503 : 200 },
+      );
+    },
+  });
+  assert.equal(clock, 250);
+  assert.equal(calls, 2);
+});
+
+test('persistent unready status never becomes successful startup smoke', async () => {
+  let clock = 0;
+  await assert.rejects(
+    waitForReadiness({
+      base: 'http://localhost',
+      budgetMs: 500,
+      now: () => clock,
+      sleep: async (ms) => {
+        clock += ms;
+      },
+      fetchImpl: async () =>
+        Response.json({ status: 'not_ready' }, { status: 503 }),
+    }),
+    /readiness preflight timed out after 500ms/,
+  );
+  assert.equal(clock, 500);
+});
 
 test('smoke targets reject credentials, non-HTTPS remote hosts and ambiguous paths', () => {
   for (const value of [

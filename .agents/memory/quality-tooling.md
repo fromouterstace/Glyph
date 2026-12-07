@@ -155,3 +155,27 @@ Rebuilding TypeScript alone could not reconcile those different module identitie
 **How to apply:** When shared private-class types unexpectedly diverge after a
 dependency change, compare resolved workspace dependency identities before
 rewriting types or weakening checks. Align installation with the complete lockfile.
+
+Browser fixtures that start their own Vite server must not share its dependency
+cache with the running app, even when both use the same application root.
+
+**Why:** Concurrent fixture and managed dev-server optimization produced duplicate
+React instances and invalid-hook failures, obscuring the actual enrollment
+boundary. Sharing a root is not evidence that their optimizer configurations match.
+
+**How to apply:** Give each isolated browser harness a temporary dependency cache
+and deduplicate React and context-bearing libraries. Keep synthetic authentication
+inside test fixtures; never add identity-header shortcuts to the shipped app.
+
+Independent validation workflows multiply test concurrency; a sequential shell
+command does not bound the worker pools started inside it.
+
+**Why:** Completion validation launched aggregate release checks alongside their
+narrower quality, integration and UI gates. Unrelated setup/worker timeouts
+appeared and the validation connection was lost. The frontend suite passed with
+a bounded worker pool without changing assertions or test deadlines.
+
+**How to apply:** Bound JSDOM/service workers and account for overlapping
+aggregate and component gates before interpreting broad timeouts as application
+regressions. Do not weaken assertions or extend security deadlines to compensate
+for worker startup failures.

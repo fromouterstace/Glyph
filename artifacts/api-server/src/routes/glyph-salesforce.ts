@@ -26,6 +26,7 @@ import {
   isSameTrustedOrigin,
 } from '../middlewares/clerkProxyMiddleware';
 import { logSafeError } from '../lib/logger';
+import { salesforceErrorMessage } from '../lib/salesforce-error';
 import { listSalesforceLeadPage } from '../lib/salesforce-leads';
 import { listMirroredSalesforceLeadPage } from '../lib/salesforce-lead-mirror';
 import {
@@ -111,7 +112,7 @@ router.put('/glyph/salesforce/settings', async (req, res) => {
     res.status(error instanceof SalesforceError ? 409 : 503).json({
       error:
         error instanceof SalesforceError
-          ? `Salesforce unavailable (${error.code}).`
+          ? salesforceErrorMessage(error)
           : 'Could not verify the saved setting. Refresh before retrying.',
     });
   }
@@ -125,7 +126,7 @@ router.post('/glyph/salesforce/verify', async (req, res) => {
     res.status(error instanceof SalesforceError ? 409 : 503).json({
       error:
         error instanceof SalesforceError
-          ? `Salesforce unavailable (${error.code}).`
+          ? salesforceErrorMessage(error)
           : 'Salesforce verification unavailable. No records were created.',
     });
   }
@@ -200,7 +201,10 @@ router.post('/glyph/salesforce/leads/preview', async (req, res) => {
         error:
           error instanceof SequenceError
             ? error.message
-            : 'Could not preview Salesforce copy. Check the selected Lead and connection; no email was scheduled.',
+            : error instanceof SalesforceError &&
+                error.code === 'connection_redirected'
+              ? salesforceErrorMessage(error)
+              : 'Could not preview Salesforce copy. Check the selected Lead and connection; no email was scheduled.',
       });
   }
 });
@@ -243,7 +247,9 @@ router.post('/glyph/salesforce/leads/enroll', async (req, res) => {
           error instanceof SequenceError
             ? error.message
             : error instanceof SalesforceError
-              ? `Salesforce selection could not be enrolled (${error.code}). Refresh the selection; no new contacts were committed.`
+              ? error.code === 'connection_redirected'
+                ? salesforceErrorMessage(error)
+                : `Salesforce selection could not be enrolled (${error.code}). Refresh the selection; no new contacts were committed.`
               : 'Could not verify enrollment. Refresh sequence history before retrying.',
       });
   }

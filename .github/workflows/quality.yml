@@ -40,7 +40,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install Chromium for the MCP OAuth browser test
+      - name: Install Chromium for OAuth and Salesforce browser tests
         run: pnpm --filter @workspace/scripts exec playwright install --with-deps chromium
       - name: Immutable schema history and data-loss blockers
         env:

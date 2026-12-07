@@ -53,7 +53,7 @@ test.each(['read', 'activity', 'conversion', 'status'])(
         ),
     };
     await expect(operations[operation]()).rejects.toMatchObject({
-      code: 'access_denied',
+      code: 'connection_redirected',
     });
     expect(edge.proxy).toHaveBeenCalledTimes(1);
     expect((await held()).every((row) => row.error_code === null)).toBe(true);

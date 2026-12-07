@@ -74,6 +74,8 @@ export const composerSuites = {
     'scripts/tests/company-research.integration.test.mjs',
     'scripts/tests/gmail-connector-sdk.integration.test.mjs',
     'scripts/tests/salesforce-connector-sdk.integration.test.mjs',
+    'scripts/tests/salesforce-connection-check.integration.test.mjs',
+    'scripts/tests/salesforce-report.browser.e2e.test.mjs',
     'scripts/tests/crm.integration.test.mjs',
     'scripts/tests/slack-alerts.integration.test.mjs',
     'scripts/tests/salesforce.integration.test.mjs',

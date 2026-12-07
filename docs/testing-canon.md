@@ -884,6 +884,32 @@ critical-source coverage inventory. Actual extension background runtimes are
 recreated with persisted storage to verify notification cursor recovery without
 claiming real Chrome/OS delivery.
 
+Startup smoke waits up to 15 seconds for actual `ready` JSON before running its
+unchanged strict readiness/security assertions. A persistent 503 still fails;
+liveness alone never establishes database readiness. The readiness probe keeps
+its one-second total deadline and schema semantics. Failure diagnostics expose
+only acquisition/relation/integrity stage, bounded reason and duration, with a
+30-second log throttle; raw database errors and catalog details remain private.
+
+The Salesforce report browser regression is part of `check:integration` and the
+reviewed suite inventory. It uses Chromium, the actual sequence detail UI,
+generated HTTP client and real isolated PostgreSQL routes. Only the Clerk
+boundary and provider network are mocked in test fixtures; no authentication
+bypass ships in the app. It asserts successful recipient/copy review,
+enrollment persistence after reload, and zero committed contacts/enrollments
+after report membership changes. It is not evidence of live Clerk sign-in or
+Salesforce authorization. Vite's test dependency cache must be separate from the
+running app, and every browser request is intercepted to avoid external traffic.
+The opt-in [Salesforce connection acceptance command](salesforce-activity.md)
+is separate from public smoke and default CI, never creates records or sends
+mail, and must never report disabled/deferred verification as successful.
+
+The frontend JSDOM suite uses one worker, matching the bounded service-test
+runner. Dedicated and release gates can share a sandbox; letting each UI
+invocation spawn its own pool caused worker-start failures and unrelated test
+timeouts during full validation. Keep assertions, isolation and test deadlines
+unchanged when controlling this resource use.
+
 Scheduled external smoke and explicit seven-day release observation commands are
 documented in [the operations runbook](operations-runbook.md). A workflow file is
 not evidence a scheduler is active; a recorded publication is not a completed

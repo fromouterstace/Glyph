@@ -46,6 +46,75 @@ function assertProbeQuery(text) {
   assertIntegrityQuery(text);
 }
 
+test('readiness failure diagnostics are bounded classifications, never connection or catalog details', async () => {
+  const diagnostics = [];
+  const probe = createReadinessProbe(
+    async () => ({
+      query: async () => {
+        throw new Error('private database value');
+      },
+      release() {},
+    }),
+    { onFailure: (detail) => diagnostics.push(detail), now: () => 100 },
+  );
+  assert.equal(await probe(), false);
+  assert.deepEqual(diagnostics, [
+    { stage: 'relations', reason: 'database_error', durationMs: 0 },
+  ]);
+});
+
+test('readiness diagnostic observers cannot mask an integrity failure', async () => {
+  const probe = createReadinessProbe(
+    async () => ({
+      query: async () => ({ rows: [{ name: 'private catalog detail' }] }),
+      release() {},
+    }),
+    {
+      onFailure: () => {
+        throw new Error('observer failed');
+      },
+    },
+  );
+  assert.equal(await probe(), false);
+});
+
+test('readiness reports acquisition timeouts once and recovers after the late client is destroyed', async (t) => {
+  const clock = FakeTimers.install({ toFake: ['setTimeout', 'clearTimeout'] });
+  t.after(() => clock.uninstall());
+  let releaseConnection;
+  let attempts = 0;
+  let destroyed = false;
+  const diagnostics = [];
+  const probe = createReadinessProbe(
+    async () => {
+      if (++attempts === 1)
+        return new Promise((resolve) => {
+          releaseConnection = resolve;
+        });
+      return { query: async () => ({ rows: [] }), release() {} };
+    },
+    { now: () => clock.now, onFailure: (detail) => diagnostics.push(detail) },
+  );
+  const first = probe();
+  await clock.tickAsync(1001);
+  assert.equal(await first, false);
+  assert.equal(await probe(), false);
+  releaseConnection({
+    query: async () => {
+      throw new Error('must not query late client');
+    },
+    release: (destroy) => {
+      destroyed = destroy;
+    },
+  });
+  await clock.tickAsync(1001);
+  assert.equal(destroyed, true);
+  assert.equal(await probe(), true);
+  assert.deepEqual(diagnostics, [
+    { stage: 'acquire', reason: 'timeout', durationMs: 1000 },
+  ]);
+});
+
 const requiredIntegrityMarkers = [
   'glyph_messages_pkey',
   'glyph_events_pkey',

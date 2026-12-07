@@ -27,29 +27,35 @@ function validateProbeBudgets(values) {
   }
 }
 
-export async function waitForHealth({
-  base,
-  fetchImpl = fetch,
-  now = Date.now,
-  sleep = delay,
-  budgetMs = 15_000,
-  attemptTimeoutMs = 3_000,
-  intervalMs = 250,
-}) {
+async function waitForProbe(
+  {
+    base,
+    fetchImpl = fetch,
+    now = Date.now,
+    sleep = delay,
+    budgetMs = 15_000,
+    attemptTimeoutMs = 3_000,
+    intervalMs = 250,
+  },
+  { path, expectedStatus, label },
+) {
   const origin = smokeOrigin(base);
   validateProbeBudgets([budgetMs, attemptTimeoutMs, intervalMs]);
   const deadline = now() + budgetMs;
   let outcome = 'unreachable';
   while (now() < deadline) {
     try {
-      const response = await fetchImpl(`${origin}/api/healthz`, {
+      const response = await fetchImpl(`${origin}${path}`, {
         redirect: 'manual',
         signal: AbortSignal.timeout(
           Math.max(1, Math.min(attemptTimeoutMs, deadline - now())),
         ),
       });
       outcome = `HTTP ${response.status}`;
-      if (response.status === 200 && (await response.json()).status === 'ok')
+      if (
+        response.status === 200 &&
+        (await response.json()).status === expectedStatus
+      )
         return;
     } catch {
       outcome = 'unreachable or invalid health response';
@@ -58,6 +64,23 @@ export async function waitForHealth({
     if (remaining > 0) await sleep(Math.min(intervalMs, remaining));
   }
   throw new Error(
-    `API health preflight timed out after ${budgetMs}ms (${outcome}).`,
+    `API ${label} preflight timed out after ${budgetMs}ms (${outcome}).`,
   );
+}
+
+export function waitForHealth(options) {
+  return waitForProbe(options, {
+    path: '/api/healthz',
+    expectedStatus: 'ok',
+    label: 'health',
+  });
+}
+
+/** Retry only startup readiness, never security assertions or provider writes. */
+export function waitForReadiness(options) {
+  return waitForProbe(options, {
+    path: '/api/readyz',
+    expectedStatus: 'ready',
+    label: 'readiness',
+  });
 }

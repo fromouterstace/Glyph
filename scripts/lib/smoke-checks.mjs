@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { smokeOrigin, waitForHealth } from './health-probe.mjs';
+import {
+  smokeOrigin,
+  waitForHealth,
+  waitForReadiness,
+} from './health-probe.mjs';
 import {
   APP_FEATURE_CHUNKS,
   checkSmokeAssets,
@@ -239,6 +243,7 @@ export async function runSmoke({
 }) {
   const origin = smokeOrigin(base);
   await waitForHealth({ base: origin, fetchImpl });
+  await waitForReadiness({ base: origin, fetchImpl });
   const read = async (path, status, options = {}) => {
     const started = Date.now();
     const response = await fetchImpl(new URL(path, origin), {

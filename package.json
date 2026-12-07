@@ -19,6 +19,7 @@
     "check:mcp": "pnpm --filter @workspace/scripts test:mcp",
     "check:http": "pnpm --filter @workspace/scripts test:tracking-http",
     "check:smoke": "node scripts/smoke-check.mjs",
+    "check:salesforce:live": "pnpm --filter @workspace/scripts exec tsx salesforce-live-check.mjs",
     "check:runtime": "pnpm --filter @workspace/scripts test:runtime",
     "check:published": "node scripts/published-smoke.mjs",
     "release:regressions": "node scripts/release-regression.mjs report",

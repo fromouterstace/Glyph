@@ -35,6 +35,7 @@ import {
 } from '../lib/individual-sequence-review';
 import { IndividualSequenceError } from '../lib/individual-sequence-policy';
 import { SalesforceError } from '../lib/salesforce-provider';
+import { SALESFORCE_REDIRECT_MESSAGE } from '../lib/salesforce-error';
 import { PersonalizationError } from '../lib/sequence-personalization';
 import { SequenceError } from '../lib/sequences';
 
@@ -80,7 +81,9 @@ function guarded(
       } else if (error instanceof SalesforceError) {
         res.status(409).json({
           error:
-            'Salesforce Lead eligibility could not be verified. Check its email, opt-out status, organization and connection.',
+            error.code === 'connection_redirected'
+              ? SALESFORCE_REDIRECT_MESSAGE
+              : 'Salesforce Lead eligibility could not be verified. Check its email, opt-out status, organization and connection.',
         });
       } else throw error;
     }

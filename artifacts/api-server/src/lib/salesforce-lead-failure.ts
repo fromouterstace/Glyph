@@ -1,8 +1,12 @@
 import type { Request, Response } from 'express';
-import { SalesforceError } from './salesforce-error';
+import {
+  SalesforceError,
+  SALESFORCE_REDIRECT_MESSAGE,
+} from './salesforce-error';
 import { logSafeError } from './logger';
 
 const messages: Record<string, string> = {
+  connection_redirected: SALESFORCE_REDIRECT_MESSAGE,
   access_denied:
     'Salesforce denied access. Check the native connection and permissions.',
   request_rejected:

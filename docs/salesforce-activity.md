@@ -56,28 +56,48 @@ uncertain writes or bypass shared quota holds to test a domain change.
 
 The Salesforce regression stack has distinct evidence boundaries:
 
-| Layer                       | Enforcement and coverage                                                                                                                                                              | Remaining limit                                                                                    |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| UI suites                   | Reviewed CRM, settings, Lead picker, report enrollment, field insertion, copy preview, CSV repair and individual approval suites                                                      | Simulated DOM/provider data, not a signed-in Salesforce browser journey                            |
-| Service suites              | Isolated PostgreSQL and mocked provider edges cover mirrors, identity fencing, report membership, eligibility, snapshots, status changes, conversion, activity claims and quota holds | Do not verify the live connector's destination or Salesforce automation                            |
-| Installed SDK               | `salesforce-connector-sdk.integration.test.mjs` exercises the installed SDK with fake identity and intercepted fetch                                                                  | Does not exercise the remote Replit proxy or refresh a real Salesforce grant                       |
-| HTTP contracts              | Private route discovery requires denial for anonymous, invalid bearer and forged owner requests, including GET/HEAD and writes                                                        | Denial is not proof of authenticated success                                                       |
-| Runtime/published smoke     | Salesforce directories, settings, Leads, reports, recipients and field discovery must deny unauthenticated and forged reads; manual mirror sync must deny writes                      | Intentionally does not authenticate to Salesforce or spend live quota                              |
-| Discovery and release gates | The bidirectional suite registry rejects missing/excluded service suites; `check:integration` executes them; `check:all` also requires fresh compiled runtime checks                  | Discovery alone is not execution; a fast `pnpm build` is not complete release acceptance           |
-| Live read-only acceptance   | After reconnect, require successful userinfo, expected organization and My Domain service URLs                                                                                        | A single success is point-in-time evidence, not continuous monitoring or proof of write permission |
+| Layer                       | Enforcement and coverage                                                                                                                                                              | Remaining limit                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| UI suites                   | Reviewed CRM, settings, Lead picker, report enrollment, field insertion, copy preview, CSV repair and individual approval suites                                                      | Simulated DOM/provider data; real Clerk sign-in is a separate live acceptance boundary              |
+| Isolated browser journey    | The maintained Salesforce report browser suite renders the actual sequence detail page, selects report recipients, reviews copy, enrolls, reloads and rejects changed membership      | Disposable PostgreSQL, test-only Clerk boundary and mocked providers; no live provider or mail send |
+| Service suites              | Isolated PostgreSQL and mocked provider edges cover mirrors, identity fencing, report membership, eligibility, snapshots, status changes, conversion, activity claims and quota holds | Do not verify the live connector's destination or Salesforce automation                             |
+| Installed SDK               | `salesforce-connector-sdk.integration.test.mjs` exercises the installed SDK with fake identity and intercepted fetch                                                                  | Does not exercise the remote Replit proxy or refresh a real Salesforce grant                        |
+| HTTP contracts              | Private route discovery requires denial for anonymous, invalid bearer and forged owner requests, including GET/HEAD and writes                                                        | Denial is not proof of authenticated success                                                        |
+| Runtime/published smoke     | Salesforce directories, settings, Leads, reports, recipients and field discovery must deny unauthenticated and forged reads; manual mirror sync must deny writes                      | Intentionally does not authenticate to Salesforce or spend live quota                               |
+| Discovery and release gates | The bidirectional suite registry rejects missing/excluded service suites; `check:integration` executes them; `check:all` also requires fresh compiled runtime checks                  | Discovery alone is not execution; a fast `pnpm build` is not complete release acceptance            |
+| Live read-only acceptance   | Explicitly enabled connection check requires userinfo, organization `00Diw000004Vvfe` and an HTTPS REST URL on `frevana.my.salesforce.com`                                            | Point-in-time evidence, not write permission or real Clerk browser sign-in                          |
 
 The audit closed missing public-smoke report/metadata probes and missing
-installed-SDK and redirect-wrapped-403 regression cases. The application
-currently reports a proxy redirect rejection as generic `access_denied`;
-the tests preserve denial and prevent replay, but there is no dedicated
-domain-migration diagnostic in Settings.
+installed-SDK and redirect-wrapped-403 regression cases. A recognized Replit
+proxy redirect rejection is now `connection_redirected`, with My Domain and
+reconnect guidance in settings verification, Lead/report selection, field reads
+and individual review. Genuine permissions failures remain `access_denied`;
+daily quota failures retain durable holds. No redirect is followed and no write
+is replayed, since the proxy warns that the provider may already have acted.
 
-There is no automatic authenticated Salesforce health smoke or complete
-browser journey covering sign-in, report selection and approval. Those remain
-separate gaps, not claims satisfied by public smoke. Any future live check must
-be explicitly opt-in, read-only, quota-budgeted, organization-pinned and must
-avoid logging identity payloads, credentials or customer records. Never add
-real activity creation, conversion or enrollment to scheduled smoke.
+#### Explicit live connection acceptance
+
+`pnpm check:salesforce:live` reports `not_run` and exits nonzero unless
+`GLYPH_SALESFORCE_LIVE_CHECK=1` is explicitly configured. With opt-in, it performs
+one read-only userinfo request through the same managed connector and durable
+quota controls as the app. It reports only `verified`, `failed`, `deferred` or
+`not_run`, a bounded reason, and timestamps; it never logs identity payloads or
+customer records. Only a verified single check exits 0; disabled, failed and
+deferred checks exit nonzero. Use the JSON status to distinguish those outcomes;
+package-manager wrappers may normalize nonzero exit codes.
+
+For a dedicated, single-instance hourly monitor, pass `--watch`:
+`pnpm check:salesforce:live --watch`. Its checker admits at most one request per
+hour and honors longer quota cooldowns. This is **per running process**, not a
+fleet-wide persisted monitor: do not run overlapping schedulers, and note that
+restarting or invoking a new CLI process resets its hourly admission timer.
+Provider quota holds remain database-backed across restarts. At most 24 identity
+requests per uninterrupted day are added by one monitor. No monitor or
+credential setting is automatically enabled by adding this command.
+
+Real Clerk sign-in, real Salesforce report access and live write permission
+remain separate acceptance boundaries. Never add real activity creation,
+conversion, enrollment or email to scheduled smoke.
 
 ## Selecting Salesforce Leads for sequences
 

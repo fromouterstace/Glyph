@@ -84,8 +84,15 @@ async function salesforceFetch(
   }
 }
 async function checkSalesforceResponse(response: Response) {
-  const quota =
-    response.status === 403 && (await isDailyQuotaResponse(response));
+  const failure =
+    response.status === 403 ? await salesforceFailureBody(response) : null;
+  const quota = (Array.isArray(failure) ? failure : [failure]).some(
+    (error: unknown) =>
+      error !== null &&
+      typeof error === 'object' &&
+      'errorCode' in error &&
+      error.errorCode === 'REQUEST_LIMIT_EXCEEDED',
+  );
   if (response.status === 429 || quota) {
     throw new SalesforceError(
       'rate_limited',
@@ -94,6 +101,8 @@ async function checkSalesforceResponse(response: Response) {
   }
   // A timeout, malformed response or 5xx may conceal an accepted Task.
   if (response.status >= 500) throw new Error('Salesforce outcome unknown');
+  if (isProxyRedirect(failure))
+    throw new SalesforceError('connection_redirected');
   if (!response.ok)
     throw new SalesforceError(
       response.status === 401 || response.status === 403
@@ -101,21 +110,24 @@ async function checkSalesforceResponse(response: Response) {
         : 'request_rejected',
     );
 }
-async function isDailyQuotaResponse(response: Response) {
-  const body: unknown = await withinDeadline(
+async function salesforceFailureBody(response: Response): Promise<unknown> {
+  return withinDeadline(
     response
       .clone()
       .json()
       .catch(() => null),
     5000,
   );
-  const errors = Array.isArray(body) ? body : [body];
-  return errors.some(
-    (error: unknown) =>
-      error !== null &&
-      typeof error === 'object' &&
-      'errorCode' in error &&
-      error.errorCode === 'REQUEST_LIMIT_EXCEEDED',
+}
+function isProxyRedirect(body: unknown) {
+  const result = z
+    .object({ error: z.object({ message: z.string().max(2048) }) })
+    .safeParse(body);
+  return (
+    result.success &&
+    /^The provider answered with a redirect, which (?:Replit's |the )?proxy does not follow\b/.test(
+      result.data.error.message,
+    )
   );
 }
 /** Only Status is written, and only if Salesforce still has the inspected version. */

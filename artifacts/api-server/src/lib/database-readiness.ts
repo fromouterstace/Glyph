@@ -312,26 +312,49 @@ FROM (
 ) AS missing
 LIMIT 1`;
 
+type ReadinessDiagnostic = {
+  stage: 'acquire' | 'relations' | 'integrity';
+  reason: 'timeout' | 'database_error' | 'integrity_mismatch';
+  durationMs: number;
+};
 export function createReadinessProbe(
   connect: () => Promise<Connection>,
-  { timeoutMs = 1_000, cacheMs = 1_000, now = Date.now } = {},
+  {
+    timeoutMs = 1_000,
+    cacheMs = 1_000,
+    now = Date.now,
+    onFailure = (_detail: ReadinessDiagnostic) => {},
+  } = {},
 ) {
   let cached = { ready: false, until: 0 };
   let pending: Promise<boolean> | undefined;
   let workPending = false;
   const run = async (): Promise<boolean> => {
+    const started = now();
+    let stage: ReadinessDiagnostic['stage'] = 'acquire';
+    const report = (reason: ReadinessDiagnostic['reason']) => {
+      // Diagnostics must never change the probe result or expose DB errors.
+      try {
+        onFailure({ stage, reason, durationMs: Math.max(0, now() - started) });
+      } catch {
+        /* an observer is not a readiness dependency */
+      }
+    };
     let expired = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const work = async () => {
       const client = await connect();
       try {
         if (expired) return false;
+        stage = 'relations';
         await client.query({ text: probeSql, query_timeout: timeoutMs });
         if (expired) return false;
+        stage = 'integrity';
         const integrity = (await client.query({
           text: integritySql,
           query_timeout: timeoutMs,
         })) as ProbeResult;
+        if (!expired && integrity.rows.length > 0) report('integrity_mismatch');
         return !expired && integrity.rows.length === 0;
       } finally {
         client.release(expired);
@@ -339,7 +362,10 @@ export function createReadinessProbe(
     };
     workPending = true;
     const operation = work()
-      .catch(() => false)
+      .catch(() => {
+        if (!expired) report('database_error');
+        return false;
+      })
       .finally(() => {
         workPending = false;
       });
@@ -349,6 +375,7 @@ export function createReadinessProbe(
         new Promise<boolean>((resolve) => {
           timer = setTimeout(() => {
             expired = true;
+            report('timeout');
             resolve(false);
           }, timeoutMs);
         }),

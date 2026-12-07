@@ -17,6 +17,7 @@ import {
   readSalesforceRecordFields,
 } from '../lib/salesforce-fields';
 import { SalesforceError } from '../lib/salesforce-provider';
+import { SALESFORCE_REDIRECT_MESSAGE } from '../lib/salesforce-error';
 import { logSafeError } from '../lib/logger';
 
 // Mounted inside glyph-salesforce's real-session, same-origin, no-store boundary.
@@ -50,7 +51,9 @@ async function respond(
     res.status(error instanceof SalesforceError ? 409 : 503).json({
       error:
         error instanceof SalesforceError
-          ? `Salesforce fields are unavailable (${error.code}). Check record access and refresh the selection.`
+          ? error.code === 'connection_redirected'
+            ? SALESFORCE_REDIRECT_MESSAGE
+            : `Salesforce fields are unavailable (${error.code}). Check record access and refresh the selection.`
           : 'Could not read Salesforce fields. No email was sent or scheduled.',
     });
   }
