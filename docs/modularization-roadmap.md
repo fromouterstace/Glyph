@@ -13,12 +13,14 @@ The [product canon](glyph-canon.md), [testing canon](testing-canon.md),
 [safety status](safety-status.md) remain authoritative. Audit measurements are
 dated observations, not evidence that today's gates or production are healthy.
 
-**Current status:** Phases 0 and 1 are complete. Phase 0's baseline and
+**Current status:** Phases 0, 1 and 2 are complete. Phase 0's baseline and
 behavior/test matrix are recorded in
 [`modularization-phase-zero-baseline-2026-12-06.md`](modularization-phase-zero-baseline-2026-12-06.md);
 Phase 1's extracted interfaces and validation evidence are recorded in
-[`modularization-phase-one-foundations-2026-12-07.md`](modularization-phase-one-foundations-2026-12-07.md).
-Phase 2 is next; later phases are not started. This roadmap is not authorization
+[`modularization-phase-one-foundations-2026-12-07.md`](modularization-phase-one-foundations-2026-12-07.md);
+Phase 2's route and transport boundaries are recorded in
+[`modularization-phase-two-mailbox-boundaries-2026-12-07.md`](modularization-phase-two-mailbox-boundaries-2026-12-07.md).
+Phase 3 is next; later phases are not started. This roadmap is not authorization
 to begin them automatically.
 
 ## Rules for every phase
@@ -106,6 +108,9 @@ retry is introduced.
 
 **Prerequisite:** Phase 1.
 **Audit coverage:** R01, remaining R12; only justified R18 moves.
+
+**Status:** Complete. See the
+[Phase 2 evidence report](modularization-phase-two-mailbox-boundaries-2026-12-07.md).
 
 - Keep explicit guarded router composition; extract message queries, draft
   mutation, send/reconciliation, activity and settings responsibilities.

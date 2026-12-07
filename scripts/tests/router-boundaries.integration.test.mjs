@@ -22,7 +22,13 @@ afterAll(async () => {
   await h?.close();
 });
 
-for (const path of ['/contacts', '/companies']) {
+for (const path of [
+  '/contacts',
+  '/companies',
+  '/messages',
+  '/activity',
+  '/settings',
+]) {
   test(`the owning router serves ${path} without sibling registration`, async () => {
     const response = await fetch(`${base}${path}`, {
       headers: { 'x-test-user': h.identity() },
@@ -35,8 +41,17 @@ for (const path of ['/contacts', '/companies']) {
 for (const [method, path] of [
   ['GET', '/contacts'],
   ['GET', '/companies'],
+  ['GET', '/messages'],
+  ['GET', '/activity'],
+  ['GET', '/settings'],
+  ['GET', '/connection'],
   ['POST', '/native/prepare'],
   ['POST', '/label-import'],
+  ['POST', '/messages'],
+  ['POST', '/activity/read'],
+  ['POST', '/messages/example/send'],
+  ['PATCH', '/messages/example'],
+  ['DELETE', '/messages/example'],
   ['PATCH', '/companies/example.com'],
 ]) {
   test(`the owning router denies anonymous ${method} ${path}`, async () => {
