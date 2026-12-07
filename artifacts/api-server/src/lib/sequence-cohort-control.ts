@@ -34,8 +34,7 @@ export async function controlSequenceCohort(
       );
 
     const cohort = (await listCohortReports(tx, ownerId, cohortId))[0];
-    if (!cohort)
-      throw new SequenceError(404, 'Cohort report not found.');
+    if (!cohort) throw new SequenceError(404, 'Cohort report not found.');
 
     const ids = cohort.sequenceIds;
     if (!ids.length)
@@ -51,9 +50,7 @@ export async function controlSequenceCohort(
     const sequenceRows = await tx
       .select({ id: sequences.id, status: sequences.status })
       .from(sequences)
-      .where(
-        and(eq(sequences.ownerId, ownerId), inArray(sequences.id, ids)),
-      )
+      .where(and(eq(sequences.ownerId, ownerId), inArray(sequences.id, ids)))
       .orderBy(sequences.id)
       .for('update');
     if (sequenceRows.length !== ids.length)

@@ -225,8 +225,12 @@ test('starting an owned cohort resumes paused work but never clears send uncerta
      WHERE s.id=ANY($1::text[]) ORDER BY array_position($1::text[],s.id)`,
     [[first.sequenceId, second.sequenceId]],
   );
-  expect(state.rows.map((row) => [row.sequence_status, row.enrollment_status]))
-    .toEqual([['active', 'active'], ['paused', 'needs_attention']]);
+  expect(
+    state.rows.map((row) => [row.sequence_status, row.enrollment_status]),
+  ).toEqual([
+    ['active', 'active'],
+    ['paused', 'needs_attention'],
+  ]);
   expect(edge.proxy).not.toHaveBeenCalled();
 });
 
@@ -257,8 +261,12 @@ test('stopping an owned cohort pauses active work and leaves processing untouche
      WHERE s.id=ANY($1::text[]) ORDER BY array_position($1::text[],s.id)`,
     [[first.sequenceId, second.sequenceId]],
   );
-  expect(state.rows.map((row) => [row.sequence_status, row.enrollment_status]))
-    .toEqual([['paused', 'paused'], ['paused', 'processing']]);
+  expect(
+    state.rows.map((row) => [row.sequence_status, row.enrollment_status]),
+  ).toEqual([
+    ['paused', 'paused'],
+    ['paused', 'processing'],
+  ]);
   const other = await h.sql(
     'SELECT status FROM glyph_sequence_enrollments WHERE id=$1',
     [foreign.enrollmentId],

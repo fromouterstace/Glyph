@@ -557,7 +557,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Owned cohort not found }
-        '409': { description: Bulk controls are available only for named cohorts }
+        '409':
+          { description: Bulk controls are available only for named cohorts }
   /glyph/sequences:
     get:
       operationId: listSequences

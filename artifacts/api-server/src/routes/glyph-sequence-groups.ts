@@ -100,11 +100,7 @@ router.post(
     }
     res.json(
       ControlSequenceGroupResponse.parse(
-        await controlSequenceCohort(
-          ownerId,
-          params.data.id,
-          body.data.action,
-        ),
+        await controlSequenceCohort(ownerId, params.data.id, body.data.action),
       ),
     );
   }),

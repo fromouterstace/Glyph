@@ -28,6 +28,54 @@ function resultText(result: SequenceCohortControlResult) {
   return `Cohort ${verb}: ${result.updatedSequences} sequences updated and ${result.updatedEnrollments} enrollments ${enrollmentVerb}. ${result.skippedArchivedSequences} archived sequences skipped; ${result.skippedNeedsAttention} uncertain enrollments remain held for review; ${result.leftProcessing} sends were already in progress.`;
 }
 
+function CohortControlConfirmation({
+  action,
+  groupName,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  action: Action;
+  groupName: string;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: (action: Action) => void;
+}) {
+  const starting = action === 'start';
+
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !pending) onClose();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {starting ? `Start "${groupName}"?` : `Stop "${groupName}"?`}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {starting
+              ? 'This activates eligible member sequences and resumes their paused enrollments. Due emails may be sent automatically under the existing pacing. Enrollments needing attention remain stopped, and this does not approve drafts or add recipients.'
+              : 'This pauses eligible member sequences and active enrollments. Processing sends cannot be recalled and may still be submitted to Gmail. Replies, completed enrollments, cancellations, and sends needing attention are unchanged.'}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            data-testid="button-confirm-cohort-control"
+            disabled={pending}
+            onClick={() => onConfirm(action)}
+          >
+            {pending ? 'Applying…' : starting ? 'Start cohort' : 'Stop cohort'}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 export function SequenceCohortControls({
   group,
   statusCounts,
@@ -71,7 +119,6 @@ export function SequenceCohortControls({
     );
   }
 
-  const starting = confirm === 'start';
   return (
     <section
       className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card p-4"
@@ -115,44 +162,18 @@ export function SequenceCohortControls({
           Stop cohort
         </button>
       </div>
-      <AlertDialog
-        open={confirm !== null}
-        onOpenChange={(open) => {
-          if (!open && !control.isPending) setConfirm(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {starting ? `Start "${group.name}"?` : `Stop "${group.name}"?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {starting
-                ? 'This activates eligible member sequences and resumes their paused enrollments. Due emails may be sent automatically under the existing pacing. Enrollments needing attention remain stopped, and this does not approve drafts or add recipients.'
-                : 'This pauses eligible member sequences and active enrollments. Processing sends cannot be recalled and may still be submitted to Gmail. Replies, completed enrollments, cancellations, and sends needing attention are unchanged.'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={control.isPending}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              data-testid="button-confirm-cohort-control"
-              disabled={control.isPending}
-              onClick={() => {
-                if (confirm) apply(confirm);
-                setConfirm(null);
-              }}
-            >
-              {control.isPending
-                ? 'Applying…'
-                : starting
-                  ? 'Start cohort'
-                  : 'Stop cohort'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confirm && (
+        <CohortControlConfirmation
+          action={confirm}
+          groupName={group.name}
+          pending={control.isPending}
+          onClose={() => setConfirm(null)}
+          onConfirm={(action) => {
+            apply(action);
+            setConfirm(null);
+          }}
+        />
+      )}
     </section>
   );
 }
