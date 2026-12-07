@@ -13,15 +13,17 @@ The [product canon](glyph-canon.md), [testing canon](testing-canon.md),
 [safety status](safety-status.md) remain authoritative. Audit measurements are
 dated observations, not evidence that today's gates or production are healthy.
 
-**Current status:** Phases 0, 1 and 2 are complete. Phase 0's baseline and
-behavior/test matrix are recorded in
+**Current status:** Phases 0–3 are complete.
+Phase 0's baseline and behavior/test matrix are recorded in
 [`modularization-phase-zero-baseline-2026-12-06.md`](modularization-phase-zero-baseline-2026-12-06.md);
 Phase 1's extracted interfaces and validation evidence are recorded in
 [`modularization-phase-one-foundations-2026-12-07.md`](modularization-phase-one-foundations-2026-12-07.md);
 Phase 2's route and transport boundaries are recorded in
 [`modularization-phase-two-mailbox-boundaries-2026-12-07.md`](modularization-phase-two-mailbox-boundaries-2026-12-07.md).
-Phase 3 is next; later phases are not started. This roadmap is not authorization
-to begin them automatically.
+Phase 3's worker lifecycle and side-effect evidence is recorded in
+[`modularization-phase-three-worker-lifecycle-2026-12-07.md`](modularization-phase-three-worker-lifecycle-2026-12-07.md).
+Phases 4–6 are not started. This roadmap is not authorization to begin them
+automatically.
 
 ## Rules for every phase
 
@@ -126,6 +128,9 @@ show that authorization does not depend on an unrelated sibling.
 
 **Prerequisite:** Phases 0–2.
 **Audit coverage:** R05, R13.
+
+**Status:** Complete. See the
+[Phase 3 evidence report](modularization-phase-three-worker-lifecycle-2026-12-07.md).
 
 - Introduce a small production worker lifecycle registry and test start/stop
   ordering, duplicate starts, shutdown scheduling and bounded in-flight behavior.

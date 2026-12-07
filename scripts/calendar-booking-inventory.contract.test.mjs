@@ -43,11 +43,21 @@ test('critical booking integration cases cannot disappear from the required suit
 });
 
 test('durable booking confirmations start with the managed API server', async () => {
-  const entry = await source('../artifacts/api-server/src/index.ts');
+  const [entry, runtime, workers] = await Promise.all([
+    source('../artifacts/api-server/src/index.ts'),
+    source('../artifacts/api-server/src/lib/api-server-runtime.ts'),
+    source('../artifacts/api-server/src/lib/worker-lifecycle.ts'),
+  ]);
+  assert.ok(entry.includes('createProductionWorkerLifecycle()'));
+  assert.ok(entry.includes('startApiServerRuntime({'));
+  assert.ok(runtime.includes('runtime.server.once'));
+  assert.ok(runtime.includes('workers.start()'));
+  assert.ok(runtime.includes('workers.stop()'));
   assert.ok(
-    entry.includes('stopConfirmations = startCalendarConfirmationWorker()'),
+    workers.includes(
+      "'calendar-confirmations': startCalendarConfirmationWorker",
+    ),
   );
-  assert.ok(entry.includes('stopConfirmations();'));
 });
 
 test('booking page UI and both calendar flows remain required smoke targets', async () => {

@@ -8,6 +8,11 @@ import {
   databaseReferenceContracts,
 } from '../artifacts/api-server/src/lib/database-integrity-contract.ts';
 import { createReadinessProbe } from '../artifacts/api-server/src/lib/database-readiness.ts';
+import {
+  createProductionWorkerLifecycle,
+  createWorkerLifecycle,
+  productionWorkerNames,
+} from '../artifacts/api-server/src/lib/worker-lifecycle.ts';
 import { isolatedDatabase, messageFixture } from './lib/database-fixture.mjs';
 import { startProcess, waitUntil } from './tests/helpers/process-harness.mjs';
 
@@ -173,6 +178,60 @@ test('readiness rejects same-named checks, keys, indexes, and references with al
   );
 });
 
+test('production worker lifecycle starts once and stops every scheduler in order', () => {
+  const started = [];
+  const stopped = [];
+  const overrides = Object.fromEntries(
+    productionWorkerNames.map((name) => [
+      name,
+      () => {
+        started.push(name);
+        return () => stopped.push(name);
+      },
+    ]),
+  );
+  const workers = createProductionWorkerLifecycle(overrides);
+
+  assert.equal(workers.start(), true);
+  assert.equal(workers.start(), false);
+  assert.deepEqual(started, productionWorkerNames);
+  assert.equal(workers.stop(), true);
+  assert.equal(workers.stop(), false);
+  assert.equal(workers.start(), false);
+  assert.deepEqual(stopped, productionWorkerNames);
+});
+
+test('worker startup failure stops already-started work and cannot restart it', () => {
+  const events = [];
+  const workers = createWorkerLifecycle([
+    {
+      name: 'first',
+      start() {
+        events.push('start:first');
+        return () => events.push('stop:first');
+      },
+    },
+    {
+      name: 'second',
+      start() {
+        events.push('start:second');
+        throw new Error('synthetic worker start failure');
+      },
+    },
+    {
+      name: 'third',
+      start() {
+        events.push('start:third');
+        return () => events.push('stop:third');
+      },
+    },
+  ]);
+
+  assert.throws(() => workers.start(), /synthetic worker start failure/);
+  assert.deepEqual(events, ['start:first', 'start:second', 'stop:first']);
+  assert.equal(workers.start(), false);
+});
+
 test('SIGINT closes an idle API and its database pool cleanly', async (t) => {
   const worker = await startProcess(schema);
   t.after(() => worker.stop());
@@ -261,6 +320,11 @@ test('SIGTERM drains an actual blocked pixel write before closing PostgreSQL and
   const fixture = await messageFixture(database.query);
   const worker = await startProcess(schema);
   t.after(() => worker.stop());
+  assert.deepEqual(worker.workerNames, productionWorkerNames);
+  assert.deepEqual((await worker.command('worker-state')).result.started, [
+    ...productionWorkerNames,
+  ]);
+  assert.equal((await worker.command('start-workers')).result, false);
   assert.equal((await fetch(`${worker.base}/api/readyz`)).status, 200);
   const lock = await pool.connect();
   t.after(async () => {
@@ -283,7 +347,11 @@ test('SIGTERM drains an actual blocked pixel write before closing PostgreSQL and
   );
   const draining = worker.message('draining');
   worker.child.kill('SIGTERM');
-  await draining;
+  const stopping = await draining;
+  assert.deepEqual(stopping.workers.stopped, productionWorkerNames);
+  assert.equal((await worker.command('start-workers')).result, false);
+  const afterStop = await worker.command('worker-state-after-50ms');
+  assert.equal(afterStop.result.ticks, stopping.workers.ticks);
   await lock.query('COMMIT');
   const response = await request;
   assert.equal(response.status, 200);

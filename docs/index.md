@@ -61,6 +61,14 @@ The [Phase 1 foundations report](modularization-phase-one-foundations-2026-12-07
 records the extracted integrity and Salesforce boundaries, preserved semantics,
 and local regression results.
 
+The [Phase 2 mailbox boundaries report](modularization-phase-two-mailbox-boundaries-2026-12-07.md)
+records guarded route extraction, the personal/legacy Gmail boundary, and its
+service and HTTP validation.
+
+The [Phase 3 worker lifecycle report](modularization-phase-three-worker-lifecycle-2026-12-07.md)
+records production worker startup/shutdown wiring, process tests, preserved
+side-effect behavior, and in-flight shutdown limits.
+
 The [end-to-end modularization audit](modularization-refactor-audit-2026-12-06.md)
 records the source inventory, dependency analysis, prioritized extraction
 opportunities, risky non-refactors and behavior-preservation requirements.

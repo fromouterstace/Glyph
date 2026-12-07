@@ -61,6 +61,7 @@ export async function startProcess(schema, graceMs = 5_000) {
       child,
       exit,
       message,
+      workerNames: listening.workerNames,
       base: `http://127.0.0.1:${listening.port}`,
       applicationName: env.PGAPPNAME,
       async command(action, id) {

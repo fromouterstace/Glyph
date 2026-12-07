@@ -2,23 +2,27 @@ import { createServer, type RequestListener } from 'node:http';
 import type { Logger } from 'pino';
 import { serverState } from './server-state';
 
-export function startManagedServer({
-  app,
-  port,
-  closeDependencies,
-  logger,
-  graceMs = 10_000,
-  host = '0.0.0.0',
-  exit = (code: number) => process.exit(code),
-}: {
+export type ManagedServerOptions = {
   app: RequestListener;
   port: number;
   closeDependencies: () => Promise<void>;
+  stopScheduling?: () => void;
   logger: Logger;
   graceMs?: number;
   host?: string;
   exit?: (code: number) => void;
-}) {
+};
+
+export function startManagedServer({
+  app,
+  port,
+  closeDependencies,
+  stopScheduling,
+  logger,
+  graceMs = 10_000,
+  host = '0.0.0.0',
+  exit = (code: number) => process.exit(code),
+}: ManagedServerOptions) {
   const server = createServer(app);
   let stopping = false;
   const shutdown = (signal: string) => {
@@ -34,6 +38,14 @@ export function startManagedServer({
       server.closeAllConnections();
       exit(1);
     }, graceMs);
+    try {
+      stopScheduling?.();
+    } catch {
+      logger.error(
+        { outcome: 'worker_stop_failed' },
+        'Background scheduling did not stop cleanly',
+      );
+    }
     server.close((error) => {
       void closeDependencies().then(
         () => {

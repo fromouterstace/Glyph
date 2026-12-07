@@ -3,7 +3,11 @@
 import { db, pool } from '@workspace/db';
 import app from '../../../artifacts/api-server/src/app.ts';
 import { logger } from '../../../artifacts/api-server/src/lib/logger.ts';
-import { startManagedServer } from '../../../artifacts/api-server/src/lib/server-lifecycle.ts';
+import { startApiServerRuntime } from '../../../artifacts/api-server/src/lib/api-server-runtime.ts';
+import {
+  createProductionWorkerLifecycle,
+  productionWorkerNames,
+} from '../../../artifacts/api-server/src/lib/worker-lifecycle.ts';
 import {
   claimDraftForSend,
   confirmSentMessage,
@@ -16,19 +20,63 @@ if (
 )
   throw new Error('Process harness requires an isolated database schema.');
 
-const { server } = startManagedServer({
+const workerState = { started: [], stopped: [], ticks: 0 };
+const workerOverrides = Object.fromEntries(
+  productionWorkerNames.map((name) => [
+    name,
+    () => {
+      workerState.started.push(name);
+      const timer = setInterval(() => workerState.ticks++, 10);
+      timer.unref();
+      return () => {
+        clearInterval(timer);
+        workerState.stopped.push(name);
+      };
+    },
+  ]),
+);
+const workers = createProductionWorkerLifecycle(workerOverrides);
+const workerSnapshot = () => ({
+  started: [...workerState.started],
+  stopped: [...workerState.stopped],
+  ticks: workerState.ticks,
+});
+
+const { server } = startApiServerRuntime({
   app,
   port: 0,
   host: '127.0.0.1',
   logger,
+  workers,
   graceMs: Number(process.env.GLYPH_TEST_GRACE_MS ?? 5_000),
   closeDependencies: () => pool.end(),
 });
 server.once('listening', () =>
-  process.send({ event: 'listening', port: server.address().port }),
+  process.send({
+    event: 'listening',
+    port: server.address().port,
+    workerNames: [...productionWorkerNames],
+  }),
 );
-process.on('SIGTERM', () => process.send({ event: 'draining' }));
+process.on('SIGTERM', () =>
+  process.send({ event: 'draining', workers: workerSnapshot() }),
+);
 process.on('message', async ({ action, id }) => {
+  if (action === 'start-workers') {
+    process.send({ event: 'command', result: workers.start() });
+    return;
+  }
+  if (action === 'worker-state') {
+    process.send({ event: 'command', result: workerSnapshot() });
+    return;
+  }
+  if (action === 'worker-state-after-50ms') {
+    setTimeout(
+      () => process.send({ event: 'command', result: workerSnapshot() }),
+      50,
+    );
+    return;
+  }
   if (action === 'idle-error') {
     // Outside the command catch: without the real app listener this would be a
     // fatal EventEmitter error, as with a disconnected idle pg client.
