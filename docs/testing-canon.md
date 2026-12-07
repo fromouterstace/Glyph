@@ -189,6 +189,10 @@ enrollments but leaves processing sends untouched. Verify controls do not change
 membership, recipients, copy, schedules, reply suppression or retry behavior.
 UI tests must explain that Start can release due email and that in-flight sends
 cannot be recalled by Stop.
+Worker-observability tests must cover startup, periodic heartbeat, due-queue
+no-progress and long-running-batch signals, while proving logs contain only
+aggregate counts and fixed phase labels—not owner/recipient identifiers, message
+content, provider URLs or raw exceptions.
 
 Sequence authoring must reuse the rich email editor and retain sanitized HTML
 plus plain text through save/reload, immutable enrollment snapshots and actual

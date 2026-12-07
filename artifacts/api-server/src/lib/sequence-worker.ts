@@ -17,6 +17,10 @@ import {
   sequenceSendPacingDelay,
 } from './sequence-send-pacing';
 import { logger, logSafeError } from './logger';
+import {
+  createSequenceWorkerObserver,
+  type SequenceWorkerBatchSummary,
+} from './sequence-worker-observability';
 
 /** Database-only claim: network I/O must never hold an owner transaction open. */
 export async function claimSequenceEnrollment(
@@ -117,7 +121,16 @@ export async function runSequenceBatch(
   now = Date.now(),
   stopping = () => false,
 ) {
-  if (stopping()) return;
+  const summary: SequenceWorkerBatchSummary = {
+    dueQueueTotal: 0,
+    dueCandidates: 0,
+    claimed: 0,
+    dispatchesCompleted: 0,
+    deferred: 0,
+    held: 0,
+    phaseCounts: {},
+  };
+  if (stopping()) return summary;
   // A process interrupted after claiming might have submitted email. Never reclaim
   // it as sendable, even if no Gmail ID was persisted.
   await db
@@ -137,6 +150,7 @@ export async function runSequenceBatch(
     .select({
       id: glyphSequenceEnrollments.id,
       ownerId: glyphSequenceEnrollments.ownerId,
+      dueQueueTotal: sql<number>`count(*) over ()::int`,
     })
     .from(glyphSequenceEnrollments)
     .innerJoin(
@@ -155,20 +169,30 @@ export async function runSequenceBatch(
     )
     .orderBy(asc(glyphSequenceEnrollments.nextAt))
     .limit(5);
+  summary.dueQueueTotal = due[0]?.dueQueueTotal ?? 0;
+  summary.dueCandidates = due.length;
   for (const candidate of due) {
-    if (stopping()) return;
+    if (stopping()) return summary;
     const enrollment = await claimSequenceEnrollment(
       candidate.ownerId,
       candidate.id,
       now,
     );
-    if (!enrollment) continue;
+    if (!enrollment) {
+      summary.deferred++;
+      continue;
+    }
+    summary.claimed++;
     let phase: SequenceDispatchPhase = 'dispatch start';
     try {
       await dispatchSequenceEnrollment(enrollment, (nextPhase) => {
         phase = nextPhase;
+        summary.phaseCounts[nextPhase] =
+          (summary.phaseCounts[nextPhase] ?? 0) + 1;
       });
+      summary.dispatchesCompleted++;
     } catch (error) {
+      summary.held++;
       logSafeError(logger, error, `Sequence step held during ${phase}`, 'warn');
       const attempted = await withOwnerTransaction(enrollment.ownerId, (tx) =>
         tx
@@ -193,20 +217,36 @@ export async function runSequenceBatch(
       );
     }
   }
+  return summary;
 }
 
 export function startSequenceWorker() {
   // Preview must never deliver queued real mail, even when it has OAuth access.
-  if (process.env.NODE_ENV !== 'production') return () => {};
+  const observer = createSequenceWorkerObserver(logger);
+  if (process.env.NODE_ENV !== 'production') {
+    observer.disabled(process.env.NODE_ENV ?? 'unset');
+    return () => {};
+  }
+  const intervalMs = 60_000;
+  observer.started(intervalMs);
   let stopped = false;
   let running = false;
   const run = async () => {
-    if (stopped || running) return;
+    if (stopped) return;
+    if (running) {
+      observer.overdue(Date.now());
+      return;
+    }
     running = true;
+    const startedAt = Date.now();
+    observer.runStarted(startedAt);
     try {
-      await runSequenceBatch(Date.now(), () => stopped);
+      const summary = await runSequenceBatch(Date.now(), () => stopped);
+      observer.batchFinished(summary, Date.now() - startedAt, Date.now());
     } catch (error) {
       logSafeError(logger, error, 'Sequence worker deferred', 'warn');
+      const now = Date.now();
+      observer.batchFailed(now - startedAt, now);
     } finally {
       running = false;
     }
@@ -214,10 +254,11 @@ export function startSequenceWorker() {
   void run();
   const timer = setInterval(() => {
     void run();
-  }, 60_000);
+  }, intervalMs);
   timer.unref();
   return () => {
     stopped = true;
     clearInterval(timer);
+    observer.stopped();
   };
 }

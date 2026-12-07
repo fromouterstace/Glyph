@@ -358,6 +358,8 @@ identities, email copy, raw provider responses or exception messages.
 The worker polls once per minute while the API is running and checks persisted
 due work on startup. Process restarts do not lose the schedule. In-process
 timers do **not** wake a stopped server.
+Production logs include sanitized worker startup, five-minute progress
+heartbeats, due-queue no-progress warnings and long-running-batch warnings.
 
 The existing hosting was verified as Autoscale during implementation.
 [Replit's deployment guidance](https://docs.replit.com/cloud-services/deployments/autoscale-deployments)

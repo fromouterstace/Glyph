@@ -82,6 +82,18 @@ listener warnings, rejected session-token traffic and probe/drain events.
 Workspace tests do not prove a production p95 reduction, elimination of SDK
 refresh failures or the cause of earlier platform healthcheck failures.
 
+## Sequence worker progress signals
+
+In production, the sequence worker logs a sanitized startup event and an
+aggregate heartbeat at most every five minutes. The heartbeat reports due-queue
+and batch counts plus fixed dispatch-phase counts; it never includes owner or
+recipient identifiers, message content, provider URLs or raw exceptions. A
+`due_queue_no_progress` warning means the worker observed due entries but made
+no claims for five minutes. A `run_overdue` warning means one batch has run for
+at least three minutes. These signals distinguish an idle queue, a due queue
+that is not being claimed, and a long-running batch; they do not prove a Gmail
+provider failure or make Autoscale an always-on scheduler.
+
 ## Graceful shutdown and recovery
 
 SIGTERM or SIGINT immediately marks readiness false and stops accepting new

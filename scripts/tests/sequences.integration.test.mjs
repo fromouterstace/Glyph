@@ -48,6 +48,38 @@ test('sequence pacing allows 1,500 rolling-day attempts without relaxing minute 
   expect(sequenceSendPacingDelay(1499, 0, 1)).toBe(60_000);
 });
 
+test('sequence worker diagnostics report due-queue stalls without personal data', async () => {
+  const { createSequenceWorkerObserver } =
+    await import('../../artifacts/api-server/src/lib/sequence-worker-observability.ts');
+  const events = [];
+  const observer = createSequenceWorkerObserver({
+    info: (fields, message) => events.push({ level: 'info', fields, message }),
+    warn: (fields, message) => events.push({ level: 'warn', fields, message }),
+  });
+  const summary = {
+    dueQueueTotal: 53,
+    dueCandidates: 5,
+    claimed: 0,
+    dispatchesCompleted: 0,
+    deferred: 5,
+    held: 0,
+    phaseCounts: { 'Gmail reply search': 5 },
+  };
+  observer.started(60_000);
+  observer.runStarted(1_000);
+  observer.batchFinished(summary, 20, 1_000);
+  observer.runStarted(301_001);
+  observer.batchFinished(summary, 20, 301_001);
+  expect(events.map(({ fields }) => fields.outcome)).toContain(
+    'due_queue_no_progress',
+  );
+  expect(events.find(({ fields }) => fields.outcome === 'due_queue_no_progress')?.fields)
+    .toMatchObject({ worker: 'sequences', dueQueueTotal: 53 });
+  expect(JSON.stringify(events)).not.toMatch(
+    /ownerId|recipient|email|subject|body|token|providerUrl/i,
+  );
+});
+
 beforeAll(async () => {
   h = await serviceHarness();
   owner = h.identity();
@@ -526,7 +558,15 @@ test('worker sends the frozen whole-sequence variant and keeps its subject and t
   for (let index = 0; index < 2; index++) {
     edge.now += 24 * 3_600_000 + 1;
     await due(enrollment.id);
-    await runBatch();
+    const batch = await runBatch();
+    expect(batch).toMatchObject({
+      dueQueueTotal: 1,
+      dueCandidates: 1,
+      claimed: 1,
+      dispatchesCompleted: 1,
+      deferred: 0,
+      held: 0,
+    });
     expect(sentMime).toContain(
       Buffer.from(snapshot[index].body).toString('base64'),
     );
