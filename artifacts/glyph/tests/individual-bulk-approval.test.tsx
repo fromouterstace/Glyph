@@ -23,7 +23,7 @@ vi.mock('@workspace/api-client-react', () => ({
   listIndividualSequences: calls.list,
   approveIndividualSequence: calls.approve,
 }));
-vi.mock('@/components/salesforce-report-enrollment-state', () => ({
+vi.mock('@/lib/tracking-origin', () => ({
   isPreview: () => calls.preview,
 }));
 const candidate = (id: string, revision = 1) => ({

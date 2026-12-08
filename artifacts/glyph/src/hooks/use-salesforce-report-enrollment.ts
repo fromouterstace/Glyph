@@ -30,7 +30,6 @@ import {
   salesforceRecordIdKey,
   toggleSelectionId,
 } from '@/lib/audience-selection';
-import { validTrackingOrigin } from '@/lib/tracking-origin';
 
 async function fetchCompleteReportPage(
   report: ChosenReport,
@@ -201,11 +200,6 @@ export function useEnrollmentView(userId: string) {
 }
 
 export type View = ReturnType<typeof useEnrollmentView>;
-
-export function isPreview() {
-  const origin = globalThis.location?.origin ?? '';
-  return !validTrackingOrigin(origin, origin);
-}
 
 export function canSubmit(v: View, preview: boolean) {
   return (

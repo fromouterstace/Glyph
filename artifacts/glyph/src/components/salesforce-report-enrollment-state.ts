@@ -6,6 +6,7 @@ export {
   pageMatches,
   reportIdentity,
 } from '@/lib/salesforce-report-selection';
+export { isPreview } from '@/lib/tracking-origin';
 export type {
   ChosenReport,
   ListPage,
@@ -15,7 +16,6 @@ export type {
 } from '@/lib/salesforce-report-selection';
 export {
   canSubmit,
-  isPreview,
   useAdminAccess,
   useEnrollmentView,
   useHandlers,

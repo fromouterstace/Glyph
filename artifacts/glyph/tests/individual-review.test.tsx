@@ -20,7 +20,7 @@ vi.mock('wouter', () => ({
     </a>
   ),
 }));
-vi.mock('@/components/salesforce-report-enrollment-state', () => ({
+vi.mock('@/lib/tracking-origin', () => ({
   isPreview: () => false,
 }));
 vi.mock('@workspace/api-client-react', () => ({

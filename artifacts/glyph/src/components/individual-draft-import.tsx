@@ -6,7 +6,7 @@ import {
   getListIndividualSequencesQueryKey,
   listSalesforceObjects,
 } from '@workspace/api-client-react';
-import { isPreview } from './salesforce-report-enrollment-state';
+import { isPreview } from '@/lib/tracking-origin';
 import {
   draftImportRequests,
   type DraftImportFile,

@@ -41,3 +41,7 @@ export function validTrackingOrigin(
     return false;
   }
 }
+
+export function isPreview(origin: string = globalThis.location?.origin ?? '') {
+  return !validTrackingOrigin(origin, origin);
+}

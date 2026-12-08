@@ -14,7 +14,7 @@ The [product canon](glyph-canon.md), [testing canon](testing-canon.md),
 dated observations, not evidence that today's gates or production are healthy.
 
 **Current status:** Phases 0–4 are complete; Phase 5 shared frontend foundations,
-composer, and audience/enrollment state extractions are complete.
+composer, audience/enrollment, and individual-review extractions are complete.
 Phase 0's baseline and behavior/test matrix are recorded in
 [`modularization-phase-zero-baseline-2026-12-06.md`](modularization-phase-zero-baseline-2026-12-06.md);
 Phase 1's extracted interfaces and validation evidence are recorded in
@@ -177,13 +177,13 @@ attachment generations, partial approval outcomes and timezone behavior.
 Bundle/lazy-route gates remain intact. Different picker limits and permissions
 are not flattened into a universal flow.
 
-**Status:** Shared frontend foundations, composer controller, and
-audience/enrollment state extractions are complete. See the
+**Status:** Shared frontend foundations, composer controller,
+audience/enrollment state, and individual-review extractions are complete. See the
 [Phase 5 foundations report](modularization-phase-five-foundations-2026-12-08.md),
 [composer report](modularization-phase-five-composer-2026-12-08.md), and
-[audience/enrollment report](modularization-phase-five-audience-enrollment-2026-12-08.md).
-Individual review, rich-editor, and calendar extractions remain separate
-deliveries.
+[audience/enrollment report](modularization-phase-five-audience-enrollment-2026-12-08.md),
+and [individual-review report](modularization-phase-five-individual-review-2026-12-08.md).
+Rich-editor and calendar extractions remain separate deliveries.
 
 ## Phase 6 — Reorganize validation and contract ownership
 

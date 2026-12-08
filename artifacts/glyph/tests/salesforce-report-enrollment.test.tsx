@@ -80,6 +80,7 @@ function recipientResult(params: { reportId: string; organizationId: string }) {
 vi.mock('@clerk/react', () => ({ useUser: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/lib/tracking-origin', async (orig) => ({
   ...(await orig<object>()),
+  isPreview: () => !h.published,
   validTrackingOrigin: () => h.published,
 }));
 vi.mock('@tanstack/react-query', () => ({

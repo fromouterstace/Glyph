@@ -1,5 +1,5 @@
 import { Link } from 'wouter';
-import { isPreview } from '@/components/salesforce-report-enrollment-state';
+import { isPreview } from '@/lib/tracking-origin';
 import { useIndividualBulkApproval } from '@/hooks/use-individual-bulk-approval';
 import { errorText } from '@/lib/glyph';
 import { approvalOutcomeUncertain } from '@/lib/individual-bulk-approval';

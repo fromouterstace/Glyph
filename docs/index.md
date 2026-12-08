@@ -80,8 +80,11 @@ records the composer controller and presentation extraction and its
 behavior-preservation tests. The
 [Phase 5 audience/enrollment report](modularization-phase-five-audience-enrollment-2026-12-08.md)
 records the flow-specific controller and selection-policy extraction, its
-preserved permissions and limits, and validation evidence. Individual review,
-rich-editor, and calendar extractions remain separate work.
+preserved permissions and limits, and validation evidence. The
+[Phase 5 individual-review report](modularization-phase-five-individual-review-2026-12-08.md)
+records the review controller and presentation boundaries, saved-revision and
+approval invariants, and verification results. Rich-editor and calendar
+extractions remain separate work.
 
 The [end-to-end modularization audit](modularization-refactor-audit-2026-12-06.md)
 records the source inventory, dependency analysis, prioritized extraction

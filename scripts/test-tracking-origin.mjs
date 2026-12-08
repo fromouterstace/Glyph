@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   extensionConnectionOrigin,
+  isPreview,
   PUBLISHED_GLYPH_ORIGIN,
   validTrackingOrigin,
 } from '../artifacts/glyph/src/lib/tracking-origin.ts';
@@ -40,6 +41,13 @@ test('setup always copies the canonical extension origin, including from the old
     'https://glyph.rocks',
   ])
     assert.equal(extensionConnectionOrigin(origin), PUBLISHED_GLYPH_ORIGIN);
+});
+
+test('Preview access follows the current origin and rejects local or preview hosts', () => {
+  assert.equal(isPreview(), false);
+  assert.equal(isPreview('https://glyph.example'), false);
+  assert.equal(isPreview('https://preview.replit.dev'), true);
+  assert.equal(isPreview('http://localhost:3000'), true);
 });
 
 test('server uses only the public origin of the connection that owns the database', () => {
