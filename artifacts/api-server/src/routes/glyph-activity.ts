@@ -43,7 +43,6 @@ router.get(
         ),
       );
     } catch (error) {
-      console.error('outbound queue test trace', error);
       if (error instanceof IndividualSequenceError && error.status === 503) {
         res.status(503).json({
           error: 'Reviewer access could not be verified.',

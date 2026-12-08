@@ -9,7 +9,10 @@ import { HistoryPagination } from '@/components/history-pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errorText, stamp, useSession } from '@/lib/glyph';
 import { HISTORY_PAGE_SIZE } from '@/lib/history-pagination';
-import type { OutboundQueueItem } from '@workspace/api-client-react';
+import type {
+  OutboundQueueItem,
+  OutboundQueuePage,
+} from '@workspace/api-client-react';
 
 function queueHref(item: OutboundQueueItem) {
   if (item.source === 'email') return `/emails/${item.id}`;
@@ -127,6 +130,154 @@ function QueueRow({ item }: { item: OutboundQueueItem }) {
   );
 }
 
+function QueueLoadingCards() {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => (
+        <Skeleton key={index} className="h-20" />
+      ))}
+    </div>
+  );
+}
+
+function QueueSummary({ summary }: { summary: OutboundQueuePage['summary'] }) {
+  const cards = [
+    {
+      label: 'All unsent items',
+      value: summary.total,
+      testId: 'count-outbound-total',
+    },
+    {
+      label: 'Email drafts',
+      value: summary.emailDrafts,
+      testId: 'count-outbound-drafts',
+    },
+    {
+      label: 'Send issues',
+      value: summary.emailUncertain + summary.emailFailed,
+      testId: 'count-outbound-send-issues',
+    },
+    {
+      label: 'In progress',
+      value: summary.emailSending + summary.sequenceProcessing,
+      testId: 'count-outbound-processing',
+    },
+    {
+      label: 'Active sequence steps',
+      value: summary.sequenceActive,
+      testId: 'count-outbound-active',
+    },
+    {
+      label: 'Paused steps',
+      value: summary.sequencePaused,
+      testId: 'count-outbound-paused',
+    },
+    {
+      label: 'Needs attention',
+      value: summary.sequenceNeedsAttention,
+      testId: 'count-outbound-attention',
+    },
+    {
+      label: 'Awaiting review',
+      value: summary.individualPendingReview,
+      testId: 'count-outbound-review',
+    },
+  ];
+  return (
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {cards.map((card) => (
+        <CountCard key={card.testId} {...card} />
+      ))}
+    </div>
+  );
+}
+
+function QueueTable({ data }: { data: OutboundQueuePage }) {
+  const items = data.items;
+  const { total } = data.pagination;
+  return (
+    <div className="border border-border bg-card">
+      {!items.length ? (
+        <EmptyState
+          title={
+            total ? 'No outreach items on this page' : 'No unsent outreach'
+          }
+          body={
+            total
+              ? 'Use the page controls to browse the remaining items.'
+              : 'Saved emails, active sequence steps, and reviewer drafts will appear here.'
+          }
+        />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead>
+              <tr className="border-b border-border text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-2.5 font-normal">Status</th>
+                <th className="px-4 py-2.5 font-normal">Primary recipient</th>
+                <th className="px-4 py-2.5 font-normal">Outreach</th>
+                <th className="px-4 py-2.5 text-right font-normal">Schedule</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {items.map((item) => (
+                <QueueRow key={`${item.source}-${item.id}`} item={item} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QueueResults({
+  loading,
+  error,
+  data,
+  offset,
+  setOffset,
+  onRetry,
+}: {
+  loading: boolean;
+  error?: unknown;
+  data?: OutboundQueuePage;
+  offset: number;
+  setOffset: (offset: number) => void;
+  onRetry: () => void;
+}) {
+  if (loading) return <QueueLoadingCards />;
+  if (error) return <ErrorState error={errorText(error)} onRetry={onRetry} />;
+  if (!data) return <QueueLoadingCards />;
+
+  return (
+    <div className="space-y-4">
+      {data.reviewAccess === 'restricted' && (
+        <div
+          className="border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-muted-foreground"
+          data-testid="notice-review-access"
+        >
+          Individual review drafts are visible only to the designated sequence
+          reviewer and are not included in these counts.
+        </div>
+      )}
+      <QueueSummary summary={data.summary} />
+      <QueueTable data={data} />
+      <HistoryPagination
+        scope="queue"
+        unit="outbound items"
+        offset={offset}
+        total={data.pagination.total}
+        itemCount={data.items.length}
+        hasMore={data.pagination.hasMore}
+        onOffsetChange={setOffset}
+        capMessage="Older outreach items remain stored; browsing stops at the 10,000 offset limit."
+        className="flex-wrap border bg-card px-4 py-3"
+      />
+    </div>
+  );
+}
+
 export function OutboundQueue() {
   const { isSignedIn } = useSession();
   const [offset, setOffset] = useState(0);
@@ -137,10 +288,9 @@ export function OutboundQueue() {
       queryKey: getListOutboundQueueQueryKey(params),
     },
   });
-  const items = q.data?.items ?? [];
-  const summary = q.data?.summary;
 
-  if (!isSignedIn) return <SignInNudge what="view your unsent outreach queue" />;
+  if (!isSignedIn)
+    return <SignInNudge what="view your unsent outreach queue" />;
 
   return (
     <section className="space-y-4" aria-label="Unsent outreach queue">
@@ -166,135 +316,16 @@ export function OutboundQueue() {
           {q.isFetching ? 'Refreshing…' : 'Refresh queue'}
         </button>
       </div>
-
-      {q.isLoading ? (
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-          {[0, 1, 2, 3, 4, 5].map((index) => (
-            <Skeleton key={index} className="h-20" />
-          ))}
-        </div>
-      ) : q.isError ? (
-        <ErrorState
-          error={errorText(q.error)}
-          onRetry={() => q.refetch()}
-        />
-      ) : !q.data ? (
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-          {[0, 1, 2, 3, 4, 5].map((index) => (
-            <Skeleton key={index} className="h-20" />
-          ))}
-        </div>
-      ) : (
-        <>
-          {q.data.reviewAccess === 'restricted' && (
-            <div
-              className="border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-muted-foreground"
-              data-testid="notice-review-access"
-            >
-              Individual review drafts are visible only to the designated
-              sequence reviewer and are not included in these counts.
-            </div>
-          )}
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <CountCard
-              label="All unsent items"
-              value={summary?.total ?? 0}
-              testId="count-outbound-total"
-            />
-            <CountCard
-              label="Email drafts"
-              value={summary?.emailDrafts ?? 0}
-              testId="count-outbound-drafts"
-            />
-            <CountCard
-              label="Send issues"
-              value={
-                (summary?.emailUncertain ?? 0) + (summary?.emailFailed ?? 0)
-              }
-              testId="count-outbound-send-issues"
-            />
-            <CountCard
-              label="In progress"
-              value={
-                (summary?.emailSending ?? 0) +
-                (summary?.sequenceProcessing ?? 0)
-              }
-              testId="count-outbound-processing"
-            />
-            <CountCard
-              label="Active sequence steps"
-              value={summary?.sequenceActive ?? 0}
-              testId="count-outbound-active"
-            />
-            <CountCard
-              label="Paused steps"
-              value={summary?.sequencePaused ?? 0}
-              testId="count-outbound-paused"
-            />
-            <CountCard
-              label="Needs attention"
-              value={summary?.sequenceNeedsAttention ?? 0}
-              testId="count-outbound-attention"
-            />
-            <CountCard
-              label="Awaiting review"
-              value={summary?.individualPendingReview ?? 0}
-              testId="count-outbound-review"
-            />
-          </div>
-          <div className="border border-border bg-card">
-            {!items.length ? (
-              <EmptyState
-                title={
-                  q.data.pagination.total
-                    ? 'No outreach items on this page'
-                    : 'No unsent outreach'
-                }
-                body={
-                  q.data.pagination.total
-                    ? 'Use the page controls to browse the remaining items.'
-                    : 'Saved emails, active sequence steps, and reviewer drafts will appear here.'
-                }
-              />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                      <th className="px-4 py-2.5 font-normal">Status</th>
-                      <th className="px-4 py-2.5 font-normal">
-                        Primary recipient
-                      </th>
-                      <th className="px-4 py-2.5 font-normal">Outreach</th>
-                      <th className="px-4 py-2.5 text-right font-normal">
-                        Schedule
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {items.map((item) => (
-                      <QueueRow key={`${item.source}-${item.id}`} item={item} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-          {q.data?.pagination && (
-            <HistoryPagination
-              scope="queue"
-              unit="outbound items"
-              offset={offset}
-              total={q.data.pagination.total}
-              itemCount={items.length}
-              hasMore={q.data.pagination.hasMore}
-              onOffsetChange={setOffset}
-              capMessage="Older outreach items remain stored; browsing stops at the 10,000 offset limit."
-              className="flex-wrap border bg-card px-4 py-3"
-            />
-          )}
-        </>
-      )}
+      <QueueResults
+        loading={q.isLoading}
+        error={q.isError ? q.error : undefined}
+        data={q.data}
+        offset={offset}
+        setOffset={setOffset}
+        onRetry={() => {
+          void q.refetch();
+        }}
+      />
     </section>
   );
 }

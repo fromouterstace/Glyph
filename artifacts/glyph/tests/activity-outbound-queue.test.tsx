@@ -96,12 +96,12 @@ it('adds an outreach queue tab without changing the signals feed', () => {
     </Router>,
   );
 
-  expect(screen.getByRole('tab', { name: 'Signals' }).getAttribute('aria-selected')).toBe(
-    'true',
-  );
+  expect(
+    screen.getByRole('tab', { name: 'Signals' }).getAttribute('aria-selected'),
+  ).toBe('true');
   expect(screen.getByTestId('button-mark-read')).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('tab', { name: 'Unsent email queue' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Outreach queue' }));
   expect(screen.getByRole('heading', { name: 'Unsent outreach' })).toBeTruthy();
   expect(screen.getByTestId('count-outbound-total').textContent).toContain('3');
   expect(screen.getByText('Saved email draft')).toBeTruthy();

@@ -18,10 +18,7 @@ import {
   glyphSequenceEnrollments,
   glyphSequences,
 } from '@workspace/db';
-import {
-  withOwnerTransaction,
-  type OwnerTransaction,
-} from './owner-database';
+import { withOwnerTransaction, type OwnerTransaction } from './owner-database';
 import { IndividualSequenceError } from './individual-sequence-policy';
 import { requireIndividualReviewer } from './individual-sequence-access';
 
@@ -32,6 +29,13 @@ const SEQUENCE_STATUSES = [
   'processing',
   'needs_attention',
 ] as const;
+
+const effectiveSequenceStatus = sql<string>`case
+  when ${glyphSequences.status} = 'paused'
+    and ${glyphSequenceEnrollments.status} = 'active'
+  then 'paused'
+  else ${glyphSequenceEnrollments.status}
+end`;
 
 function emptyCounts(statuses: readonly string[]) {
   return Object.fromEntries(statuses.map((status) => [status, 0]));
@@ -77,7 +81,7 @@ export async function listOwnerOutboundQueue(
       .where(messagesWhere)
       .groupBy(glyphMessages.status);
     const sequenceCounts = await tx
-      .select({ status: glyphSequenceEnrollments.status, total: count() })
+      .select({ status: effectiveSequenceStatus, total: count() })
       .from(glyphSequenceEnrollments)
       .innerJoin(
         glyphSequences,
@@ -93,7 +97,7 @@ export async function listOwnerOutboundQueue(
           inArray(glyphSequenceEnrollments.status, SEQUENCE_STATUSES),
         ),
       )
-      .groupBy(glyphSequenceEnrollments.status);
+      .groupBy(effectiveSequenceStatus);
 
     let individualPendingReview = 0;
     if (reviewAccess === 'available') {
@@ -150,7 +154,7 @@ export async function listOwnerOutboundQueue(
         stepNumber: sql<number | null>`null`.as('stepNumber'),
         createdAt: glyphMessages.createdAt,
         scheduledAt: sql<Date | null>`null`.as('scheduledAt'),
-        sortAt: glyphMessages.createdAt,
+        sortAt: sql<Date>`${glyphMessages.createdAt}`.as('sortAt'),
       })
       .from(glyphMessages)
       .where(messagesWhere);
@@ -158,17 +162,18 @@ export async function listOwnerOutboundQueue(
       .select({
         id: glyphSequenceEnrollments.id,
         source: sql<string>`'sequence'`.as('source'),
-        status: glyphSequenceEnrollments.status,
+        status: effectiveSequenceStatus,
         recipientName: glyphSequenceEnrollments.contactName,
         recipientEmail: glyphSequenceEnrollments.contactEmail,
         label: glyphSequences.name,
         sequenceId: glyphSequences.id,
-        stepNumber: sql<number>`(${glyphSequenceEnrollments.nextStep} + 1)::int`.as(
-          'stepNumber',
-        ),
+        stepNumber:
+          sql<number>`(${glyphSequenceEnrollments.nextStep} + 1)::int`.as(
+            'stepNumber',
+          ),
         createdAt: glyphSequenceEnrollments.createdAt,
         scheduledAt: glyphSequenceEnrollments.nextAt,
-        sortAt: glyphSequenceEnrollments.nextAt,
+        sortAt: sql<Date>`${glyphSequenceEnrollments.nextAt}`.as('sortAt'),
       })
       .from(glyphSequenceEnrollments)
       .innerJoin(
@@ -190,18 +195,20 @@ export async function listOwnerOutboundQueue(
         id: glyphIndividualDrafts.id,
         source: sql<string>`'individual_review'`.as('source'),
         status: glyphIndividualDrafts.status,
-        recipientName: sql<string>`${glyphIndividualDrafts.firstName} || ' ' || ${glyphIndividualDrafts.lastName}`.as(
-          'recipientName',
-        ),
+        recipientName:
+          sql<string>`${glyphIndividualDrafts.firstName} || ' ' || ${glyphIndividualDrafts.lastName}`.as(
+            'recipientName',
+          ),
         recipientEmail: glyphIndividualDrafts.email,
-        label: sql<string>`coalesce(${glyphIndividualBatches.batchName}, 'Individual lead cohort')`.as(
-          'label',
-        ),
+        label:
+          sql<string>`coalesce(${glyphIndividualBatches.batchName}, 'Individual lead cohort')`.as(
+            'label',
+          ),
         sequenceId: sql<string | null>`null`.as('sequenceId'),
         stepNumber: sql<number | null>`null`.as('stepNumber'),
         createdAt: glyphIndividualDrafts.createdAt,
         scheduledAt: sql<Date | null>`null`.as('scheduledAt'),
-        sortAt: glyphIndividualDrafts.updatedAt,
+        sortAt: sql<Date>`${glyphIndividualDrafts.updatedAt}`.as('sortAt'),
       })
       .from(glyphIndividualDrafts)
       .innerJoin(

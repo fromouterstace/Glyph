@@ -214,6 +214,13 @@ test('activity outbound queue merges owner drafts, sequence steps and reviewer d
   const sequenceId = randomUUID();
   const enrollmentId = randomUUID();
   const contactId = randomUUID();
+  const pausedSequenceId = randomUUID();
+  const pausedEnrollmentId = randomUUID();
+  const pausedContactId = randomUUID();
+  const attentionEnrollmentId = randomUUID();
+  const attentionMessageId = randomUUID();
+  const attentionAttemptId = randomUUID();
+  const attentionContactId = randomUUID();
   const steps = [
     { subject: 'Queued subject', body: 'PRIVATE_QUEUE_COPY', delayHours: 0 },
   ];
@@ -241,6 +248,47 @@ test('activity outbound queue merges owner drafts, sequence steps and reviewer d
        'stacy@frevana.com', 'https://glyph.example', $3::jsonb, 'active', '2027-01-03T15:00:00Z')`,
     [enrollmentId, sequenceId, JSON.stringify(steps)],
   );
+  await h.sql(
+    `INSERT INTO glyph_contacts (id, owner_id, first_name, last_name, email, email_suffix)
+     VALUES ($1, 'reviewer', 'Paused', 'Recipient', 'paused@example.invalid', 'example.invalid')`,
+    [pausedContactId],
+  );
+  await h.sql(
+    `INSERT INTO glyph_sequences (id, owner_id, name, steps, status)
+     VALUES ($1, 'reviewer', 'Paused queue sequence', $2::jsonb, 'paused')`,
+    [pausedSequenceId, JSON.stringify(steps)],
+  );
+  await h.sql(
+    `INSERT INTO glyph_sequence_enrollments
+      (id, owner_id, sequence_id, contact_email, contact_name, mailbox_email, origin, steps, status, next_at)
+     VALUES ($1, 'reviewer', $2, 'paused@example.invalid', 'Paused Recipient',
+       'stacy@frevana.com', 'https://glyph.example', $3::jsonb, 'active', '2027-01-03T16:00:00Z')`,
+    [pausedEnrollmentId, pausedSequenceId, JSON.stringify(steps)],
+  );
+  await h.sql(
+    `INSERT INTO glyph_contacts (id, owner_id, first_name, last_name, email, email_suffix)
+     VALUES ($1, 'reviewer', 'Attention', 'Recipient', 'attention@example.invalid', 'example.invalid')`,
+    [attentionContactId],
+  );
+  await h.sql(
+    `INSERT INTO glyph_sequence_enrollments
+      (id, owner_id, sequence_id, contact_email, contact_name, mailbox_email, origin, steps, status, next_at)
+     VALUES ($1, 'reviewer', $2, 'attention@example.invalid', 'Attention Recipient',
+       'stacy@frevana.com', 'https://glyph.example', $3::jsonb, 'needs_attention', '2027-01-03T17:00:00Z')`,
+    [attentionEnrollmentId, sequenceId, JSON.stringify(steps)],
+  );
+  await h.sql(
+    `INSERT INTO glyph_messages
+      (id, owner_id, recipient_email, recipient_name, subject, body, pixel_token, rfc_message_id, status)
+     VALUES ($1, 'reviewer', 'attention@example.invalid', 'Attention Recipient',
+       'Sequence attempt', 'PRIVATE_SEQUENCE_COPY', $2, $3, 'failed')`,
+    [attentionMessageId, randomUUID(), `${attentionMessageId}@glyph.mail`],
+  );
+  await h.sql(
+    `INSERT INTO glyph_sequence_attempts (id, owner_id, enrollment_id, step, message_id)
+     VALUES ($1, 'reviewer', $2, 0, $3)`,
+    [attentionAttemptId, attentionEnrollmentId, attentionMessageId],
+  );
 
   const response = await h.request('/activity/outbound-queue', {
     user: 'reviewer',
@@ -250,9 +298,12 @@ test('activity outbound queue merges owner drafts, sequence steps and reviewer d
   expect(queue).toMatchObject({
     reviewAccess: 'available',
     summary: {
-      total: 3,
+      total: 5,
       emailDrafts: 1,
+      emailFailed: 0,
       sequenceActive: 1,
+      sequencePaused: 1,
+      sequenceNeedsAttention: 1,
       individualPendingReview: 1,
     },
   });
@@ -260,16 +311,33 @@ test('activity outbound queue merges owner drafts, sequence steps and reviewer d
     'email',
     'individual_review',
     'sequence',
+    'sequence',
+    'sequence',
   ]);
+  expect(queue.items.find(({ id }) => id === pausedEnrollmentId)?.status).toBe(
+    'paused',
+  );
+  expect(
+    queue.items.find(({ id }) => id === attentionEnrollmentId)?.status,
+  ).toBe('needs_attention');
   expect(JSON.stringify(queue)).not.toContain('PRIVATE_QUEUE_COPY');
+  expect(JSON.stringify(queue)).not.toContain('PRIVATE_SEQUENCE_COPY');
   expect(JSON.stringify(queue)).not.toContain('lastError');
 
+  const otherMessageId = randomUUID();
+  await h.sql(
+    `INSERT INTO glyph_messages
+      (id, owner_id, recipient_email, recipient_name, subject, body, pixel_token, rfc_message_id)
+     VALUES ($1, 'other', 'other@example.invalid', 'Other Recipient',
+       'Other owner draft', 'OTHER_PRIVATE_COPY', $2, $3)`,
+    [otherMessageId, randomUUID(), `${otherMessageId}@glyph.mail`],
+  );
   const other = await h.request('/activity/outbound-queue', { user: 'other' });
   expect(other.status).toBe(200);
   expect(await other.json()).toMatchObject({
     reviewAccess: 'restricted',
-    summary: { total: 0, individualPendingReview: 0 },
-    items: [],
+    summary: { total: 1, emailDrafts: 1, individualPendingReview: 0 },
+    items: [{ id: otherMessageId, source: 'email' }],
   });
 });
 
