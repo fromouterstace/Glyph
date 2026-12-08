@@ -83,8 +83,10 @@ records the flow-specific controller and selection-policy extraction, its
 preserved permissions and limits, and validation evidence. The
 [Phase 5 individual-review report](modularization-phase-five-individual-review-2026-12-08.md)
 records the review controller and presentation boundaries, saved-revision and
-approval invariants, and verification results. Rich-editor and calendar
-extractions remain separate work.
+approval invariants, and verification results. The
+[Phase 5 rich-editor report](modularization-phase-five-rich-editor-2026-12-08.md)
+records the content, configuration, editor-state, and toolbar boundaries, plus
+the behavior and bundle checks. The calendar extraction remains separate work.
 
 The [end-to-end modularization audit](modularization-refactor-audit-2026-12-06.md)
 records the source inventory, dependency analysis, prioritized extraction
