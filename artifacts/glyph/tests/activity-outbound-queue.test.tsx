@@ -125,7 +125,9 @@ it('opens the outreach queue from a dashboard link', () => {
   );
 
   expect(
-    screen.getByRole('tab', { name: 'Outreach queue' }).getAttribute('aria-selected'),
+    screen
+      .getByRole('tab', { name: 'Outreach queue' })
+      .getAttribute('aria-selected'),
   ).toBe('true');
   expect(screen.getByRole('heading', { name: 'Unsent outreach' })).toBeTruthy();
   window.history.replaceState({}, '', '/activity');

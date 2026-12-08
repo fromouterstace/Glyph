@@ -83,10 +83,7 @@ export async function getOwnerOutreachSummary(
     })
     .from(glyphMessages)
     .where(
-      and(
-        eq(glyphMessages.ownerId, ownerId),
-        isNull(glyphMessages.archivedAt),
-      ),
+      and(eq(glyphMessages.ownerId, ownerId), isNull(glyphMessages.archivedAt)),
     );
 
   return {

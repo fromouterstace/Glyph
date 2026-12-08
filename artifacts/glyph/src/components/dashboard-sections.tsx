@@ -188,13 +188,16 @@ function OutreachOperations({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold">Outreach operations</h2>
+          <h2 className="font-display text-lg font-bold">
+            Outreach operations
+          </h2>
           <p className="mt-1 max-w-4xl text-xs text-muted-foreground">
             Owner-scoped status snapshot. Active sequences are enabled
-            definitions, not a worker heartbeat. Due steps are active enrollments
-            past their scheduled time. Needs attention counts enrollments;
-            failed/uncertain counts messages, so those categories can overlap.
-            This view is read-only and never triggers sends or retries.
+            definitions, not a worker heartbeat. Due steps are active
+            enrollments past their scheduled time. Needs attention counts
+            enrollments; failed/uncertain counts messages, so those categories
+            can overlap. This view is read-only and never triggers sends or
+            retries.
           </p>
         </div>
         <div className="flex shrink-0 gap-3">
@@ -238,11 +241,7 @@ function OutreachOperations({
               data-testid={`outreach-stat-${count.id}`}
               className="contents"
             >
-              <Stat
-                label={count.label}
-                value={count.value}
-                hint={count.hint}
-              />
+              <Stat label={count.label} value={count.value} hint={count.hint} />
             </div>
           ))}
         </div>
@@ -283,7 +282,10 @@ export function OverviewStats({
         >
           {query.isLoading || !o
             ? Array.from({ length: visibleMetrics.length }).map((_, index) => (
-                <div key={index} className="border-b border-r border-border p-5">
+                <div
+                  key={index}
+                  className="border-b border-r border-border p-5"
+                >
                   <Skeleton className="h-3 w-16" />
                   <Skeleton className="mt-3 h-9 w-20" />
                 </div>

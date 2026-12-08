@@ -15,6 +15,35 @@ vi.mock('@/lib/glyph', () => ({
   pct: (value: number) => `${value}%`,
 }));
 
+const query = {
+  data: {
+    readOnly: false,
+    totalSent: 2,
+    totalOpens: 1,
+    totalClicks: 0,
+    openRate: 50,
+    clickRate: 0,
+    unreadCount: 1,
+    daily: [],
+    outreach: {
+      activeSequences: 2,
+      activeEnrollments: 7,
+      dueEnrollments: 1,
+      processingEnrollments: 1,
+      pausedEnrollments: 2,
+      needsAttentionEnrollments: 1,
+      draftEmails: 3,
+      sendingEmails: 1,
+      uncertainEmails: 1,
+      failedEmails: 1,
+    },
+  },
+  isLoading: false,
+  isError: false,
+  error: null,
+  refetch: () => {},
+} as Parameters<typeof OverviewStats>[0]['query'];
+
 it('renders selected overview cards in the saved order', () => {
   const metrics = copyDefaults().metrics;
   metrics.visible.clicks = false;
@@ -25,35 +54,6 @@ it('renders selected overview cards in the saved order', () => {
     'clicks',
     'pixelLoadRate',
   ];
-  const query = {
-    data: {
-      readOnly: false,
-      totalSent: 2,
-      totalOpens: 1,
-      totalClicks: 0,
-      openRate: 50,
-      clickRate: 0,
-      unreadCount: 1,
-      daily: [],
-      outreach: {
-        activeSequences: 2,
-        activeEnrollments: 7,
-        dueEnrollments: 1,
-        processingEnrollments: 1,
-        pausedEnrollments: 2,
-        needsAttentionEnrollments: 1,
-        draftEmails: 3,
-        sendingEmails: 1,
-        uncertainEmails: 1,
-        failedEmails: 1,
-      },
-    },
-    isLoading: false,
-    isError: false,
-    error: null,
-    refetch: () => {},
-  } as Parameters<typeof OverviewStats>[0]['query'];
-
   render(<OverviewStats query={query} metrics={metrics} />);
 
   expect(screen.queryByTestId('stat-Click signals')).toBeNull();
