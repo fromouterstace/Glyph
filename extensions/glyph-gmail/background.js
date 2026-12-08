@@ -43,7 +43,15 @@ async function recoverOpenGmailTabs() {
         await chrome.scripting.insertCSS({ target, files: ['gmail.css'] });
         await chrome.scripting.executeScript({
           target,
-          files: ['messaging.js', 'calendar.js', 'gmail.js'],
+          files: [
+            'messaging.js',
+            'calendar.js',
+            'compose-policy.js',
+            'gmail-dom.js',
+            'gmail-tracking.js',
+            'gmail-lifecycle.js',
+            'gmail.js',
+          ],
         });
       } catch {
         // A closing/restricted tab must not prevent recovery of the others.

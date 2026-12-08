@@ -769,6 +769,10 @@ test('updates and browser startup refresh only open top-level Gmail tabs in scri
       assert.deepEqual(Array.from(injection.files), [
         'messaging.js',
         'calendar.js',
+        'compose-policy.js',
+        'gmail-dom.js',
+        'gmail-tracking.js',
+        'gmail-lifecycle.js',
         'gmail.js',
       ]);
       assert.deepEqual(Array.from(injection.target.frameIds), [0]);

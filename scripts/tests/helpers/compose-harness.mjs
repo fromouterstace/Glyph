@@ -15,6 +15,25 @@ const calendar = await readFile(
   new URL('../../../extensions/glyph-gmail/calendar.js', import.meta.url),
   'utf8',
 );
+const composePolicy = await readFile(
+  new URL('../../../extensions/glyph-gmail/compose-policy.js', import.meta.url),
+  'utf8',
+);
+const gmailDom = await readFile(
+  new URL('../../../extensions/glyph-gmail/gmail-dom.js', import.meta.url),
+  'utf8',
+);
+const gmailTracking = await readFile(
+  new URL('../../../extensions/glyph-gmail/gmail-tracking.js', import.meta.url),
+  'utf8',
+);
+const gmailLifecycle = await readFile(
+  new URL(
+    '../../../extensions/glyph-gmail/gmail-lifecycle.js',
+    import.meta.url,
+  ),
+  'utf8',
+);
 
 export async function trackedCompose(
   h,
@@ -85,6 +104,10 @@ export async function trackedCompose(
   try {
     dom.window.eval(messaging);
     dom.window.eval(calendar);
+    dom.window.eval(composePolicy);
+    dom.window.eval(gmailDom);
+    dom.window.eval(gmailTracking);
+    dom.window.eval(gmailLifecycle);
     dom.window.eval(script);
     await clock.tickAsync(0);
     dom.window.document.querySelector('.glyph-native-toolbar button').click();

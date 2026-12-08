@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Glyph for Gmail",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "description": "Share Calendar availability and add a tracking glyph in Gmail's own compose window.",
   "minimum_chrome_version": "120",
   "permissions": ["storage", "scripting", "alarms", "notifications"],
@@ -16,7 +16,15 @@
   "content_scripts": [
     {
       "matches": ["https://mail.google.com/*"],
-      "js": ["messaging.js", "calendar.js", "gmail.js"],
+      "js": [
+        "messaging.js",
+        "calendar.js",
+        "compose-policy.js",
+        "gmail-dom.js",
+        "gmail-tracking.js",
+        "gmail-lifecycle.js",
+        "gmail.js"
+      ],
       "css": ["gmail.css"],
       "run_at": "document_idle"
     }

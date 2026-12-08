@@ -22,6 +22,22 @@ const calendarSource = await readFile(
   new URL('../extensions/glyph-gmail/calendar.js', import.meta.url),
   'utf8',
 );
+const composePolicySource = await readFile(
+  new URL('../extensions/glyph-gmail/compose-policy.js', import.meta.url),
+  'utf8',
+);
+const gmailDomSource = await readFile(
+  new URL('../extensions/glyph-gmail/gmail-dom.js', import.meta.url),
+  'utf8',
+);
+const gmailTrackingSource = await readFile(
+  new URL('../extensions/glyph-gmail/gmail-tracking.js', import.meta.url),
+  'utf8',
+);
+const gmailLifecycleSource = await readFile(
+  new URL('../extensions/glyph-gmail/gmail-lifecycle.js', import.meta.url),
+  'utf8',
+);
 const popupSource = await readFile(
   new URL('../extensions/glyph-gmail/popup.js', import.meta.url),
   'utf8',
@@ -184,7 +200,7 @@ test('manifest and popup enforce the exact trusted Glyph origin', async () => {
       'utf8',
     ),
   );
-  assert.equal(manifest.version, '0.7.4');
+  assert.equal(manifest.version, '0.7.5');
   assert.deepEqual(manifest.optional_host_permissions, [
     `${PUBLISHED_GLYPH_ORIGIN}/*`,
   ]);
@@ -192,6 +208,10 @@ test('manifest and popup enforce the exact trusted Glyph origin', async () => {
   assert.deepEqual(manifest.content_scripts[0].js, [
     'messaging.js',
     'calendar.js',
+    'compose-policy.js',
+    'gmail-dom.js',
+    'gmail-tracking.js',
+    'gmail-lifecycle.js',
     'gmail.js',
   ]);
   const popup = await readFile(
@@ -370,6 +390,10 @@ function fixture(t, options = {}) {
   if (options.noChrome) delete dom.window.chrome;
   dom.window.eval(messagingSource);
   dom.window.eval(calendarSource);
+  dom.window.eval(composePolicySource);
+  dom.window.eval(gmailDomSource);
+  dom.window.eval(gmailTrackingSource);
+  dom.window.eval(gmailLifecycleSource);
   dom.window.eval(source);
   const document = dom.window.document;
   return {

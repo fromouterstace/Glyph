@@ -147,6 +147,9 @@ intact. Each provider retains its own retry and consent semantics.
 **Prerequisite:** Phase 0 and stable backend interfaces from Phase 2.
 **Audit coverage:** R04.
 
+**Status:** Complete. See the
+[Phase 4 Gmail extension report](modularization-phase-four-gmail-extension-2026-12-08.md).
+
 - Separate pure recipient/snapshot policy, Gmail DOM adaptation, tracking
   preparation/recovery and listener/observer lifecycle.
 - Retain the current manifest/content-script composition and bridge contract.

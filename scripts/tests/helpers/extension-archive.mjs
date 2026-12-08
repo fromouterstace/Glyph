@@ -8,13 +8,28 @@ export function extensionZip(overrides = {}) {
     background: { service_worker: 'background.js' },
     action: { default_popup: 'popup.html' },
     content_scripts: [
-      { js: ['messaging.js', 'calendar.js', 'gmail.js'], css: ['gmail.css'] },
+      {
+        js: [
+          'messaging.js',
+          'calendar.js',
+          'compose-policy.js',
+          'gmail-dom.js',
+          'gmail-tracking.js',
+          'gmail-lifecycle.js',
+          'gmail.js',
+        ],
+        css: ['gmail.css'],
+      },
     ],
   };
   const entries = {
     'manifest.json': JSON.stringify(manifest),
     'messaging.js': '// messaging',
     'calendar.js': '// availability',
+    'compose-policy.js': '// compose policy',
+    'gmail-dom.js': '// Gmail DOM',
+    'gmail-tracking.js': '// tracking',
+    'gmail-lifecycle.js': '// lifecycle',
     'gmail.js': '// compose',
     'gmail.css': 'body{}',
     'trusted-origin.js': '// origin',

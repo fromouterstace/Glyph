@@ -4,6 +4,20 @@
   const retireEvent = 'glyph:compose-retire';
   document.dispatchEvent(new Event(retireEvent));
   globalThis.glyphCompose?.dispose();
+  const gmailDom = globalThis.GlyphGmailDom;
+  const tracking = globalThis.GlyphGmailTracking;
+  const composeLifecycle = globalThis.GlyphGmailLifecycle;
+  const {
+    identity,
+    snapshot,
+    restore,
+    rewriteLinks,
+    preparationData,
+    acceptPreparation,
+    createFooter,
+    showRecovery: showTrackingRecovery,
+    preparationFailed: handlePreparationFailure,
+  } = tracking;
   const legacyToolbars = document.querySelectorAll('.glyph-native-toolbar');
   if (legacyToolbars.length) {
     // Pre-handoff extensions cannot safely surrender their in-memory tracking
@@ -35,7 +49,6 @@
   };
   const states = new WeakMap();
   const live = new Set();
-  const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
   const request = async (action, data) => {
     const result = await globalThis.glyphMessaging.send({
       channel: 'glyph:background',
@@ -48,35 +61,20 @@
       );
     return result.data;
   };
-  function showRecovery(
+  const showRecovery = (
     state,
     error = globalThis.glyphMessaging.unavailable(),
-  ) {
-    if (state.disconnected || disposed) return;
-    state.disconnected = true;
-    if (state.attached) {
-      restore(state);
-      state.body.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-    state.button.disabled = true;
-    state.calendar?.disable();
-    state.opens.disabled = true;
-    state.clicks.disabled = true;
-    state.recovery.hidden = false;
-    setStatus(state, error.message, true);
-  }
-  function preparationFailed(state, error) {
-    if (disposed) return;
-    if (state.changes.length) restore(state);
-    if (error.name === 'GlyphExtensionUnavailable') showRecovery(state, error);
-    else
-      setStatus(
-        state,
-        error.message ||
-          'Unable to prepare tracking. Your email has not been sent.',
-        true,
-      );
-  }
+  ) =>
+    showTrackingRecovery(state, error, {
+      isDisposed: () => disposed,
+      setStatus,
+    });
+  const preparationFailed = (state, error) =>
+    handlePreparationFailure(state, error, {
+      isDisposed: () => disposed,
+      setStatus,
+      showRecovery,
+    });
   function connectionFailed(state, error) {
     if (disposed) return;
     state.connected = false;
@@ -130,147 +128,7 @@
       if (!disposed && !state.disconnected) state.button.disabled = false;
     }
   }
-  function validEmail(value) {
-    const address = String(value || '').trim();
-    return emailPattern.test(address) ? address.toLowerCase() : null;
-  }
-  function validateRecipients(groups) {
-    const all = Object.values(groups).flat();
-    if (!all.length || all.length > 100)
-      throw new Error('Use between 1 and 100 To, Cc or Bcc recipients.');
-    if (new Set(all).size !== all.length)
-      throw new Error('Remove duplicate addresses across To, Cc and Bcc.');
-    return all[0];
-  }
-  function recipientRole(el, root) {
-    for (let node = el; node && node !== root; node = node.parentElement) {
-      const label = (
-        node.getAttribute('name') ||
-        node.getAttribute('data-name') ||
-        node.getAttribute('data-recipient-type') ||
-        node.getAttribute('aria-label') ||
-        ''
-      )
-        .trim()
-        .toLowerCase();
-      for (const role of ['to', 'cc', 'bcc'])
-        if (label === role || label.startsWith(`${role} `)) return role;
-      if (node.tagName === 'TR') {
-        const fields = [
-          ...node.querySelectorAll(
-            'input[name="to"], input[name="cc"], input[name="bcc"]',
-          ),
-        ];
-        const roles = new Set(fields.map((field) => field.name));
-        if (roles.size === 1) return fields[0].name;
-      }
-    }
-    return null;
-  }
-  function recipients(root, body) {
-    const groups = { to: new Set(), cc: new Set(), bcc: new Set() };
-    const unclassified = new Set();
-    for (const el of root.querySelectorAll(
-      '[email], [data-recipient-id], [data-hovercard-id], input[name="to"], input[name="cc"], input[name="bcc"], input[role="combobox"][aria-label]',
-    )) {
-      if (
-        body.contains(el) ||
-        el.closest('.glyph-native-toolbar, [name="from"], [data-name="from"]')
-      )
-        continue;
-      const email = validEmail(
-        el.getAttribute('email') ||
-          el.getAttribute('data-recipient-id') ||
-          el.getAttribute('data-hovercard-id') ||
-          el.value,
-      );
-      if (email) {
-        const role = recipientRole(el, root);
-        if (role) groups[role].add(email);
-        else unclassified.add(email);
-      }
-    }
-    // Collapsed Gmail summaries repeat chips without their original roles.
-    // Named fields/role containers take precedence over those summary chips.
-    for (const email of unclassified)
-      if (!Object.values(groups).some((addresses) => addresses.has(email)))
-        groups.to.add(email);
-    return {
-      toEmails: [...groups.to].sort(),
-      ccEmails: [...groups.cc].sort(),
-      bccEmails: [...groups.bcc].sort(),
-    };
-  }
-  function sender(root) {
-    const from = root.querySelector('input[name="from"], select[name="from"]');
-    if (from?.value) {
-      const match = from.value.match(/[^\s<>]+@[^\s<>]+/);
-      if (match) return validEmail(match[0]);
-    }
-    for (const el of document.querySelectorAll(
-      'a[href*="SignOutOptions"], [aria-label*="Google Account"], [data-tooltip*="@"]',
-    )) {
-      const label = [
-        el.getAttribute('aria-label'),
-        el.getAttribute('data-tooltip'),
-        el.getAttribute('title'),
-      ].join(' ');
-      const match = label.match(
-        /[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}/i,
-      );
-      if (match) return validEmail(match[0]);
-    }
-    return null;
-  }
-  function subject(root) {
-    return (
-      root.querySelector('input[name="subjectbox"]')?.value?.trim() ||
-      document.querySelector('h2.hP')?.textContent?.trim() ||
-      ''
-    );
-  }
-  function cleanClone(body) {
-    const clone = body.cloneNode(true);
-    clone
-      .querySelectorAll('.glyph-native-footer, .glyph-native-toolbar')
-      .forEach((el) => el.remove());
-    return clone;
-  }
-  function identity(state) {
-    return {
-      to: recipients(state.root, state.body),
-      subject: subject(state.root),
-      from: sender(state.root),
-      opens: state.opens.checked,
-      clicks: state.clicks.checked,
-    };
-  }
-  function snapshot(state) {
-    const clone = cleanClone(state.body);
-    return JSON.stringify({
-      ...identity(state),
-      text: clone.textContent,
-      links: [...clone.querySelectorAll('a[href]')].map((a) =>
-        a.getAttribute('href'),
-      ),
-      footer:
-        state.body.querySelector('.glyph-native-footer')?.innerHTML || null,
-    });
-  }
-  function originalCopy(state) {
-    const clone = cleanClone(state.body);
-    const originals = new Map(
-      state.changes.map((change) => [
-        change.trackingUrl,
-        change.href || change.anchor.textContent,
-      ]),
-    );
-    for (const anchor of clone.querySelectorAll('a[href]')) {
-      const original = originals.get(anchor.href);
-      if (original) anchor.href = original;
-    }
-    return clone;
-  }
+  const { sender } = gmailDom;
   function scheduleRefresh(state) {
     clearTimeout(state.refreshTimer);
     state.refreshTimer = setTimeout(() => {
@@ -287,7 +145,7 @@
   }
   function checkDraft(state) {
     if (!state.attached) return;
-    if (state.identity !== JSON.stringify(identity(state))) {
+    if (state.identity !== identity(state)) {
       clearTimeout(state.refreshTimer);
       restore(state);
       setStatus(
@@ -307,136 +165,9 @@
       scheduleRefresh(state);
     }
   }
-  function restore(state) {
-    clearTimeout(state.refreshTimer);
-    state.body
-      .querySelectorAll('.glyph-native-footer')
-      .forEach((el) => el.remove());
-    for (const change of state.changes) {
-      if (!change.anchor.isConnected) continue;
-      if (change.anchor.href !== change.trackingUrl) continue; // Preserve the user's edited URL.
-      if (change.generated)
-        change.anchor.replaceWith(...change.anchor.childNodes);
-      else change.anchor.setAttribute('href', change.href);
-    }
-    state.changes = [];
-    state.pendingSnapshot = null;
-    state.attached = false;
-    state.button.textContent = 'Add glyph';
-  }
   function setStatus(state, text, error = false) {
     state.status.textContent = text;
     state.status.classList.toggle('glyph-native-error', error);
-  }
-  function linkCandidates(body) {
-    const result = new Set();
-    for (const a of body.querySelectorAll('a[href]')) {
-      if (a.closest('.gmail_quote, .glyph-native-footer')) continue;
-      if (/^https?:\/\//i.test(a.href) && !/\/api\/glyph\//.test(a.href))
-        result.add(a.href);
-    }
-    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-      if (node.parentElement?.closest('a, .gmail_quote, .glyph-native-footer'))
-        continue;
-      for (const match of node.textContent.matchAll(/https?:\/\/[^\s<>"']+/g)) {
-        const url = match[0].replace(/[.,;!?)\]]+$/, '');
-        if (!/\/api\/glyph\//.test(url)) result.add(url);
-      }
-    }
-    return [...result].slice(0, 100);
-  }
-  function rewriteLinks(state, links) {
-    const byUrl = new Map(links.map((l) => [l.url, l.trackingUrl]));
-    for (const a of state.body.querySelectorAll('a[href]')) {
-      if (a.closest('.gmail_quote, .glyph-native-footer') || !byUrl.has(a.href))
-        continue;
-      state.changes.push({
-        anchor: a,
-        href: a.getAttribute('href'),
-        generated: false,
-        trackingUrl: byUrl.get(a.href),
-      });
-      a.href = byUrl.get(a.href);
-    }
-    const walker = document.createTreeWalker(state.body, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    let node;
-    while ((node = walker.nextNode())) {
-      if (!node.parentElement?.closest('a, .gmail_quote, .glyph-native-footer'))
-        nodes.push(node);
-    }
-    for (const text of nodes) {
-      const matches = [
-        ...text.textContent.matchAll(/https?:\/\/[^\s<>"']+/g),
-      ].filter((m) => byUrl.has(m[0].replace(/[.,;!?)\]]+$/, '')));
-      if (!matches.length) continue;
-      const fragment = document.createDocumentFragment();
-      let end = 0;
-      for (const match of matches) {
-        const url = match[0].replace(/[.,;!?)\]]+$/, '');
-        fragment.append(
-          document.createTextNode(text.textContent.slice(end, match.index)),
-        );
-        const anchor = document.createElement('a');
-        anchor.href = byUrl.get(url);
-        anchor.textContent = url;
-        fragment.append(anchor);
-        state.changes.push({
-          anchor,
-          generated: true,
-          href: url,
-          trackingUrl: byUrl.get(url),
-        });
-        end = match.index + url.length;
-      }
-      fragment.append(document.createTextNode(text.textContent.slice(end)));
-      text.replaceWith(fragment);
-    }
-  }
-  function preparationData(state, ctx) {
-    const groups = recipients(state.root, state.body);
-    const from = sender(state.root);
-    if (!from)
-      throw new Error(
-        'Cannot verify the active Gmail account. Open Gmail with the connected account.',
-      );
-    if (from !== ctx.email.toLowerCase())
-      throw new Error(`Switch Gmail to ${ctx.email} before adding a glyph.`);
-    const primary = validateRecipients(groups);
-    const title = subject(state.root);
-    const copy = originalCopy(state);
-    const text = copy.textContent.trim();
-    if (!title || !text)
-      throw new Error('Add a subject and message before adding a glyph.');
-    if (!state.opens.checked && !state.clicks.checked)
-      throw new Error('Enable open or link tracking.');
-    return {
-      composeKey: state.composeKey,
-      recipientEmail: primary,
-      ...groups,
-      recipientName: '',
-      senderEmail: from,
-      subject: title,
-      body: text,
-      trackOpens: state.opens.checked,
-      trackClicks: state.clicks.checked,
-      urls: linkCandidates(copy),
-    };
-  }
-  function acceptPreparation(state, before, refreshing) {
-    if (state.disconnected || !globalThis.glyphMessaging.available())
-      throw globalThis.glyphMessaging.unavailable();
-    if (disposed || !state.body.isConnected) return false;
-    if (before === snapshot(state)) return true;
-    if (!refreshing)
-      throw new Error(
-        'The draft changed while preparing. Click Add glyph again.',
-      );
-    checkDraft(state);
-    if (state.attached) scheduleRefresh(state);
-    return false;
   }
   async function apply(state, refreshing = false) {
     if (disposed || state.busy || state.disconnected) return;
@@ -481,30 +212,17 @@
     }
     const before = snapshot(state);
     const response = await request('prepare', preparationData(state, ctx));
-    if (!acceptPreparation(state, before, refreshing)) return;
+    if (
+      !acceptPreparation(state, before, refreshing, {
+        isDisposed: () => disposed,
+        checkDraft,
+        scheduleRefresh,
+      })
+    )
+      return;
     if (refreshing) restore(state);
     rewriteLinks(state, response.links);
-    const footer = document.createElement('div');
-    footer.className = 'glyph-native-footer';
-    footer.style.cssText =
-      'margin-top:20px;font:11px Arial,sans-serif;color:#777';
-    const marker = document.createElement('a');
-    marker.href = response.markerUrl;
-    marker.textContent = 'Sent with Glyph';
-    marker.style.color = '#777';
-    footer.append(
-      marker,
-      document.createTextNode(' · Engagement tracking enabled'),
-    );
-    if (response.pixelUrl) {
-      const img = document.createElement('img');
-      img.src = response.pixelUrl;
-      img.width = 1;
-      img.height = 1;
-      img.alt = '';
-      img.style.cssText = 'border:0;width:1px;height:1px';
-      footer.append(img);
-    }
+    const footer = createFooter(response);
     state.body.append(footer);
     state.footer = footer.cloneNode(true);
     // Inform Gmail that the draft changed; do not replace its editor contents,
@@ -512,118 +230,11 @@
     state.body.dispatchEvent(new Event('input', { bubbles: true }));
     state.attached = true;
     state.snapshot = snapshot(state);
-    state.identity = JSON.stringify(identity(state));
+    state.identity = identity(state);
     state.button.textContent = 'Remove glyph';
     setStatus(state, 'Glyph ready · shared message signals · use Gmail Send');
   }
-  const editorSelector =
-    '[contenteditable="true"][role="textbox"], [contenteditable="true"][g_editable="true"]';
-  const sendSelector =
-    '[role="button"][data-tooltip^="Send"], [role="button"][aria-label^="Send"], button[aria-label^="Send"]';
-  function composeEditors(root) {
-    const editors = [...root.querySelectorAll(editorSelector)].filter(
-      (node) => !node.closest('.gmail_quote, .glyph-native-toolbar'),
-    );
-    // Gmail marks the message body with g_editable. Other editable boxes in a
-    // compose, such as Gemini's "Describe your change" prompt, are not the
-    // outgoing message and must not make the compose look ambiguous.
-    const bodies = editors.filter(
-      (node) => node.getAttribute('g_editable') === 'true',
-    );
-    return bodies.length ? bodies : editors;
-  }
-  function composeRoot(body) {
-    const candidates = [];
-    for (let node = body.parentElement; node; node = node.parentElement) {
-      if (
-        node.matches('.M9, [role="dialog"], form, .AD, .ip') &&
-        !node.closest('[contenteditable="true"], [g_editable="true"]') &&
-        composeEditors(node).length === 1
-      )
-        candidates.push(node);
-    }
-    // A .M9 editor wrapper does not always include Gmail's Send footer.
-    // Prefer the enclosing single-compose container with native controls.
-    return (
-      candidates.find((node) => node.querySelector(sendSelector)) ||
-      candidates[0]
-    );
-  }
-  // Only the outgoing message body gets controls, never helper editors such as
-  // Gemini prompts, and only inside a recognizable compose.
-  function messageRoot(body) {
-    const root = composeRoot(body);
-    if (!root || !composeEditors(root).includes(body)) return null;
-    if (
-      !body.hasAttribute('g_editable') &&
-      !root.querySelector('input[name="subjectbox"]')
-    )
-      return null;
-    return root;
-  }
-  function placeBeforeActionTable({ body, root, toolbar }, send) {
-    // Real Gmail footers use table cells with constrained heights/widths.
-    // A block inside .btC is not an independent row and can be clipped.
-    // Put our row before the action table, without changing its cells.
-    const table = send?.closest('table');
-    if (
-      table &&
-      root.contains(table) &&
-      !table.contains(body) &&
-      !table.parentElement.closest(
-        '[contenteditable="true"], [g_editable="true"]',
-      )
-    ) {
-      if (
-        toolbar.parentElement !== table.parentElement ||
-        toolbar.nextElementSibling !== table
-      )
-        table.before(toolbar);
-      return true;
-    }
-    return false;
-  }
-  function placeToolbar(state) {
-    const { body, toolbar } = state;
-    const root = composeRoot(body) || state.root;
-    state.root = root;
-    // Gmail's inline replies and pop-out composes have different containers.
-    // Anchor to the native Send control, never to the editable body or its
-    // wrapper. Do not change Gmail's button, layout, or send handlers.
-    const send = [...root.querySelectorAll(sendSelector)].find(
-      (node) =>
-        !node.closest(
-          '.glyph-native-toolbar, .gmail_quote, [contenteditable="true"], [g_editable="true"]',
-        ),
-    );
-    if (placeBeforeActionTable(state, send)) return;
-    // Gmail often wraps Send in a narrow floating div inside a wider .btC
-    // action cell. Use the full action cell so tracking is not squeezed among
-    // Send, formatting, attachments and trash.
-    const parent = send?.closest('.btC') || send?.parentElement;
-    const safeParent = safeToolbarParent(parent, body);
-    if (safeParent) {
-      if (
-        toolbar.parentElement !== parent ||
-        parent.firstElementChild !== toolbar
-      )
-        parent.prepend(toolbar);
-    } else if (!root.closest('[contenteditable="true"], [g_editable="true"]')) {
-      // Unknown/localized Gmail layout: keep controls below the compose rather
-      // than inserting anything into the outgoing draft. Re-anchor on rescan
-      // if Gmail mounts its Send controls later.
-      if (toolbar.parentElement !== root) root.append(toolbar);
-    }
-  }
-  function safeToolbarParent(parent, body) {
-    return (
-      parent &&
-      !body.contains(parent) &&
-      !parent.contains(body) &&
-      !parent.closest('[contenteditable="true"], [g_editable="true"]') &&
-      !['TABLE', 'TBODY', 'THEAD', 'TFOOT', 'TR'].includes(parent.tagName)
-    );
-  }
+  const { editorSelector, messageRoot, placeToolbar } = gmailDom;
   function attach(body, root) {
     const handlers = [];
     const on = (...args) => handlers.push(listen(...args));
@@ -786,62 +397,21 @@
       if (root) attach(body, root);
     }
   }
-  // Check synchronously before Gmail handles Send or a shortcut. Never cancel
-  // the event: if a recipient/subject changed, send the user's untracked draft.
-  function invalidateChanged() {
-    if (!globalThis.glyphMessaging.available()) {
-      for (const state of live) showRecovery(state);
-      return;
-    }
-    for (const state of live) {
-      const wasAttached = state.attached;
-      checkDraft(state);
-      if (wasAttached && !state.attached)
-        state.body.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-  }
-  for (const event of ['click', 'keydown', 'input', 'change']) {
-    listen(document, event, invalidateChanged, true);
-  }
-  let queued = false;
-  const observer = new MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    setTimeout(() => {
-      queued = false;
-      scan();
-    }, 250);
+  const lifecycle = composeLifecycle.start({
+    document,
+    cleanups,
+    live,
+    listen,
+    isDisposed: () => disposed,
+    setDisposed: (value) => {
+      disposed = value;
+    },
+    restore,
+    showRecovery,
+    checkDraft,
+    scan,
+    retireEvent,
   });
-  observer.observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-    attributes: true,
-    attributeFilter: [
-      'email',
-      'data-recipient-id',
-      'href',
-      'src',
-      'role',
-      'contenteditable',
-      'g_editable',
-    ],
-  });
-  function dispose() {
-    if (disposed) return;
-    disposed = true;
-    observer.disconnect();
-    for (const cleanup of cleanups) cleanup();
-    for (const state of live) {
-      if (state.attached) {
-        restore(state);
-        state.body.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      state.toolbar.remove();
-    }
-    live.clear();
-  }
-  listen(document, retireEvent, dispose);
-  globalThis.glyphCompose = { dispose };
+  globalThis.glyphCompose = lifecycle;
   scan();
 })();
