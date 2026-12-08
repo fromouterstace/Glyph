@@ -1,24 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useUser } from '@clerk/react';
-import { useQueryClient } from '@tanstack/react-query';
 import {
-  useGetSystemAccess,
-  getGetSystemAccessQueryKey,
-  useListSalesforceLeads,
-  getListSalesforceLeadsQueryKey,
-  useEnrollSalesforceLeads,
-  getGetSequenceAnalyticsQueryKey,
-  getGetSequenceQueryKey,
-  getListContactsQueryKey,
   type SalesforceLead,
   type SalesforceLeadPage,
 } from '@workspace/api-client-react';
 import { errorText } from '@/lib/glyph';
-import {
-  PUBLISHED_GLYPH_ORIGIN,
-  validTrackingOrigin,
-} from '@/lib/tracking-origin';
+import { PUBLISHED_GLYPH_ORIGIN } from '@/lib/tracking-origin';
 import { SalesforceCopyPreviewPage } from '@/components/salesforce-copy-preview';
+import { useSalesforceLeadPicker } from '@/hooks/use-salesforce-lead-picker';
 
 export function SalesforceSequencePicker({
   sequenceId,
@@ -48,131 +37,6 @@ export function SalesforceLeadPicker({ sequenceId }: { sequenceId: string }) {
     />
   ) : null;
 }
-function useLeadPicker({
-  userId,
-  sequenceId,
-}: {
-  userId: string;
-  sequenceId: string;
-}) {
-  const cache = useQueryClient();
-  const searchInput = useRef<HTMLInputElement>(null);
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState<{ search: string; after?: string }>({
-    search: '',
-  });
-  const [selection, setSelection] = useState({
-    scope: '',
-    ids: [] as string[],
-    confirmed: false,
-  });
-  const [message, setMessage] = useState<string | null>(null);
-  const access = useGetSystemAccess({
-    query: {
-      queryKey: [...getGetSystemAccessQueryKey(), userId],
-      retry: false,
-    },
-  });
-  const admin =
-    !!access.data?.isSystemAdmin && !access.isPending && !access.isError;
-  const leads = useListSalesforceLeads(page, {
-    query: {
-      queryKey: [...getListSalesforceLeadsQueryKey(page), userId],
-      enabled: admin,
-      retry: false,
-      refetchOnWindowFocus: false,
-    },
-  });
-  const enroll = useEnrollSalesforceLeads();
-  const scope = leads.data?.organizationId ?? '';
-  const lastOrganization = useRef(scope);
-  useEffect(() => {
-    if (scope && lastOrganization.current !== scope) {
-      lastOrganization.current = scope;
-      setSelection({ scope, ids: [], confirmed: false });
-      setMessage(null);
-    }
-  }, [scope]);
-  const selected = selection.scope === scope ? selection.ids : [];
-  const confirmed = selection.scope === scope && selection.confirmed;
-  const busy = enroll.isPending;
-  const origin = globalThis.location?.origin ?? '';
-  const preview = !validTrackingOrigin(origin, origin);
-  const unavailable = leads.isError || leads.isFetching || !leads.data;
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (
-      preview ||
-      !admin ||
-      !scope ||
-      !selected.length ||
-      !confirmed ||
-      unavailable ||
-      busy
-    )
-      return;
-    setMessage(null);
-    enroll.mutate(
-      {
-        data: {
-          sequenceId,
-          organizationId: scope,
-          leadIds: selected,
-          permissionConfirmed: true,
-        },
-      },
-      {
-        onSuccess: (result) => {
-          setMessage(
-            `Imported ${result.imported} new contacts. Enrolled ${result.enrolled}; skipped ${result.skipped} duplicates.`,
-          );
-          setSelection({ scope, ids: [], confirmed: false });
-          void cache.invalidateQueries({
-            queryKey: getGetSequenceQueryKey(sequenceId),
-          });
-          void cache.invalidateQueries({
-            queryKey: getGetSequenceAnalyticsQueryKey(sequenceId),
-          });
-          void cache.invalidateQueries({ queryKey: getListContactsQueryKey() });
-        },
-      },
-    );
-  }
-  function find(event: FormEvent) {
-    event.preventDefault();
-    if (busy) return;
-    // A clicked submit button loses focus when the fetch disables it.
-    // Return focus before that render so subsequent keystrokes remain usable.
-    searchInput.current?.focus({ preventScroll: true });
-    setPage({ search: search.trim() });
-    setSelection({ scope: '', ids: [], confirmed: false });
-    setMessage(null);
-    enroll.reset();
-  }
-  return {
-    access,
-    admin,
-    searchInput,
-    search,
-    setSearch,
-    page,
-    setPage,
-    selection,
-    setSelection,
-    message,
-    leads,
-    enroll,
-    scope,
-    selected,
-    confirmed,
-    busy,
-    preview,
-    unavailable,
-    submit,
-    find,
-  };
-}
-
 function LeadPicker(props: { userId: string; sequenceId: string }) {
   const { sequenceId } = props;
   const {
@@ -183,19 +47,21 @@ function LeadPicker(props: { userId: string; sequenceId: string }) {
     setSearch,
     page,
     setPage,
-    setSelection,
     message,
     leads,
     enroll,
-    scope,
     selected,
     confirmed,
     busy,
     preview,
     unavailable,
+    toggle,
+    selectAll,
+    clearSelection,
+    confirm,
     submit,
     find,
-  } = useLeadPicker(props);
+  } = useSalesforceLeadPicker(props);
   if (!admin)
     return (
       <div className="mt-3 text-sm">
@@ -266,23 +132,9 @@ function LeadPicker(props: { userId: string; sequenceId: string }) {
         busy={busy}
         after={page.after}
         onPage={(after) => setPage({ search: page.search, after })}
-        toggle={(id) =>
-          setSelection({
-            scope,
-            confirmed: false,
-            ids: selected.includes(id)
-              ? selected.filter((value) => value !== id)
-              : [...selected, id],
-          })
-        }
-        selectAll={(ids) =>
-          setSelection({
-            scope,
-            confirmed: false,
-            ids: [...new Set([...selected, ...ids])].slice(0, 50),
-          })
-        }
-        clear={() => setSelection({ scope, confirmed: false, ids: [] })}
+        toggle={toggle}
+        selectAll={selectAll}
+        clear={clearSelection}
       />
       <SelectionForm
         count={selected.length}
@@ -291,9 +143,7 @@ function LeadPicker(props: { userId: string; sequenceId: string }) {
         unavailable={unavailable}
         preview={preview}
         submit={submit}
-        confirm={(value) =>
-          setSelection({ scope, ids: selected, confirmed: value })
-        }
+        confirm={confirm}
       />
       {enroll.isError && (
         <p role="alert">

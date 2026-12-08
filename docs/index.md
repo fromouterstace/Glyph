@@ -77,8 +77,11 @@ records the utility, route/provider/session extraction and its regression and
 lazy-bundle evidence. The
 [Phase 5 composer report](modularization-phase-five-composer-2026-12-08.md)
 records the composer controller and presentation extraction and its
-behavior-preservation tests. Remaining Phase 5 feature extractions are separate
-work.
+behavior-preservation tests. The
+[Phase 5 audience/enrollment report](modularization-phase-five-audience-enrollment-2026-12-08.md)
+records the flow-specific controller and selection-policy extraction, its
+preserved permissions and limits, and validation evidence. Individual review,
+rich-editor, and calendar extractions remain separate work.
 
 The [end-to-end modularization audit](modularization-refactor-audit-2026-12-06.md)
 records the source inventory, dependency analysis, prioritized extraction

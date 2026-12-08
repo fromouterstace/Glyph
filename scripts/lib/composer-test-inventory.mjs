@@ -17,6 +17,7 @@ export const composerSuites = {
     'artifacts/glyph/tests/shell-nav.test.tsx',
     'artifacts/glyph/tests/slack-settings.test.tsx',
     'artifacts/glyph/tests/salesforce-settings.test.tsx',
+    'artifacts/glyph/tests/audience-selection.test.tsx',
     'artifacts/glyph/tests/salesforce-sequence-picker.test.tsx',
     'artifacts/glyph/tests/salesforce-report-enrollment.test.tsx',
     'artifacts/glyph/tests/salesforce-copy-preview.test.tsx',
