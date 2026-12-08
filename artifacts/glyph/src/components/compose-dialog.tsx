@@ -1,14 +1,5 @@
-import { useState } from 'react';
 import { useUser } from '@clerk/react';
 import { Send, Save, Loader2, CalendarDays } from 'lucide-react';
-import {
-  useCreateMessage,
-  useUpdateMessage,
-  useSendMessage,
-  type Message,
-  type MessageInput,
-  type Attachment,
-} from '@workspace/api-client-react';
 import {
   Dialog,
   DialogContent,
@@ -27,45 +18,27 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
-import {
-  ComposerBody,
-  messageTooLong,
-  type ComposerInsertion,
-} from '@/components/composer-body';
-import { composerAttachments, initialComposerForm } from '@/lib/composer-form';
-import {
-  initialRecipients,
-  recipientInput,
-  recipientError,
-  type RecipientText,
-} from '@/lib/composer-recipients';
-import { ComposerRecipients, RecipientReview } from './composer-recipients';
-import { useComposerDelivery } from '@/hooks/use-composer-delivery';
+import { ComposerBody } from '@/components/composer-body';
+import { ComposerRecipients } from './composer-recipients';
 import {
   ComposerDeliveryNotice,
   ComposerDeliveryWarning,
 } from './composer-delivery';
-import {
-  EmailAttachments,
-  releaseUnusedAttachment,
-} from '@/components/email-attachments';
+import { EmailAttachments } from '@/components/email-attachments';
 import { Switch } from '@/components/ui/switch';
-import { useToast } from '@/hooks/use-toast';
-import { errorText, useInvalidateAll } from '@/lib/glyph';
 import { Caveat } from '@/components/bits';
 import { SalesforceFieldInsert } from '@/components/salesforce-field-insert';
-import { useComposeFields } from '@/hooks/use-compose-fields';
+import {
+  useComposeSession,
+  type ComposeDialogProps,
+} from '@/hooks/use-compose-session';
+import { ComposeReview, ComposerRow } from '@/components/composer-review';
 import {
   CalendarPanel,
   type CalendarBookingInsertion,
 } from '@/components/calendar-availability';
 
-type ComposeDialogProps = {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  message?: Message | null;
-  onSaved?: (m: Message) => void;
-};
+export type { ComposeDialogProps } from '@/hooks/use-compose-session';
 
 function CalendarAvailabilityInComposer({
   open,
@@ -81,21 +54,6 @@ function CalendarAvailabilityInComposer({
     </div>
   );
 }
-
-function composerContext(
-  message: Message | null | undefined,
-  draftId: string | null,
-) {
-  return {
-    reply: message?.isReply,
-    title: message?.isReply
-      ? 'Reply in conversation'
-      : draftId
-        ? 'Edit draft'
-        : 'New tracked email',
-  };
-}
-
 export function ComposeDialog(props: ComposeDialogProps) {
   const { user, isLoaded } = useUser();
   if (!props.open) return null;
@@ -114,184 +72,6 @@ export function ComposeDialog(props: ComposeDialogProps) {
     />
   );
 }
-
-function useComposeSession({
-  onOpenChange,
-  message,
-  onSaved,
-}: ComposeDialogProps & { senderName: string; senderLoaded: boolean }) {
-  const { toast } = useToast();
-  const invalidate = useInvalidateAll();
-  const { settings, deliveryIssue, recheckSettings } = useComposerDelivery();
-  const create = useCreateMessage();
-  const update = useUpdateMessage();
-  const send = useSendMessage();
-  const [form, setForm] = useState<MessageInput>(() =>
-    initialComposerForm(message, settings),
-  );
-  const [draftId, setDraftId] = useState<string | null>(message?.id ?? null);
-  const context = composerContext(message, draftId);
-  const [recipients, setRecipients] = useState(() =>
-    initialRecipients(message),
-  );
-  const [confirm, setConfirm] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [files, setFiles] = useState<Attachment[]>(() =>
-    composerAttachments(message),
-  );
-  const [uploading, setUploading] = useState(false);
-  const [fieldPending, setFieldPending] = useState(false);
-  const [removedFiles, setRemovedFiles] = useState<string[]>([]);
-  const [calendarOpen, setCalendarOpen] = useState(false);
-  const [calendarInsertion, setCalendarInsertion] =
-    useState<ComposerInsertion | null>(null);
-  // One chosen Salesforce record per compose session, shared by subject/body.
-  const fields = useComposeFields({
-    subject: form.subject,
-    reply: context.reply === true,
-    setSubject: (v) => set('subject', v),
-    onEdit: () => setConfirm(false),
-  });
-  const changeFiles = (next: Attachment[]) => {
-    setRemovedFiles((ids) => [
-      ...new Set([
-        ...ids,
-        ...files
-          .filter((f) => !next.some((n) => n.id === f.id))
-          .map((f) => f.id),
-      ]),
-    ]);
-    setFiles(next);
-    set(
-      'attachmentIds',
-      next.map((f) => f.id),
-    );
-    setConfirm(false);
-  };
-
-  const set = <K extends keyof MessageInput>(k: K, v: MessageInput[K]) =>
-    setForm((f) => ({ ...f, [k]: v }));
-  const setRecipient = (value: string) =>
-    setForm((f) => ({
-      ...f,
-      recipientEmail: value,
-      recipientName:
-        value.trim().toLowerCase() === f.recipientEmail.trim().toLowerCase()
-          ? f.recipientName
-          : '',
-    }));
-  const changeRecipients = (value: RecipientText) => {
-    setRecipients(value);
-    setRecipient(recipientInput(value).recipientEmail);
-    setConfirm(false);
-  };
-  const valid =
-    !recipientError(recipients) &&
-    form.subject.trim() &&
-    form.body.trim() &&
-    !messageTooLong(form);
-  const mutating = [create, update, send].some((m) => m.isPending);
-  const busy = [mutating, uploading, fieldPending].some(Boolean);
-
-  async function save(): Promise<Message | null> {
-    setErr(null);
-    const data = {
-      ...form,
-      ...recipientInput(recipients),
-      recipientName: form.recipientName.trim(),
-    };
-    try {
-      const m = draftId
-        ? await update.mutateAsync({ id: draftId, data })
-        : await create.mutateAsync({ data });
-      setDraftId(m.id);
-      for (const id of removedFiles) {
-        if (!(await releaseUnusedAttachment(id)))
-          toast({
-            title: 'Draft saved; unused file cleanup could not finish',
-            description:
-              'The file remains private. It is not attached to this draft.',
-          });
-      }
-      setRemovedFiles([]);
-      invalidate();
-      onSaved?.(m);
-      return m;
-    } catch (e) {
-      setErr(errorText(e));
-      return null;
-    }
-  }
-
-  async function saveOnly() {
-    const m = await save();
-    if (m) {
-      toast({ title: 'Draft saved', description: m.subject });
-      onOpenChange(false);
-    }
-  }
-
-  async function saveThenConfirm() {
-    if (deliveryIssue) return;
-    const m = await save();
-    if (m) setConfirm(true);
-  }
-
-  async function doSend() {
-    if (!draftId || deliveryIssue) return;
-    try {
-      const m = await send.mutateAsync({ id: draftId });
-      invalidate();
-      setConfirm(false);
-      onOpenChange(false);
-      onSaved?.(m);
-      toast({
-        title:
-          m.status === 'sent' ? 'Sent through Gmail' : `Status: ${m.status}`,
-        description: `${m.recipientEmail} · ${m.subject}`,
-      });
-    } catch (e) {
-      setConfirm(false);
-      setErr(errorText(e));
-      invalidate();
-    }
-  }
-  return {
-    context,
-    form,
-    setForm,
-    set,
-    recipients,
-    changeRecipients,
-    confirm,
-    setConfirm,
-    err,
-    files,
-    changeFiles,
-    setUploading,
-    setErr,
-    fieldPending,
-    setFieldPending,
-    calendarOpen,
-    setCalendarOpen,
-    calendarInsertion,
-    setCalendarInsertion,
-    fields,
-    deliveryIssue,
-    recheckSettings,
-    mutating,
-    uploading,
-    valid,
-    busy,
-    create,
-    update,
-    send,
-    saveOnly,
-    saveThenConfirm,
-    doSend,
-  };
-}
-
 function ComposeSession(
   props: ComposeDialogProps & { senderName: string; senderLoaded: boolean },
 ) {
@@ -359,7 +139,7 @@ function ComposeSession(
               value={recipients}
               onChange={changeRecipients}
             />
-            <Row label="Sender">
+            <ComposerRow label="Sender">
               <Input
                 data-testid="input-sender-name"
                 aria-label="Sender name"
@@ -372,8 +152,8 @@ function ComposeSession(
                 }
                 className="border-0 bg-transparent shadow-none focus-visible:ring-0"
               />
-            </Row>
-            <Row label="Subject">
+            </ComposerRow>
+            <ComposerRow label="Subject">
               <Input
                 data-testid="input-subject"
                 {...fields.subjectTrack}
@@ -384,7 +164,7 @@ function ComposeSession(
                 className="border-0 bg-transparent font-medium shadow-none focus-visible:ring-0"
                 maxLength={200}
               />
-            </Row>
+            </ComposerRow>
             <div className="flex flex-wrap items-start gap-2 px-5 py-3">
               <button
                 type="button"
@@ -545,49 +325,5 @@ function ComposeSession(
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-}
-
-function ComposeReview({
-  form,
-  files,
-  recipients,
-}: {
-  form: MessageInput;
-  files: Attachment[];
-  recipients: RecipientText;
-}) {
-  return (
-    <div className="grid grid-cols-[70px_1fr] gap-y-1.5 border border-border bg-background p-3 font-mono text-xs text-foreground">
-      <RecipientReview value={recipients} />
-      <span className="text-muted-foreground">SUBJECT</span>
-      <span data-testid="text-confirm-subject">{form.subject}</span>
-      <span className="text-muted-foreground">FILES</span>
-      <span>
-        {files.length ? files.map((file) => file.name).join(', ') : 'None'}
-      </span>
-      <span className="text-muted-foreground">GLYPH</span>
-      <span>
-        {form.trackOpens ? 'pixel tracking' : 'no pixel'} ·{' '}
-        {form.trackClicks ? 'links tracked' : 'links untouched'}
-      </span>
-    </div>
-  );
-}
-
-function Row({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center px-3">
-      <span className="w-16 shrink-0 pl-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-        {label}
-      </span>
-      {children}
-    </div>
   );
 }

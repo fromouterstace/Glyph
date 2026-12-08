@@ -4,6 +4,18 @@ import type {
   SettingsInput,
 } from '@workspace/api-client-react';
 
+export type ComposerInsertion = {
+  id: string;
+  text: string;
+  introduction?: string;
+  links?: { label: string; url: string }[];
+  closing?: string;
+};
+
+export function messageTooLong(form: MessageInput) {
+  return form.body.length > 50000 || (form.bodyHtml?.length ?? 0) > 50000;
+}
+
 export function composerAttachments(message?: Message | null) {
   return message?.attachments ?? [];
 }

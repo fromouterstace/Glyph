@@ -32,6 +32,8 @@ export const composerSuites = {
     'artifacts/glyph/tests/library-pdf-preview.test.tsx',
     'artifacts/glyph/tests/library-pdf-render.test.tsx',
     'artifacts/glyph/tests/session-recovery.test.tsx',
+    'artifacts/glyph/tests/app-paths.test.tsx',
+    'artifacts/glyph/tests/app-session-bridge.test.tsx',
     'artifacts/glyph/tests/directory-search.test.tsx',
     'artifacts/glyph/tests/directory-pagination.test.tsx',
     'artifacts/glyph/tests/companies-list.test.tsx',

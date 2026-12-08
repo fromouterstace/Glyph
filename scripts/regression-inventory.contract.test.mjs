@@ -10,7 +10,7 @@ import { APP_FEATURE_CHUNKS } from './lib/smoke-assets.mjs';
 import { protectedPages } from './lib/route-chunks.mjs';
 
 const app = readFileSync(
-  new URL('../artifacts/glyph/src/App.tsx', import.meta.url),
+  new URL('../artifacts/glyph/src/components/app-routes.tsx', import.meta.url),
   'utf8',
 );
 const chunks = APP_FEATURE_CHUNKS;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(
-  new URL('../artifacts/glyph/src/App.tsx', import.meta.url),
+  new URL('../artifacts/glyph/src/components/app-routes.tsx', import.meta.url),
   'utf8',
 );
 const shell = readFileSync(

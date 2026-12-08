@@ -13,7 +13,8 @@ The [product canon](glyph-canon.md), [testing canon](testing-canon.md),
 [safety status](safety-status.md) remain authoritative. Audit measurements are
 dated observations, not evidence that today's gates or production are healthy.
 
-**Current status:** Phases 0–3 are complete.
+**Current status:** Phases 0–4 are complete; Phase 5 shared frontend foundations
+and the composer controller extraction are complete.
 Phase 0's baseline and behavior/test matrix are recorded in
 [`modularization-phase-zero-baseline-2026-12-06.md`](modularization-phase-zero-baseline-2026-12-06.md);
 Phase 1's extracted interfaces and validation evidence are recorded in
@@ -22,8 +23,8 @@ Phase 2's route and transport boundaries are recorded in
 [`modularization-phase-two-mailbox-boundaries-2026-12-07.md`](modularization-phase-two-mailbox-boundaries-2026-12-07.md).
 Phase 3's worker lifecycle and side-effect evidence is recorded in
 [`modularization-phase-three-worker-lifecycle-2026-12-07.md`](modularization-phase-three-worker-lifecycle-2026-12-07.md).
-Phases 4–6 are not started. This roadmap is not authorization to begin them
-automatically.
+Phase 6 has not started. Later Phase 5 deliveries remain separately scoped;
+this roadmap is not authorization to begin them automatically.
 
 ## Rules for every phase
 
@@ -175,6 +176,12 @@ clearing, scoped selection, report fingerprints, copy-review invalidation,
 attachment generations, partial approval outcomes and timezone behavior.
 Bundle/lazy-route gates remain intact. Different picker limits and permissions
 are not flattened into a universal flow.
+
+**Status:** Shared frontend foundations and composer controller extraction are
+complete. See the [Phase 5 foundations report](modularization-phase-five-foundations-2026-12-08.md)
+and [composer report](modularization-phase-five-composer-2026-12-08.md).
+Audience/enrollment, individual review, rich-editor, and calendar extractions
+remain separate deliveries.
 
 ## Phase 6 — Reorganize validation and contract ownership
 

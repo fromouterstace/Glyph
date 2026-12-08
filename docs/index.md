@@ -72,6 +72,14 @@ side-effect behavior, and in-flight shutdown limits.
 The [Phase 4 Gmail extension report](modularization-phase-four-gmail-extension-2026-12-08.md)
 records the content-script extraction and regression evidence.
 
+The [Phase 5 shared frontend foundations report](modularization-phase-five-foundations-2026-12-08.md)
+records the utility, route/provider/session extraction and its regression and
+lazy-bundle evidence. The
+[Phase 5 composer report](modularization-phase-five-composer-2026-12-08.md)
+records the composer controller and presentation extraction and its
+behavior-preservation tests. Remaining Phase 5 feature extractions are separate
+work.
+
 The [end-to-end modularization audit](modularization-refactor-audit-2026-12-06.md)
 records the source inventory, dependency analysis, prioritized extraction
 opportunities, risky non-refactors and behavior-preservation requirements.
