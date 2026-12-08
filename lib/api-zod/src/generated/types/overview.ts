@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DailyStat } from './dailyStat';
+import type { OutreachSummary } from './outreachSummary';
 
 export interface Overview {
   readOnly: boolean;
@@ -16,4 +17,5 @@ export interface Overview {
   clickRate: number;
   unreadCount: number;
   daily: DailyStat[];
+  outreach: OutreachSummary;
 }

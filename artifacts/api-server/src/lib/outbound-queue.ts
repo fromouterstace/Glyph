@@ -37,6 +37,65 @@ const effectiveSequenceStatus = sql<string>`case
   else ${glyphSequenceEnrollments.status}
 end`;
 
+export async function getOwnerOutreachSummary(
+  tx: OwnerTransaction,
+  ownerId: string,
+  now: Date,
+) {
+  const [activeSequenceCount] = await tx
+    .select({ total: count() })
+    .from(glyphSequences)
+    .where(
+      and(
+        eq(glyphSequences.ownerId, ownerId),
+        eq(glyphSequences.status, 'active'),
+      ),
+    );
+  const [enrollmentCounts] = await tx
+    .select({
+      activeEnrollments: sql<number>`count(*) filter (where ${effectiveSequenceStatus} = 'active')::int`,
+      dueEnrollments: sql<number>`count(*) filter (where ${effectiveSequenceStatus} = 'active' and ${glyphSequenceEnrollments.nextAt} <= ${now})::int`,
+      processingEnrollments: sql<number>`count(*) filter (where ${glyphSequenceEnrollments.status} = 'processing')::int`,
+      pausedEnrollments: sql<number>`count(*) filter (where ${effectiveSequenceStatus} = 'paused')::int`,
+      needsAttentionEnrollments: sql<number>`count(*) filter (where ${glyphSequenceEnrollments.status} = 'needs_attention')::int`,
+    })
+    .from(glyphSequenceEnrollments)
+    .innerJoin(
+      glyphSequences,
+      and(
+        eq(glyphSequences.id, glyphSequenceEnrollments.sequenceId),
+        eq(glyphSequences.ownerId, ownerId),
+        ne(glyphSequences.status, 'archived'),
+      ),
+    )
+    .where(
+      and(
+        eq(glyphSequenceEnrollments.ownerId, ownerId),
+        inArray(glyphSequenceEnrollments.status, SEQUENCE_STATUSES),
+      ),
+    );
+  const [emailCounts] = await tx
+    .select({
+      draftEmails: sql<number>`count(*) filter (where ${glyphMessages.status} = 'draft')::int`,
+      sendingEmails: sql<number>`count(*) filter (where ${glyphMessages.status} = 'sending')::int`,
+      uncertainEmails: sql<number>`count(*) filter (where ${glyphMessages.status} = 'uncertain')::int`,
+      failedEmails: sql<number>`count(*) filter (where ${glyphMessages.status} = 'failed')::int`,
+    })
+    .from(glyphMessages)
+    .where(
+      and(
+        eq(glyphMessages.ownerId, ownerId),
+        isNull(glyphMessages.archivedAt),
+      ),
+    );
+
+  return {
+    activeSequences: activeSequenceCount?.total ?? 0,
+    ...enrollmentCounts,
+    ...emailCounts,
+  };
+}
+
 function emptyCounts(statuses: readonly string[]) {
   return Object.fromEntries(statuses.map((status) => [status, 0]));
 }

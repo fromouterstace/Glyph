@@ -1354,7 +1354,7 @@ paths:
       operationId: getOverview
       responses:
         '200':
-          description: Authenticated owner's engagement overview from PostgreSQL
+          description: Authenticated owner's engagement and outreach status from PostgreSQL
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Overview' }
@@ -3792,6 +3792,7 @@ components:
           clickRate,
           unreadCount,
           daily,
+          outreach,
         ]
       properties:
         readOnly: { type: boolean }
@@ -3804,6 +3805,34 @@ components:
         daily:
           type: array
           items: { $ref: '#/components/schemas/DailyStat' }
+        outreach:
+          $ref: '#/components/schemas/OutreachSummary'
+    OutreachSummary:
+      type: object
+      required:
+        [
+          activeSequences,
+          activeEnrollments,
+          dueEnrollments,
+          processingEnrollments,
+          pausedEnrollments,
+          needsAttentionEnrollments,
+          draftEmails,
+          sendingEmails,
+          uncertainEmails,
+          failedEmails,
+        ]
+      properties:
+        activeSequences: { type: integer, minimum: 0 }
+        activeEnrollments: { type: integer, minimum: 0 }
+        dueEnrollments: { type: integer, minimum: 0 }
+        processingEnrollments: { type: integer, minimum: 0 }
+        pausedEnrollments: { type: integer, minimum: 0 }
+        needsAttentionEnrollments: { type: integer, minimum: 0 }
+        draftEmails: { type: integer, minimum: 0 }
+        sendingEmails: { type: integer, minimum: 0 }
+        uncertainEmails: { type: integer, minimum: 0 }
+        failedEmails: { type: integer, minimum: 0 }
     DailyStat:
       type: object
       required: [date, sent, opens, clicks]

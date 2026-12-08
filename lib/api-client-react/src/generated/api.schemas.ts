@@ -1908,6 +1908,29 @@ export interface DailyStat {
   clicks: number;
 }
 
+export interface OutreachSummary {
+  /** @minimum 0 */
+  activeSequences: number;
+  /** @minimum 0 */
+  activeEnrollments: number;
+  /** @minimum 0 */
+  dueEnrollments: number;
+  /** @minimum 0 */
+  processingEnrollments: number;
+  /** @minimum 0 */
+  pausedEnrollments: number;
+  /** @minimum 0 */
+  needsAttentionEnrollments: number;
+  /** @minimum 0 */
+  draftEmails: number;
+  /** @minimum 0 */
+  sendingEmails: number;
+  /** @minimum 0 */
+  uncertainEmails: number;
+  /** @minimum 0 */
+  failedEmails: number;
+}
+
 export interface Overview {
   readOnly: boolean;
   totalSent: number;
@@ -1917,6 +1940,7 @@ export interface Overview {
   clickRate: number;
   unreadCount: number;
   daily: DailyStat[];
+  outreach: OutreachSummary;
 }
 
 export interface SettingsInput {

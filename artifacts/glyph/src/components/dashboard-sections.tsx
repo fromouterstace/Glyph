@@ -108,6 +108,149 @@ function OverviewMetric({
   }
 }
 
+function OutreachOperations({
+  summary,
+  loading,
+}: {
+  summary?: Overview['outreach'];
+  loading: boolean;
+}) {
+  const counts = summary
+    ? [
+        {
+          id: 'active-sequences',
+          label: 'Active sequences',
+          value: summary.activeSequences,
+          hint: 'enabled sequence definitions',
+        },
+        {
+          id: 'active-enrollments',
+          label: 'Active recipients',
+          value: summary.activeEnrollments,
+          hint: 'scheduled sequence enrollments',
+        },
+        {
+          id: 'due-enrollments',
+          label: 'Due steps',
+          value: summary.dueEnrollments,
+          hint: 'scheduled time has passed',
+        },
+        {
+          id: 'processing-enrollments',
+          label: 'Processing',
+          value: summary.processingEnrollments,
+          hint: 'enrollments marked processing',
+        },
+        {
+          id: 'paused-enrollments',
+          label: 'Paused recipients',
+          value: summary.pausedEnrollments,
+          hint: 'including paused sequences',
+        },
+        {
+          id: 'needs-attention-enrollments',
+          label: 'Needs attention',
+          value: summary.needsAttentionEnrollments,
+          hint: 'sequence enrollments on hold',
+        },
+        {
+          id: 'draft-emails',
+          label: 'Unsent drafts',
+          value: summary.draftEmails,
+          hint: 'saved message records',
+        },
+        {
+          id: 'sending-emails',
+          label: 'Sending',
+          value: summary.sendingEmails,
+          hint: 'message status is sending',
+        },
+        {
+          id: 'uncertain-emails',
+          label: 'Uncertain sends',
+          value: summary.uncertainEmails,
+          hint: 'reconcile before any retry',
+        },
+        {
+          id: 'failed-emails',
+          label: 'Failed sends',
+          value: summary.failedEmails,
+          hint: 'known failed message status',
+        },
+      ]
+    : [];
+
+  return (
+    <section
+      className="space-y-3"
+      aria-label="Outreach operations"
+      data-testid="outreach-operations"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-bold">Outreach operations</h2>
+          <p className="mt-1 max-w-4xl text-xs text-muted-foreground">
+            Owner-scoped status snapshot. Active sequences are enabled
+            definitions, not a worker heartbeat. Due steps are active enrollments
+            past their scheduled time. Needs attention counts enrollments;
+            failed/uncertain counts messages, so those categories can overlap.
+            This view is read-only and never triggers sends or retries.
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-3">
+          <Link
+            href="/sequences"
+            data-testid="link-dashboard-sequences"
+            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          >
+            Sequences <ArrowUpRight className="size-3" />
+          </Link>
+          <Link
+            href="/activity?tab=queue"
+            data-testid="link-dashboard-outreach-queue"
+            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          >
+            Outreach queue <ArrowUpRight className="size-3" />
+          </Link>
+        </div>
+      </div>
+      {loading ? (
+        <div className="grid grid-cols-2 border-l border-t border-border bg-card sm:grid-cols-3 xl:grid-cols-5">
+          {Array.from({ length: 10 }, (_, index) => (
+            <div key={index} className="border-b border-r border-border p-4">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="mt-3 h-9 w-14" />
+            </div>
+          ))}
+        </div>
+      ) : !summary ? (
+        <div
+          className="border border-border bg-card p-4 text-sm text-muted-foreground"
+          data-testid="outreach-summary-unavailable"
+        >
+          Outreach status is not available from this server version yet.
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 border-l border-t border-border bg-card sm:grid-cols-3 xl:grid-cols-5">
+          {counts.map((count) => (
+            <div
+              key={count.id}
+              data-testid={`outreach-stat-${count.id}`}
+              className="contents"
+            >
+              <Stat
+                label={count.label}
+                value={count.value}
+                hint={count.hint}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function OverviewStats({
   query,
   metrics = DEFAULT_DASHBOARD_PREFERENCES.metrics,
@@ -124,30 +267,36 @@ export function OverviewStats({
         onRetry={() => query.refetch()}
       />
     );
-  if (visibleMetrics.length === 0)
-    return (
-      <div className="border border-border bg-card p-5 text-sm text-muted-foreground">
-        No overview metrics selected.
-      </div>
-    );
   return (
-    <div
-      className={cn(
-        'grid grid-cols-2 border-l border-t border-border bg-card',
-        overviewMetricColumns[visibleMetrics.length],
+    <div className="space-y-6">
+      {visibleMetrics.length === 0 ? (
+        <div className="border border-border bg-card p-5 text-sm text-muted-foreground">
+          No overview metrics selected.
+        </div>
+      ) : (
+        <div
+          className={cn(
+            'grid grid-cols-2 border-l border-t border-border bg-card',
+            overviewMetricColumns[visibleMetrics.length],
+          )}
+          data-testid="overview-metrics"
+        >
+          {query.isLoading || !o
+            ? Array.from({ length: visibleMetrics.length }).map((_, index) => (
+                <div key={index} className="border-b border-r border-border p-5">
+                  <Skeleton className="h-3 w-16" />
+                  <Skeleton className="mt-3 h-9 w-20" />
+                </div>
+              ))
+            : visibleMetrics.map((metric) => (
+                <OverviewMetric key={metric} metric={metric} overview={o} />
+              ))}
+        </div>
       )}
-      data-testid="overview-metrics"
-    >
-      {query.isLoading || !o
-        ? Array.from({ length: visibleMetrics.length }).map((_, index) => (
-            <div key={index} className="border-b border-r border-border p-5">
-              <Skeleton className="h-3 w-16" />
-              <Skeleton className="mt-3 h-9 w-20" />
-            </div>
-          ))
-        : visibleMetrics.map((metric) => (
-            <OverviewMetric key={metric} metric={metric} overview={o} />
-          ))}
+      <OutreachOperations
+        summary={o?.outreach}
+        loading={query.isLoading || !o}
+      />
     </div>
   );
 }

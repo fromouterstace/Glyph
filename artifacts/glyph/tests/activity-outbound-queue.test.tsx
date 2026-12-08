@@ -1,7 +1,9 @@
 import { Router } from 'wouter';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import ActivityPage from '@/pages/activity';
+
+afterEach(() => cleanup());
 
 const queue = {
   summary: {
@@ -112,4 +114,19 @@ it('adds an outreach queue tab without changing the signals feed', () => {
 
   fireEvent.click(screen.getByRole('tab', { name: 'Signals' }));
   expect(screen.getByText(/does not verify/i)).toBeTruthy();
+});
+
+it('opens the outreach queue from a dashboard link', () => {
+  window.history.replaceState({}, '', '/activity?tab=queue');
+  render(
+    <Router>
+      <ActivityPage />
+    </Router>,
+  );
+
+  expect(
+    screen.getByRole('tab', { name: 'Outreach queue' }).getAttribute('aria-selected'),
+  ).toBe('true');
+  expect(screen.getByRole('heading', { name: 'Unsent outreach' })).toBeTruthy();
+  window.history.replaceState({}, '', '/activity');
 });

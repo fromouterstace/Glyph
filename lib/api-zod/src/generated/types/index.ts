@@ -146,6 +146,7 @@ export * from './outboundQueueItemStatus';
 export * from './outboundQueuePage';
 export * from './outboundQueuePageReviewAccess';
 export * from './outboundQueueSummary';
+export * from './outreachSummary';
 export * from './overview';
 export * from './pagination';
 export * from './publicCalendarBooking';

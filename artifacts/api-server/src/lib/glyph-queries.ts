@@ -17,6 +17,7 @@ import { withOwnerTransaction } from './owner-database';
 import { publicEvent } from './message-presentation';
 export { messageSignalSummary } from './message-signal-queries';
 import { listConversationHeads } from './conversation-queries';
+import { getOwnerOutreachSummary } from './outbound-queue';
 
 const PAGE_SIZE = 50;
 
@@ -172,6 +173,8 @@ export async function getOwnerOverview(ownerId: string) {
       }
     }
 
+    const outreach = await getOwnerOutreachSummary(db, ownerId, now);
+
     return {
       readOnly: false,
       totalSent: summary.totalSent,
@@ -189,6 +192,7 @@ export async function getOwnerOverview(ownerId: string) {
         : 0,
       unreadCount: summary.unreadCount,
       daily: Array.from(days.values()),
+      outreach,
     };
   });
 }

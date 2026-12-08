@@ -239,6 +239,100 @@ test('overview counts only the authenticated owner’s engagement', async () => 
   expect(messages.items[0].opens).toBe(125);
 });
 
+test('overview reports owner-scoped outreach operations without conflating states', async () => {
+  const f = await twoOwners();
+  const activeSequenceId = fixtureId();
+  const pausedSequenceId = fixtureId();
+  const activeEmail = 'active@example.invalid';
+  const pausedEmail = 'paused@example.invalid';
+  const attentionEmail = 'attention@example.invalid';
+  const processingEmail = 'processing@example.invalid';
+  const steps = JSON.stringify([
+    { subject: 'Fixture', body: 'Fixture', delayHours: 0 },
+  ]);
+  await h.sql(
+    `INSERT INTO glyph_contacts(id,owner_id,first_name,last_name,email,email_suffix)
+     VALUES ($1,$6,'Active','Recipient',$2,'example.invalid'),
+       ($3,$6,'Paused','Recipient',$4,'example.invalid'),
+       ($5,$6,'Attention','Recipient',$7,'example.invalid'),
+       ($8,$6,'Processing','Recipient',$9,'example.invalid')`,
+    [
+      fixtureId(),
+      activeEmail,
+      fixtureId(),
+      pausedEmail,
+      fixtureId(),
+      f.owner,
+      attentionEmail,
+      fixtureId(),
+      processingEmail,
+    ],
+  );
+  await h.sql(
+    `INSERT INTO glyph_sequences(id,owner_id,name,steps,status)
+     VALUES ($1,$3,'Active fixture',$4,'active'),
+       ($2,$3,'Paused fixture',$4,'paused')`,
+    [activeSequenceId, pausedSequenceId, f.owner, steps],
+  );
+  await h.sql(
+    `INSERT INTO glyph_sequence_enrollments
+      (id,owner_id,sequence_id,contact_email,contact_name,mailbox_email,origin,steps,status,next_at,claimed_at)
+     VALUES ($1,$2,$3,$4,'Active Recipient','sender@example.invalid','https://glyph.example',$8,'active',TIMESTAMPTZ '2020-01-01T00:00:00Z',NULL),
+       ($5,$2,$6,$7,'Paused Recipient','sender@example.invalid','https://glyph.example',$8,'active',now(),NULL),
+       ($9,$2,$3,$10,'Attention Recipient','sender@example.invalid','https://glyph.example',$8,'needs_attention',now(),NULL),
+       ($11,$2,$3,$12,'Processing Recipient','sender@example.invalid','https://glyph.example',$8,'processing',now(),now())`,
+    [
+      fixtureId(),
+      f.owner,
+      activeSequenceId,
+      activeEmail,
+      fixtureId(),
+      pausedSequenceId,
+      pausedEmail,
+      steps,
+      fixtureId(),
+      attentionEmail,
+      fixtureId(),
+      processingEmail,
+    ],
+  );
+  await messageFixture(h.sql, { ownerId: f.owner, status: 'draft' });
+  await messageFixture(h.sql, { ownerId: f.owner, status: 'sending' });
+  await messageFixture(h.sql, { ownerId: f.owner, status: 'uncertain' });
+  await messageFixture(h.sql, { ownerId: f.owner, status: 'failed' });
+
+  const ownerOverview = await (
+    await h.request('/overview', { user: f.owner })
+  ).json();
+  expect(ownerOverview.outreach).toEqual({
+    activeSequences: 1,
+    activeEnrollments: 1,
+    dueEnrollments: 1,
+    processingEnrollments: 1,
+    pausedEnrollments: 1,
+    needsAttentionEnrollments: 1,
+    draftEmails: 1,
+    sendingEmails: 1,
+    uncertainEmails: 1,
+    failedEmails: 1,
+  });
+  const otherOverview = await (
+    await h.request('/overview', { user: f.other })
+  ).json();
+  expect(otherOverview.outreach).toEqual({
+    activeSequences: 0,
+    activeEnrollments: 0,
+    dueEnrollments: 0,
+    processingEnrollments: 0,
+    pausedEnrollments: 0,
+    needsAttentionEnrollments: 0,
+    draftEmails: 0,
+    sendingEmails: 0,
+    uncertainEmails: 0,
+    failedEmails: 0,
+  });
+});
+
 test('owner and event time indexes support bounded history reads', async () => {
   const indexes = (
     await h.sql(

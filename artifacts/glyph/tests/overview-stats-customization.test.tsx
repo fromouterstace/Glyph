@@ -35,6 +35,18 @@ it('renders selected overview cards in the saved order', () => {
       clickRate: 0,
       unreadCount: 1,
       daily: [],
+      outreach: {
+        activeSequences: 2,
+        activeEnrollments: 7,
+        dueEnrollments: 1,
+        processingEnrollments: 1,
+        pausedEnrollments: 2,
+        needsAttentionEnrollments: 1,
+        draftEmails: 3,
+        sendingEmails: 1,
+        uncertainEmails: 1,
+        failedEmails: 1,
+      },
     },
     isLoading: false,
     isError: false,
@@ -57,4 +69,10 @@ it('renders selected overview cards in the saved order', () => {
     'stat-Pixel loads',
     'stat-Pixel-load rate',
   ]);
+  expect(
+    screen.getByTestId('outreach-stat-active-sequences').textContent,
+  ).toContain('Active sequences');
+  expect(
+    screen.getByTestId('outreach-stat-due-enrollments').textContent,
+  ).toContain('Due steps');
 });

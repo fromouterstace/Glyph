@@ -250,7 +250,11 @@ function ActivityResults({
 }
 
 export default function ActivityPage() {
-  const [view, setView] = useState<'signals' | 'queue'>('signals');
+  const [view, setView] = useState<'signals' | 'queue'>(() =>
+    new URLSearchParams(window.location.search).get('tab') === 'queue'
+      ? 'queue'
+      : 'signals',
+  );
   const {
     isSignedIn,
     toast,

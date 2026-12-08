@@ -2273,6 +2273,28 @@ export const SyncNativeMessagesResponse = zod.object({
 })
 
 
+export const getOverviewResponseOutreachActiveSequencesMin = 0;
+
+export const getOverviewResponseOutreachActiveEnrollmentsMin = 0;
+
+export const getOverviewResponseOutreachDueEnrollmentsMin = 0;
+
+export const getOverviewResponseOutreachProcessingEnrollmentsMin = 0;
+
+export const getOverviewResponseOutreachPausedEnrollmentsMin = 0;
+
+export const getOverviewResponseOutreachNeedsAttentionEnrollmentsMin = 0;
+
+export const getOverviewResponseOutreachDraftEmailsMin = 0;
+
+export const getOverviewResponseOutreachSendingEmailsMin = 0;
+
+export const getOverviewResponseOutreachUncertainEmailsMin = 0;
+
+export const getOverviewResponseOutreachFailedEmailsMin = 0;
+
+
+
 export const GetOverviewResponse = zod.object({
   "readOnly": zod.boolean(),
   "totalSent": zod.int(),
@@ -2286,7 +2308,19 @@ export const GetOverviewResponse = zod.object({
   "sent": zod.int(),
   "opens": zod.int(),
   "clicks": zod.int()
-}))
+})),
+  "outreach": zod.object({
+  "activeSequences": zod.int().min(getOverviewResponseOutreachActiveSequencesMin),
+  "activeEnrollments": zod.int().min(getOverviewResponseOutreachActiveEnrollmentsMin),
+  "dueEnrollments": zod.int().min(getOverviewResponseOutreachDueEnrollmentsMin),
+  "processingEnrollments": zod.int().min(getOverviewResponseOutreachProcessingEnrollmentsMin),
+  "pausedEnrollments": zod.int().min(getOverviewResponseOutreachPausedEnrollmentsMin),
+  "needsAttentionEnrollments": zod.int().min(getOverviewResponseOutreachNeedsAttentionEnrollmentsMin),
+  "draftEmails": zod.int().min(getOverviewResponseOutreachDraftEmailsMin),
+  "sendingEmails": zod.int().min(getOverviewResponseOutreachSendingEmailsMin),
+  "uncertainEmails": zod.int().min(getOverviewResponseOutreachUncertainEmailsMin),
+  "failedEmails": zod.int().min(getOverviewResponseOutreachFailedEmailsMin)
+})
 })
 
 
