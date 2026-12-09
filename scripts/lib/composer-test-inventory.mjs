@@ -164,7 +164,11 @@ export const requiredRunners = {
     'tests/mcp-company-research.integration.test.mjs',
   ],
   'test:runtime': ['runtime-check.mjs'],
-  'test:gates': ['quality-gates.integration.test.mjs'],
+  'test:gates': [
+    'quality-gates.integration.test.mjs',
+    'source-policy.integration.test.mjs',
+    'runner-discovery.integration.test.mjs',
+  ],
   'test:gmail-extension': [
     'test-gmail-extension.mjs',
     'test-gmail-background.mjs',

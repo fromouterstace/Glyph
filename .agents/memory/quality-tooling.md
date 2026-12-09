@@ -167,6 +167,17 @@ boundary. Sharing a root is not evidence that their optimizer configurations mat
 and deduplicate React and context-bearing libraries. Keep synthetic authentication
 inside test fixtures; never add identity-header shortcuts to the shipped app.
 
+Do not combine Vitest `list --json` with positional test-file filters.
+
+**Why:** Vitest interpreted the first positional path as the JSON output target
+and replaced that tracked test file during a discovery-overlap probe. The file
+was restored byte-for-byte from the tracked source before validation.
+
+**How to apply:** Run `vitest list --filesOnly --json` without positional filters,
+then filter the returned file list in memory. If a filtered JSON listing is
+needed, use a documented output option with a temporary output path; never
+target a source file.
+
 Independent validation workflows multiply test concurrency; a sequential shell
 command does not bound the worker pools started inside it.
 

@@ -204,6 +204,9 @@ documented runners; deliberate failures still stop the aggregate chain.
 Operation IDs, URLs, exports, query keys and public schemas remain stable.
 No speed or API-budget improvement is claimed without measurement.
 
+**Status:** Exit gates passed. See the
+[Phase 6 validation and contract ownership report](modularization-phase-six-validation-2026-12-09.md).
+
 ## Delivery and evidence
 
 Each phase should end with its changed interfaces, preserved invariants, exact
