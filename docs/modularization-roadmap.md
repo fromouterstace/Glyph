@@ -13,9 +13,7 @@ The [product canon](glyph-canon.md), [testing canon](testing-canon.md),
 [safety status](safety-status.md) remain authoritative. Audit measurements are
 dated observations, not evidence that today's gates or production are healthy.
 
-**Current status:** Phases 0–4 are complete; Phase 5 shared frontend foundations,
-composer, audience/enrollment, individual-review, and rich-editor extractions
-are complete.
+**Current status:** Phases 0–5 are complete; Phase 6 has not started.
 Phase 0's baseline and behavior/test matrix are recorded in
 [`modularization-phase-zero-baseline-2026-12-06.md`](modularization-phase-zero-baseline-2026-12-06.md);
 Phase 1's extracted interfaces and validation evidence are recorded in
@@ -24,8 +22,7 @@ Phase 2's route and transport boundaries are recorded in
 [`modularization-phase-two-mailbox-boundaries-2026-12-07.md`](modularization-phase-two-mailbox-boundaries-2026-12-07.md).
 Phase 3's worker lifecycle and side-effect evidence is recorded in
 [`modularization-phase-three-worker-lifecycle-2026-12-07.md`](modularization-phase-three-worker-lifecycle-2026-12-07.md).
-Phase 6 has not started. Later Phase 5 deliveries remain separately scoped;
-this roadmap is not authorization to begin them automatically.
+This roadmap is not authorization to begin Phase 6 automatically.
 
 ## Rules for every phase
 
@@ -180,13 +177,13 @@ are not flattened into a universal flow.
 
 **Status:** Shared frontend foundations, composer controller,
 audience/enrollment state, individual-review, and rich-editor extractions are
-complete. See the
+complete, as is calendar interface separation. See the
 [Phase 5 foundations report](modularization-phase-five-foundations-2026-12-08.md),
 [composer report](modularization-phase-five-composer-2026-12-08.md), and
 [audience/enrollment report](modularization-phase-five-audience-enrollment-2026-12-08.md),
 the [individual-review report](modularization-phase-five-individual-review-2026-12-08.md),
-and [rich-editor report](modularization-phase-five-rich-editor-2026-12-08.md).
-The calendar extraction remains a separate delivery.
+the [rich-editor report](modularization-phase-five-rich-editor-2026-12-08.md),
+and [calendar interfaces report](modularization-phase-five-calendar-interfaces-2026-12-08.md).
 
 ## Phase 6 — Reorganize validation and contract ownership
 

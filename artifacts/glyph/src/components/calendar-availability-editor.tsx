@@ -1,12 +1,8 @@
-import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import {
-  getGetCalendarAvailabilityQueryKey,
-  useUpdateCalendarAvailability,
   type CalendarAvailability,
   type CalendarAvailabilityInput,
 } from '@workspace/api-client-react';
-import { errorText } from '@/lib/glyph';
+import { useCalendarAvailabilityEditor } from '@/hooks/use-calendar-availability-editor';
 
 const weekdayLabels = [
   ['Mon', 1],
@@ -25,23 +21,8 @@ export function AvailabilityEditor({
   data: CalendarAvailability;
   onMessage: (message: string | null) => void;
 }) {
-  const cache = useQueryClient();
-  const update = useUpdateCalendarAvailability();
-  const [form, setForm] = useState(() => profileFrom(data));
-  const [dirty, setDirty] = useState(false);
-  const save = async () => {
-    onMessage(null);
-    try {
-      await update.mutateAsync({ data: form });
-      setDirty(false);
-      await cache.invalidateQueries({
-        queryKey: getGetCalendarAvailabilityQueryKey(),
-      });
-      onMessage('Custom hours saved.');
-    } catch (error) {
-      onMessage(errorText(error));
-    }
-  };
+  const { form, dirty, update, edit, toggleDay, save } =
+    useCalendarAvailabilityEditor(data, onMessage);
   return (
     <div className="space-y-4 border-t border-border pt-5">
       <div>
@@ -56,9 +37,7 @@ export function AvailabilityEditor({
           <input
             value={form.timezone}
             maxLength={100}
-            onChange={(event) =>
-              edit(setForm, setDirty, { timezone: event.target.value })
-            }
+            onChange={(event) => edit({ timezone: event.target.value })}
             placeholder="America/Los_Angeles"
             className="h-9 w-full rounded-sm border border-input bg-background px-2"
           />
@@ -68,9 +47,7 @@ export function AvailabilityEditor({
           <input
             type="time"
             value={form.startTime}
-            onChange={(event) =>
-              edit(setForm, setDirty, { startTime: event.target.value })
-            }
+            onChange={(event) => edit({ startTime: event.target.value })}
             className="h-9 w-full rounded-sm border border-input bg-background px-2"
           />
         </label>
@@ -79,9 +56,7 @@ export function AvailabilityEditor({
           <input
             type="time"
             value={form.endTime}
-            onChange={(event) =>
-              edit(setForm, setDirty, { endTime: event.target.value })
-            }
+            onChange={(event) => edit({ endTime: event.target.value })}
             className="h-9 w-full rounded-sm border border-input bg-background px-2"
           />
         </label>
@@ -97,7 +72,7 @@ export function AvailabilityEditor({
               <input
                 type="checkbox"
                 checked={form.days.includes(day)}
-                onChange={() => toggleDay(form, day, setForm, setDirty)}
+                onChange={() => toggleDay(day)}
               />
               {label}
             </label>
@@ -108,7 +83,7 @@ export function AvailabilityEditor({
           <select
             value={form.slotMinutes}
             onChange={(event) =>
-              edit(setForm, setDirty, {
+              edit({
                 slotMinutes: Number(
                   event.target.value,
                 ) as CalendarAvailabilityInput['slotMinutes'],
@@ -134,36 +109,4 @@ export function AvailabilityEditor({
       </button>
     </div>
   );
-}
-
-function profileFrom(data: CalendarAvailability): CalendarAvailabilityInput {
-  return {
-    timezone: data.timezone,
-    days: data.days,
-    startTime: data.startTime,
-    endTime: data.endTime,
-    slotMinutes: data.slotMinutes,
-  };
-}
-
-function edit(
-  setForm: React.Dispatch<React.SetStateAction<CalendarAvailabilityInput>>,
-  setDirty: (dirty: boolean) => void,
-  patch: Partial<CalendarAvailabilityInput>,
-) {
-  setForm((value) => ({ ...value, ...patch }));
-  setDirty(true);
-}
-
-function toggleDay(
-  form: CalendarAvailabilityInput,
-  day: number,
-  setForm: React.Dispatch<React.SetStateAction<CalendarAvailabilityInput>>,
-  setDirty: (dirty: boolean) => void,
-) {
-  const days = form.days.includes(day)
-    ? form.days.filter((value) => value !== day)
-    : [...form.days, day].sort((a, b) => a - b);
-  if (!days.length) return;
-  edit(setForm, setDirty, { days });
 }

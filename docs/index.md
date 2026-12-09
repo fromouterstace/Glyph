@@ -86,7 +86,11 @@ records the review controller and presentation boundaries, saved-revision and
 approval invariants, and verification results. The
 [Phase 5 rich-editor report](modularization-phase-five-rich-editor-2026-12-08.md)
 records the content, configuration, editor-state, and toolbar boundaries, plus
-the behavior and bundle checks. The calendar extraction remains separate work.
+the behavior and bundle checks. The
+[Phase 5 calendar interfaces report](modularization-phase-five-calendar-interfaces-2026-12-08.md)
+records settings, availability, public booking boundaries, timezone and recovery
+invariants, and verification results. Phase 5 is complete; Phase 6 remains
+unstarted.
 
 The [end-to-end modularization audit](modularization-refactor-audit-2026-12-06.md)
 records the source inventory, dependency analysis, prioritized extraction

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
   bookingAuthorize: vi.fn(),
   createOffer: vi.fn(),
+  updateAvailability: vi.fn(),
   calendarConnected: true,
   bookingConnected: true,
 }));
@@ -38,7 +39,7 @@ vi.mock('@workspace/api-client-react', async (original) => ({
     isError: false,
   }),
   useUpdateCalendarAvailability: () => ({
-    mutateAsync: vi.fn(),
+    mutateAsync: mocks.updateAvailability,
     isPending: false,
   }),
   findCalendarSlots: mocks.find,
@@ -69,6 +70,41 @@ it('explains how to resolve a Google Calendar OAuth 403 denial', () => {
   );
   expect(screen.getByRole('status').textContent).toMatch(/403 page/i);
   expect(screen.getByRole('status').textContent).toMatch(/test-user list/i);
+});
+
+it('saves organizer hours and invalidates only the calendar availability query', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  mocks.updateAvailability.mockResolvedValue(undefined);
+  render(
+    <QueryClientProvider client={client}>
+      <CalendarAvailabilityPage />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(screen.getByLabelText('Time zone'), {
+    target: { value: 'America/New_York' },
+  });
+  fireEvent.change(screen.getByLabelText('Available from'), {
+    target: { value: '08:30' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save custom hours' }));
+  await waitFor(() =>
+    expect(mocks.updateAvailability).toHaveBeenCalledWith({
+      data: {
+        timezone: 'America/New_York',
+        days: [1, 2, 3, 4, 5],
+        startTime: '08:30',
+        endTime: '17:00',
+        slotMinutes: 30,
+      },
+    }),
+  );
+  await screen.findByText('Custom hours saved.');
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: ['/api/glyph/calendar/availability'],
+  });
 });
 
 it('finds owner free/busy slots and inserts selected local-time options in the draft', async () => {
