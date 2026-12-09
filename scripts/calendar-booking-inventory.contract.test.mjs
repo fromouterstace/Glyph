@@ -11,9 +11,11 @@ async function source(path) {
 }
 
 test('critical booking integration cases cannot disappear from the required suite', async () => {
-  const integration = await source('./tests/gmail-oauth.integration.test.mjs');
+  const integration = await source(
+    './tests/calendar-availability-booking.integration.test.mjs',
+  );
   const required = [
-    'public GET never creates an event',
+    'public GET never creates an event; explicit confirmation',
     'booking confirmation emails address both participants',
     'a confirmed booking queues one encrypted Salesforce conversion',
     'uncertain confirmation sends are reconciled',

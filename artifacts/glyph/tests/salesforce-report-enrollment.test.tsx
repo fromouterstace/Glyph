@@ -149,6 +149,39 @@ function openReport() {
   fireEvent.click(screen.getByTestId('button-report-00OAAAAAAAAAAAA'));
 }
 
+function makeEligibleRows(count: number) {
+  return Array.from({ length: count }, (_unused, index) => ({
+    ...ROWS[0],
+    id: `00Q${String(index).padStart(12, '0')}`,
+    email: `recipient-${index}@example.invalid`,
+    disabledReason: null,
+  }));
+}
+
+function mockReportPage(rows: ReturnType<typeof makeEligibleRows>) {
+  return async ({
+    reportId,
+    organizationId,
+    offset,
+    limit,
+  }: {
+    reportId: string;
+    organizationId: string;
+    offset: number;
+    limit: number;
+  }) => ({
+    reportId,
+    organizationId,
+    offset,
+    name: 'Q3 pipeline',
+    fingerprint: FP,
+    complete: true,
+    returnedRecipients: rows.length,
+    nextOffset: offset + limit < rows.length ? offset + limit : null,
+    recipients: rows.slice(offset, offset + limit),
+  });
+}
+
 it('selects and enrolls up to 2,000 eligible people across report pages', async () => {
   const allRows = Array.from({ length: 2200 }, (_unused, index) => ({
     ...ROWS[0],
@@ -196,38 +229,11 @@ it('selects and enrolls up to 2,000 eligible people across report pages', async 
 }, 15_000);
 
 it('distinguishes current-page selection from selecting all 446 report rows', async () => {
-  const allRows = Array.from({ length: 446 }, (_unused, index) => ({
-    ...ROWS[0],
-    id: `00Q${String(index).padStart(12, '0')}`,
-    email: `recipient-${index}@example.invalid`,
-    disabledReason: null,
-  }));
+  const allRows = makeEligibleRows(446);
   h.returnedRecipients = allRows.length;
   h.nextOffset = 200;
   h.rows = allRows.slice(0, 200);
-  h.fetchReportPage.mockImplementation(
-    async ({
-      reportId,
-      organizationId,
-      offset,
-      limit,
-    }: {
-      reportId: string;
-      organizationId: string;
-      offset: number;
-      limit: number;
-    }) => ({
-      reportId,
-      organizationId,
-      offset,
-      name: 'Q3 pipeline',
-      fingerprint: FP,
-      complete: true,
-      returnedRecipients: allRows.length,
-      nextOffset: offset + limit < allRows.length ? offset + limit : null,
-      recipients: allRows.slice(offset, offset + limit),
-    }),
-  );
+  h.fetchReportPage.mockImplementation(mockReportPage(allRows));
   openReport();
   expect(
     screen.getByRole('button', {
