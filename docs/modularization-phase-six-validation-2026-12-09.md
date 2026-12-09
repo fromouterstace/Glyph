@@ -1,6 +1,7 @@
 # Phase 6 — Validation and contract ownership
 
-**Status:** The validation ownership exit gates passed on 2026-12-09.
+**Status:** The validation ownership exit gates and Gmail/Calendar suite
+follow-up passed on 2026-12-09.
 
 ## Changes
 
@@ -23,12 +24,25 @@ Independent Gmail and Salesforce connector transport tests remain separate
 service suites. The Vitest service runner still discovers and runs them alongside
 the other required service suites.
 
-The 2,049-line `scripts/tests/gmail-oauth.integration.test.mjs` remains a
-separate future decomposition candidate: it covers Gmail and Calendar workflows
-through a shared Google OAuth fixture, including booking recovery. This phase
-did not relocate that shared fixture. The suite remains discovered and executed
-by the service runner; this report does not claim every large service file was
-split.
+## Gmail/Calendar suite ownership follow-up
+
+The former combined Gmail/Calendar OAuth integration suite is now split by
+provider responsibility:
+
+- `scripts/tests/gmail-oauth.integration.test.mjs` retains personal Gmail
+  authorization, mailbox ownership, native-send reconciliation, read budgets,
+  reply scans, and lifecycle tests.
+- `scripts/tests/calendar-availability-booking.integration.test.mjs` owns
+  Calendar consent, availability, explicit booking, event recovery, and
+  confirmation delivery.
+- `scripts/tests/helpers/google-service-fixture.mjs` provides the shared
+  isolated PostgreSQL and Google network-boundary fixture. Each suite creates
+  its own fixture instance and lifecycle.
+
+All 53 tests passed in a focused isolated-database run, and the reviewed
+composer/service inventory discovers both suites. This extraction changes test
+ownership only; it does not change application behavior, OAuth scopes, provider
+access, or booking side effects.
 
 ## Overlap and orchestration decision
 
@@ -54,9 +68,10 @@ would justify fragmenting the OpenAPI document or separating its parser and
 configuration further. No OpenAPI operation, URL, export, query key, public
 schema, or generated client changed.
 
-## Verification
+## Original Phase 6 validation
 
-The full `pnpm check:all` chain passed:
+The full `pnpm check:all` chain passed before the Gmail/Calendar suite
+ownership follow-up:
 
 - Fast checks included 792 unit checks, 147 contract checks, 421 UI tests across
   68 files, and all 30 quality-gate regression/control tests.
@@ -74,3 +89,18 @@ No speed improvement is claimed. The quality-gate Node test duration was
 67.3 seconds before and 75.6 seconds after the split in these runs; the split
 adds runner startup overhead, and the overall change did not improve validation
 time. The goal was clearer test ownership while preserving the blocking gates.
+
+The focused Gmail/Calendar split is not a latency benchmark and makes no
+validation-speed claim.
+
+## Gmail/Calendar follow-up validation
+
+After the extraction, `pnpm check:integration` passed all 684 service tests
+across 48 files and all 13 process-lifecycle tests. The 53 focused Gmail and
+Calendar cases also passed. A title comparison confirmed that all 50 original
+test registration titles remain represented across the split suites.
+
+`pnpm check:composer`, `pnpm check:gates` (30 regression/control tests),
+`pnpm check:docs`, targeted ESLint, and Prettier checks passed. Google provider
+traffic remained mocked at the network boundary, and database tests used
+isolated schemas.

@@ -101,6 +101,7 @@ export const composerSuites = {
     'scripts/tests/conversations.integration.test.mjs',
     'scripts/tests/contact-detail.integration.test.mjs',
     'scripts/tests/gmail-label-import.integration.test.mjs',
+    'scripts/tests/calendar-availability-booking.integration.test.mjs',
     'scripts/tests/gmail-oauth.integration.test.mjs',
     'scripts/tests/mcp-oauth.integration.test.mjs',
     'scripts/tests/mcp-shared-reads.integration.test.mjs',

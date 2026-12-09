@@ -92,8 +92,8 @@ records settings, availability, public booking boundaries, timezone and recovery
 invariants, and verification results. Phase 5 is complete. The
 [Phase 6 validation and contract ownership report](modularization-phase-six-validation-2026-12-09.md)
 records the gate-suite split, measured runner overlap, preserved failure
-propagation, the retained shared Google fixture, and reasons no API-spec
-fragmentation was warranted.
+propagation, the extracted Gmail/Calendar test fixture and suites, and reasons
+no API-spec fragmentation was warranted.
 
 The [end-to-end modularization audit](modularization-refactor-audit-2026-12-06.md)
 records the source inventory, dependency analysis, prioritized extraction
