@@ -195,6 +195,62 @@ it('selects and enrolls up to 2,000 eligible people across report pages', async 
   expect(h.mutate.mock.calls[0][0].data.recipientIds).toHaveLength(2000);
 }, 15_000);
 
+it('distinguishes current-page selection from selecting all 446 report rows', async () => {
+  const allRows = Array.from({ length: 446 }, (_unused, index) => ({
+    ...ROWS[0],
+    id: `00Q${String(index).padStart(12, '0')}`,
+    email: `recipient-${index}@example.invalid`,
+    disabledReason: null,
+  }));
+  h.returnedRecipients = allRows.length;
+  h.nextOffset = 200;
+  h.rows = allRows.slice(0, 200);
+  h.fetchReportPage.mockImplementation(
+    async ({
+      reportId,
+      organizationId,
+      offset,
+      limit,
+    }: {
+      reportId: string;
+      organizationId: string;
+      offset: number;
+      limit: number;
+    }) => ({
+      reportId,
+      organizationId,
+      offset,
+      name: 'Q3 pipeline',
+      fingerprint: FP,
+      complete: true,
+      returnedRecipients: allRows.length,
+      nextOffset: offset + limit < allRows.length ? offset + limit : null,
+      recipients: allRows.slice(offset, offset + limit),
+    }),
+  );
+  openReport();
+  expect(
+    screen.getByRole('button', {
+      name: 'Select eligible across all 446 report rows',
+    }),
+  ).toBeTruthy();
+
+  fireEvent.click(screen.getByTestId('button-select-all-recipient-page'));
+  expect(
+    screen.getByTestId('text-report-selected-count').textContent,
+  ).toContain('200/2,000');
+
+  fireEvent.click(screen.getByTestId('button-select-all-report-recipients'));
+  await waitFor(() =>
+    expect(
+      screen.getByTestId('text-report-selected-count').textContent,
+    ).toContain('446/2,000'),
+  );
+  expect(h.fetchReportPage).toHaveBeenCalledWith(
+    expect.objectContaining({ offset: 0, limit: 2000 }),
+  );
+}, 15_000);
+
 it('does not fetch Salesforce until admin access is known', () => {
   h.accessPending = true;
   const { rerender } = render(
@@ -212,11 +268,7 @@ it('does not fetch Salesforce until admin access is known', () => {
 });
 it('bulk selects eligible report rows but still requires permission before enrollment', () => {
   openReport();
-  fireEvent.click(
-    screen.getByRole('button', {
-      name: 'Select all eligible report recipients on this page',
-    }),
-  );
+  fireEvent.click(screen.getByTestId('button-select-all-recipient-page'));
   expect(
     (screen.getByLabelText('Select tal@x.io') as HTMLInputElement).checked,
   ).toBe(false);
@@ -230,11 +282,7 @@ it('bulk selects eligible report rows but still requires permission before enrol
 });
 it('clears report bulk selections and their permission confirmation', () => {
   openReport();
-  fireEvent.click(
-    screen.getByRole('button', {
-      name: 'Select all eligible report recipients on this page',
-    }),
-  );
+  fireEvent.click(screen.getByTestId('button-select-all-recipient-page'));
   fireEvent.click(screen.getByTestId('checkbox-report-permission'));
   fireEvent.click(
     screen.getByRole('button', { name: 'Clear report selection' }),

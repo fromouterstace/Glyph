@@ -49,6 +49,7 @@ export function RecipientPanel({
       {data && !query.isError && (
         <ReportSelectionActions
           rows={data.recipients}
+          totalRecipients={data.returnedRecipients}
           selected={selected}
           disabled={locked}
           complete={data.complete}
@@ -93,6 +94,7 @@ export function RecipientPanel({
 }
 function ReportSelectionActions({
   rows,
+  totalRecipients,
   selected,
   disabled,
   complete,
@@ -102,6 +104,7 @@ function ReportSelectionActions({
   clear,
 }: {
   rows: SalesforceReportRecipient[];
+  totalRecipients: number;
   selected: string[];
   disabled: boolean;
   complete: boolean;
@@ -120,16 +123,17 @@ function ReportSelectionActions({
       <button
         type="button"
         className="border border-border px-3 py-1 disabled:opacity-40"
+        data-testid="button-select-all-recipient-page"
         disabled={
           disabled || allSelected || selected.length >= REPORT_SELECTION_LIMIT
         }
         onClick={selectAll}
       >
-        Select all eligible report recipients on this page
+        Select eligible on this page ({rows.length} rows)
       </button>
       <button
         type="button"
-        className="border border-border px-3 py-1 disabled:opacity-40"
+        className="border border-primary bg-primary/5 px-3 py-1 font-semibold disabled:opacity-40"
         data-testid="button-select-all-report-recipients"
         disabled={
           disabled ||
@@ -143,7 +147,7 @@ function ReportSelectionActions({
       >
         {selectingAll
           ? 'Loading all report recipients…'
-          : 'Select all eligible recipients in this report (up to 2,000)'}
+          : `Select eligible across all ${totalRecipients.toLocaleString()} report rows`}
       </button>
       <button
         type="button"
@@ -154,9 +158,10 @@ function ReportSelectionActions({
         Clear report selection
       </button>
       <p className="text-xs text-muted-foreground">
-        Report-wide selection requires a complete report. Page changes keep the
-        same report selection; choosing new people resets permission
-        confirmation.
+        The first button selects only the visible page. The report-wide button
+        loads every page (up to 2,000 rows) and selects only eligible people.
+        Report-wide selection requires a complete report. Review the selected
+        count and confirm permission separately before enrollment.
       </p>
     </div>
   );
