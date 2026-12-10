@@ -147,9 +147,11 @@ OAuth client registrations and token/code records store no raw credentials or
 tokens. Access and refresh tokens are stored as SHA-256 hashes; expired or
 revoked records remain as retained hashes/tombstones under the current
 no-physical-deletion policy. Claude can revoke a grant through its OAuth
-revocation flow when a connector is removed. Glyph has no separate connection
-management page; the reauthorization tool only creates an owner-approved OAuth
-link and cannot revoke or expand an existing grant.
+revocation flow when a connector is removed, and owners can revoke all active
+grants for a connected MCP client from Settings → Account security without
+deleting records or affecting other clients. The reauthorization tool only
+creates an owner-approved OAuth link and cannot revoke or expand an existing
+grant.
 
 ## Release boundary
 

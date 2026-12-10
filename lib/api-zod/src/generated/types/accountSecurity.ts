@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SecurityCheck } from './securityCheck';
+import type { SecurityMcpClient } from './securityMcpClient';
 import type { SecuritySession } from './securitySession';
 
 export interface AccountSecurity {
@@ -16,6 +17,7 @@ export interface AccountSecurity {
   observedLoginCount: number;
   deniedAdminCount: number;
   activeMcpGrantCount: number;
+  mcpClients: SecurityMcpClient[];
   checks: SecurityCheck[];
   sessions: SecuritySession[];
   totalSessions: number;

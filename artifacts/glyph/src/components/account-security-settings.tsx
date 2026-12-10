@@ -16,6 +16,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Caveat, ErrorState } from '@/components/bits';
 import { errorText, useSession } from '@/lib/glyph';
+import { SecurityMcpGrants } from './security-mcp-grants';
 import { SecuritySessionLogout } from './security-session-logout';
 
 export const SECURITY_PAGE_SIZE = 25;
@@ -194,6 +195,8 @@ function Body({
           </ul>
         )}
       </div>
+
+      <SecurityMcpGrants clients={data.mcpClients} />
 
       <div data-testid="caveat-ip">
         <Caveat>

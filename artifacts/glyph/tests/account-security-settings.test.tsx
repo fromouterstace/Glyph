@@ -13,6 +13,7 @@ const st = vi.hoisted(() => ({
   calls: [] as unknown[][],
   result: {} as Record<string, unknown>,
   revoke: vi.fn(),
+  revokeMcp: vi.fn(),
   signOut: vi.fn(),
   invalidate: vi.fn(),
 }));
@@ -40,6 +41,7 @@ vi.mock('@workspace/api-client-react', () => ({
     return st.result;
   },
   useRevokeAccountSession: () => ({ mutateAsync: st.revoke }),
+  useRevokeAccountMcpClient: () => ({ mutateAsync: st.revokeMcp }),
 }));
 import { AccountSecuritySettings } from '@/components/account-security-settings';
 
@@ -50,6 +52,7 @@ const base = {
   observedLoginCount: 3,
   deniedAdminCount: 1,
   activeMcpGrantCount: 0,
+  mcpClients: [],
   checks: [
     { id: 'mfa', title: 'MFA', status: 'review', detail: 'Not enabled' },
   ],
@@ -80,6 +83,7 @@ beforeEach(() => {
   st.calls = [];
   st.result = { data: base, isError: false, isFetching: false, refetch };
   st.revoke.mockReset().mockResolvedValue({ ok: true });
+  st.revokeMcp.mockReset().mockResolvedValue({ ok: true, revokedCount: 3 });
   st.signOut.mockReset().mockResolvedValue(undefined);
   st.invalidate.mockReset().mockResolvedValue(undefined);
 });
@@ -246,4 +250,63 @@ it('does not offer logout on ended sessions and clears confirmations when switch
   };
   view.rerender(<AccountSecuritySettings />);
   expect(screen.queryByRole('button', { name: /log out/i })).toBeNull();
+});
+
+const frevanaClient = {
+  clientId: 'client_frevana',
+  clientName: 'Frevana MCP Client',
+  activeGrantCount: 3,
+  scopes: ['glyph:read', 'glyph:company:research'],
+  latestGrantedAt: '2026-12-06T00:00:00Z',
+};
+
+it('confirms before revoking an MCP client and invalidates security queries', async () => {
+  st.result = {
+    ...st.result,
+    data: { ...base, activeMcpGrantCount: 3, mcpClients: [frevanaClient] },
+  };
+  render(<AccountSecuritySettings />);
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Revoke MCP access for Frevana MCP Client',
+    }),
+  );
+  expect(screen.getByRole('alertdialog').textContent).toMatch(
+    /does not delete any Glyph records/,
+  );
+  expect(st.revokeMcp).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm revoke' }));
+  await waitFor(() =>
+    expect(screen.getByRole('status').textContent).toContain(
+      'Revoked 3 active grants',
+    ),
+  );
+  expect(st.revokeMcp).toHaveBeenCalledExactlyOnceWith({
+    data: { clientId: 'client_frevana' },
+  });
+  expect(st.invalidate).toHaveBeenCalledWith({
+    queryKey: ['/api/glyph/security'],
+  });
+});
+
+it('shows MCP revocation failure without claiming revocation or retrying', async () => {
+  st.result = {
+    ...st.result,
+    data: { ...base, activeMcpGrantCount: 3, mcpClients: [frevanaClient] },
+  };
+  st.revokeMcp.mockRejectedValue(new Error('No active grants remain'));
+  render(<AccountSecuritySettings />);
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Revoke MCP access for Frevana MCP Client',
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm revoke' }));
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toContain(
+      'No active grants remain',
+    ),
+  );
+  expect(st.revokeMcp).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('status')).toBeNull();
 });

@@ -2094,6 +2094,9 @@ export const GetAccountSecurityQueryParams = zod.object({
   "limit": zod.coerce.number().int().min(1).max(getAccountSecurityQueryLimitMax).default(getAccountSecurityQueryLimitDefault)
 })
 
+
+
+
 export const GetAccountSecurityResponse = zod.object({
   "checkedAt": zod.coerce.date(),
   "lastSignInAt": zod.coerce.date().nullable(),
@@ -2101,6 +2104,13 @@ export const GetAccountSecurityResponse = zod.object({
   "observedLoginCount": zod.int(),
   "deniedAdminCount": zod.int(),
   "activeMcpGrantCount": zod.int(),
+  "mcpClients": zod.array(zod.object({
+  "clientId": zod.string(),
+  "clientName": zod.string(),
+  "activeGrantCount": zod.int().min(1),
+  "scopes": zod.array(zod.string()),
+  "latestGrantedAt": zod.coerce.date()
+})),
   "checks": zod.array(zod.object({
   "id": zod.string(),
   "title": zod.string(),
@@ -2140,6 +2150,23 @@ export const RevokeAccountSessionBody = zod.object({
 
 export const RevokeAccountSessionResponse = zod.object({
   "ok": zod.boolean()
+})
+
+
+export const revokeAccountMcpClientBodyClientIdMax = 200;
+
+
+
+export const RevokeAccountMcpClientBody = zod.object({
+  "clientId": zod.string().min(1).max(revokeAccountMcpClientBodyClientIdMax)
+})
+
+
+
+
+export const RevokeAccountMcpClientResponse = zod.object({
+  "ok": zod.boolean(),
+  "revokedCount": zod.int().min(1)
 })
 
 

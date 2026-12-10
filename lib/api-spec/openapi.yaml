@@ -1292,6 +1292,24 @@ paths:
           {
             description: Security provider unavailable; revocation could not be confirmed,
           }
+  /glyph/security/mcp/revoke:
+    post:
+      operationId: revokeAccountMcpClient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/McpClientRevocationInput' }
+      responses:
+        '200':
+          description: Active MCP grants for the owner's selected client were revoked without deleting records
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/McpClientRevocationResult' }
+        '400': { description: Invalid MCP client reference }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Same-origin browser request required }
+        '409': { description: No active grants remain for this MCP client }
   /glyph/system/access:
     get:
       operationId: getSystemAccess
@@ -3427,6 +3445,29 @@ components:
       properties:
         sessionFingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
         offset: { type: integer, minimum: 0, maximum: 1000000 }
+    McpClientRevocationInput:
+      type: object
+      required: [clientId]
+      properties:
+        clientId: { type: string, minLength: 1, maxLength: 200 }
+    McpClientRevocationResult:
+      type: object
+      required: [ok, revokedCount]
+      properties:
+        ok: { type: boolean }
+        revokedCount: { type: integer, minimum: 1 }
+    SecurityMcpClient:
+      type: object
+      required:
+        [clientId, clientName, activeGrantCount, scopes, latestGrantedAt]
+      properties:
+        clientId: { type: string }
+        clientName: { type: string }
+        activeGrantCount: { type: integer, minimum: 1 }
+        scopes:
+          type: array
+          items: { type: string }
+        latestGrantedAt: { type: string, format: date-time }
     AccountSecurity:
       type: object
       required:
@@ -3437,6 +3478,7 @@ components:
           observedLoginCount,
           deniedAdminCount,
           activeMcpGrantCount,
+          mcpClients,
           checks,
           sessions,
           totalSessions,
@@ -3451,6 +3493,9 @@ components:
         observedLoginCount: { type: integer }
         deniedAdminCount: { type: integer }
         activeMcpGrantCount: { type: integer }
+        mcpClients:
+          type: array
+          items: { $ref: '#/components/schemas/SecurityMcpClient' }
         checks:
           type: array
           items: { $ref: '#/components/schemas/SecurityCheck' }

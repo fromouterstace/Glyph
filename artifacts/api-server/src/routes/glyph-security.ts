@@ -2,16 +2,24 @@ import { Router } from 'express';
 import { createHash } from 'node:crypto';
 import { clerkClient, getAuth } from '@clerk/express';
 import { and, count, eq, gt, isNull } from 'drizzle-orm';
-import { db, glyphMcpTokens, glyphSystemEvents } from '@workspace/db';
+import {
+  db,
+  glyphMcpClients,
+  glyphMcpTokens,
+  glyphSystemEvents,
+} from '@workspace/db';
 import {
   GetAccountSecurityQueryParams,
   GetAccountSecurityResponse,
+  RevokeAccountMcpClientBody,
+  RevokeAccountMcpClientResponse,
   RevokeAccountSessionBody,
   RevokeAccountSessionResponse,
 } from '@workspace/api-zod';
 import {
   accountSecurityChecks,
   securitySession,
+  summarizeMcpClients,
 } from '../lib/account-security';
 import {
   getTrustedRequestOrigin,
@@ -31,15 +39,24 @@ function confirmedRevocation(
 }
 
 async function storedSecurityCounts(ownerId: string, now: Date) {
-  const [events, [grants]] = await Promise.all([
+  const [events, activeGrants] = await Promise.all([
     db
       .select({ eventType: glyphSystemEvents.eventType, value: count() })
       .from(glyphSystemEvents)
       .where(eq(glyphSystemEvents.ownerId, ownerId))
       .groupBy(glyphSystemEvents.eventType),
     db
-      .select({ value: count() })
+      .select({
+        clientId: glyphMcpTokens.clientId,
+        clientName: glyphMcpClients.clientName,
+        scopes: glyphMcpTokens.scopes,
+        createdAt: glyphMcpTokens.createdAt,
+      })
       .from(glyphMcpTokens)
+      .leftJoin(
+        glyphMcpClients,
+        eq(glyphMcpTokens.clientId, glyphMcpClients.clientId),
+      )
       .where(
         and(
           eq(glyphMcpTokens.ownerId, ownerId),
@@ -52,7 +69,8 @@ async function storedSecurityCounts(ownerId: string, now: Date) {
   return {
     observedLoginCount: counts.get('login_observed') ?? 0,
     deniedAdminCount: counts.get('admin_access_denied') ?? 0,
-    activeMcpGrantCount: grants.value,
+    activeMcpGrantCount: activeGrants.length,
+    mcpClients: summarizeMcpClients(activeGrants),
   };
 }
 
@@ -190,5 +208,51 @@ router.post(
     }
   },
 );
+
+router.post('/glyph/security/mcp/revoke', async (req, res): Promise<void> => {
+  res.set('Cache-Control', 'private, no-store');
+  const { userId, sessionId } = getAuth(req);
+  if (!userId || !sessionId) {
+    res.status(401).json({ error: 'A signed-in session is required.' });
+    return;
+  }
+  if (!isSameTrustedOrigin(req.get('origin'), getTrustedRequestOrigin(req))) {
+    res
+      .status(403)
+      .json({ error: 'A same-origin browser request is required.' });
+    return;
+  }
+  const parsed = RevokeAccountMcpClientBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid MCP client reference.' });
+    return;
+  }
+  const now = new Date();
+  // Retain token rows as tombstones; never physically delete grant records.
+  const revoked = await db
+    .update(glyphMcpTokens)
+    .set({ revokedAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(glyphMcpTokens.ownerId, userId),
+        eq(glyphMcpTokens.clientId, parsed.data.clientId),
+        isNull(glyphMcpTokens.revokedAt),
+        gt(glyphMcpTokens.refreshExpiresAt, now),
+      ),
+    )
+    .returning({ id: glyphMcpTokens.id });
+  if (revoked.length === 0) {
+    res.status(409).json({
+      error: 'No active grants remain for this MCP client. Refresh the list.',
+    });
+    return;
+  }
+  res.json(
+    RevokeAccountMcpClientResponse.parse({
+      ok: true,
+      revokedCount: revoked.length,
+    }),
+  );
+});
 
 export default router;

@@ -1584,6 +1584,29 @@ export interface SessionRevocationInput {
   offset: number;
 }
 
+export interface McpClientRevocationInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  clientId: string;
+}
+
+export interface McpClientRevocationResult {
+  ok: boolean;
+  /** @minimum 1 */
+  revokedCount: number;
+}
+
+export interface SecurityMcpClient {
+  clientId: string;
+  clientName: string;
+  /** @minimum 1 */
+  activeGrantCount: number;
+  scopes: string[];
+  latestGrantedAt: string;
+}
+
 export interface AccountSecurity {
   checkedAt: string;
   /** @nullable */
@@ -1592,6 +1615,7 @@ export interface AccountSecurity {
   observedLoginCount: number;
   deniedAdminCount: number;
   activeMcpGrantCount: number;
+  mcpClients: SecurityMcpClient[];
   checks: SecurityCheck[];
   sessions: SecuritySession[];
   totalSessions: number;

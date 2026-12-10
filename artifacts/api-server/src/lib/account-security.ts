@@ -29,6 +29,21 @@ export type AccountIdentity = {
   }[];
 };
 
+export type ActiveMcpGrantRow = {
+  clientId: string;
+  clientName: string | null;
+  scopes: string[];
+  createdAt: Date;
+};
+
+export type SummarizedMcpClient = {
+  clientId: string;
+  clientName: string;
+  activeGrantCount: number;
+  scopes: string[];
+  latestGrantedAt: string;
+};
+
 type Check = {
   id: string;
   title: string;
@@ -38,6 +53,51 @@ type Check = {
 
 const label = (value?: string) =>
   value?.replace(/[\p{Cc}\p{Cf}]/gu, '').slice(0, 100) || null;
+
+export function summarizeMcpClients(
+  rows: ActiveMcpGrantRow[],
+): SummarizedMcpClient[] {
+  const byClient = new Map<
+    string,
+    {
+      clientName: string;
+      activeGrantCount: number;
+      scopes: Set<string>;
+      latestMs: number;
+    }
+  >();
+  for (const row of rows) {
+    const existing = byClient.get(row.clientId);
+    const createdMs = row.createdAt.getTime();
+    if (!existing) {
+      byClient.set(row.clientId, {
+        clientName: label(row.clientName ?? undefined) ?? 'Unknown MCP client',
+        activeGrantCount: 1,
+        scopes: new Set(row.scopes.filter(Boolean)),
+        latestMs: createdMs,
+      });
+      continue;
+    }
+    existing.activeGrantCount += 1;
+    if (createdMs > existing.latestMs) existing.latestMs = createdMs;
+    for (const scope of row.scopes) {
+      if (scope) existing.scopes.add(scope);
+    }
+  }
+  return Array.from(byClient.entries())
+    .map(([clientId, entry]) => ({
+      clientId,
+      clientName: entry.clientName,
+      activeGrantCount: entry.activeGrantCount,
+      scopes: Array.from(entry.scopes).sort(),
+      latestGrantedAt: new Date(entry.latestMs).toISOString(),
+    }))
+    .sort(
+      (a, b) =>
+        b.latestGrantedAt.localeCompare(a.latestGrantedAt) ||
+        a.clientName.localeCompare(b.clientName),
+    );
+}
 
 export function securitySession(
   session: AccountSession,

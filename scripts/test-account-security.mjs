@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   accountSecurityChecks,
   securitySession,
+  summarizeMcpClients,
 } from '../artifacts/api-server/src/lib/account-security.ts';
 
 const session = {
@@ -149,4 +150,43 @@ test('MFA and verified email checks reflect provider evidence and missing primar
     }).find((item) => item.id === 'verified-email').status,
     'review',
   );
+});
+
+test('MCP client summary groups grants, sanitizes names, deduplicates scopes, and sorts by latest grant', () => {
+  const result = summarizeMcpClients([
+    {
+      clientId: 'frevana',
+      clientName: '\u0000Frevana MCP Client\u0007',
+      scopes: ['glyph:read', 'glyph:company:research'],
+      createdAt: new Date('2026-12-01T10:00:00Z'),
+    },
+    {
+      clientId: 'frevana',
+      clientName: 'Frevana MCP Client',
+      scopes: ['glyph:read', 'glyph:activity:read'],
+      createdAt: new Date('2026-12-05T12:00:00Z'),
+    },
+    {
+      clientId: 'orphan',
+      clientName: null,
+      scopes: ['glyph:read'],
+      createdAt: new Date('2026-12-03T08:00:00Z'),
+    },
+  ]);
+  assert.deepEqual(result, [
+    {
+      clientId: 'frevana',
+      clientName: 'Frevana MCP Client',
+      activeGrantCount: 2,
+      scopes: ['glyph:activity:read', 'glyph:company:research', 'glyph:read'],
+      latestGrantedAt: '2026-12-05T12:00:00.000Z',
+    },
+    {
+      clientId: 'orphan',
+      clientName: 'Unknown MCP client',
+      activeGrantCount: 1,
+      scopes: ['glyph:read'],
+      latestGrantedAt: '2026-12-03T08:00:00.000Z',
+    },
+  ]);
 });

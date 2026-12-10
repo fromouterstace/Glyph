@@ -219,3 +219,71 @@ test('stored security event counts exclude other accounts', async () => {
     'unavailable',
   );
 });
+
+const revokeMcp = (options = {}) =>
+  h.request('/security/mcp/revoke', {
+    user: owner,
+    session: session.id,
+    method: 'POST',
+    body: { clientId: 'client_frevana' },
+    ...options,
+  });
+
+test('MCP grant revocation rejects anonymous, sessionless, cross-origin and invalid requests', async () => {
+  for (const [options, status] of [
+    [{ user: null }, 401],
+    [{ session: null }, 401],
+    [{ headers: { origin: 'https://untrusted.example' } }, 403],
+    [{ headers: { origin: '' } }, 403],
+    [{ body: { clientId: '' } }, 400],
+    [{ body: {} }, 400],
+  ]) {
+    expect((await revokeMcp(options)).status).toBe(status);
+  }
+});
+
+test('MCP grant listing and revocation are owner-scoped, preserve other clients, and retain tombstones', async () => {
+  await h.sql(
+    `INSERT INTO glyph_mcp_clients(client_id,client_name,redirect_uris)
+     VALUES ('mcp_frevana','Frevana MCP Client',ARRAY['http://localhost:10222/callback']),
+            ('mcp_claude','Claude',ARRAY['https://claude.ai/api/mcp/auth_callback'])
+     ON CONFLICT (client_id) DO NOTHING`,
+  );
+  await h.sql(
+    `INSERT INTO glyph_mcp_tokens(id,client_id,owner_id,access_token_hash,refresh_token_hash,resource,scopes,expires_at,refresh_expires_at)
+     VALUES ('tok_own_f1','mcp_frevana',$1,'ah_f1','rh_f1','https://glyph.rocks/api/mcp',ARRAY['glyph:read'],NOW()+interval '1 hour',NOW()+interval '1 day'),
+            ('tok_own_f2','mcp_frevana',$1,'ah_f2','rh_f2','https://glyph.rocks/api/mcp',ARRAY['glyph:company:research'],NOW()+interval '1 hour',NOW()+interval '1 day'),
+            ('tok_own_c1','mcp_claude',$1,'ah_c1','rh_c1','https://glyph.rocks/api/mcp',ARRAY['glyph:read'],NOW()+interval '1 hour',NOW()+interval '1 day'),
+            ('tok_other_f1','mcp_frevana','different_owner','ah_of1','rh_of1','https://glyph.rocks/api/mcp',ARRAY['glyph:read'],NOW()+interval '1 hour',NOW()+interval '1 day')`,
+    [owner],
+  );
+  const before = await (await h.request('/security', { user: owner })).json();
+  expect(before.activeMcpGrantCount).toBe(3);
+  expect(
+    before.mcpClients.map((c) => [c.clientId, c.activeGrantCount]),
+  ).toEqual(
+    expect.arrayContaining([
+      ['mcp_frevana', 2],
+      ['mcp_claude', 1],
+    ]),
+  );
+  const revoked = await revokeMcp({ body: { clientId: 'mcp_frevana' } });
+  expect(revoked.status).toBe(200);
+  expect(await revoked.json()).toEqual({ ok: true, revokedCount: 2 });
+  expect((await revokeMcp({ body: { clientId: 'mcp_frevana' } })).status).toBe(
+    409,
+  );
+  const after = await (await h.request('/security', { user: owner })).json();
+  expect(after.activeMcpGrantCount).toBe(1);
+  expect(after.mcpClients.map((c) => c.clientId)).toEqual(['mcp_claude']);
+  const rows = await h.sql(
+    `SELECT id, revoked_at IS NOT NULL AS revoked FROM glyph_mcp_tokens
+     WHERE id IN ('tok_own_f1','tok_own_f2','tok_own_c1','tok_other_f1') ORDER BY id`,
+  );
+  expect(rows.rows).toEqual([
+    { id: 'tok_other_f1', revoked: false },
+    { id: 'tok_own_c1', revoked: false },
+    { id: 'tok_own_f1', revoked: true },
+    { id: 'tok_own_f2', revoked: true },
+  ]);
+});
