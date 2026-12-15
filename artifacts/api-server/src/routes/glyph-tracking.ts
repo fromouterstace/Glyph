@@ -6,6 +6,7 @@ import {
   glyphDeliveries,
   glyphSettings,
   glyphEvents,
+  glyphDiscordDeliveries,
   glyphLinks,
   glyphMessages,
 } from '@workspace/db';
@@ -14,6 +15,7 @@ import { transparentGif } from '../lib/tracking-pixel';
 import { logSafeError } from '../lib/logger';
 import { consumeTrackingBudget } from '../lib/tracking-budget';
 import { wantsEmailAlert } from '../lib/alert-policy';
+import { isDiscordWebhookConfigured } from '../lib/discord-provider';
 
 const router = Router();
 
@@ -52,6 +54,17 @@ export async function recordSignal(
       .select()
       .from(glyphMessages)
       .where(eq(glyphMessages.id, messageId));
+    if (
+      process.env.NODE_ENV === 'production' &&
+      isDiscordWebhookConfigured() &&
+      !automated &&
+      (type === 'open' || type === 'click')
+    ) {
+      await tx
+        .insert(glyphDiscordDeliveries)
+        .values({ eventId: event.id })
+        .onConflictDoNothing();
+    }
     const [settings] = await tx
       .select()
       .from(glyphSettings)

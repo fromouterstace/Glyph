@@ -82,6 +82,7 @@ export const composerSuites = {
     'scripts/tests/salesforce-report.browser.e2e.test.mjs',
     'scripts/tests/crm.integration.test.mjs',
     'scripts/tests/slack-alerts.integration.test.mjs',
+    'scripts/tests/discord-alerts.integration.test.mjs',
     'scripts/tests/salesforce.integration.test.mjs',
     'scripts/tests/salesforce-quota.integration.test.mjs',
     'scripts/tests/salesforce-leads.integration.test.mjs',

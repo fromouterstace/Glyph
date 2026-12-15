@@ -4,6 +4,7 @@ import { startCalendarConfirmationWorker } from './calendar-confirmations';
 import { startSequenceWorker } from './sequence-worker';
 import { startIndividualReviewNotificationWorker } from './individual-sequence-notifications';
 import { startSlackAlertWorker } from './slack-alert-worker';
+import { startDiscordAlertWorker } from './discord-alert-worker';
 import { startSalesforceWorker } from './salesforce-worker';
 import { startSalesforceCrmWorker } from './salesforce-crm-worker';
 import { startCalendarSalesforceConversionWorker } from './calendar-salesforce-conversions';
@@ -16,6 +17,7 @@ export const productionWorkerNames = [
   'sequences',
   'individual-review-notifications',
   'slack-alerts',
+  'discord-alerts',
   'salesforce-activity',
   'salesforce-crm',
   'calendar-salesforce-conversions',
@@ -38,6 +40,7 @@ const productionStarts: Record<ProductionWorkerName, WorkerStart> = {
   sequences: startSequenceWorker,
   'individual-review-notifications': startIndividualReviewNotificationWorker,
   'slack-alerts': startSlackAlertWorker,
+  'discord-alerts': startDiscordAlertWorker,
   'salesforce-activity': startSalesforceWorker,
   'salesforce-crm': startSalesforceCrmWorker,
   'calendar-salesforce-conversions': startCalendarSalesforceConversionWorker,

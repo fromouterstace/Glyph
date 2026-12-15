@@ -1,6 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, ne } from 'drizzle-orm';
-import { db, glyphMessages, glyphEvents } from '@workspace/db';
+import {
+  db,
+  glyphDiscordDeliveries,
+  glyphMessages,
+  glyphEvents,
+} from '@workspace/db';
 import {
   userGmailRequest,
   requireMailboxOwner,
@@ -16,6 +21,7 @@ import { storeLabelMessage } from './gmail-label-storage';
 import type { LabelMessage } from './gmail-label-parser';
 import { storeConversationHeaders } from './conversation-storage';
 import { syncConversationHeaders } from './conversation-sync';
+import { isDiscordWebhookConfigured } from './discord-provider';
 import {
   headerValue,
   matchReply,
@@ -319,20 +325,32 @@ export async function recordReplies(
         `reply:${mailbox.replyIdentity ?? mailbox.identity}:${ownerId}:${candidate.id}`,
       )
       .digest('hex');
-    const inserted = await db
-      .insert(glyphEvents)
-      .values({
-        id: randomUUID(),
-        messageId: original.id,
-        type: 'reply',
-        automated: false,
-        source: 'Email reply — standard Message-ID reference',
-        fingerprint,
-        occurredAt: new Date(Number(candidate.internalDate)),
-      })
-      .onConflictDoNothing()
-      .returning({ id: glyphEvents.id });
-    detected += inserted.length;
+    await db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(glyphEvents)
+        .values({
+          id: randomUUID(),
+          messageId: original.id,
+          type: 'reply',
+          automated: false,
+          source: 'Email reply — standard Message-ID reference',
+          fingerprint,
+          occurredAt: new Date(Number(candidate.internalDate)),
+        })
+        .onConflictDoNothing()
+        .returning({ id: glyphEvents.id });
+      if (
+        inserted.length &&
+        process.env.NODE_ENV === 'production' &&
+        isDiscordWebhookConfigured()
+      ) {
+        await tx
+          .insert(glyphDiscordDeliveries)
+          .values({ eventId: inserted[0].id })
+          .onConflictDoNothing();
+      }
+      detected += inserted.length;
+    });
   }
   return detected;
 }
