@@ -28,14 +28,18 @@ export async function runDiscordBatch(stopping: () => boolean = () => false) {
         webhookUrl,
         discordActivityText(row.event),
       );
-      await finishDiscordActivity(row.delivery.eventId, {
-        ...result,
-        ...(result.kind === 'rate_limited'
-          ? { attempts: row.delivery.attempts + 1 }
-          : {}),
-      });
+      if (result.kind === 'rate_limited') {
+        await finishDiscordActivity(row.delivery.eventId, {
+          ...result,
+          attempts: row.delivery.attempts + 1,
+        });
+      } else {
+        await finishDiscordActivity(row.delivery.eventId, result);
+      }
       if (result.kind === 'uncertain')
-        logger.warn('Discord activity outcome is uncertain; no retry scheduled');
+        logger.warn(
+          'Discord activity outcome is uncertain; no retry scheduled',
+        );
       else if (result.kind === 'blocked')
         logger.warn('Discord rejected an activity notification');
       await delay(1100);

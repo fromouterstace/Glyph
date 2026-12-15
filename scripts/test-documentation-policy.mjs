@@ -48,6 +48,7 @@ const criticalContracts = [
   'docs/crm.md',
   'docs/shared-records.md',
   'docs/slack-alerts.md',
+  'docs/discord-alerts.md',
   'docs/salesforce-activity.md',
   'docs/salesforce-crm-sync.md',
   'docs/approvals/sequence-support-keys/README.md',

@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, lte, sql } from 'drizzle-orm';
+import { and, eq, lt, lte, sql } from 'drizzle-orm';
 import {
   db,
   glyphDiscordDeliveries as deliveries,
@@ -10,6 +10,31 @@ import { discordWebhookUrl } from './discord-provider';
 const activityTypes = ['open', 'click', 'reply'] as const;
 const eventLifetimeMs = 24 * 60 * 60 * 1000;
 
+function claimDecision(
+  row: NonNullable<Awaited<ReturnType<typeof pendingDiscordActivity>>[number]>,
+  now: Date,
+) {
+  const eventAt = row.event.occurredAt;
+  if (
+    row.message.archivedAt ||
+    row.event.automated ||
+    !activityTypes.some((type) => type === row.event.type) ||
+    !(eventAt instanceof Date) ||
+    !Number.isFinite(eventAt.getTime()) ||
+    eventAt.getTime() < now.getTime() - eventLifetimeMs
+  )
+    return 'suppress';
+  if (
+    eventAt > now ||
+    row.message.status === 'sending' ||
+    row.message.status === 'uncertain'
+  )
+    return 'wait';
+  if (row.message.status !== 'sent' || row.delivery.attempts >= 3)
+    return 'suppress';
+  return 'ready';
+}
+
 export async function pendingDiscordActivity() {
   return db
     .select({ delivery: deliveries, event: events, message: messages })
@@ -17,10 +42,7 @@ export async function pendingDiscordActivity() {
     .innerJoin(events, eq(events.id, deliveries.eventId))
     .innerJoin(messages, eq(messages.id, events.messageId))
     .where(
-      and(
-        eq(deliveries.status, 'pending'),
-        lte(deliveries.nextAt, new Date()),
-      ),
+      and(eq(deliveries.status, 'pending'), lte(deliveries.nextAt, new Date())),
     )
     .orderBy(deliveries.nextAt, deliveries.eventId)
     .limit(25);
@@ -48,45 +70,21 @@ export async function claimDiscordActivity(eventId: string) {
     if (!row || !discordWebhookUrl()) return false;
 
     const now = new Date();
-    const eventAt = row.event.occurredAt;
-    if (
-      row.message.archivedAt ||
-      row.event.automated ||
-      !activityTypes.some((type) => type === row.event.type) ||
-      !(eventAt instanceof Date) ||
-      !Number.isFinite(eventAt.getTime()) ||
-      eventAt.getTime() < now.getTime() - eventLifetimeMs
-    ) {
+    const decision = claimDecision(row, now);
+    if (decision === 'suppress') {
       await tx
         .update(deliveries)
         .set({ status: 'suppressed', errorCode: 'ineligible', updatedAt: now })
         .where(eq(deliveries.eventId, eventId));
       return false;
     }
-    if (eventAt > now) {
+    if (decision === 'wait') {
       await tx
         .update(deliveries)
         .set({
           nextAt: new Date(now.getTime() + 60_000),
           updatedAt: now,
         })
-        .where(eq(deliveries.eventId, eventId));
-      return false;
-    }
-    if (row.message.status === 'sending' || row.message.status === 'uncertain') {
-      await tx
-        .update(deliveries)
-        .set({
-          nextAt: new Date(now.getTime() + 60_000),
-          updatedAt: now,
-        })
-        .where(eq(deliveries.eventId, eventId));
-      return false;
-    }
-    if (row.message.status !== 'sent' || row.delivery.attempts >= 3) {
-      await tx
-        .update(deliveries)
-        .set({ status: 'suppressed', errorCode: 'ineligible', updatedAt: now })
         .where(eq(deliveries.eventId, eventId));
       return false;
     }

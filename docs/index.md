@@ -42,6 +42,7 @@ Start with the [README](../README.md) for product/setup and
 - [Automatic email sequences and scheduling safeguards](sequences.md)
 - [Individual lead sequence review and scheduling](individual-sequences.md)
 - [Slack activity forwarding and consent safeguards](slack-alerts.md)
+- [Discord activity forwarding and privacy limits](discord-alerts.md)
 - [Salesforce activity, sequence personalization and copy safeguards](salesforce-activity.md)
 - [Automatic Salesforce CRM sync and Contacted status](salesforce-crm-sync.md)
 - [Secondary web composer and attachments](web-composer.md)

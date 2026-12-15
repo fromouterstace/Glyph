@@ -33,9 +33,10 @@ export function isDiscordWebhookConfigured(): boolean {
   return discordWebhookUrl() !== null;
 }
 
-export function discordActivityText(
-  event: { type: string; occurredAt: Date },
-): string {
+export function discordActivityText(event: {
+  type: string;
+  occurredAt: Date;
+}): string {
   const recordedAt = event.occurredAt.toISOString();
   if (event.type === 'open')
     return `Glyph recorded a pixel-load signal at ${recordedAt}. Approximate signal only: proxies, scanners, caching, and forwarding can affect this; it does not prove a human read or recipient identity.`;

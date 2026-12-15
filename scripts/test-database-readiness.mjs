@@ -39,6 +39,9 @@ function assertProbeQuery(text) {
       'g.generation',
       'sfc.offer_id',
       'sfc.encrypted_payload',
+      'dd.event_id',
+      'dd.status',
+      'dd.attempts',
     ])
       assert.ok(text.includes(column), `missing ${column}`);
     return;

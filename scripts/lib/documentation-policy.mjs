@@ -21,6 +21,7 @@ export const maintainedDocuments = [
   'docs/approvals/sequence-support-keys/README.md',
   'docs/sequences.md',
   'docs/slack-alerts.md',
+  'docs/discord-alerts.md',
   'docs/salesforce-activity.md',
   'docs/salesforce-crm-sync.md',
   'docs/operations-runbook.md',

@@ -94,6 +94,12 @@ at least three minutes. These signals distinguish an idle queue, a due queue
 that is not being claimed, and a long-running batch; they do not prove a Gmail
 provider failure or make Autoscale an always-on scheduler.
 
+The Discord activity worker runs only in production when its server-side
+webhook secret is valid. It polls every 30 seconds and never logs the webhook
+URL or email identifiers. A queued `uncertain` item means Discord may have
+accepted the post; inspect the destination channel before any manual action.
+The worker does not retry uncertain submissions.
+
 ## Graceful shutdown and recovery
 
 SIGTERM or SIGINT immediately marks readiness false and stops accepting new

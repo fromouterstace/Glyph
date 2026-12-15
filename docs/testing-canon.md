@@ -106,6 +106,17 @@ all supported signals, fresh eligibility, concurrent claims, rate limits and hel
 uncertainty. A synthetic Slack post is not evidence of real event delivery.
 Use isolated PostgreSQL and mocked provider writes for regression tests.
 
+## Discord activity forwarding
+
+The
+[Discord contract](discord-alerts.md) requires isolated PostgreSQL coverage for
+new-event queueing across accounts, exact event allowlisting, confirmed-send
+eligibility, automated-event exclusion, payload minimization, concurrent
+claims, bounded explicit-429 retries, and no retry after an ambiguous outcome.
+Mock the webhook transport; never post to the configured live webhook from an
+automated test. These checks do not prove deployed secret availability or real
+Discord delivery.
+
 ## Salesforce activity export
 
 Salesforce activity export must retain the

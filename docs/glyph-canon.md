@@ -69,6 +69,17 @@ Opt-out must survive role removal. Background sending rechecks authorization.
 Preview never automatically forwards; current hosting does not guarantee delivery
 while asleep. Never replay ambiguous posts or weaken tracking/auth boundaries.
 
+Discord forwarding is a separate, app-wide webhook flow. The app owner has
+explicitly authorized automatic forwarding for all accounts. Only new,
+non-automated pixel-load, tracked-link and matched-reply events on confirmed-sent
+messages may be sent, and only when the server-side
+`DISCORD_GLYPH_CHANNEL_WEBHOOK` is valid. Posts contain event type and time plus
+the required interpretation caveat; never include owner or recipient identity,
+subjects, message content, tracked URLs, tokens, IP addresses or user agents.
+This is not per-account opt-in. Preview never sends, ambiguous webhook outcomes
+are not retried, explicit rate-limit rejections receive bounded retries, and
+queued events become ineligible after 24 hours without being physically deleted.
+
 ## Salesforce activity requires explicit export consent
 
 The [Salesforce contract](salesforce-activity.md) requires owner-specific

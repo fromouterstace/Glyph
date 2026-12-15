@@ -171,6 +171,48 @@ async function verifyCase(contractName, columns, valid, invalid) {
   }
 }
 
+test('Discord outbox states and bounded provider attempts are enforced', async () => {
+  const columns = ['event_id', 'status', 'attempts'];
+  await verifyCase(
+    'glyph_discord_deliveries_status_check',
+    columns,
+    [integrityEventId, 'pending', 0],
+    [integrityEventId, 'unknown', 0],
+  );
+  await verifyCase(
+    'glyph_discord_deliveries_attempts_check',
+    columns,
+    [integrityEventId, 'pending', 3],
+    [integrityEventId, 'pending', 4],
+  );
+  await verifyCase(
+    'glyph_discord_deliveries_claim_check',
+    columns,
+    [integrityEventId, 'sending', 1],
+    [integrityEventId, 'sending', 0],
+  );
+});
+
+test('Discord outbox rows must reference a real Glyph event', async () => {
+  const validId = fixtureId();
+  await client.query(
+    `INSERT INTO glyph_discord_deliveries(event_id) VALUES($1)`,
+    [integrityEventId],
+  );
+  await assertRejectedInSavepoint(
+    'discord_reference',
+    () =>
+      client.query(
+        `INSERT INTO glyph_discord_deliveries(event_id) VALUES($1)`,
+        [validId],
+      ),
+    (error) =>
+      error.code === '23503' &&
+      error.constraint ===
+        'glyph_discord_deliveries_event_id_glyph_events_id_fk',
+  );
+});
+
 async function assertRejectedInSavepoint(name, operation, predicate) {
   assert.match(name, /^[a-z_]+$/);
   await client.query(`SAVEPOINT ${name}`);

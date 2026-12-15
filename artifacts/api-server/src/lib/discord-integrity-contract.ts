@@ -8,9 +8,7 @@ import type {
 const source = 'lib/db/src/schema/glyph-discord.ts';
 const table = 'glyph_discord_deliveries';
 
-const checks: Array<
-  [string, string, string, string, string, string]
-> = [
+const checks: Array<[string, string, string, string, string, string]> = [
   [
     'status',
     "(status = ANY (ARRAY['pending'::text, 'sending'::text, 'sent'::text, 'uncertain'::text, 'suppressed'::text, 'blocked'::text]))",
