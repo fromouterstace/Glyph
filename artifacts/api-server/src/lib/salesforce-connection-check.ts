@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { readSalesforceResource } from './salesforce-provider';
 import { SalesforceError } from './salesforce-error';
 
-export const SALESFORCE_EXPECTED_ORGANIZATION = '00Diw000005QdyvEAC';
+export const SALESFORCE_EXPECTED_ORGANIZATION = '00Diw000005Qdyv';
 export const SALESFORCE_EXPECTED_HOST = 'connect-flow-3312.my.salesforce.com';
 export const SALESFORCE_CHECK_INTERVAL_MS = 3_600_000;
 const identity = z.object({

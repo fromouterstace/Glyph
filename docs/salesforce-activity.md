@@ -14,8 +14,8 @@ or a provider outage. Shared business-record visibility does not authorize expor
 
 The intended Salesforce API origin is
 **`https://connect-flow-3312.my.salesforce.com`** and the expected organization
-is **`00Diw000005QdyvEAC`** (matching its 15-character prefix for a Salesforce
-18-character ID). These identify the intended target;
+is **`00Diw000005Qdyv`**. Salesforce may return the equivalent 18-character
+form; Glyph compares the case-sensitive 15-character prefix. These identify the intended target;
 they are not credentials and must not be treated as secrets.
 Configure the managed Salesforce connection's `instance_url` to this My Domain,
 not an infrastructure-dependent instance such as `https://na24.salesforce.com`.
@@ -69,7 +69,7 @@ The Salesforce regression stack has distinct evidence boundaries:
 | HTTP contracts              | Private route discovery requires denial for anonymous, invalid bearer and forged owner requests, including GET/HEAD and writes                                                        | Denial is not proof of authenticated success                                                        |
 | Runtime/published smoke     | Salesforce directories, settings, Leads, reports, recipients and field discovery must deny unauthenticated and forged reads; manual mirror sync must deny writes                      | Intentionally does not authenticate to Salesforce or spend live quota                               |
 | Discovery and release gates | The bidirectional suite registry rejects missing/excluded service suites; `check:integration` executes them; `check:all` also requires fresh compiled runtime checks                  | Discovery alone is not execution; a fast `pnpm build` is not complete release acceptance            |
-| Live read-only acceptance   | Explicitly enabled connection check requires userinfo, organization `00Diw000005QdyvEAC` and an HTTPS REST URL on `connect-flow-3312.my.salesforce.com`                           | Point-in-time evidence, not write permission or real Clerk browser sign-in                          |
+| Live read-only acceptance   | Explicitly enabled connection check requires userinfo, organization `00Diw000005Qdyv` and an HTTPS REST URL on `connect-flow-3312.my.salesforce.com`                              | Point-in-time evidence, not write permission or real Clerk browser sign-in                          |
 
 The audit closed missing public-smoke report/metadata probes and missing
 installed-SDK and redirect-wrapped-403 regression cases. A recognized Replit

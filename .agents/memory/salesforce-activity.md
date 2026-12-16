@@ -4,7 +4,7 @@ description: User's Salesforce opportunity fan-out choice, native connection and
 ---
 
 The user's Salesforce My Domain is `connect-flow-3312.my.salesforce.com`, and
-the configured organization is `00Diw000005QdyvEAC`; prefer the My Domain to
+the configured 15-character organization ID is `00Diw000005Qdyv`; prefer the My Domain to
 infrastructure-dependent instance hosts.
 
 **Why:** The user moved Salesforce to a new company and confirmed the connected

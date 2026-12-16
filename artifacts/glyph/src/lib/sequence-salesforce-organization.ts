@@ -1,5 +1,5 @@
 // This is an expected organization, not a credential or proof of access.
-export const SEQUENCE_SALESFORCE_ORGANIZATION_ID = '00Diw000005QdyvEAC';
+export const SEQUENCE_SALESFORCE_ORGANIZATION_ID = '00Diw000005Qdyv';
 
 export function isSequenceSalesforceOrganization(id: string) {
   return (

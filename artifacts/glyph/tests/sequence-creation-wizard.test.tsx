@@ -299,7 +299,7 @@ it('blocks a different Salesforce organization even when a sequence is named', (
     ).disabled,
   ).toBe(true);
   expect(screen.getByTestId('status-audience-readiness').textContent).toContain(
-    'does not match the pinned organization 00Diw000005QdyvEAC',
+    'does not match the pinned organization 00Diw000005Qdyv',
   );
   expect(
     (screen.getByTestId('button-continue-to-copy') as HTMLButtonElement)

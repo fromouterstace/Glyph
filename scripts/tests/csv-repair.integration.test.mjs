@@ -12,7 +12,7 @@ vi.mock('../../artifacts/api-server/src/lib/csv-repair-explanation', () => ({
     explanation: 'Claude is unavailable. Review deterministic findings.',
   })),
 }));
-const org = '00Diw000005QdyvEAC';
+const org = '00Diw000005Qdyv';
 const id = (number) => `00Q${String(number).padStart(12, '0')}AAA`;
 const lead = (number = 1, extra = {}) => ({
   Id: id(number),
