@@ -96,7 +96,7 @@ it('rejects a declared foreign organization before Lead lookups', () => {
   const scan = scanCsvForRepair(
     'SalesforceLeadId,SalesforceOrganizationId,POC email\n,00D000000000002AAA,person@example.invalid',
   );
-  expect(() => assertCsvRepairOrganization(scan, '00Diw000004VvfeAAA')).toThrow(
+  expect(() => assertCsvRepairOrganization(scan, '00Diw000005QdyvEAC')).toThrow(
     'different Salesforce organization',
   );
 });

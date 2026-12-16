@@ -60,7 +60,7 @@ test.each(['read', 'activity', 'conversion', 'status'])(
   },
 );
 test.each([
-  'https://frevana.my.salesforce.com/services/data/v66.0/limits',
+  'https://connect-flow-3312.my.salesforce.com/services/data/v66.0/limits',
   'https://na24.salesforce.com/services/data/v66.0/limits',
   '//na24.salesforce.com/services/data/v66.0/limits',
   '/services/../../other',

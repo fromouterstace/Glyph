@@ -21,8 +21,8 @@ existing contacts or their manual CRM decisions.
 
 ## Salesforce API target and call budget
 
-The connected Salesforce organization is **`00Diw000004Vvfe`** and its
-canonical API My Domain is **`https://frevana.my.salesforce.com`**. Treat the
+The connected Salesforce organization is **`00Diw000005QdyvEAC`** and its
+canonical API My Domain is **`https://connect-flow-3312.my.salesforce.com`**. Treat the
 organization ID and hostname as public configuration/identity pins, not
 credentials or secrets. Verify both against the currently authenticated
 managed connection before provider-backed work. Configure the Salesforce

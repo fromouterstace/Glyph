@@ -4,9 +4,11 @@ import { serviceHarness, edge, json } from './helpers/service-harness.mjs';
 let h, createCheck, now, calls;
 const originalAdmins = process.env.GLYPH_ADMIN_EMAILS;
 const identity = () => ({
-  organization_id: '00Diw000004VvfeAAA',
+  organization_id: '00Diw000005QdyvEAC',
   user_id: '005000000000001AAA',
-  urls: { rest: 'https://frevana.my.salesforce.com/services/data/v{version}/' },
+  urls: {
+    rest: 'https://connect-flow-3312.my.salesforce.com/services/data/v{version}/',
+  },
 });
 beforeAll(async () => {
   process.env.GLYPH_ADMIN_EMAILS = 'admin@example.invalid';
@@ -49,18 +51,29 @@ test('enabled acceptance verifies the exact domain and organization without expo
   expect((await check(true)).status).toBe('verified');
   expect(calls).toBe(2);
 });
+test.each(['00Diw000005Qdyv', '00Diw000005QdyvEAC'])(
+  'accepts Salesforce 15- and 18-character forms for the pinned organization',
+  async (organization_id) => {
+    edge.proxy.mockResolvedValue(json({ ...identity(), organization_id }));
+    expect((await createCheck()(true)).status).toBe('verified');
+  },
+);
 test.each([
   { organization_id: '00D000000000002AAA' },
   { urls: { rest: 'https://na24.salesforce.com/services/data/' } },
   {
     urls: {
-      rest: 'https://frevana.my.salesforce.com.evil.invalid/services/data/',
+      rest: 'https://connect-flow-3312.my.salesforce.com.evil.invalid/services/data/',
     },
   },
-  { urls: { rest: 'http://frevana.my.salesforce.com/services/data/' } },
   {
     urls: {
-      rest: 'https://user:fixture@frevana.my.salesforce.com/services/data/',
+      rest: 'http://connect-flow-3312.my.salesforce.com/services/data/',
+    },
+  },
+  {
+    urls: {
+      rest: 'https://user:fixture@connect-flow-3312.my.salesforce.com/services/data/',
     },
   },
   { urls: {} },
@@ -112,7 +125,7 @@ test('proxy redirects provide actionable errors while genuine permission errors 
   });
   expect(response.status).toBe(409);
   expect((await response.json()).error).toContain(
-    'https://frevana.my.salesforce.com',
+    'https://connect-flow-3312.my.salesforce.com',
   );
   expect((await createCheck()(true)).reason).toBe('connection_redirected');
   edge.proxy.mockImplementation(async () =>
@@ -138,7 +151,7 @@ test.each(['/salesforce/leads', '/salesforce/reports', '/salesforce/objects'])(
     const response = await h.request(path, { user: 'system_admin' });
     expect([409, 503]).toContain(response.status);
     expect((await response.json()).error).toContain(
-      'https://frevana.my.salesforce.com',
+      'https://connect-flow-3312.my.salesforce.com',
     );
     expect(edge.proxy).toHaveBeenCalledTimes(1);
   },

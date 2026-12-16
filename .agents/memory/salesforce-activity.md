@@ -3,15 +3,16 @@ name: Salesforce activity matching
 description: User's Salesforce opportunity fan-out choice, native connection and Lead search scope.
 ---
 
-The user's Salesforce My Domain is `frevana.my.salesforce.com`; prefer it to
+The user's Salesforce My Domain is `connect-flow-3312.my.salesforce.com`, and
+the configured organization is `00Diw000005QdyvEAC`; prefer the My Domain to
 infrastructure-dependent instance hosts.
 
-**Why:** The user changed the Salesforce domain and requested continuity through
-instance refreshes.
+**Why:** The user moved Salesforce to a new company and confirmed the connected
+My Domain and organization as the target for Glyph.
 
-**How to apply:** Verify the managed connection's destination uses this My Domain;
-do not confuse the connector proxy address with the Salesforce API origin or
-treat a domain change as a change to organization identity.
+**How to apply:** Verify the managed connection's destination and identity match
+these values; do not confuse the connector proxy address with the Salesforce API
+origin or treat a domain change as a change to organization identity.
 
 The managed connector can return HTTP 403 when Salesforce returns a redirect;
 this is not necessarily a Salesforce permission or quota rejection.

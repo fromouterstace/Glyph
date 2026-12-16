@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { readSalesforceResource } from './salesforce-provider';
 import { SalesforceError } from './salesforce-error';
 
-export const SALESFORCE_EXPECTED_ORGANIZATION = '00Diw000004Vvfe';
-export const SALESFORCE_EXPECTED_HOST = 'frevana.my.salesforce.com';
+export const SALESFORCE_EXPECTED_ORGANIZATION = '00Diw000005QdyvEAC';
+export const SALESFORCE_EXPECTED_HOST = 'connect-flow-3312.my.salesforce.com';
 export const SALESFORCE_CHECK_INTERVAL_MS = 3_600_000;
 const identity = z.object({
   organization_id: z.string().regex(/^00D[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/),
@@ -41,7 +41,7 @@ export function createSalesforceConnectionCheck({
       const rest = new URL(data.urls.rest);
       if (
         data.organization_id.slice(0, 15) !==
-          SALESFORCE_EXPECTED_ORGANIZATION ||
+          SALESFORCE_EXPECTED_ORGANIZATION.slice(0, 15) ||
         rest.protocol !== 'https:' ||
         rest.host !== SALESFORCE_EXPECTED_HOST ||
         rest.username ||

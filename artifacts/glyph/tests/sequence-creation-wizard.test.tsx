@@ -21,7 +21,7 @@ const h = vi.hoisted(() => ({
   recipientReads: vi.fn(),
   fingerprint: 'report-version-1',
   reportComplete: true,
-  organizationId: '00Diw000004VvfeAAA',
+  organizationId: '00Diw000005QdyvEAC',
   reportNextOffset: null as number | null,
 }));
 vi.mock('@/lib/tracking-origin', async (original) => ({
@@ -29,7 +29,7 @@ vi.mock('@/lib/tracking-origin', async (original) => ({
   validTrackingOrigin: () => h.published,
 }));
 
-const org = '00Diw000004VvfeAAA';
+const org = '00Diw000005QdyvEAC';
 const firstLead: SalesforceLead = {
   id: '00Q000000000001AAA',
   firstName: 'Avery',
@@ -273,7 +273,7 @@ it('explains a missing sequence name next to Continue and enables it after namin
 });
 
 it('accepts the pinned 15-character Salesforce organization without inventing verification', () => {
-  h.organizationId = '00Diw000004Vvfe';
+  h.organizationId = '00Diw000005Qdyv';
   setup();
   chooseLead();
   fireEvent.change(screen.getByTestId('input-sequence-name'), {
@@ -299,7 +299,7 @@ it('blocks a different Salesforce organization even when a sequence is named', (
     ).disabled,
   ).toBe(true);
   expect(screen.getByTestId('status-audience-readiness').textContent).toContain(
-    'does not match the pinned organization 00Diw000004Vvfe',
+    'does not match the pinned organization 00Diw000005QdyvEAC',
   );
   expect(
     (screen.getByTestId('button-continue-to-copy') as HTMLButtonElement)

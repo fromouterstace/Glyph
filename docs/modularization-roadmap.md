@@ -34,7 +34,7 @@ This roadmap is not authorization to begin Phase 6 automatically.
   invalidation after edits, stable Message-IDs and no automatic uncertain-send
   retries. Provider side effects can survive local database rollback.
 - Preserve Salesforce My Domain guidance for
-  `https://frevana.my.salesforce.com`, organization acceptance checks, durable
+  `https://connect-flow-3312.my.salesforce.com`, organization acceptance checks, durable
   quotas/cooldowns, principal-scoped caches and existing polling behavior.
   Refactoring does not introduce a global 15,000-call counter or authorize
   changing limits, schedules, scopes, credentials or provider writes.

@@ -24,9 +24,9 @@ disabled in this Lead-only creation workflow; use **Salesforce reports** on an
 existing group sequence's detail page for the established Lead-and-Contact
 enrollment flow. Neither report browsing nor selection enrolls or sends.
 
-The sequence wizard pins the expected Salesforce organization to `00Diw000004Vvfe`.
-Its returned 15- or 18-character organization ID must match that exact,
-case-sensitive 15-character prefix. The pin is not an authorization fallback:
+The sequence wizard pins the expected Salesforce organization to
+`00Diw000005QdyvEAC`. Its returned 15- or 18-character organization ID must
+match that exact, case-sensitive 15-character prefix. The pin is not an authorization fallback:
 missing verification or a different organization blocks selection and continuation.
 Backend connection and enrollment checks still verify the actual connected account.
 The audience step lists unmet requirements beside **Continue to copy**, including
