@@ -33,6 +33,7 @@ vi.mock('@workspace/api-client-react', async (orig) => ({
     (h.opts = o),
     { mutate: h.mutate, isPending: false }
   ),
+  useArchiveCompany: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock('@/lib/glyph', async (orig) => ({
   ...(await orig<object>()),

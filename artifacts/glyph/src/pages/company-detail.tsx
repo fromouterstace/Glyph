@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'wouter';
+import { Link, useLocation, useParams } from 'wouter';
 import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Pencil } from 'lucide-react';
+import { Archive, ArrowLeft, Pencil } from 'lucide-react';
 import {
   getGetCompanyQueryKey,
   getGetSettingsQueryKey,
+  useArchiveCompany,
   useGetCompany,
   useGetSettings,
   useUpdateCompany,
@@ -12,6 +13,16 @@ import {
   type CompanyDetail,
   type SalesforceCompanyContact,
 } from '@workspace/api-client-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Avatar, EmptyState, ErrorState, ReadOnlyTag } from '@/components/bits';
 import { OffsetPager } from '@/components/contact-profile';
 import {
@@ -81,10 +92,12 @@ function useCompanyEditor(companyId: string) {
   const { isSignedIn } = useSession();
   const poll = usePoll();
   const qc = useQueryClient();
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [offset, setOffset] = useState(0);
   const [edits, setEdits] = useState<CompanyProfileInput | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [confirmArchive, setConfirmArchive] = useState(false);
 
   const settings = useGetSettings({
     query: { enabled: isSignedIn, queryKey: getGetSettingsQueryKey() },
@@ -115,6 +128,30 @@ function useCompanyEditor(companyId: string) {
       onError: (err) => setSaveError(errorText(err)),
     },
   });
+  const arch = useArchiveCompany({
+    mutation: {
+      onSuccess: () => {
+        setConfirmArchive(false);
+        toast({
+          title: 'Company archived',
+          description:
+            'Hidden from Companies. Contacts and email history are kept.',
+        });
+        void qc.invalidateQueries({
+          predicate: (x) => isCompanyQueryKey(x.queryKey),
+        });
+        setLocation('/companies');
+      },
+      onError: (err) => {
+        setConfirmArchive(false);
+        toast({
+          title: 'Archive failed',
+          description: errorText(err),
+          variant: 'destructive',
+        });
+      },
+    },
+  });
   const locked = accountLocked || !companyAllowsEdits(q.data);
 
   const status = (q.error as { status?: number } | null)?.status;
@@ -126,8 +163,11 @@ function useCompanyEditor(companyId: string) {
     setEdits,
     saveError,
     setSaveError,
+    confirmArchive,
+    setConfirmArchive,
     q,
     upd,
+    arch,
     locked,
     status,
     loading,
@@ -171,6 +211,89 @@ export function CompanyLoader({ companyId }: { companyId: string }) {
   );
 }
 
+function CompanyArchiveDialog({
+  companyName,
+  domain,
+  open,
+  pending,
+  onOpenChange,
+  onConfirm,
+}: {
+  companyName: string;
+  domain: string | null;
+  open: boolean;
+  pending: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: (domain: string) => void;
+}) {
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Archive {companyName}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Hides this company from the Companies list. Contacts, emails, and
+            engagement history are kept and nothing is physically deleted.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={pending || !domain}
+            onClick={(e) => {
+              e.preventDefault();
+              if (domain) onConfirm(domain);
+            }}
+            data-testid="button-confirm-archive-company"
+          >
+            {pending ? 'Archiving...' : 'Archive company'}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function CompanyHeaderActions({
+  show,
+  locked,
+  archiving,
+  onEdit,
+  onArchive,
+}: {
+  show: boolean;
+  locked: boolean;
+  archiving: boolean;
+  onEdit: () => void;
+  onArchive: () => void;
+}) {
+  if (!show) return null;
+  return (
+    <>
+      <button
+        disabled={locked}
+        onClick={onEdit}
+        data-testid="button-edit-company"
+        aria-label="Edit company"
+        title={locked ? 'Read-only' : 'Edit company'}
+        className="mt-2 rounded-sm border border-border p-1.5 text-muted-foreground hover:border-foreground/40 hover:text-foreground disabled:opacity-40"
+      >
+        <Pencil className="size-3.5" />
+      </button>
+      <button
+        disabled={locked || archiving}
+        onClick={onArchive}
+        data-testid="button-archive-company"
+        aria-label="Archive company"
+        title={locked ? 'Read-only' : 'Archive company'}
+        className="mt-2 rounded-sm border border-border p-1.5 text-muted-foreground hover:border-foreground/40 hover:text-foreground disabled:opacity-40"
+      >
+        <Archive className="size-3.5" />
+      </button>
+    </>
+  );
+}
+
 function CompanyContent({
   data: d,
   editor,
@@ -184,8 +307,11 @@ function CompanyContent({
     setEdits,
     saveError,
     setSaveError,
+    confirmArchive,
+    setConfirmArchive,
     q,
     upd,
+    arch,
     locked,
   } = editor;
   const c = d.company;
@@ -203,23 +329,26 @@ function CompanyContent({
             >
               {c.name}
             </h1>
-            {!edits && c.domain && (
-              <button
-                disabled={locked}
-                onClick={() => {
-                  setSaveError(null);
-                  setEdits(companyToInput(c));
-                }}
-                data-testid="button-edit-company"
-                aria-label="Edit company"
-                title={locked ? 'Read-only' : 'Edit company'}
-                className="mt-2 rounded-sm border border-border p-1.5 text-muted-foreground hover:border-foreground/40 hover:text-foreground disabled:opacity-40"
-              >
-                <Pencil className="size-3.5" />
-              </button>
-            )}
+            <CompanyHeaderActions
+              show={!edits && Boolean(c.domain)}
+              locked={locked}
+              archiving={arch.isPending}
+              onEdit={() => {
+                setSaveError(null);
+                setEdits(companyToInput(c));
+              }}
+              onArchive={() => setConfirmArchive(true)}
+            />
             {locked && <ReadOnlyTag className="mt-3" />}
           </div>
+          <CompanyArchiveDialog
+            companyName={c.name}
+            domain={c.domain}
+            open={confirmArchive}
+            pending={arch.isPending}
+            onOpenChange={setConfirmArchive}
+            onConfirm={(domain) => arch.mutate({ companyId: domain })}
+          />
           <div
             className="mt-1 font-mono text-xs text-primary"
             data-testid="text-company-days"

@@ -59,6 +59,7 @@ function companyProfiles(ownerId: string, shared = false) {
         AND ${shared ? sql`true` : sql`profile.owner_id = ${ownerId}`}
       ORDER BY (profile.owner_id = ${ownerId}) DESC, profile.owner_id LIMIT 1
     ) p ON true
+    WHERE p.archived_at IS NULL
   ), salesforce_leads AS (
     SELECT r.*,
       coalesce(${businessEmailDomain(sql`r.email`)}, r.company_key) AS grouping_key,
@@ -378,4 +379,73 @@ async function writeCompany(
       set: profile,
     });
   return readCompanySummary(database, ownerId, company.id);
+}
+
+export async function archiveCompany(ownerId: string, domain: string) {
+  const business = businessDomain(domain);
+  if (!business) return null;
+  return withOwnerTransaction(ownerId, async (database) => {
+    const company = await readCompanySummary(database, ownerId, business);
+    if (!company || !company.domain) return null;
+    const archivedAt = new Date();
+    await database
+      .insert(glyphCompanies)
+      .values({
+        ownerId,
+        domain: company.domain,
+        name: company.name || company.domain,
+        archivedAt,
+      })
+      .onConflictDoUpdate({
+        target: [glyphCompanies.ownerId, glyphCompanies.domain],
+        set: { archivedAt },
+      });
+    return {
+      domain: company.domain,
+      archivedAt: archivedAt.toISOString(),
+    };
+  });
+}
+
+export async function archiveCompaniesBefore(ownerId: string, before: Date) {
+  const archivedAt = new Date();
+  return withOwnerTransaction(ownerId, async (database) => {
+    const rows = await database.execute<{ domain: string }>(sql`
+      WITH eligible AS (
+        SELECT lower(c.email_suffix) AS domain
+        FROM glyph_contacts c
+        WHERE c.owner_id = ${ownerId}
+          AND length(c.email_suffix) <= 253
+          AND lower(c.email_suffix) ~ ${DOMAIN_PATTERN.source}
+          AND lower(c.email_suffix) !~ '^[0-9]+([.][0-9]+)+$'
+          AND lower(split_part(c.email, '@', 2)) = lower(c.email_suffix)
+          AND NOT EXISTS (
+            SELECT 1 FROM unnest(ARRAY[${sql.join(
+              PUBLIC_MAILBOX_DOMAINS.map((host) => sql`${host}`),
+              sql`, `,
+            )}]::text[]) p(host)
+            WHERE lower(c.email_suffix) = p.host OR lower(c.email_suffix) LIKE '%.' || p.host
+          )
+        GROUP BY lower(c.email_suffix)
+        HAVING max(c.created_at) < ${before}
+      )
+      INSERT INTO glyph_companies (owner_id, domain, name, archived_at)
+      SELECT ${ownerId}, e.domain, e.domain, ${archivedAt}
+      FROM eligible e
+      WHERE NOT EXISTS (
+        SELECT 1 FROM glyph_companies existing
+        WHERE existing.owner_id = ${ownerId}
+          AND existing.domain = e.domain
+          AND existing.archived_at IS NOT NULL
+      )
+      ON CONFLICT (owner_id, domain)
+      DO UPDATE SET archived_at = EXCLUDED.archived_at
+      WHERE glyph_companies.archived_at IS NULL
+      RETURNING domain
+    `);
+    return {
+      archivedCount: rows.rows.length,
+      before: before.toISOString(),
+    };
+  });
 }

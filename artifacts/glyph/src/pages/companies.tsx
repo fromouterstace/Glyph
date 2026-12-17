@@ -13,6 +13,7 @@ import {
   CompanyLinks,
   sinceLabel,
 } from '@/components/company-profile';
+import { ArchiveOldCompaniesButton } from '@/components/company-archive-dialog';
 import { errorText, usePoll, useSession } from '@/lib/glyph';
 import { useDirectorySearch } from '@/hooks/use-directory-search';
 import { DirectoryPagination } from '@/components/directory-pagination';
@@ -54,6 +55,7 @@ function useCompaniesDirectory() {
   const limit = data?.limit || PAGE;
   return {
     isSignedIn,
+    canArchive: isSignedIn && Boolean(data) && total > 0,
     input,
     search,
     offset,
@@ -68,9 +70,34 @@ function useCompaniesDirectory() {
   };
 }
 
+function CompaniesHeaderRight({
+  canArchive,
+  total,
+  hasData,
+  onArchived,
+}: {
+  canArchive: boolean;
+  total: number;
+  hasData: boolean;
+  onArchived: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {canArchive && <ArchiveOldCompaniesButton onArchived={onArchived} />}
+      <span
+        className="font-mono text-xs text-muted-foreground"
+        data-testid="text-companies-total"
+      >
+        {hasData ? `${total} total` : ''}
+      </span>
+    </div>
+  );
+}
+
 export default function CompaniesPage() {
   const {
     isSignedIn,
+    canArchive,
     input,
     search,
     offset,
@@ -90,12 +117,12 @@ export default function CompaniesPage() {
         kicker="Synced Salesforce companies and business contacts"
         title="Companies"
         right={
-          <span
-            className="font-mono text-xs text-muted-foreground"
-            data-testid="text-companies-total"
-          >
-            {data ? `${total} total` : ''}
-          </span>
+          <CompaniesHeaderRight
+            canArchive={canArchive}
+            total={total}
+            hasData={Boolean(data)}
+            onArchived={() => setOffset(0)}
+          />
         }
       />
       <CompanyCaveat />

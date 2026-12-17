@@ -589,3 +589,102 @@ test('company correspondence includes Cc and Bcc but excludes archived history',
     lastCommunicationAt: last.toISOString(),
   });
 });
+
+test('archiving companies before a cutoff hides older owner domains while preserving contacts and active domains', async () => {
+  const owner = h.identity();
+  const other = h.identity();
+  const oldTime = new Date('2026-12-10T12:00:00Z');
+  const recentTime = new Date('2026-12-16T12:00:00Z');
+  const cutoff = '2026-12-16T00:00:00Z';
+
+  await contact(owner, 'a@old-only.example');
+  await contact(owner, 'b@mixed.example');
+  await contact(owner, 'c@mixed.example');
+  await contact(owner, 'd@new-only.example');
+  await contact(other, 'e@other-old.example');
+
+  await h.sql(
+    `UPDATE glyph_contacts SET created_at=$1 WHERE email IN ('a@old-only.example','b@mixed.example','e@other-old.example')`,
+    [oldTime],
+  );
+  await h.sql(
+    `UPDATE glyph_contacts SET created_at=$1 WHERE email IN ('c@mixed.example','d@new-only.example')`,
+    [recentTime],
+  );
+  await h.sql(
+    `INSERT INTO glyph_companies(owner_id,domain,name,website) VALUES($1,'old-only.example','Old Co','https://old-only.example')`,
+    [owner],
+  );
+
+  const res = await h.request('/companies/archive-before', {
+    user: owner,
+    method: 'POST',
+    body: { before: cutoff },
+  });
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({
+    archivedCount: 1,
+    before: '2026-12-16T00:00:00.000Z',
+  });
+
+  // Old-only is hidden from list & detail and rejects stale edits.
+  const list = await (await h.request('/companies', { user: owner })).json();
+  expect(list.companies.map((c) => c.domain).sort()).toEqual([
+    'mixed.example',
+    'new-only.example',
+    'other-old.example',
+  ]);
+  expect(
+    (await h.request('/companies/old-only.example', { user: owner })).status,
+  ).toBe(404);
+  expect(
+    (
+      await h.request('/companies/old-only.example', {
+        user: owner,
+        method: 'PATCH',
+        body: { name: 'Stale', website: '', socialLinks: [] },
+      })
+    ).status,
+  ).toBe(404);
+
+  // Retained-state: contacts and custom company profile name remain in PostgreSQL.
+  expect(
+    (
+      await h.sql(
+        `SELECT count(*)::int AS count FROM glyph_contacts WHERE owner_id=$1`,
+        [owner],
+      )
+    ).rows[0].count,
+  ).toBe(4);
+  const stored = (
+    await h.sql(
+      `SELECT name, archived_at IS NOT NULL AS archived FROM glyph_companies WHERE owner_id=$1 AND domain='old-only.example'`,
+      [owner],
+    )
+  ).rows[0];
+  expect(stored).toEqual({ name: 'Old Co', archived: true });
+
+  // Single-company archive is owner-scoped and idempotent-safe (404 when already archived or foreign).
+  expect(
+    (
+      await h.request('/companies/other-old.example/archive', {
+        user: owner,
+        method: 'POST',
+      })
+    ).status,
+  ).toBe(404);
+  const single = await h.request('/companies/new-only.example/archive', {
+    user: owner,
+    method: 'POST',
+  });
+  expect(single.status).toBe(200);
+  expect((await single.json()).domain).toBe('new-only.example');
+  expect(
+    (
+      await h.request('/companies/new-only.example/archive', {
+        user: owner,
+        method: 'POST',
+      })
+    ).status,
+  ).toBe(404);
+});

@@ -1134,6 +1134,23 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CompanyPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/companies/archive-before:
+    post:
+      operationId: archiveCompaniesBefore
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArchiveCompaniesBeforeInput' }
+      responses:
+        '200':
+          description: Retained-state archive count for owner companies whose contacts all predate the cutoff
+          content:
+            application/json:
+              schema:
+                { $ref: '#/components/schemas/ArchiveCompaniesBeforeResult' }
+        '400': { description: Invalid cutoff date }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /glyph/companies/{companyId}:
     get:
       operationId: getCompany
@@ -1172,6 +1189,23 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Company' }
         '400': { description: Invalid profile or unsafe URL }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Business domain not found for this owner }
+  /glyph/companies/{companyId}/archive:
+    post:
+      operationId: archiveCompany
+      parameters:
+        - in: path
+          name: companyId
+          required: true
+          schema: { type: string, maxLength: 253 }
+      responses:
+        '200':
+          description: Retained-state archive confirmation for this owner company
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArchiveCompanyResult' }
+        '400': { description: Invalid company domain }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Business domain not found for this owner }
   /glyph/contacts:
@@ -3151,6 +3185,23 @@ components:
           type: array
           maxItems: 5
           items: { $ref: '#/components/schemas/CompanySocialLink' }
+    ArchiveCompaniesBeforeInput:
+      type: object
+      required: [before]
+      properties:
+        before: { type: string, format: date-time }
+    ArchiveCompaniesBeforeResult:
+      type: object
+      required: [archivedCount, before]
+      properties:
+        archivedCount: { type: integer, minimum: 0 }
+        before: { type: string, format: date-time }
+    ArchiveCompanyResult:
+      type: object
+      required: [domain, archivedAt]
+      properties:
+        domain: { type: string, minLength: 1, maxLength: 253 }
+        archivedAt: { type: string, format: date-time }
     Company:
       type: object
       required:

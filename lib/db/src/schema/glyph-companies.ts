@@ -1,5 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { pgTable, text, jsonb, primaryKey, check } from 'drizzle-orm/pg-core';
+import {
+  pgTable,
+  text,
+  jsonb,
+  timestamp,
+  primaryKey,
+  check,
+} from 'drizzle-orm/pg-core';
 
 /** Optional owner-local overrides; company membership is derived from contacts. */
 export const glyphCompanies = pgTable(
@@ -13,6 +20,7 @@ export const glyphCompanies = pgTable(
       .$type<{ platform: string; url: string }[]>()
       .notNull()
       .default([]),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.ownerId, t.domain] }),

@@ -1259,6 +1259,25 @@ export interface CompanyProfileInput {
   socialLinks: CompanySocialLink[];
 }
 
+export interface ArchiveCompaniesBeforeInput {
+  before: string;
+}
+
+export interface ArchiveCompaniesBeforeResult {
+  /** @minimum 0 */
+  archivedCount: number;
+  before: string;
+}
+
+export interface ArchiveCompanyResult {
+  /**
+     * @minLength 1
+     * @maxLength 253
+     */
+  domain: string;
+  archivedAt: string;
+}
+
 export interface Company {
   canEdit?: boolean;
   /**

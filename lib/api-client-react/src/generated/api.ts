@@ -29,6 +29,9 @@ import type {
   ActionResult,
   ActivityPage,
   ApproveIndividualSequence200,
+  ArchiveCompaniesBeforeInput,
+  ArchiveCompaniesBeforeResult,
+  ArchiveCompanyResult,
   ArchiveUnapprovedIndividualSequences200,
   Attachment,
   AttachmentInput,
@@ -4663,6 +4666,88 @@ export function useListCompanies<TData = Awaited<ReturnType<typeof listCompanies
 
 
 
+export const getArchiveCompaniesBeforeUrl = () => {
+
+
+
+
+  return `/api/glyph/companies/archive-before`
+}
+
+export const archiveCompaniesBefore = async (archiveCompaniesBeforeInput: ArchiveCompaniesBeforeInput, options?: Parameters<typeof customFetch>[1]): Promise<ArchiveCompaniesBeforeResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ArchiveCompaniesBeforeResult>(getArchiveCompaniesBeforeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(archiveCompaniesBeforeInput)
+  }
+);}
+
+
+
+
+
+export const getArchiveCompaniesBeforeMutationKey = () => ['archiveCompaniesBefore'] as const;
+
+export const getArchiveCompaniesBeforeMutationOptions = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveCompaniesBefore>>, TError,ArchiveCompaniesBeforeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof archiveCompaniesBefore>>, TError,ArchiveCompaniesBeforeMutationVariables, TContext> => {
+
+const mutationKey = getArchiveCompaniesBeforeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveCompaniesBefore>>, ArchiveCompaniesBeforeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  archiveCompaniesBefore(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveCompaniesBeforeMutationResult = NonNullable<Awaited<ReturnType<typeof archiveCompaniesBefore>>>
+    export type ArchiveCompaniesBeforeMutationBody = BodyType<ArchiveCompaniesBeforeInput>
+    export type ArchiveCompaniesBeforeMutationError = ErrorType<void | UnauthorizedResponse>
+    export type ArchiveCompaniesBeforeMutationVariables = {data: BodyType<ArchiveCompaniesBeforeInput>}
+
+    export const useArchiveCompaniesBefore = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveCompaniesBefore>>, TError,ArchiveCompaniesBeforeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof archiveCompaniesBefore>>,
+        TError,
+        ArchiveCompaniesBeforeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getArchiveCompaniesBeforeMutationOptions(options), queryClient);
+    }
+
 export const getGetCompanyUrl = (companyId: string,
     params?: GetCompanyParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -4854,6 +4939,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateCompanyMutationOptions(options), queryClient);
+    }
+
+export const getArchiveCompanyUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/glyph/companies/${companyId}/archive`
+}
+
+export const archiveCompany = async (companyId: string, options?: Parameters<typeof customFetch>[1]): Promise<ArchiveCompanyResult> => {
+
+  return customFetch<ArchiveCompanyResult>(getArchiveCompanyUrl(companyId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getArchiveCompanyMutationKey = () => ['archiveCompany'] as const;
+
+export const getArchiveCompanyMutationOptions = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveCompany>>, TError,ArchiveCompanyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof archiveCompany>>, TError,ArchiveCompanyMutationVariables, TContext> => {
+
+const mutationKey = getArchiveCompanyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveCompany>>, ArchiveCompanyMutationVariables> = (props) => {
+          const {companyId} = props ?? {};
+
+          return  archiveCompany(companyId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveCompanyMutationResult = NonNullable<Awaited<ReturnType<typeof archiveCompany>>>
+
+    export type ArchiveCompanyMutationError = ErrorType<void | UnauthorizedResponse>
+    export type ArchiveCompanyMutationVariables = {companyId: string}
+
+    export const useArchiveCompany = <TError = ErrorType<void | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveCompany>>, TError,ArchiveCompanyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof archiveCompany>>,
+        TError,
+        ArchiveCompanyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getArchiveCompanyMutationOptions(options), queryClient);
     }
 
 export const getListContactsUrl = (params?: ListContactsParams,) => {

@@ -1843,6 +1843,20 @@ export const ListCompaniesResponse = zod.object({
 })
 
 
+export const ArchiveCompaniesBeforeBody = zod.object({
+  "before": zod.coerce.date()
+})
+
+export const archiveCompaniesBeforeResponseArchivedCountMin = 0;
+
+
+
+export const ArchiveCompaniesBeforeResponse = zod.object({
+  "archivedCount": zod.int().min(archiveCompaniesBeforeResponseArchivedCountMin),
+  "before": zod.coerce.date()
+})
+
+
 export const getCompanyPathCompanyIdMax = 253;
 
 
@@ -1957,6 +1971,24 @@ export const UpdateCompanyResponse = zod.object({
   "contactCount": zod.int(),
   "lastCommunicationAt": zod.coerce.date().nullable(),
   "daysSinceLastCommunication": zod.int().nullable()
+})
+
+
+export const archiveCompanyPathCompanyIdMax = 253;
+
+
+
+export const ArchiveCompanyParams = zod.object({
+  "companyId": zod.coerce.string().max(archiveCompanyPathCompanyIdMax)
+})
+
+export const archiveCompanyResponseDomainMax = 253;
+
+
+
+export const ArchiveCompanyResponse = zod.object({
+  "domain": zod.string().min(1).max(archiveCompanyResponseDomainMax),
+  "archivedAt": zod.coerce.date()
 })
 
 

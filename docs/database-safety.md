@@ -43,6 +43,12 @@ addresses, message content or credentials. It changes no message status or
 history; isolated PostgreSQL tests cover resumable paging, and Publish's actual
 diff and production recovery evidence remain separate requirements.
 
+Schema review 36 adds a nullable `archived_at` timestamp to `glyph_companies` for
+retained-state company archiving. Archiving hides owner-scoped company domains from
+active company reads and rejects stale edits while preserving all contact and email
+history without physical deletion. Isolated PostgreSQL tests cover archiving;
+Publish's actual diff and production recovery evidence remain separate requirements.
+
 Schema review 32 adds opt-in company-research settings and owner-bound durable
 jobs with retained completed findings. It adds only independent tables and
 indexes, does not backfill the company directory and changes no existing records.
