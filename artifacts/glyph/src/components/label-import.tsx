@@ -1,5 +1,3 @@
-import { useEffect, useRef } from 'react';
-import { useAuth } from '@clerk/react';
 import { Link } from 'wouter';
 import { RotateCw, Tag } from 'lucide-react';
 import {
@@ -21,6 +19,7 @@ import { ago, errorText, useSession } from '@/lib/glyph';
 import { cn } from '@/lib/utils';
 
 export const AUTO_IMPORT_MS = 60_000;
+export const STATUS_POLL_MS = 15_000;
 
 export function isImported(m: Pick<Message, 'deliverySource'>) {
   return m.deliverySource === 'import';
@@ -97,50 +96,16 @@ export function importProblem(
   return null;
 }
 
-/** One shared controller, mounted in Shell. Imports on open and every 60s, never overlapping. */
+/** One shared status poller, mounted in Shell. The API worker owns scheduled imports. */
 export function LabelImportController() {
   const { canRequest } = useSession();
-  const { userId } = useAuth();
-  const qc = useQueryClient();
-  const refresh = useRefreshAfterImport();
-  const { mutateAsync } = useSyncLabelImport();
-  const refreshRef = useRef(refresh);
-  const mutateRef = useRef(mutateAsync);
-  useEffect(() => {
-    refreshRef.current = refresh;
-    mutateRef.current = mutateAsync;
-  });
   useGetLabelImport({
-    query: { enabled: canRequest, queryKey: getGetLabelImportQueryKey() },
+    query: {
+      enabled: canRequest,
+      queryKey: getGetLabelImportQueryKey(),
+      refetchInterval: STATUS_POLL_MS,
+    },
   });
-
-  useEffect(() => {
-    if (!canRequest) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const run = async () => {
-      const busy =
-        qc.isMutating({ mutationKey: getSyncLabelImportMutationKey() }) > 0;
-      if (!busy) {
-        try {
-          const s = await mutateRef.current();
-          if (!cancelled) refreshRef.current(s);
-        } catch {
-          // Shown inline by LabelImportPanel; the next tick retries, so a Gmail reconnect resumes automatically.
-        }
-      }
-      if (!cancelled)
-        timer = setTimeout(() => {
-          void run();
-        }, AUTO_IMPORT_MS);
-    };
-    void run();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [canRequest, userId, qc]);
-
   return null;
 }
 
@@ -171,10 +136,7 @@ function StatusText({
   if (syncing) return <>Importing labeled messages and contacts...</>;
   if (s?.status === 'synced')
     return (
-      <>
-        Synced {ago(s.lastSyncedAt)}. Checks again every minute while Glyph is
-        open.
-      </>
+      <>Synced {ago(s.lastSyncedAt)}. Glyph checks this label automatically.</>
     );
   return <>Waiting for the first import.</>;
 }

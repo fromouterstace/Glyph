@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ImportedTag,
+  LabelImportController,
   LabelImportPanel,
+  STATUS_POLL_MS,
   importProblem,
   isImported,
 } from '../src/components/label-import';
@@ -12,6 +14,8 @@ const state = vi.hoisted(() => ({
   error: null as { status: number } | null,
   isFetching: false,
   isError: false,
+  labelQueryOptions: null as unknown,
+  mutateAsync: vi.fn(),
 }));
 vi.mock('@workspace/api-client-react', () => ({
   getGetLabelImportQueryKey: () => ['label-import'],
@@ -25,12 +29,23 @@ vi.mock('@workspace/api-client-react', () => ({
         ? undefined
         : { connected: state.connected },
   }),
-  useGetLabelImport: () => ({
-    data: { status: 'synced', lastSyncedAt: null },
-    isLoading: false,
-    error: null,
+  useGetLabelImport: (options: unknown) => {
+    state.labelQueryOptions = options;
+    return {
+      data: { status: 'synced', lastSyncedAt: null },
+      isLoading: false,
+      error: null,
+    };
+  },
+  useSyncLabelImport: () => ({
+    mutate: vi.fn(),
+    mutateAsync: state.mutateAsync,
   }),
-  useSyncLabelImport: () => ({ mutate: vi.fn() }),
+}));
+vi.mock('@/lib/glyph', () => ({
+  ago: () => 'just now',
+  errorText: () => 'Import failed',
+  useSession: () => ({ canRequest: true }),
 }));
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({
@@ -46,9 +61,23 @@ beforeEach(() => {
   state.error = null;
   state.isFetching = false;
   state.isError = false;
+  state.labelQueryOptions = null;
+  state.mutateAsync.mockReset();
 });
 
 describe('label import UI', () => {
+  it('polls status without triggering a duplicate automatic import', () => {
+    renderToStaticMarkup(<LabelImportController />);
+    expect(state.labelQueryOptions).toMatchObject({
+      query: {
+        enabled: true,
+        queryKey: ['label-import'],
+        refetchInterval: STATUS_POLL_MS,
+      },
+    });
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+
   it('labels imported messages without implying tracking', () => {
     const html = renderToStaticMarkup(<ImportedTag />);
     expect(html).toContain('Imported');
