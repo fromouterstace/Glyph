@@ -37,6 +37,29 @@ const candidateCache = new Map<
   string,
   { at: number; candidate: SentCandidate }
 >();
+const headChecks = new Map<
+  string,
+  { checkedAt: number; latestDraftAt: number }
+>();
+const headRefreshIntervalMs = 60_000;
+
+function latestDraftCreatedAt(pending: GlyphMessage[]) {
+  return pending.reduce(
+    (max, message) =>
+      message.status === 'draft'
+        ? Math.max(max, message.createdAt.getTime())
+        : max,
+    0,
+  );
+}
+
+function markHeadChecked(identityKey: string, pending: GlyphMessage[]) {
+  if (headChecks.size > 1000) headChecks.clear();
+  headChecks.set(identityKey, {
+    checkedAt: Date.now(),
+    latestDraftAt: latestDraftCreatedAt(pending),
+  });
+}
 
 export async function syncNative(
   ownerId: string,
@@ -69,7 +92,14 @@ async function ownedSync(
     return { ...previous.result, cacheable: true };
   const running = inFlight.get(identityKey);
   if (running) return running;
-  const task = scanNative(ownerId, mailbox, timing, canContinue);
+  const task = scanNative(
+    ownerId,
+    mailbox,
+    identityKey,
+    freshSignal,
+    timing,
+    canContinue,
+  );
   inFlight.set(identityKey, task);
   try {
     const result = await task;
@@ -129,6 +159,8 @@ async function reconcileNativeMatch(
 async function scanNative(
   ownerId: string,
   mailbox: MailboxContext,
+  identityKey: string,
+  freshSignal: boolean,
   timing: ReturnType<typeof operationTiming>,
   requestCanContinue: () => boolean,
 ): Promise<NativeSyncResult> {
@@ -161,6 +193,8 @@ async function scanNative(
     return scanNativeDraftPage(
       ownerId,
       mailbox,
+      identityKey,
+      freshSignal,
       timing,
       pending,
       draftCount,
@@ -175,9 +209,23 @@ async function scanNative(
   );
 }
 
+function needsRecentHeadCheck(
+  identityKey: string,
+  freshSignal: boolean,
+  pending: GlyphMessage[],
+) {
+  if (freshSignal) return true;
+  const previous = headChecks.get(identityKey);
+  if (!previous) return true;
+  if (Date.now() - previous.checkedAt >= headRefreshIntervalMs) return true;
+  return latestDraftCreatedAt(pending) > previous.latestDraftAt;
+}
+
 async function scanNativeDraftPage(
   ownerId: string,
   mailbox: MailboxContext,
+  identityKey: string,
+  freshSignal: boolean,
   timing: ReturnType<typeof operationTiming>,
   pending: GlyphMessage[],
   draftCount: number,
@@ -205,12 +253,52 @@ async function scanNativeDraftPage(
     .toISOString()
     .slice(0, 10);
   const lease = await acquireNativeSyncLease(ownerId, mailbox, queryAfter);
-  if (!lease) return { confirmed: 0, pending: draftCount, cacheable: false };
+  if (!lease) {
+    if (!freshSignal)
+      return { confirmed: 0, pending: draftCount, cacheable: false };
+    const head = await scanRecentNativeHead(
+      ownerId,
+      mailbox,
+      identityKey,
+      timing,
+      pending,
+      queryAfter,
+      canContinue,
+    );
+    return {
+      confirmed: head.confirmed,
+      pending: draftCount - head.confirmed,
+      cacheable: false,
+    };
+  }
 
   try {
+    if (
+      lease.pageToken &&
+      needsRecentHeadCheck(identityKey, freshSignal, pending)
+    ) {
+      const head = await scanRecentNativeHead(
+        ownerId,
+        mailbox,
+        identityKey,
+        timing,
+        pending,
+        queryAfter,
+        canContinue,
+      );
+      if (head.confirmed > 0 || head.providerReads > 0 || !canContinue()) {
+        await releaseNativeSyncLease(ownerId, lease.leaseToken);
+        return {
+          confirmed: head.confirmed,
+          pending: draftCount - head.confirmed,
+          cacheable: false,
+        };
+      }
+    }
     return await readLeasedNativeSentPage(
       ownerId,
       mailbox,
+      identityKey,
       timing,
       pending,
       draftCount,
@@ -224,9 +312,46 @@ async function scanNativeDraftPage(
   }
 }
 
+async function scanRecentNativeHead(
+  ownerId: string,
+  mailbox: MailboxContext,
+  identityKey: string,
+  timing: ReturnType<typeof operationTiming>,
+  pending: GlyphMessage[],
+  queryAfter: string,
+  canContinue: () => boolean,
+) {
+  const query = new URLSearchParams({
+    q: `in:sent after:${queryAfter.replaceAll('-', '/')}`,
+    maxResults: '10',
+  });
+  const list = await timing.measure('provider', () =>
+    userGmailRequest(
+      ownerId,
+      `/messages?${query}`,
+      {},
+      mailbox.identity,
+      2_000,
+    ),
+  );
+  if (!list.ok) throw new Error(`Gmail Sent check failed (${list.status})`);
+  const page = (await list.json()) as { messages?: { id: string }[] };
+  const scan = await reconcileNativeSentPage(
+    ownerId,
+    mailbox,
+    timing,
+    pending,
+    page.messages ?? [],
+    canContinue,
+  );
+  if (scan.complete) markHeadChecked(identityKey, pending);
+  return scan;
+}
+
 async function readLeasedNativeSentPage(
   ownerId: string,
   mailbox: MailboxContext,
+  identityKey: string,
   timing: ReturnType<typeof operationTiming>,
   pending: GlyphMessage[],
   draftCount: number,
@@ -276,6 +401,7 @@ async function readLeasedNativeSentPage(
       cacheable: false,
     };
   }
+  if (!lease.pageToken) markHeadChecked(identityKey, pending);
   const advanced = await advanceNativeSyncPage(
     ownerId,
     lease.leaseToken,
@@ -296,9 +422,14 @@ async function reconcileNativeSentPage(
   candidates: { id: string }[],
   canContinue: () => boolean,
 ) {
+  let providerReads = 0;
   const readCandidate = createHeaderReader(
-    (id) =>
-      timing.measure('provider', () => sentCandidate(ownerId, mailbox, id)),
+    (id) => {
+      if (!cachedCandidate(mailbox, id)) providerReads++;
+      return timing.measure('provider', () =>
+        sentCandidate(ownerId, mailbox, id),
+      );
+    },
     (id) => !!cachedCandidate(mailbox, id),
     5,
     canContinue,
@@ -307,7 +438,8 @@ async function reconcileNativeSentPage(
   let confirmed = 0;
   for (const { id } of candidates) {
     const candidate = await readCandidate(id);
-    if (candidate === undefined) return { confirmed, complete: false };
+    if (candidate === undefined)
+      return { confirmed, providerReads, complete: false };
     if (!candidate) continue;
     confirmed += await reconcileCandidate(
       ownerId,
@@ -318,7 +450,7 @@ async function reconcileNativeSentPage(
       matched,
     );
   }
-  return { confirmed, complete: true };
+  return { confirmed, providerReads, complete: true };
 }
 
 async function reconcileCandidate(

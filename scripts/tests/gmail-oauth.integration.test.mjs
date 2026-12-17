@@ -885,6 +885,107 @@ test('native Sent scans resume Gmail pages and confirm only an exact marker matc
   ).toEqual({ status: 'sent', gmail_id: 'matched-native-send' });
 });
 
+test('newest Sent emails confirm immediately even while a backlog cursor is active', async () => {
+  const owner = await connect(account());
+  const olderDraft = await messageFixture(h.sql, {
+    ownerId: owner,
+    source: 'gmail',
+    status: 'draft',
+  });
+  const olderCreatedAt = (
+    await h.sql('SELECT created_at FROM glyph_messages WHERE id=$1', [
+      olderDraft.id,
+    ])
+  ).rows[0].created_at;
+
+  let newerDraft = null;
+  let newerCreatedAt = null;
+  const pageTokens = [];
+  fixture.mailboxResponse = (requestOwner, target) => {
+    const url = new URL(target);
+    if (url.searchParams.get('format') === 'full') {
+      const id = url.pathname.split('/').at(-1);
+      const match =
+        id === 'newer-native-send'
+          ? { token: newerDraft.token, at: newerCreatedAt }
+          : id === 'older-native-send'
+            ? { token: olderDraft.token, at: olderCreatedAt }
+            : null;
+      const body = match
+        ? `<img src="https://glyph.example/gmail?glyph=${match.token}">`
+        : '<p>Unrelated Sent message</p>';
+      return json({
+        id,
+        internalDate: String((match?.at ?? olderCreatedAt).getTime() + 1_000),
+        payload: {
+          mimeType: 'text/html',
+          body: { data: Buffer.from(body).toString('base64url') },
+          headers: [
+            { name: 'From', value: accounts.get(requestOwner) },
+            { name: 'To', value: 'recipient@example.invalid' },
+            { name: 'Message-ID', value: `<${id}@example.invalid>` },
+          ],
+        },
+      });
+    }
+    const pageToken = url.searchParams.get('pageToken');
+    pageTokens.push(pageToken);
+    if (pageToken === 'backlog-page')
+      return json({ messages: [{ id: 'older-native-send' }] });
+    return newerDraft
+      ? json({
+          messages: [{ id: 'newer-native-send' }, { id: 'unrelated-head-1' }],
+          nextPageToken: 'backlog-page',
+        })
+      : json({
+          messages: [{ id: 'unrelated-head-1' }],
+          nextPageToken: 'backlog-page',
+        });
+  };
+
+  const { syncNative } =
+    await import('../../artifacts/api-server/src/lib/gmail-native.ts');
+  // First pass scans page 1 and saves backlog-page.
+  expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 1 });
+
+  // A new draft is created and sent while backlog-page is pending.
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  newerDraft = await messageFixture(h.sql, {
+    ownerId: owner,
+    source: 'gmail',
+    status: 'draft',
+  });
+  newerCreatedAt = (
+    await h.sql('SELECT created_at FROM glyph_messages WHERE id=$1', [
+      newerDraft.id,
+    ])
+  ).rows[0].created_at;
+
+  // Next sync checks newest Sent messages first and confirms the new send
+  // without discarding backlog-page.
+  expect(await syncNative(owner)).toEqual({ confirmed: 1, pending: 1 });
+  expect(
+    (
+      await h.sql(
+        'SELECT status, gmail_id FROM glyph_messages WHERE id=$1 AND owner_id=$2',
+        [newerDraft.id, owner],
+      )
+    ).rows[0],
+  ).toEqual({ status: 'sent', gmail_id: 'newer-native-send' });
+
+  // Subsequent sync resumes backlog-page and confirms the older draft.
+  expect(await syncNative(owner)).toEqual({ confirmed: 1, pending: 0 });
+  expect(
+    (
+      await h.sql(
+        'SELECT status, gmail_id FROM glyph_messages WHERE id=$1 AND owner_id=$2',
+        [olderDraft.id, owner],
+      )
+    ).rows[0],
+  ).toEqual({ status: 'sent', gmail_id: 'older-native-send' });
+  expect(pageTokens).toEqual([null, null, 'backlog-page']);
+});
+
 test('native Sent page failures leave the current cursor available for resumption', async () => {
   const owner = await connect(account());
   const draft = await messageFixture(h.sql, {
