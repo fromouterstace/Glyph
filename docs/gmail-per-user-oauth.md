@@ -30,11 +30,16 @@ transport bound. Writes retain their existing adapter, timeout and retry
 behavior. This is not a hard whole-request deadline.
 
 The native Sent scan also stops starting candidate work after 1,500 ms and
-reads at most five uncached full messages per pass. Cached candidates do not
-consume that read count, allowing later checks to reach remaining candidates
-without discarding IDs from the provider's page. Unconfirmed drafts remain
-pending; no failed read is treated as a confirmed send. The cache is process-local
-and can expire or be evicted; progress is not a durable cursor guarantee.
+checks at most one five-ID Gmail page per pass. Gmail page tokens are stored
+durably per owner and hashed mailbox identity under a short lease. The query
+starts one calendar day before the oldest pending draft, with exact timestamp,
+mailbox, recipient and marker checks still required for confirmation. A page
+cursor advances only after every listed candidate is checked; partial work and
+provider failures leave it resumable, while an expired token resets the scan to
+the first page. Cached candidates do not consume the five uncached full-message
+read budget. Unconfirmed drafts remain pending; no failed read is treated as a
+confirmed send. The additive cursor table is schema review 35 and becomes
+available only after the supported schema-release flow applies it.
 Slow or failed HTTP sync requests record request-correlated native and reply
 phase durations, covering both sequential phases rather than only their inner
 provider calls. The request timing starts after the route's authentication and

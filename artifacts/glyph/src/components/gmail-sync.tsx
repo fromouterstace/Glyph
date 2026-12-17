@@ -27,7 +27,7 @@ export function SyncGmailButton({
         const sends = r.confirmed
           ? `${r.confirmed} confirmed in Gmail Sent`
           : 'No new sends confirmed';
-        const pending = `${r.pending} still awaiting Gmail send.`;
+        const pending = `${r.pending} awaiting Gmail Sent verification.`;
         if (r.replyCheckError) {
           const paused = r.replyCheckError.includes('temporarily rate-limited');
           toast({

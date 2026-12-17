@@ -280,6 +280,8 @@ test.each(['ownership', 'sent list'])(
         }
         return json({ messages: [{ id: `unread-${owner}` }] });
       }
+      if (path.includes(`/messages/unread-${owner}`))
+        return json({ id: `unread-${owner}` });
       return defaultProvider(integration, path);
     });
     try {

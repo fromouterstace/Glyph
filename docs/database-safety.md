@@ -37,6 +37,12 @@ and delivery index do not modify existing event history. Isolated PostgreSQL
 tests cover the queue and worker; Publish's actual diff and production recovery
 evidence remain separate requirements.
 
+Schema review 35 adds an owner-keyed native Gmail scan cursor and lease. It stores
+only an opaque mailbox-identity hash and Gmail's opaque page token, not email
+addresses, message content or credentials. It changes no message status or
+history; isolated PostgreSQL tests cover resumable paging, and Publish's actual
+diff and production recovery evidence remain separate requirements.
+
 Schema review 32 adds opt-in company-research settings and owner-bound durable
 jobs with retained completed findings. It adds only independent tables and
 indexes, does not backfill the company directory and changes no existing records.

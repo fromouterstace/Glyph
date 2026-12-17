@@ -810,6 +810,213 @@ test('Sent and reply scans use the owner mailbox even when Google message IDs ov
   }
 });
 
+test('native Sent scans resume Gmail pages and confirm only an exact marker match', async () => {
+  const owner = await connect(account());
+  const draft = await messageFixture(h.sql, {
+    ownerId: owner,
+    source: 'gmail',
+    status: 'draft',
+  });
+  const createdAt = (
+    await h.sql('SELECT created_at FROM glyph_messages WHERE id=$1', [draft.id])
+  ).rows[0].created_at;
+  const pageRequests = [];
+  const unrelatedIds = [
+    'unrelated-1',
+    'unrelated-2',
+    'unrelated-3',
+    'unrelated-4',
+    'unrelated-5',
+  ];
+  fixture.mailboxResponse = (requestOwner, target) => {
+    const url = new URL(target);
+    if (url.searchParams.get('format') === 'full') {
+      const id = url.pathname.split('/').at(-1);
+      const isMatch = id === 'matched-native-send';
+      const body = isMatch
+        ? `<img src="https://glyph.example/gmail?glyph=${draft.token}">`
+        : '<p>Unrelated Sent message</p>';
+      return json({
+        id,
+        internalDate: String(createdAt.getTime() + 1_000),
+        payload: {
+          mimeType: 'text/html',
+          body: { data: Buffer.from(body).toString('base64url') },
+          headers: [
+            { name: 'From', value: accounts.get(requestOwner) },
+            { name: 'To', value: 'recipient@example.invalid' },
+            { name: 'Message-ID', value: `<${id}@example.invalid>` },
+          ],
+        },
+      });
+    }
+    const pageToken = url.searchParams.get('pageToken');
+    pageRequests.push({
+      pageToken,
+      query: url.searchParams.get('q'),
+      maxResults: url.searchParams.get('maxResults'),
+    });
+    return pageToken === 'page-two'
+      ? json({ messages: [{ id: 'matched-native-send' }] })
+      : json({
+          messages: unrelatedIds.map((id) => ({ id })),
+          nextPageToken: 'page-two',
+        });
+  };
+
+  const { syncNative } =
+    await import('../../artifacts/api-server/src/lib/gmail-native.ts');
+  expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 1 });
+  expect(await syncNative(owner)).toEqual({ confirmed: 1, pending: 0 });
+  expect(pageRequests).toHaveLength(2);
+  expect(pageRequests[0]).toMatchObject({
+    pageToken: null,
+    maxResults: '5',
+  });
+  expect(pageRequests[0].query).toMatch(/^in:sent after:\d{4}\/\d{2}\/\d{2}$/);
+  expect(pageRequests[1].pageToken).toBe('page-two');
+  expect(
+    (
+      await h.sql(
+        'SELECT status, gmail_id FROM glyph_messages WHERE id=$1 AND owner_id=$2',
+        [draft.id, owner],
+      )
+    ).rows[0],
+  ).toEqual({ status: 'sent', gmail_id: 'matched-native-send' });
+});
+
+test('native Sent page failures leave the current cursor available for resumption', async () => {
+  const owner = await connect(account());
+  const draft = await messageFixture(h.sql, {
+    ownerId: owner,
+    source: 'gmail',
+    status: 'draft',
+  });
+  const createdAt = (
+    await h.sql('SELECT created_at FROM glyph_messages WHERE id=$1', [draft.id])
+  ).rows[0].created_at;
+  let candidateReads = 0;
+  let listRequests = 0;
+  fixture.mailboxResponse = (requestOwner, target) => {
+    const url = new URL(target);
+    if (url.searchParams.get('format') !== 'full') {
+      listRequests++;
+      return json({ messages: [{ id: 'retryable-native-send' }] });
+    }
+    candidateReads++;
+    if (candidateReads === 1) return json({}, 503);
+    return json({
+      id: 'retryable-native-send',
+      internalDate: String(createdAt.getTime() + 1_000),
+      payload: {
+        mimeType: 'text/html',
+        body: {
+          data: Buffer.from(
+            `<img src="https://glyph.example/gmail?glyph=${draft.token}">`,
+          ).toString('base64url'),
+        },
+        headers: [
+          { name: 'From', value: accounts.get(requestOwner) },
+          { name: 'To', value: 'recipient@example.invalid' },
+        ],
+      },
+    });
+  };
+
+  const { syncNative } =
+    await import('../../artifacts/api-server/src/lib/gmail-native.ts');
+  await expect(syncNative(owner)).rejects.toThrow(
+    'Gmail Sent message check failed (503)',
+  );
+  expect(
+    (
+      await h.sql(
+        'SELECT page_token, lease_token, lease_until FROM glyph_native_sync_states WHERE owner_id=$1',
+        [owner],
+      )
+    ).rows[0],
+  ).toEqual({ page_token: null, lease_token: null, lease_until: null });
+  expect(await syncNative(owner)).toEqual({ confirmed: 1, pending: 0 });
+  expect(listRequests).toBe(2);
+  expect(candidateReads).toBe(2);
+});
+
+test('an expired native Sent page token restarts the scan without skipping drafts', async () => {
+  const owner = await connect(account());
+  const draft = await messageFixture(h.sql, {
+    ownerId: owner,
+    source: 'gmail',
+    status: 'draft',
+  });
+  const createdAt = (
+    await h.sql('SELECT created_at FROM glyph_messages WHERE id=$1', [draft.id])
+  ).rows[0].created_at;
+  const pageTokens = [];
+  fixture.mailboxResponse = (requestOwner, target) => {
+    const url = new URL(target);
+    if (url.searchParams.get('format') === 'full')
+      return json({
+        id: 'restarted-native-send',
+        internalDate: String(createdAt.getTime() + 1_000),
+        payload: {
+          mimeType: 'text/html',
+          body: {
+            data: Buffer.from(
+              `<img src="https://glyph.example/gmail?glyph=${draft.token}">`,
+            ).toString('base64url'),
+          },
+          headers: [
+            { name: 'From', value: accounts.get(requestOwner) },
+            { name: 'To', value: 'recipient@example.invalid' },
+          ],
+        },
+      });
+
+    const pageToken = url.searchParams.get('pageToken');
+    pageTokens.push(pageToken);
+    if (pageToken === 'expired-page') return json({}, 400);
+    if (pageToken) throw new Error('Expired cursor was not reset');
+    return pageTokens.length === 1
+      ? json({ messages: [], nextPageToken: 'expired-page' })
+      : json({ messages: [{ id: 'restarted-native-send' }] });
+  };
+
+  const { syncNative } =
+    await import('../../artifacts/api-server/src/lib/gmail-native.ts');
+  expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 1 });
+  expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 1 });
+  expect(await syncNative(owner)).toEqual({ confirmed: 1, pending: 0 });
+  expect(pageTokens).toEqual([null, 'expired-page', null]);
+});
+
+test('native Sent cursors are discarded when the Gmail connection changes', async () => {
+  const owner = await connect(account());
+  await messageFixture(h.sql, {
+    ownerId: owner,
+    source: 'gmail',
+    status: 'draft',
+  });
+  const pageTokens = [];
+  fixture.mailboxResponse = (_requestOwner, target) => {
+    const url = new URL(target);
+    const pageToken = url.searchParams.get('pageToken');
+    pageTokens.push(pageToken);
+    if (pageToken) throw new Error('Previous mailbox cursor was reused');
+    return json({
+      messages: [],
+      nextPageToken:
+        pageTokens.length === 1 ? 'old-mailbox-page' : 'new-mailbox-page',
+    });
+  };
+
+  const { syncNative } =
+    await import('../../artifacts/api-server/src/lib/gmail-native.ts');
+  expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 1 });
+  await connect(owner);
+  expect(await syncNative(owner)).toEqual({ confirmed: 0, pending: 1 });
+  expect(pageTokens).toEqual([null, null]);
+});
+
 test('disconnect invalidates an already claimed callback before it can save a replacement grant', async () => {
   const owner = await connect(account());
   const url = await start(owner);

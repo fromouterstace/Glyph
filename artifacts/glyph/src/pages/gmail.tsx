@@ -239,7 +239,7 @@ export default function GmailPage() {
         {[
           [
             'When is it sent?',
-            'A native draft becomes sent only after Glyph finds its marker in your Gmail Sent folder. Until then it stays Awaiting Gmail send. Use Sync Gmail status to check now.',
+            'Glyph marks a native draft sent only after it finds the exact marker in the connected mailbox’s Gmail Sent folder. Until then it shows Awaiting Gmail Sent verification, which does not mean the email was never sent. Each Sync Gmail status pass checks a bounded batch.',
           ],
           [
             'Notifications',

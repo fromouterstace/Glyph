@@ -52,7 +52,7 @@ export function MessageSummary({
             data-testid="status-awaiting-gmail"
           >
             <span className="size-1.5 animate-pulse rounded-full bg-current" />
-            Awaiting Gmail send
+            Awaiting Gmail Sent verification
           </span>
         ) : (
           <StatusPill status={m.status} />

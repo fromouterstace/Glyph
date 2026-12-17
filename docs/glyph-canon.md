@@ -519,10 +519,16 @@ regression checks are specified in [web-composer.md](web-composer.md).
 
 ## 5. Gmail sync, replies, quotas, and notifications
 
-- Verify sent messages against Gmail Sent. The current native confirmation scan is
-  bounded to the newest 25 Sent messages in the previous 7 days; prepare a fresh
-  token in the same published environment and sync promptly. A preview token
-  cannot be repaired by pointing it at production after the email was sent.
+- Verify sent messages against the connected mailbox's Gmail Sent. Native
+  confirmation searches from the day before the oldest pending draft and resumes
+  Gmail's opaque page cursor across requests and instances, with at most five
+  candidate reads per pass. Advance only after a full page is checked; preserve
+  the cursor on partial/failing reads and restart an expired cursor from the first
+  page. Keep the existing exact mailbox, recipient, timestamp and glyph-marker
+  checks. A Send click never confirms delivery, and a preview token cannot be
+  repaired by pointing it at production after the email was sent. Label an
+  unconfirmed native draft “Awaiting Gmail Sent verification”; do not imply that
+  it was not sent before the matching Sent copy is found.
 - Reply matching is provider-independent: match the reply's actual sender against
   the original recipient and standard `In-Reply-To` / `References` identifiers.
   Do not rely on a Gmail thread ID or subject line, and do not restrict the

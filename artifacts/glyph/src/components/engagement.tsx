@@ -57,7 +57,7 @@ export function MessageEngagement({
         )}
         data-testid={`engagement-awaiting-${m.id}`}
       >
-        Awaiting Gmail send
+        Awaiting Gmail Sent verification
       </span>
     );
   const items: { k: Kind; v: number | null; off?: boolean }[] = [
