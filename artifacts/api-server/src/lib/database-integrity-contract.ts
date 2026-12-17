@@ -62,6 +62,7 @@ import {
   researchIndexContracts,
   researchPrimaryKeyContracts,
 } from './company-research-integrity';
+import { nativeSyncPrimaryKeyContracts } from './native-sync-integrity-contract';
 
 function check(
   name: string,
@@ -470,6 +471,7 @@ export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] 
     ...sequencePrimaryKeyContracts,
     ...slackPrimaryKeyContracts,
     ...discordPrimaryKeyContracts,
+    ...nativeSyncPrimaryKeyContracts,
     ...crmPrimaryKeyContracts,
     ...salesforcePrimaryKeyContracts,
     ...salesforceCrmPrimaryKeyContracts,

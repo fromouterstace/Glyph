@@ -57,6 +57,8 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   sd.event_id, sd.consent_id, sd.team_id, sd.channel_id, sd.status, sd.attempts,
   sd.next_at, sd.updated_at, sd.slack_ts, sd.error_code,
   dd.event_id, dd.status, dd.attempts, dd.next_at, dd.updated_at, dd.error_code,
+  ns.owner_id, ns.mailbox_identity_hash, ns.query_after, ns.page_token,
+  ns.lease_token, ns.lease_until, ns.updated_at,
   sf.owner_id, sf.enabled, sf.enabled_since, sf.consent_id, sf.organization_id, sf.user_id, sf.updated_at,
   sfd.event_id, sfd.consent_id, sfd.organization_id, sfd.user_id, sfd.status, sfd.attempts,
   sfd.targets, sfd.error_code, sfd.next_at, sfd.updated_at,
@@ -115,6 +117,7 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   LEFT JOIN glyph_slack_settings sc ON false
   LEFT JOIN glyph_slack_deliveries sd ON false
   LEFT JOIN glyph_discord_deliveries dd ON false
+  LEFT JOIN glyph_native_sync_states ns ON false
   LEFT JOIN glyph_salesforce_settings sf ON false
   LEFT JOIN glyph_salesforce_deliveries sfd ON false
   LEFT JOIN glyph_crm_records crm ON false
