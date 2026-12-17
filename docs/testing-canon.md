@@ -273,8 +273,9 @@ lists and details are not invalidated twice for one refresh.
 The enforced modified-cyclomatic-complexity ceiling is **12 per function**,
 not the former advisory 12 / enforced 20 split. The same ESLint scope includes
 API, Glyph, shared libraries, Gmail extension, mockup sandbox and maintained
-scripts/tests. `pnpm check:complexity` inventories every measured function;
-`pnpm lint` enforces the ceiling in the standard quality and release chains.
+scripts/tests. The standard quality and release chains run
+`pnpm check:complexity` to inventory every measured function and `pnpm lint`
+to enforce the ceiling.
 Negative controls prove score 12 passes and score 13 fails in each source area.
 Generated/vendor/build output exclusions remain unchanged. JavaScript modules
 and TypeScript `.ts`/`.tsx` are measured; declaration/config formats outside

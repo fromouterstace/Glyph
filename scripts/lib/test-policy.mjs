@@ -101,6 +101,7 @@ export const requiredQualityChains = {
     'check:database',
     'check:docs',
     'check:structure',
+    'check:complexity',
     'lint',
     'format:check',
     'typecheck',

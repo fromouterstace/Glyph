@@ -5,7 +5,7 @@
   "scripts": {
     "lint": "eslint . --max-warnings 0",
     "test": "pnpm --filter @workspace/scripts test && pnpm --filter @workspace/scripts test:contracts && pnpm --filter @workspace/glyph test",
-    "check": "pnpm check:database && pnpm check:docs && pnpm check:structure && pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:composer && pnpm check:extension && pnpm test && pnpm check:gates",
+    "check": "pnpm check:database && pnpm check:docs && pnpm check:structure && pnpm check:complexity && pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:composer && pnpm check:extension && pnpm test && pnpm check:gates",
     "check:extension": "node extensions/build.mjs && node scripts/check-extension-package.mjs",
     "check:structure": "node scripts/check-source-structure.mjs",
     "check:complexity": "node scripts/check-complexity.mjs",

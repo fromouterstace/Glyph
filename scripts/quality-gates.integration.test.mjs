@@ -38,6 +38,28 @@ test('failed extension package parity blocks the main quality chain', async (t) 
   await assert.rejects(access(marker), { code: 'ENOENT' });
 });
 
+test('failed complexity inventory blocks the main quality chain', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'glyph-complexity-gate-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const executable = join(directory, 'pnpm');
+  const marker = join(directory, 'lint-started');
+  await writeFile(
+    executable,
+    `#!/bin/sh\ncase "$*" in check:complexity) exit 23;; lint) touch "${marker}";; esac\nexit 0\n`,
+  );
+  await chmod(executable, 0o755);
+  const { scripts } = JSON.parse(
+    await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  );
+  const result = spawnSync('sh', ['-c', scripts.check], {
+    env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
+    encoding: 'utf8',
+    timeout: 5_000,
+  });
+  assert.equal(result.status, 23);
+  await assert.rejects(access(marker), { code: 'ENOENT' });
+});
+
 for (const stage of ['check', 'check:integration', 'check:runtime']) {
   test(`the complete release gate propagates a ${stage} failure`, async (t) => {
     const directory = await mkdtemp(join(tmpdir(), 'glyph-smoke-gate-'));
