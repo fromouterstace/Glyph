@@ -1978,6 +1978,114 @@ paths:
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '204': { description: Deleted an unreferenced owned attachment }
+  /glyph/engagement:
+    get:
+      operationId: getEngagementReport
+      parameters:
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: sequenceId, in: query, schema: { type: string } }
+        - { name: contact, in: query, schema: { type: string, maxLength: 320 } }
+        - {
+            name: provider,
+            in: query,
+            schema: { type: string, maxLength: 200 },
+          }
+        - {
+            name: classification,
+            in: query,
+            schema:
+              {
+                type: string,
+                enum:
+                  [
+                    LIKELY_HUMAN,
+                    LIKELY_AUTOMATED,
+                    PRIVACY_PROXY,
+                    SECURITY_SCANNER,
+                    SENDER_SELF_OPEN,
+                    UNKNOWN,
+                  ],
+              },
+          }
+        - {
+            name: minConfidence,
+            in: query,
+            schema: { type: integer, minimum: 0, maximum: 100 },
+          }
+      responses:
+        '200':
+          description: Owner-scoped result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EngagementReport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/engagement/privacy:
+    get:
+      operationId: getTrackingPrivacy
+      responses:
+        '200':
+          description: Owner-scoped result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrackingPrivacy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: updateTrackingPrivacy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrackingPrivacyInput' }
+      responses:
+        '200':
+          description: Owner-scoped result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrackingPrivacy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/engagement/opt-outs:
+    post:
+      operationId: setTrackingOptOut
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrackingOptOutInput' }
+      responses:
+        '200':
+          description: Owner-scoped result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrackingPrivacy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/engagement/erase:
+    post:
+      operationId: eraseContactTrackingData
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrackingEraseInput' }
+      responses:
+        '200':
+          description: Owner-scoped result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrackingEraseResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/engagement/events/{eventId}/reveal:
+    post:
+      operationId: revealTrackingEvent
+      parameters:
+        - { name: eventId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Owner-scoped result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrackingRawDetails' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 components:
   responses:
     Unauthorized:
@@ -1999,6 +2107,171 @@ components:
             properties:
               error: { type: string }
   schemas:
+    EngagementMetrics:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          trackedMessages,
+          totalPixelRequests,
+          rawOpenRate,
+          uniqueOpenRate,
+          estimatedHumanOpenRate,
+          likelyHumanOpens,
+          likelyAutomatedOpens,
+          privacyProxyOpens,
+          securityScannerOpens,
+          senderSelfOpens,
+          unclassifiedOpens,
+          duplicateOpens,
+          clickThroughRate,
+          replyRate,
+        ]
+      properties:
+        trackedMessages: { type: number }
+        totalPixelRequests: { type: number }
+        rawOpenRate: { type: number }
+        uniqueOpenRate: { type: number }
+        estimatedHumanOpenRate: { type: number }
+        likelyHumanOpens: { type: number }
+        likelyAutomatedOpens: { type: number }
+        privacyProxyOpens: { type: number }
+        securityScannerOpens: { type: number }
+        senderSelfOpens: { type: number }
+        unclassifiedOpens: { type: number }
+        duplicateOpens: { type: number }
+        clickThroughRate: { type: number }
+        replyRate: { type: number }
+    EngagementEvent:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          eventId,
+          emailId,
+          contact,
+          campaign,
+          subject,
+          eventType,
+          timestamp,
+          classification,
+          confidence,
+          reasons,
+          version,
+          duplicate,
+          asn,
+          networkProvider,
+          networkType,
+          isProxy,
+          isBot,
+          isInternal,
+          elapsedSecondsSinceSend,
+          hasRawDetails,
+        ]
+      properties:
+        eventId: { type: string }
+        emailId: { type: string }
+        contact: { type: ['string', 'null'] }
+        campaign: { type: ['string', 'null'] }
+        subject: { type: string }
+        eventType: { type: string }
+        timestamp: { type: string }
+        classification: { type: string }
+        confidence: { type: ['integer', 'null'] }
+        reasons: { type: array, items: { type: string } }
+        version: { type: ['integer', 'null'] }
+        duplicate: { type: boolean }
+        asn: { type: ['integer', 'null'] }
+        networkProvider: { type: ['string', 'null'] }
+        networkType: { type: ['string', 'null'] }
+        isProxy: { type: ['boolean', 'null'] }
+        isBot: { type: ['boolean', 'null'] }
+        isInternal: { type: ['boolean', 'null'] }
+        elapsedSecondsSinceSend: { type: ['integer', 'null'] }
+        hasRawDetails: { type: boolean }
+    EngagementCampaign:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    EngagementReport:
+      type: object
+      additionalProperties: false
+      required: [estimate, partial, metrics, campaigns, providers, events]
+      properties:
+        estimate: { type: boolean }
+        partial: { type: boolean }
+        metrics: { $ref: '#/components/schemas/EngagementMetrics' }
+        campaigns:
+          {
+            type: array,
+            items: { $ref: '#/components/schemas/EngagementCampaign' },
+          }
+        providers: { type: array, items: { type: string } }
+        events:
+          {
+            type: array,
+            items: { $ref: '#/components/schemas/EngagementEvent' },
+          }
+    TrackingPrivacyInput:
+      type: object
+      additionalProperties: false
+      required:
+        [captureNetwork, retentionDays, internalNetworks, internalEmails]
+      properties:
+        captureNetwork: { type: boolean }
+        retentionDays: { type: integer, minimum: 1, maximum: 365 }
+        internalNetworks:
+          { type: array, maxItems: 50, items: { type: string, maxLength: 320 } }
+        internalEmails:
+          { type: array, maxItems: 50, items: { type: string, maxLength: 320 } }
+    TrackingPrivacy:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          captureNetwork,
+          retentionDays,
+          internalNetworks,
+          internalEmails,
+          optOuts,
+        ]
+      properties:
+        captureNetwork: { type: boolean }
+        retentionDays: { type: integer }
+        internalNetworks:
+          { type: array, maxItems: 50, items: { type: string, maxLength: 320 } }
+        internalEmails:
+          { type: array, maxItems: 50, items: { type: string, maxLength: 320 } }
+        optOuts: { type: array, items: { type: string } }
+    TrackingOptOutInput:
+      type: object
+      additionalProperties: false
+      required: [email, optedOut]
+      properties:
+        email: { type: string, minLength: 3, maxLength: 320 }
+        optedOut: { type: boolean }
+    TrackingEraseInput:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, minLength: 3, maxLength: 320 }
+    TrackingEraseResult:
+      type: object
+      additionalProperties: false
+      required: [eventsCleared]
+      properties:
+        eventsCleared: { type: integer }
+    TrackingRawDetails:
+      type: object
+      additionalProperties: false
+      required: [ipAddress, userAgent]
+      properties:
+        ipAddress: { type: ['string', 'null'] }
+        userAgent: { type: ['string', 'null'] }
     SalesforceCsvRepairInput:
       type: object
       additionalProperties: false

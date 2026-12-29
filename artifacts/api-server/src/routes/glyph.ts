@@ -9,6 +9,7 @@ import glyphActivityRouter from './glyph-activity';
 import glyphAttachmentsRouter from './glyph-attachments';
 import glyphCompaniesRouter from './glyph-companies';
 import glyphContactsRouter from './glyph-contacts';
+import glyphEngagementRouter from './glyph-engagement';
 import glyphMessageDraftsRouter from './glyph-message-drafts';
 import glyphMessageQueriesRouter from './glyph-message-queries';
 import glyphMessageSendRouter from './glyph-message-send';
@@ -84,6 +85,7 @@ router.use(
   glyphNativeRouter,
   glyphContactsRouter,
   glyphCompaniesRouter,
+  glyphEngagementRouter,
 );
 
 export default router;

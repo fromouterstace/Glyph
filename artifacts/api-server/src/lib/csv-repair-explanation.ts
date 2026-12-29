@@ -1,5 +1,3 @@
-import Anthropic from '@anthropic-ai/sdk';
-
 export async function explainCsvRepairs(findings: { status: string }[]) {
   const unavailable = {
     explanationStatus: 'unavailable' as const,
@@ -16,6 +14,7 @@ export async function explainCsvRepairs(findings: { status: string }[]) {
   for (const item of findings)
     counts[item.status] = (counts[item.status] ?? 0) + 1;
   try {
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
     const client = new Anthropic({
       apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
       baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,

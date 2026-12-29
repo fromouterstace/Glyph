@@ -154,6 +154,11 @@ chain was observed to append. Re-measure before changing it or the hosting path:
 too many lets callers choose their rate-limit identity, too few makes visitors
 share one.
 
+Open and click requests now also supply client addresses and user agents that
+Glyph stores encrypted with expiry. These inputs are caller-controlled and must
+never be treated as identity; raw values are owner- and administrator-only and
+every view is logged. The API build downloads a network table from iptoasn.com.
+
 ### Elevation of Privilege
 
 A client could request more access than the user approved, or exploit a tool

@@ -9,6 +9,7 @@ import {
 } from '@/components/dashboard-sections';
 import { DashboardPreferencesDialog } from '@/components/dashboard-preferences-dialog';
 import { MessageEngagement } from '@/components/engagement';
+import { EngagementAnalysis } from '@/components/engagement-analysis';
 import {
   useGetOverview,
   useListActivity,
@@ -190,6 +191,8 @@ export default function Dashboard() {
           </div>
         ))}
       </section>
+
+      {isSignedIn && !empty && <EngagementAnalysis />}
 
       {empty ? (
         <div className="border border-border bg-card">

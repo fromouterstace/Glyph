@@ -1,9 +1,11 @@
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   apiExternalPackages,
+  apiModuleReplacements,
   assertApiSourceMapPolicy,
 } from '../artifacts/api-server/build-policy.mjs';
 
@@ -12,7 +14,21 @@ test('API bundles externalize only documented runtime boundaries', () => {
     '*.node',
     'pg-native',
     '@google-cloud/storage',
+    '@anthropic-ai/sdk',
+    '@coroboros/location-timezone',
+    '@coroboros/location-timezone/*',
   ]);
+});
+
+test('omitted modules stay unreachable from the request parsers', async () => {
+  const app = await readFile(
+    new URL('../artifacts/api-server/src/app.ts', import.meta.url),
+    'utf8',
+  );
+  // These parsers accept any charset and would need the omitted byte tables.
+  assert.doesNotMatch(app, /express\.(?:text|raw)\(/);
+  for (const { filter } of apiModuleReplacements)
+    assert.ok(filter instanceof RegExp);
 });
 
 test('release runs quality checks before production-only artifact builds', () => {

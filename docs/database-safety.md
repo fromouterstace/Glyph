@@ -31,6 +31,11 @@ Prisma solely to apply this guidance to an existing Drizzle app.
 
 ## Automated guardrails
 
+Schema review 37 adds five tables for protected tracking details, versioned
+classifications, privacy settings, contact opt-outs and access auditing. It
+alters no existing table and backfills nothing. See
+[tracking data governance](tracking-data-governance.md).
+
 Schema review 34 adds a Discord activity outbox linked to actual Glyph events.
 It stores no webhook URL, recipient data or message content. The additive table
 and delivery index do not modify existing event history. Isolated PostgreSQL

@@ -25,6 +25,7 @@ Start with the [README](../README.md) for product/setup and
 - [Claude remote MCP access and OAuth limits](claude-mcp.md)
 - [Frevana company research queue and worker protocol](company-research.md)
 - [Security activation and remaining evidence](security-activation.md)
+- [Tracking data governance and classification limits](tracking-data-governance.md)
 - [Database safety and Publish review](database-safety.md)
 - [Database semantic integrity contract](database-integrity-contract.md)
 - [Database integrity implementation roadmap](database-integrity-roadmap.md)

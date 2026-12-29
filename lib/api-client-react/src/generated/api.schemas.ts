@@ -5,6 +5,134 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface EngagementMetrics {
+  trackedMessages: number;
+  totalPixelRequests: number;
+  rawOpenRate: number;
+  uniqueOpenRate: number;
+  estimatedHumanOpenRate: number;
+  likelyHumanOpens: number;
+  likelyAutomatedOpens: number;
+  privacyProxyOpens: number;
+  securityScannerOpens: number;
+  senderSelfOpens: number;
+  unclassifiedOpens: number;
+  duplicateOpens: number;
+  clickThroughRate: number;
+  replyRate: number;
+}
+
+export interface EngagementEvent {
+  eventId: string;
+  emailId: string;
+  /** @nullable */
+  contact: string | null;
+  /** @nullable */
+  campaign: string | null;
+  subject: string;
+  eventType: string;
+  timestamp: string;
+  classification: string;
+  /** @nullable */
+  confidence: number | null;
+  reasons: string[];
+  /** @nullable */
+  version: number | null;
+  duplicate: boolean;
+  /** @nullable */
+  asn: number | null;
+  /** @nullable */
+  networkProvider: string | null;
+  /** @nullable */
+  networkType: string | null;
+  /** @nullable */
+  isProxy: boolean | null;
+  /** @nullable */
+  isBot: boolean | null;
+  /** @nullable */
+  isInternal: boolean | null;
+  /** @nullable */
+  elapsedSecondsSinceSend: number | null;
+  hasRawDetails: boolean;
+}
+
+export interface EngagementCampaign {
+  id: string;
+  name: string;
+}
+
+export interface EngagementReport {
+  estimate: boolean;
+  partial: boolean;
+  metrics: EngagementMetrics;
+  campaigns: EngagementCampaign[];
+  providers: string[];
+  events: EngagementEvent[];
+}
+
+export interface TrackingPrivacyInput {
+  captureNetwork: boolean;
+  /**
+     * @minimum 1
+     * @maximum 365
+     */
+  retentionDays: number;
+  /**
+     * @maxItems 50
+     * @items.maxLength 320
+     */
+  internalNetworks: string[];
+  /**
+     * @maxItems 50
+     * @items.maxLength 320
+     */
+  internalEmails: string[];
+}
+
+export interface TrackingPrivacy {
+  captureNetwork: boolean;
+  retentionDays: number;
+  /**
+     * @maxItems 50
+     * @items.maxLength 320
+     */
+  internalNetworks: string[];
+  /**
+     * @maxItems 50
+     * @items.maxLength 320
+     */
+  internalEmails: string[];
+  optOuts: string[];
+}
+
+export interface TrackingOptOutInput {
+  /**
+     * @minLength 3
+     * @maxLength 320
+     */
+  email: string;
+  optedOut: boolean;
+}
+
+export interface TrackingEraseInput {
+  /**
+     * @minLength 3
+     * @maxLength 320
+     */
+  email: string;
+}
+
+export interface TrackingEraseResult {
+  eventsCleared: number;
+}
+
+export interface TrackingRawDetails {
+  /** @nullable */
+  ipAddress: string | null;
+  /** @nullable */
+  userAgent: string | null;
+}
+
 export type SalesforceCsvRepairInputRowsItem = {
   /**
      * @minimum 2
@@ -2566,4 +2694,32 @@ export type CompleteGmailAuthorizationParams = {
   /** @maxLength 256 */
   error?: string;
 };
+
+export type GetEngagementReportParams = {
+  from?: string;
+  to?: string;
+  sequenceId?: string;
+  /** @maxLength 320 */
+  contact?: string;
+  /** @maxLength 200 */
+  provider?: string;
+  classification?: GetEngagementReportClassification;
+  /**
+   * @minimum 0
+   * @maximum 100
+   */
+  minConfidence?: number;
+};
+
+export type GetEngagementReportClassification = typeof GetEngagementReportClassification[keyof typeof GetEngagementReportClassification];
+
+
+export const GetEngagementReportClassification = {
+  LIKELY_HUMAN: 'LIKELY_HUMAN',
+  LIKELY_AUTOMATED: 'LIKELY_AUTOMATED',
+  PRIVACY_PROXY: 'PRIVACY_PROXY',
+  SECURITY_SCANNER: 'SECURITY_SCANNER',
+  SENDER_SELF_OPEN: 'SENDER_SELF_OPEN',
+  UNKNOWN: 'UNKNOWN',
+} as const;
 

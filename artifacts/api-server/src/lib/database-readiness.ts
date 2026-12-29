@@ -92,7 +92,16 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
    crs.owner_id, crs.enabled, crs.baseline_complete, crs.cursor, crs.updated_at,
    crj.id, crj.owner_id, crj.company_id, crj.company_name, crj.domain, crj.website,
    crj.status, crj.attempts, crj.claim_id, crj.claim_expires_at, crj.failure_code,
-   crj.result, crj.result_hash, crj.completed_at, crj.created_at, crj.updated_at
+   crj.result, crj.result_hash, crj.completed_at, crj.created_at, crj.updated_at,
+  tel.event_id, tel.owner_id, tel.ip_ciphertext, tel.user_agent_ciphertext, tel.ip_hash,
+  tel.asn, tel.network_provider, tel.network_type, tel.is_proxy, tel.is_bot,
+  tel.is_internal, tel.elapsed_seconds, tel.expires_at, tel.captured_at,
+  cls.event_id, cls.version, cls.classification, cls.confidence, cls.reasons,
+  cls.duplicate, cls.classified_at,
+  prv.owner_id, prv.capture_network, prv.retention_days, prv.internal_networks,
+  prv.internal_emails, prv.updated_at,
+  opt.owner_id, opt.email, opt.active, opt.updated_at,
+  tal.id, tal.owner_id, tal.action, tal.subject, tal.created_at
   FROM glyph_messages m LEFT JOIN glyph_events e ON false
   LEFT JOIN glyph_links l ON false LEFT JOIN glyph_system_events s ON false
   LEFT JOIN glyph_gmail_connections g ON false
@@ -132,7 +141,12 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
    LEFT JOIN glyph_sequence_groups sg ON false
    LEFT JOIN glyph_sequence_group_members sgm ON false
    LEFT JOIN glyph_company_research_settings crs ON false
-   LEFT JOIN glyph_company_research_jobs crj ON false LIMIT 0`;
+   LEFT JOIN glyph_company_research_jobs crj ON false
+   LEFT JOIN glyph_event_telemetry tel ON false
+   LEFT JOIN glyph_event_classifications cls ON false
+   LEFT JOIN glyph_privacy_settings prv ON false
+   LEFT JOIN glyph_tracking_optouts opt ON false
+   LEFT JOIN glyph_tracking_access_log tal ON false LIMIT 0`;
 
 // Constraint/index names are diagnostic labels. Runtime readiness compares
 // catalog semantics so equivalent PostgreSQL-generated names remain valid.

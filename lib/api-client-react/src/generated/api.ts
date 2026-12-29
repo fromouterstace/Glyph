@@ -63,12 +63,14 @@ import type {
   CrmPage,
   CrmSaved,
   DisconnectGmail200,
+  EngagementReport,
   EnrollSequenceContacts200,
   EnrollSequenceContactsBody,
   ForbiddenResponse,
   GetAccountSecurityParams,
   GetCompanyParams,
   GetContactDetailParams,
+  GetEngagementReportParams,
   GetIndividualSequence200,
   GetSalesforceReportRecipientsParams,
   GetSequence200,
@@ -159,6 +161,12 @@ import type {
   SystemAccess,
   SystemSummary,
   TestSlackConnection200,
+  TrackingEraseInput,
+  TrackingEraseResult,
+  TrackingOptOutInput,
+  TrackingPrivacy,
+  TrackingPrivacyInput,
+  TrackingRawDetails,
   UnauthorizedResponse,
   UpdateSequenceEnrollmentBody,
   UpdateSlackSettingsBody
@@ -9250,5 +9258,516 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDeleteAttachmentMutationOptions(options), queryClient);
+    }
+
+export const getGetEngagementReportUrl = (params?: GetEngagementReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/glyph/engagement?${stringifiedParams}` : `/api/glyph/engagement`
+}
+
+export const getEngagementReport = async (params?: GetEngagementReportParams, options?: Parameters<typeof customFetch>[1]): Promise<EngagementReport> => {
+
+  return customFetch<EngagementReport>(getGetEngagementReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetEngagementReportQueryKey = (params?: GetEngagementReportParams,) => {
+    return [
+    `/api/glyph/engagement`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetEngagementReportQueryOptions = <TData = Awaited<ReturnType<typeof getEngagementReport>>, TError = ErrorType<UnauthorizedResponse>>(params?: GetEngagementReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEngagementReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEngagementReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEngagementReport>>> = ({ signal }) => getEngagementReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEngagementReport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEngagementReportQueryResult = NonNullable<Awaited<ReturnType<typeof getEngagementReport>>>
+export type GetEngagementReportQueryError = ErrorType<UnauthorizedResponse>
+
+
+export function useGetEngagementReport<TData = Awaited<ReturnType<typeof getEngagementReport>>, TError = ErrorType<UnauthorizedResponse>>(
+ params: undefined |  GetEngagementReportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEngagementReport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEngagementReport>>,
+          TError,
+          Awaited<ReturnType<typeof getEngagementReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEngagementReport<TData = Awaited<ReturnType<typeof getEngagementReport>>, TError = ErrorType<UnauthorizedResponse>>(
+ params?: GetEngagementReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEngagementReport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEngagementReport>>,
+          TError,
+          Awaited<ReturnType<typeof getEngagementReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEngagementReport<TData = Awaited<ReturnType<typeof getEngagementReport>>, TError = ErrorType<UnauthorizedResponse>>(
+ params?: GetEngagementReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEngagementReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetEngagementReport<TData = Awaited<ReturnType<typeof getEngagementReport>>, TError = ErrorType<UnauthorizedResponse>>(
+ params?: GetEngagementReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEngagementReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEngagementReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetTrackingPrivacyUrl = () => {
+
+
+
+
+  return `/api/glyph/engagement/privacy`
+}
+
+export const getTrackingPrivacy = async ( options?: Parameters<typeof customFetch>[1]): Promise<TrackingPrivacy> => {
+
+  return customFetch<TrackingPrivacy>(getGetTrackingPrivacyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTrackingPrivacyQueryKey = () => {
+    return [
+    `/api/glyph/engagement/privacy`
+    ] as const;
+    }
+
+
+export const getGetTrackingPrivacyQueryOptions = <TData = Awaited<ReturnType<typeof getTrackingPrivacy>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackingPrivacy>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTrackingPrivacyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrackingPrivacy>>> = ({ signal }) => getTrackingPrivacy({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTrackingPrivacy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTrackingPrivacyQueryResult = NonNullable<Awaited<ReturnType<typeof getTrackingPrivacy>>>
+export type GetTrackingPrivacyQueryError = ErrorType<UnauthorizedResponse>
+
+
+export function useGetTrackingPrivacy<TData = Awaited<ReturnType<typeof getTrackingPrivacy>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackingPrivacy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTrackingPrivacy>>,
+          TError,
+          Awaited<ReturnType<typeof getTrackingPrivacy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTrackingPrivacy<TData = Awaited<ReturnType<typeof getTrackingPrivacy>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackingPrivacy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTrackingPrivacy>>,
+          TError,
+          Awaited<ReturnType<typeof getTrackingPrivacy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTrackingPrivacy<TData = Awaited<ReturnType<typeof getTrackingPrivacy>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackingPrivacy>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetTrackingPrivacy<TData = Awaited<ReturnType<typeof getTrackingPrivacy>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackingPrivacy>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTrackingPrivacyQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateTrackingPrivacyUrl = () => {
+
+
+
+
+  return `/api/glyph/engagement/privacy`
+}
+
+export const updateTrackingPrivacy = async (trackingPrivacyInput: TrackingPrivacyInput, options?: Parameters<typeof customFetch>[1]): Promise<TrackingPrivacy> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TrackingPrivacy>(getUpdateTrackingPrivacyUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trackingPrivacyInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateTrackingPrivacyMutationKey = () => ['updateTrackingPrivacy'] as const;
+
+export const getUpdateTrackingPrivacyMutationOptions = <TError = ErrorType<UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTrackingPrivacy>>, TError,UpdateTrackingPrivacyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTrackingPrivacy>>, TError,UpdateTrackingPrivacyMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTrackingPrivacyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTrackingPrivacy>>, UpdateTrackingPrivacyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateTrackingPrivacy(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTrackingPrivacyMutationResult = NonNullable<Awaited<ReturnType<typeof updateTrackingPrivacy>>>
+    export type UpdateTrackingPrivacyMutationBody = BodyType<TrackingPrivacyInput>
+    export type UpdateTrackingPrivacyMutationError = ErrorType<UnauthorizedResponse>
+    export type UpdateTrackingPrivacyMutationVariables = {data: BodyType<TrackingPrivacyInput>}
+
+    export const useUpdateTrackingPrivacy = <TError = ErrorType<UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTrackingPrivacy>>, TError,UpdateTrackingPrivacyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTrackingPrivacy>>,
+        TError,
+        UpdateTrackingPrivacyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTrackingPrivacyMutationOptions(options), queryClient);
+    }
+
+export const getSetTrackingOptOutUrl = () => {
+
+
+
+
+  return `/api/glyph/engagement/opt-outs`
+}
+
+export const setTrackingOptOut = async (trackingOptOutInput: TrackingOptOutInput, options?: Parameters<typeof customFetch>[1]): Promise<TrackingPrivacy> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TrackingPrivacy>(getSetTrackingOptOutUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trackingOptOutInput)
+  }
+);}
+
+
+
+
+
+export const getSetTrackingOptOutMutationKey = () => ['setTrackingOptOut'] as const;
+
+export const getSetTrackingOptOutMutationOptions = <TError = ErrorType<UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTrackingOptOut>>, TError,SetTrackingOptOutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setTrackingOptOut>>, TError,SetTrackingOptOutMutationVariables, TContext> => {
+
+const mutationKey = getSetTrackingOptOutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setTrackingOptOut>>, SetTrackingOptOutMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setTrackingOptOut(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetTrackingOptOutMutationResult = NonNullable<Awaited<ReturnType<typeof setTrackingOptOut>>>
+    export type SetTrackingOptOutMutationBody = BodyType<TrackingOptOutInput>
+    export type SetTrackingOptOutMutationError = ErrorType<UnauthorizedResponse>
+    export type SetTrackingOptOutMutationVariables = {data: BodyType<TrackingOptOutInput>}
+
+    export const useSetTrackingOptOut = <TError = ErrorType<UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTrackingOptOut>>, TError,SetTrackingOptOutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setTrackingOptOut>>,
+        TError,
+        SetTrackingOptOutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetTrackingOptOutMutationOptions(options), queryClient);
+    }
+
+export const getEraseContactTrackingDataUrl = () => {
+
+
+
+
+  return `/api/glyph/engagement/erase`
+}
+
+export const eraseContactTrackingData = async (trackingEraseInput: TrackingEraseInput, options?: Parameters<typeof customFetch>[1]): Promise<TrackingEraseResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TrackingEraseResult>(getEraseContactTrackingDataUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trackingEraseInput)
+  }
+);}
+
+
+
+
+
+export const getEraseContactTrackingDataMutationKey = () => ['eraseContactTrackingData'] as const;
+
+export const getEraseContactTrackingDataMutationOptions = <TError = ErrorType<UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eraseContactTrackingData>>, TError,EraseContactTrackingDataMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof eraseContactTrackingData>>, TError,EraseContactTrackingDataMutationVariables, TContext> => {
+
+const mutationKey = getEraseContactTrackingDataMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof eraseContactTrackingData>>, EraseContactTrackingDataMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  eraseContactTrackingData(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EraseContactTrackingDataMutationResult = NonNullable<Awaited<ReturnType<typeof eraseContactTrackingData>>>
+    export type EraseContactTrackingDataMutationBody = BodyType<TrackingEraseInput>
+    export type EraseContactTrackingDataMutationError = ErrorType<UnauthorizedResponse>
+    export type EraseContactTrackingDataMutationVariables = {data: BodyType<TrackingEraseInput>}
+
+    export const useEraseContactTrackingData = <TError = ErrorType<UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eraseContactTrackingData>>, TError,EraseContactTrackingDataMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof eraseContactTrackingData>>,
+        TError,
+        EraseContactTrackingDataMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEraseContactTrackingDataMutationOptions(options), queryClient);
+    }
+
+export const getRevealTrackingEventUrl = (eventId: string,) => {
+
+
+
+
+  return `/api/glyph/engagement/events/${eventId}/reveal`
+}
+
+export const revealTrackingEvent = async (eventId: string, options?: Parameters<typeof customFetch>[1]): Promise<TrackingRawDetails> => {
+
+  return customFetch<TrackingRawDetails>(getRevealTrackingEventUrl(eventId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevealTrackingEventMutationKey = () => ['revealTrackingEvent'] as const;
+
+export const getRevealTrackingEventMutationOptions = <TError = ErrorType<UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revealTrackingEvent>>, TError,RevealTrackingEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revealTrackingEvent>>, TError,RevealTrackingEventMutationVariables, TContext> => {
+
+const mutationKey = getRevealTrackingEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revealTrackingEvent>>, RevealTrackingEventMutationVariables> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  revealTrackingEvent(eventId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevealTrackingEventMutationResult = NonNullable<Awaited<ReturnType<typeof revealTrackingEvent>>>
+
+    export type RevealTrackingEventMutationError = ErrorType<UnauthorizedResponse>
+    export type RevealTrackingEventMutationVariables = {eventId: string}
+
+    export const useRevealTrackingEvent = <TError = ErrorType<UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revealTrackingEvent>>, TError,RevealTrackingEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revealTrackingEvent>>,
+        TError,
+        RevealTrackingEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevealTrackingEventMutationOptions(options), queryClient);
     }
 

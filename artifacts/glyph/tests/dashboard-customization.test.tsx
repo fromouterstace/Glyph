@@ -9,6 +9,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Dashboard from '../src/pages/dashboard';
 import { dashboardPreferencesKey } from '../src/lib/dashboard-preferences';
 
+vi.mock('@/components/engagement-analysis', () => ({
+  EngagementAnalysis: () => null,
+}));
 vi.mock('@clerk/react', () => ({
   useUser: () => ({ user: { id: 'clerk-user-a' } }),
 }));

@@ -16,6 +16,11 @@ import { consumeTrackingBudget } from '../lib/tracking-budget';
 import { wantsEmailAlert } from '../lib/alert-policy';
 import { isDiscordWebhookConfigured } from '../lib/discord-provider';
 import { queueDiscordActivity } from '../lib/discord-alert-store';
+import {
+  enrichEvent,
+  isOptedOut,
+  type Request as SignalRequest,
+} from '../lib/tracking-telemetry';
 
 const router = Router();
 
@@ -24,6 +29,7 @@ export async function recordSignal(
   type: 'open' | 'click',
   agent: string,
   url: string | null,
+  origin?: SignalRequest,
 ): Promise<boolean> {
   const automated =
     /bot|crawler|spider|scanner|safelinks|proofpoint|barracuda|mimecast|headless|preview/i.test(
@@ -37,6 +43,7 @@ export async function recordSignal(
       : 'Unverified client request';
   if (!(await consumeTrackingBudget(messageId, type))) return false;
   const id = randomUUID();
+  let recorded: Parameters<typeof enrichEvent> | undefined;
   await db.transaction(async (tx) => {
     const [event] = await tx
       .insert(glyphEvents)
@@ -54,6 +61,7 @@ export async function recordSignal(
       .select()
       .from(glyphMessages)
       .where(eq(glyphMessages.id, messageId));
+    if (origin) recorded = [event, message, origin];
     if (
       process.env.NODE_ENV === 'production' &&
       isDiscordWebhookConfigured() &&
@@ -82,18 +90,26 @@ export async function recordSignal(
       })
       .onConflictDoNothing();
   });
+  if (recorded) enrichEvent(...recorded);
   return true;
 }
 
+const origin = (req: Request): SignalRequest => ({
+  ip: req.ip ?? '',
+  userAgent: req.get('user-agent') ?? '',
+});
+
 async function recordOpen(
   message: typeof glyphMessages.$inferSelect | undefined,
-  agent: string,
+  req: Request,
 ) {
   if (!message) return 'unknown_pixel';
   if (!message.trackOpens) return 'tracking_disabled';
   if (!['sent', 'sending', 'uncertain'].includes(message.status))
     return 'send_not_confirmed';
-  return (await recordSignal(message.id, 'open', agent, null))
+  if (await isOptedOut(message)) return 'recipient_opted_out';
+  const agent = req.get('user-agent') ?? '';
+  return (await recordSignal(message.id, 'open', agent, null, origin(req)))
     ? 'recorded'
     : 'event_budget_exceeded';
 }
@@ -170,7 +186,7 @@ async function processPixelRequest(req: Request): Promise<void> {
   }
   if (reconciliation.failed) return;
   message = reconciliation.message;
-  const outcome = await recordOpen(message, req.get('user-agent') ?? '');
+  const outcome = await recordOpen(message, req);
   req.log.info(
     {
       messageId: message?.id ?? null,
@@ -207,11 +223,13 @@ async function recordTrackedClick(
   url: string,
 ) {
   try {
+    if (await isOptedOut(message)) return;
     const recorded = await recordSignal(
       message.id,
       'click',
       req.get('user-agent') ?? '',
       url,
+      origin(req),
     );
     if (!recorded)
       req.log.info(

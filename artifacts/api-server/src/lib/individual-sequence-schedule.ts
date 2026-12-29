@@ -1,12 +1,19 @@
-import {
-  findCountryByIso,
-  findCountryByName,
-} from '@coroboros/location-timezone/countries';
-import { getLocations } from '@coroboros/location-timezone/locations';
-import {
-  findStateAnsiByName,
-  findStateAnsiByUspsCode,
-} from '@coroboros/location-timezone/states-ansi';
+import { createRequire } from 'node:module';
+
+// The offline location dataset is large, so it loads on first use.
+const load = createRequire(import.meta.url);
+const countries = () =>
+  load(
+    '@coroboros/location-timezone/countries',
+  ) as typeof import('@coroboros/location-timezone/countries');
+const locations = () =>
+  load(
+    '@coroboros/location-timezone/locations',
+  ) as typeof import('@coroboros/location-timezone/locations');
+const states = () =>
+  load(
+    '@coroboros/location-timezone/states-ansi',
+  ) as typeof import('@coroboros/location-timezone/states-ansi');
 
 export const INDIVIDUAL_DEFAULT_TIME = '07:31';
 export const INDIVIDUAL_FALLBACK_ZONE = 'Etc/GMT+8';
@@ -14,7 +21,9 @@ const normalize = (value: string) =>
   value.normalize('NFKD').replace(/\p{M}/gu, '').trim().toLowerCase();
 
 function locationRegion(state: string, countryText: string) {
-  const usState = findStateAnsiByName(state) ?? findStateAnsiByUspsCode(state);
+  const usState =
+    states().findStateAnsiByName(state) ??
+    states().findStateAnsiByUspsCode(state);
   const aliases: Record<string, string> = {
     'united states': 'US',
     'u.s.': 'US',
@@ -30,7 +39,8 @@ function locationRegion(state: string, countryText: string) {
   };
   const countryValue = aliases[normalize(countryText)] ?? countryText;
   const country =
-    findCountryByIso(countryValue) ?? findCountryByName(countryValue);
+    countries().findCountryByIso(countryValue) ??
+    countries().findCountryByName(countryValue);
   return {
     usState,
     country,
@@ -61,24 +71,26 @@ export function individualLeadTimeZone(location: {
       ? { timeZone: country.timezones[0], source: 'salesforce' as const }
       : fallback;
   }
-  const matches = getLocations().filter((candidate) => {
-    if (countryIso && candidate.country.iso2 !== countryIso) return false;
-    if (
-      city &&
-      ![candidate.city, candidate.cityAscii].some(
-        (name) => normalize(name) === city,
+  const matches = locations()
+    .getLocations()
+    .filter((candidate) => {
+      if (countryIso && candidate.country.iso2 !== countryIso) return false;
+      if (
+        city &&
+        ![candidate.city, candidate.cityAscii].some(
+          (name) => normalize(name) === city,
+        )
       )
-    )
-      return false;
-    if (state) {
-      if (countryIso === 'US' && usState)
-        return candidate.state.toUpperCase() === usState.uspsCode;
-      return [candidate.state, candidate.province].some(
-        (name) => normalize(name) === state,
-      );
-    }
-    return true;
-  });
+        return false;
+      if (state) {
+        if (countryIso === 'US' && usState)
+          return candidate.state.toUpperCase() === usState.uspsCode;
+        return [candidate.state, candidate.province].some(
+          (name) => normalize(name) === state,
+        );
+      }
+      return true;
+    });
   const zones = [...new Set(matches.map((candidate) => candidate.timezone))];
   return zones.length === 1
     ? { timeZone: zones[0], source: 'salesforce' as const }

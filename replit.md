@@ -43,6 +43,7 @@ Use [`docs/index.md`](docs/index.md) for documentation authority and [`docs/safe
 - `artifacts/api-server/src/routes/glyph-tracking.ts` — public token-based pixel and link endpoints.
 - `artifacts/api-server/src/lib/gmail.ts` — Gmail connector, mailbox ownership, MIME message generation.
 - `lib/db/src/schema/glyph.ts` — Drizzle schema.
+- `docs/tracking-data-governance.md` — open/click metadata, classification limits, retention and privacy controls.
 - `lib/api-spec/openapi.yaml` — API contract, regenerate with the codegen command above after edits.
 
 ## Architecture decisions

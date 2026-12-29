@@ -1,5 +1,5 @@
 import express from 'express';
-import { accessSync, constants } from 'node:fs';
+import { accessSync, constants, existsSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -49,6 +49,34 @@ export const documentHeaders = Object.freeze({
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 });
+
+const encodings = [
+  ['br', '.br'],
+  ['gzip', '.gz'],
+];
+
+/** Serves the build-time compressed copy of an asset when the client takes it. */
+function precompressed(directory) {
+  return (req, res, next) => {
+    const path = decodeURIComponent(req.path);
+    if (!/^\/assets\/[A-Za-z0-9_.-]+\.(?:js|css|svg)$/.test(path)) {
+      next();
+      return;
+    }
+    res.vary('Accept-Encoding');
+    const match = encodings.find(
+      ([name, suffix]) =>
+        req.acceptsEncodings(name) &&
+        existsSync(resolve(directory, `.${path}${suffix}`)),
+    );
+    if (match) {
+      res.type(extname(path));
+      res.set('Content-Encoding', match[0]);
+      req.url = req.url.replace(/(\?|$)/, `${match[1]}$1`);
+    }
+    next();
+  };
+}
 
 export function createProductionApp({
   root = defaultRoot,
@@ -100,7 +128,11 @@ export function createProductionApp({
     redirect: false,
     dotfiles: 'deny',
     setHeaders(res, path) {
-      if (/[\\/]assets[\\/].+-[A-Za-z0-9_-]{8,}\.(?:js|css)$/.test(path))
+      if (
+        /[\\/]assets[\\/].+-[A-Za-z0-9_-]{8,}\.(?:js|css)(?:\.br|\.gz)?$/.test(
+          path,
+        )
+      )
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     },
   });
@@ -114,7 +146,7 @@ export function createProductionApp({
       next();
       return;
     }
-    serveStatic(req, res, next);
+    precompressed(directory)(req, res, () => serveStatic(req, res, next));
   });
   router.use((req, res) => {
     if (!['GET', 'HEAD'].includes(req.method)) {

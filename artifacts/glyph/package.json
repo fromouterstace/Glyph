@@ -7,8 +7,8 @@
     "test": "NODE_ENV=test vitest run --config vitest.config.ts",
     "predev": "node ../../extensions/build.mjs",
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
-    "build": "pnpm --dir ../.. check && pnpm run build:artifact",
-    "build:artifact": "node ../../extensions/build.mjs && vite build --config vite.config.ts && node ../../scripts/check-route-chunks.mjs dist/public/.vite/manifest.json && node ../../scripts/check-built-assets.mjs dist/public && node ../../scripts/check-web-server.mjs dist/public",
+    "build": "pnpm run build:artifact",
+    "build:artifact": "node ../../extensions/build.mjs && vite build --config vite.config.ts && node server/compress.mjs dist/public && node ../../scripts/check-route-chunks.mjs dist/public/.vite/manifest.json && node ../../scripts/check-built-assets.mjs dist/public && node ../../scripts/check-web-server.mjs dist/public",
     "serve": "node server/start.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

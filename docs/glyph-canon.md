@@ -421,14 +421,16 @@ regression checks are specified in [web-composer.md](web-composer.md).
   never revoke sessions, change credentials or alter provider settings.
   IP addresses are displayed only to that account from Clerk's latest session
   activity, never collected from caller-supplied forwarding headers or persisted
-  by Glyph. They are not guaranteed original login IPs; missing provider data
+  by this account-security view. They are not guaranteed original login IPs; missing provider data
   remains unknown. Provider retention limits historical coverage. This view
   does not implement failed-sign-in/change-event ingestion, automatic takeover
   detection, breach detection or security alert delivery. Review indicators
   are not evidence of a confirmed hijack. Do not expose owner-private session
   history or IP addresses through shared records, MCP, or aggregate admin metrics.
-- Do not persist raw client IP addresses or full user-agent strings. Store only
-  the classification and event data needed for the signal. Keep request IDs for
+- Raw client IP addresses and full user-agent strings may be persisted only for
+  tracked open and click events, as described in
+  [tracking data governance](tracking-data-governance.md): encrypted,
+  owner-scoped, expiring (30 days by default) and never logged. Keep request IDs for
   operational correlation, but do not log email addresses, body text, complete
   Gmail headers, pixel/link tokens, cookies, access tokens, or credential-bearing
   URLs. Sanitize paths before logging them. Never serialize raw exception

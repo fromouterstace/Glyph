@@ -3355,3 +3355,181 @@ export const DeleteAttachmentParams = zod.object({
 export const DeleteAttachmentResponse = zod.void()
 
 
+export const getEngagementReportQueryContactMax = 320;
+
+export const getEngagementReportQueryProviderMax = 200;
+
+export const getEngagementReportQueryMinConfidenceMin = 0;
+export const getEngagementReportQueryMinConfidenceMax = 100;
+
+
+
+export const GetEngagementReportQueryParams = zod.object({
+  "from": zod.coerce.string().optional(),
+  "to": zod.coerce.string().optional(),
+  "sequenceId": zod.coerce.string().optional(),
+  "contact": zod.coerce.string().max(getEngagementReportQueryContactMax).optional(),
+  "provider": zod.coerce.string().max(getEngagementReportQueryProviderMax).optional(),
+  "classification": zod.enum(['LIKELY_HUMAN', 'LIKELY_AUTOMATED', 'PRIVACY_PROXY', 'SECURITY_SCANNER', 'SENDER_SELF_OPEN', 'UNKNOWN']).optional(),
+  "minConfidence": zod.coerce.number().int().min(getEngagementReportQueryMinConfidenceMin).max(getEngagementReportQueryMinConfidenceMax).optional()
+})
+
+export const GetEngagementReportResponse = zod.object({
+  "estimate": zod.boolean(),
+  "partial": zod.boolean(),
+  "metrics": zod.object({
+  "trackedMessages": zod.number(),
+  "totalPixelRequests": zod.number(),
+  "rawOpenRate": zod.number(),
+  "uniqueOpenRate": zod.number(),
+  "estimatedHumanOpenRate": zod.number(),
+  "likelyHumanOpens": zod.number(),
+  "likelyAutomatedOpens": zod.number(),
+  "privacyProxyOpens": zod.number(),
+  "securityScannerOpens": zod.number(),
+  "senderSelfOpens": zod.number(),
+  "unclassifiedOpens": zod.number(),
+  "duplicateOpens": zod.number(),
+  "clickThroughRate": zod.number(),
+  "replyRate": zod.number()
+}),
+  "campaigns": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "providers": zod.array(zod.string()),
+  "events": zod.array(zod.object({
+  "eventId": zod.string(),
+  "emailId": zod.string(),
+  "contact": zod.string().nullable(),
+  "campaign": zod.string().nullable(),
+  "subject": zod.string(),
+  "eventType": zod.string(),
+  "timestamp": zod.string(),
+  "classification": zod.string(),
+  "confidence": zod.int().nullable(),
+  "reasons": zod.array(zod.string()),
+  "version": zod.int().nullable(),
+  "duplicate": zod.boolean(),
+  "asn": zod.int().nullable(),
+  "networkProvider": zod.string().nullable(),
+  "networkType": zod.string().nullable(),
+  "isProxy": zod.boolean().nullable(),
+  "isBot": zod.boolean().nullable(),
+  "isInternal": zod.boolean().nullable(),
+  "elapsedSecondsSinceSend": zod.int().nullable(),
+  "hasRawDetails": zod.boolean()
+}))
+})
+
+
+export const getTrackingPrivacyResponseInternalNetworksItemMax = 320;
+
+export const getTrackingPrivacyResponseInternalNetworksMax = 50;
+
+export const getTrackingPrivacyResponseInternalEmailsItemMax = 320;
+
+export const getTrackingPrivacyResponseInternalEmailsMax = 50;
+
+
+
+export const GetTrackingPrivacyResponse = zod.object({
+  "captureNetwork": zod.boolean(),
+  "retentionDays": zod.int(),
+  "internalNetworks": zod.array(zod.string().max(getTrackingPrivacyResponseInternalNetworksItemMax)).max(getTrackingPrivacyResponseInternalNetworksMax),
+  "internalEmails": zod.array(zod.string().max(getTrackingPrivacyResponseInternalEmailsItemMax)).max(getTrackingPrivacyResponseInternalEmailsMax),
+  "optOuts": zod.array(zod.string())
+})
+
+
+export const updateTrackingPrivacyBodyRetentionDaysMax = 365;
+
+export const updateTrackingPrivacyBodyInternalNetworksItemMax = 320;
+
+export const updateTrackingPrivacyBodyInternalNetworksMax = 50;
+
+export const updateTrackingPrivacyBodyInternalEmailsItemMax = 320;
+
+export const updateTrackingPrivacyBodyInternalEmailsMax = 50;
+
+
+
+export const UpdateTrackingPrivacyBody = zod.object({
+  "captureNetwork": zod.boolean(),
+  "retentionDays": zod.int().min(1).max(updateTrackingPrivacyBodyRetentionDaysMax),
+  "internalNetworks": zod.array(zod.string().max(updateTrackingPrivacyBodyInternalNetworksItemMax)).max(updateTrackingPrivacyBodyInternalNetworksMax),
+  "internalEmails": zod.array(zod.string().max(updateTrackingPrivacyBodyInternalEmailsItemMax)).max(updateTrackingPrivacyBodyInternalEmailsMax)
+})
+
+export const updateTrackingPrivacyResponseInternalNetworksItemMax = 320;
+
+export const updateTrackingPrivacyResponseInternalNetworksMax = 50;
+
+export const updateTrackingPrivacyResponseInternalEmailsItemMax = 320;
+
+export const updateTrackingPrivacyResponseInternalEmailsMax = 50;
+
+
+
+export const UpdateTrackingPrivacyResponse = zod.object({
+  "captureNetwork": zod.boolean(),
+  "retentionDays": zod.int(),
+  "internalNetworks": zod.array(zod.string().max(updateTrackingPrivacyResponseInternalNetworksItemMax)).max(updateTrackingPrivacyResponseInternalNetworksMax),
+  "internalEmails": zod.array(zod.string().max(updateTrackingPrivacyResponseInternalEmailsItemMax)).max(updateTrackingPrivacyResponseInternalEmailsMax),
+  "optOuts": zod.array(zod.string())
+})
+
+
+export const setTrackingOptOutBodyEmailMin = 3;
+export const setTrackingOptOutBodyEmailMax = 320;
+
+
+
+export const SetTrackingOptOutBody = zod.object({
+  "email": zod.string().min(setTrackingOptOutBodyEmailMin).max(setTrackingOptOutBodyEmailMax),
+  "optedOut": zod.boolean()
+})
+
+export const setTrackingOptOutResponseInternalNetworksItemMax = 320;
+
+export const setTrackingOptOutResponseInternalNetworksMax = 50;
+
+export const setTrackingOptOutResponseInternalEmailsItemMax = 320;
+
+export const setTrackingOptOutResponseInternalEmailsMax = 50;
+
+
+
+export const SetTrackingOptOutResponse = zod.object({
+  "captureNetwork": zod.boolean(),
+  "retentionDays": zod.int(),
+  "internalNetworks": zod.array(zod.string().max(setTrackingOptOutResponseInternalNetworksItemMax)).max(setTrackingOptOutResponseInternalNetworksMax),
+  "internalEmails": zod.array(zod.string().max(setTrackingOptOutResponseInternalEmailsItemMax)).max(setTrackingOptOutResponseInternalEmailsMax),
+  "optOuts": zod.array(zod.string())
+})
+
+
+export const eraseContactTrackingDataBodyEmailMin = 3;
+export const eraseContactTrackingDataBodyEmailMax = 320;
+
+
+
+export const EraseContactTrackingDataBody = zod.object({
+  "email": zod.string().min(eraseContactTrackingDataBodyEmailMin).max(eraseContactTrackingDataBodyEmailMax)
+})
+
+export const EraseContactTrackingDataResponse = zod.object({
+  "eventsCleared": zod.int()
+})
+
+
+export const RevealTrackingEventParams = zod.object({
+  "eventId": zod.coerce.string()
+})
+
+export const RevealTrackingEventResponse = zod.object({
+  "ipAddress": zod.string().nullable(),
+  "userAgent": zod.string().nullable()
+})
+
+

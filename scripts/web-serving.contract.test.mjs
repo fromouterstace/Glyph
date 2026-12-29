@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { get } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import {
   createProductionApp,
   documentHeaders,
@@ -280,4 +287,58 @@ test('development and preview Vite servers retain the no-sniff response header',
       `Vite ${name} responses must be protected from MIME sniffing`,
     );
   }
+});
+
+test('built assets are served compressed only to clients that accept it', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'glyph-compressed-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'assets'));
+  await writeFile(join(root, 'index.html'), '<!doctype html>');
+  const body = 'export const glyph = 1;\n'.repeat(200);
+  await writeFile(join(root, 'assets', 'app-abcdefgh.js'), body);
+  execFileSync(process.execPath, [
+    fileURLToPath(
+      new URL('../artifacts/glyph/server/compress.mjs', import.meta.url),
+    ),
+    root,
+  ]);
+  const server = createProductionApp({ root }).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  // node:http leaves the body encoded, unlike fetch.
+  const request = (path, encoding) =>
+    new Promise((resolve, reject) =>
+      get(
+        {
+          port: server.address().port,
+          path,
+          headers: { 'accept-encoding': encoding },
+        },
+        (response) => {
+          const chunks = [];
+          response.on('data', (chunk) => chunks.push(chunk));
+          response.on('end', () =>
+            resolve({ response, bytes: Buffer.concat(chunks) }),
+          );
+        },
+      ).on('error', reject),
+    );
+  for (const [accept, encoding, decode] of [
+    ['br, gzip', 'br', brotliDecompressSync],
+    ['gzip', 'gzip', gunzipSync],
+    ['identity', undefined, (bytes) => bytes],
+  ]) {
+    const { response, bytes } = await request(
+      '/assets/app-abcdefgh.js?v=1',
+      accept,
+    );
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers['content-encoding'], encoding);
+    assert.match(response.headers['content-type'], /javascript/);
+    assert.match(response.headers['cache-control'], /immutable/);
+    assert.equal(response.headers.vary, 'Accept-Encoding');
+    assert.equal(decode(bytes).toString(), body);
+  }
+  const direct = await request('/assets/app-abcdefgh.js.br', 'br');
+  assert.equal(direct.response.statusCode, 404);
 });

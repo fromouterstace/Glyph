@@ -29,6 +29,12 @@ import {
   discordReferenceContracts,
 } from './discord-integrity-contract';
 import {
+  trackingCheckContracts,
+  trackingIndexContracts,
+  trackingPrimaryKeyContracts,
+  trackingReferenceContracts,
+} from './tracking-integrity-contract';
+import {
   crmCheckContracts,
   crmPrimaryKeyContracts,
   crmReferenceContracts,
@@ -101,6 +107,7 @@ export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
   ...sequenceCheckContracts,
   ...slackCheckContracts,
   ...discordCheckContracts,
+  ...trackingCheckContracts,
   ...crmCheckContracts,
   ...salesforceCheckContracts,
   check(
@@ -471,6 +478,7 @@ export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] 
     ...sequencePrimaryKeyContracts,
     ...slackPrimaryKeyContracts,
     ...discordPrimaryKeyContracts,
+    ...trackingPrimaryKeyContracts,
     ...nativeSyncPrimaryKeyContracts,
     ...crmPrimaryKeyContracts,
     ...salesforcePrimaryKeyContracts,
@@ -567,6 +575,7 @@ export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
   ...sequenceIndexContracts,
   ...slackIndexContracts,
   ...discordIndexContracts,
+  ...trackingIndexContracts,
   ...salesforceIndexContracts,
   ...salesforceCrmIndexContracts,
   index(
@@ -818,6 +827,7 @@ export const databaseReferenceContracts: readonly DatabaseReferenceContract[] =
     ...sequenceReferenceContracts,
     ...slackReferenceContracts,
     ...discordReferenceContracts,
+    ...trackingReferenceContracts,
     ...crmReferenceContracts,
     ...salesforceReferenceContracts,
     reference(

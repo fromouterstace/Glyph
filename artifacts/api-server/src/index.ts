@@ -4,6 +4,7 @@ import { pool } from '@workspace/db';
 import { startApiServerRuntime } from './lib/api-server-runtime';
 import { observeRuntimeWarnings } from './lib/runtime-warnings';
 import { createProductionWorkerLifecycle } from './lib/worker-lifecycle';
+import { startTrackingRetention } from './lib/tracking-telemetry';
 
 const rawPort = process.env['PORT'];
 
@@ -21,11 +22,15 @@ if (Number.isNaN(port) || port <= 0) {
 
 const stopWarnings = observeRuntimeWarnings(logger);
 const workers = createProductionWorkerLifecycle();
+const stopRetention = startTrackingRetention();
 startApiServerRuntime({
   app,
   port,
   logger,
   workers,
-  stopOtherScheduling: stopWarnings,
+  stopOtherScheduling: () => {
+    stopRetention();
+    stopWarnings();
+  },
   closeDependencies: () => pool.end(),
 });
