@@ -98,6 +98,9 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
   tel.is_internal, tel.elapsed_seconds, tel.expires_at, tel.captured_at,
   cls.event_id, cls.version, cls.classification, cls.confidence, cls.reasons,
   cls.duplicate, cls.classified_at,
+   asr.id, asr.owner_id, asr.plugin, asr.skill_id, asr.skill_name, asr.status,
+   asr.result, asr.failure_code, asr.source_commit, asr.source_files,
+   asr.created_at, asr.updated_at,
   prv.owner_id, prv.capture_network, prv.retention_days, prv.internal_networks,
   prv.internal_emails, prv.updated_at,
   opt.owner_id, opt.email, opt.active, opt.updated_at,
@@ -144,6 +147,7 @@ const probeSql = `SELECT m.id, m.owner_id, m.recipient_email, m.recipient_name,
    LEFT JOIN glyph_company_research_jobs crj ON false
    LEFT JOIN glyph_event_telemetry tel ON false
    LEFT JOIN glyph_event_classifications cls ON false
+    LEFT JOIN glyph_anthropic_skill_runs asr ON false
    LEFT JOIN glyph_privacy_settings prv ON false
    LEFT JOIN glyph_tracking_optouts opt ON false
    LEFT JOIN glyph_tracking_access_log tal ON false LIMIT 0`;

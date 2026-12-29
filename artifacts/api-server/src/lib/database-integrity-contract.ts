@@ -99,6 +99,28 @@ function check(
 // pg_get_expr may format the same associative weekday predicate differently
 // across dev/prod catalogs. Only those two reviewed forms are accepted.
 export const databaseCheckContracts: readonly DatabaseCheckContract[] = [
+  check(
+    'glyph_anthropic_skill_runs_status_check',
+    'glyph_anthropic_skill_runs',
+    'Skill run status is running, completed, or failed.',
+    'lib/db/src/schema/glyph-anthropic-skills.ts',
+    ["(status=any(array['running'::text,'completed'::text,'failed'::text]))"],
+    "status in ('running','completed','failed')",
+    'Each supported skill run state is accepted.',
+    'An unknown skill run state is rejected.',
+  ),
+  check(
+    'glyph_anthropic_skill_runs_result_check',
+    'glyph_anthropic_skill_runs',
+    'Completed and failed skill runs retain only their matching result state.',
+    'lib/db/src/schema/glyph-anthropic-skills.ts',
+    [
+      "(((status='completed'::text)and(resultisnotnull)and(failure_codeisnull))or((status='running'::text)and(resultisnull)and(failure_codeisnull))or((status='failed'::text)and(resultisnull)and(failure_codeisnotnull)))",
+    ],
+    "(status = 'completed' and result is not null and failure_code is null) or (status = 'running' and result is null and failure_code is null) or (status = 'failed' and result is null and failure_code is not null)",
+    'Running, completed and failed runs have matching result fields.',
+    'A run with status/result fields from different states is rejected.',
+  ),
   ...researchCheckContracts,
   ...sequenceGroupCheckContracts,
   ...individualCheckContracts,
@@ -483,6 +505,11 @@ export const databasePrimaryKeyContracts: readonly DatabasePrimaryKeyContract[] 
     ...crmPrimaryKeyContracts,
     ...salesforcePrimaryKeyContracts,
     ...salesforceCrmPrimaryKeyContracts,
+    primaryKey(
+      'glyph_anthropic_skill_runs_pkey',
+      'glyph_anthropic_skill_runs',
+      ['id'],
+    ),
     primaryKey('glyph_attachments_pkey', 'glyph_attachments', ['id']),
     primaryKey(
       'glyph_calendar_availability_pkey',
@@ -578,6 +605,11 @@ export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
   ...trackingIndexContracts,
   ...salesforceIndexContracts,
   ...salesforceCrmIndexContracts,
+  index(
+    'glyph_anthropic_skill_runs_owner_created_idx',
+    'glyph_anthropic_skill_runs',
+    ['owner_id', 'created_at'],
+  ),
   index(
     'glyph_attachments_owner_id_unique',
     'glyph_attachments',

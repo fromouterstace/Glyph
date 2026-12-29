@@ -54,6 +54,13 @@ active company reads and rejects stale edits while preserving all contact and em
 history without physical deletion. Isolated PostgreSQL tests cover archiving;
 Publish's actual diff and production recovery evidence remain separate requirements.
 
+Schema review 38 adds one owner-scoped Anthropic skill run-history table and its
+owner/time index. It persists generated results and source provenance, not
+supplied input text. The API exposes only owner-filtered reads and has no physical
+deletion route. Isolated service tests cover access and saved results; this
+review does not apply the schema. Publish must review its actual diff and
+target-specific recovery evidence before production use.
+
 Schema review 32 adds opt-in company-research settings and owner-bound durable
 jobs with retained completed findings. It adds only independent tables and
 indexes, does not backfill the company directory and changes no existing records.

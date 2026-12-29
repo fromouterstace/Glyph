@@ -375,6 +375,89 @@ export interface CompanyResearchView {
   completedAt: string | null;
 }
 
+export type AnthropicSkillPlugin = typeof AnthropicSkillPlugin[keyof typeof AnthropicSkillPlugin];
+
+
+export const AnthropicSkillPlugin = {
+  sales: 'sales',
+  marketing: 'marketing',
+  'small-business': 'small-business',
+} as const;
+
+export interface AnthropicSkill {
+  /** @pattern ^(sales|marketing|small-business)/[a-z0-9-]+$ */
+  id: string;
+  plugin: AnthropicSkillPlugin;
+  name: string;
+  description: string;
+  inputGuide: string;
+  connectorMentions: string[];
+  sourceFiles: string[];
+  /**
+     * @minLength 40
+     * @maxLength 40
+     */
+  sourceCommit: string;
+}
+
+export type AnthropicSkillRunInputPlugin = typeof AnthropicSkillRunInputPlugin[keyof typeof AnthropicSkillRunInputPlugin];
+
+
+export const AnthropicSkillRunInputPlugin = {
+  sales: 'sales',
+  marketing: 'marketing',
+  'small-business': 'small-business',
+} as const;
+
+export interface AnthropicSkillRunInput {
+  plugin: AnthropicSkillRunInputPlugin;
+  /** @pattern ^[a-z0-9-]+$ */
+  skillId: string;
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  input: string;
+}
+
+export type AnthropicSkillRunPlugin = typeof AnthropicSkillRunPlugin[keyof typeof AnthropicSkillRunPlugin];
+
+
+export const AnthropicSkillRunPlugin = {
+  sales: 'sales',
+  marketing: 'marketing',
+  'small-business': 'small-business',
+} as const;
+
+export type AnthropicSkillRunStatus = typeof AnthropicSkillRunStatus[keyof typeof AnthropicSkillRunStatus];
+
+
+export const AnthropicSkillRunStatus = {
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export interface AnthropicSkillRun {
+  id: string;
+  plugin: AnthropicSkillRunPlugin;
+  skillId: string;
+  skillName: string;
+  status: AnthropicSkillRunStatus;
+  /** @nullable */
+  result: string | null;
+  /** @nullable */
+  failureCode: string | null;
+  /**
+     * @minLength 40
+     * @maxLength 40
+     */
+  sourceCommit: string;
+  sourceFiles: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SalesforceObject {
   name: string;
   label: string;

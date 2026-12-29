@@ -953,3 +953,17 @@ Shared signed-in business views must retain the two-account/anonymous and
 read-only transaction checks in [the shared-record contract](shared-records.md).
 Disposable integration schemas reset their business records between tests so
 shared directories never accidentally depend on earlier test accounts.
+
+## Anthropic skill library
+
+`pnpm check:anthropic-skills` verifies the complete pinned source tree, all 88
+skill entries, source hashes and local references without network access.
+`anthropic-skills.integration.test.mjs` runs with a mocked model provider and an
+isolated PostgreSQL schema; retain owner isolation, stale-run recovery,
+provider-failure persistence, one transient retry, run throttling,
+authentication/origin denial, prompt-injection handling and the
+no-tools/missing-capability boundaries. The Glyph UI suite must retain namespace
+collision, input guidance, user-supplied-text submission and restored history
+coverage.
+These tests never make a live Anthropic request, enable connectors, or apply
+schema changes.

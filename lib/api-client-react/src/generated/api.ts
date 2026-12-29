@@ -28,6 +28,9 @@ import type {
   AccountSecurity,
   ActionResult,
   ActivityPage,
+  AnthropicSkill,
+  AnthropicSkillRun,
+  AnthropicSkillRunInput,
   ApproveIndividualSequence200,
   ArchiveCompaniesBeforeInput,
   ArchiveCompaniesBeforeResult,
@@ -620,6 +623,397 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getRequestCompanyResearchMutationOptions(options), queryClient);
     }
+
+export const getListAnthropicSkillsUrl = () => {
+
+
+
+
+  return `/api/glyph/anthropic-skills`
+}
+
+/**
+ * @summary List the pinned Anthropic skill library
+ */
+export const listAnthropicSkills = async ( options?: Parameters<typeof customFetch>[1]): Promise<AnthropicSkill[]> => {
+
+  return customFetch<AnthropicSkill[]>(getListAnthropicSkillsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAnthropicSkillsQueryKey = () => {
+    return [
+    `/api/glyph/anthropic-skills`
+    ] as const;
+    }
+
+
+export const getListAnthropicSkillsQueryOptions = <TData = Awaited<ReturnType<typeof listAnthropicSkills>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkills>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnthropicSkillsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnthropicSkills>>> = ({ signal }) => listAnthropicSkills({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkills>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAnthropicSkillsQueryResult = NonNullable<Awaited<ReturnType<typeof listAnthropicSkills>>>
+export type ListAnthropicSkillsQueryError = ErrorType<UnauthorizedResponse>
+
+
+export function useListAnthropicSkills<TData = Awaited<ReturnType<typeof listAnthropicSkills>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkills>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnthropicSkills>>,
+          TError,
+          Awaited<ReturnType<typeof listAnthropicSkills>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAnthropicSkills<TData = Awaited<ReturnType<typeof listAnthropicSkills>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkills>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnthropicSkills>>,
+          TError,
+          Awaited<ReturnType<typeof listAnthropicSkills>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAnthropicSkills<TData = Awaited<ReturnType<typeof listAnthropicSkills>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkills>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List the pinned Anthropic skill library
+ */
+
+export function useListAnthropicSkills<TData = Awaited<ReturnType<typeof listAnthropicSkills>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkills>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAnthropicSkillsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListAnthropicSkillRunsUrl = () => {
+
+
+
+
+  return `/api/glyph/anthropic-skills/runs`
+}
+
+/**
+ * @summary List this account's Anthropic skill runs
+ */
+export const listAnthropicSkillRuns = async ( options?: Parameters<typeof customFetch>[1]): Promise<AnthropicSkillRun[]> => {
+
+  return customFetch<AnthropicSkillRun[]>(getListAnthropicSkillRunsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAnthropicSkillRunsQueryKey = () => {
+    return [
+    `/api/glyph/anthropic-skills/runs`
+    ] as const;
+    }
+
+
+export const getListAnthropicSkillRunsQueryOptions = <TData = Awaited<ReturnType<typeof listAnthropicSkillRuns>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkillRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnthropicSkillRunsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnthropicSkillRuns>>> = ({ signal }) => listAnthropicSkillRuns({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkillRuns>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAnthropicSkillRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listAnthropicSkillRuns>>>
+export type ListAnthropicSkillRunsQueryError = ErrorType<UnauthorizedResponse>
+
+
+export function useListAnthropicSkillRuns<TData = Awaited<ReturnType<typeof listAnthropicSkillRuns>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkillRuns>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnthropicSkillRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listAnthropicSkillRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAnthropicSkillRuns<TData = Awaited<ReturnType<typeof listAnthropicSkillRuns>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkillRuns>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnthropicSkillRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listAnthropicSkillRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAnthropicSkillRuns<TData = Awaited<ReturnType<typeof listAnthropicSkillRuns>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkillRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List this account's Anthropic skill runs
+ */
+
+export function useListAnthropicSkillRuns<TData = Awaited<ReturnType<typeof listAnthropicSkillRuns>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnthropicSkillRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAnthropicSkillRunsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRunAnthropicSkillUrl = () => {
+
+
+
+
+  return `/api/glyph/anthropic-skills/runs`
+}
+
+/**
+ * @summary Run a pinned Anthropic skill using supplied text only
+ */
+export const runAnthropicSkill = async (anthropicSkillRunInput: AnthropicSkillRunInput, options?: Parameters<typeof customFetch>[1]): Promise<AnthropicSkillRun> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AnthropicSkillRun>(getRunAnthropicSkillUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(anthropicSkillRunInput)
+  }
+);}
+
+
+
+
+
+export const getRunAnthropicSkillMutationKey = () => ['runAnthropicSkill'] as const;
+
+export const getRunAnthropicSkillMutationOptions = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runAnthropicSkill>>, TError,RunAnthropicSkillMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runAnthropicSkill>>, TError,RunAnthropicSkillMutationVariables, TContext> => {
+
+const mutationKey = getRunAnthropicSkillMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runAnthropicSkill>>, RunAnthropicSkillMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  runAnthropicSkill(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunAnthropicSkillMutationResult = NonNullable<Awaited<ReturnType<typeof runAnthropicSkill>>>
+    export type RunAnthropicSkillMutationBody = BodyType<AnthropicSkillRunInput>
+    export type RunAnthropicSkillMutationError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>
+    export type RunAnthropicSkillMutationVariables = {data: BodyType<AnthropicSkillRunInput>}
+
+    /**
+ * @summary Run a pinned Anthropic skill using supplied text only
+ */
+export const useRunAnthropicSkill = <TError = ErrorType<void | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runAnthropicSkill>>, TError,RunAnthropicSkillMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runAnthropicSkill>>,
+        TError,
+        RunAnthropicSkillMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRunAnthropicSkillMutationOptions(options), queryClient);
+    }
+
+export const getGetAnthropicSkillRunUrl = (runId: string,) => {
+
+
+
+
+  return `/api/glyph/anthropic-skills/runs/${runId}`
+}
+
+/**
+ * @summary Get one private Anthropic skill run
+ */
+export const getAnthropicSkillRun = async (runId: string, options?: Parameters<typeof customFetch>[1]): Promise<AnthropicSkillRun> => {
+
+  return customFetch<AnthropicSkillRun>(getGetAnthropicSkillRunUrl(runId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAnthropicSkillRunQueryKey = (runId: string,) => {
+    return [
+    `/api/glyph/anthropic-skills/runs/${runId}`
+    ] as const;
+    }
+
+
+export const getGetAnthropicSkillRunQueryOptions = <TData = Awaited<ReturnType<typeof getAnthropicSkillRun>>, TError = ErrorType<UnauthorizedResponse | void>>(runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnthropicSkillRun>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnthropicSkillRunQueryKey(runId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnthropicSkillRun>>> = ({ signal }) => getAnthropicSkillRun(runId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: runId !== null && runId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnthropicSkillRun>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnthropicSkillRunQueryResult = NonNullable<Awaited<ReturnType<typeof getAnthropicSkillRun>>>
+export type GetAnthropicSkillRunQueryError = ErrorType<UnauthorizedResponse | void>
+
+
+export function useGetAnthropicSkillRun<TData = Awaited<ReturnType<typeof getAnthropicSkillRun>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ runId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnthropicSkillRun>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnthropicSkillRun>>,
+          TError,
+          Awaited<ReturnType<typeof getAnthropicSkillRun>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnthropicSkillRun<TData = Awaited<ReturnType<typeof getAnthropicSkillRun>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnthropicSkillRun>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnthropicSkillRun>>,
+          TError,
+          Awaited<ReturnType<typeof getAnthropicSkillRun>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnthropicSkillRun<TData = Awaited<ReturnType<typeof getAnthropicSkillRun>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnthropicSkillRun>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get one private Anthropic skill run
+ */
+
+export function useGetAnthropicSkillRun<TData = Awaited<ReturnType<typeof getAnthropicSkillRun>>, TError = ErrorType<UnauthorizedResponse | void>>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnthropicSkillRun>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnthropicSkillRunQueryOptions(runId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListSalesforceObjectsUrl = () => {
 

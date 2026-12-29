@@ -166,7 +166,7 @@ test('an orphan-source failure stops the fast gate before lint and tests', async
   const marker = join(directory, 'later-stage');
   await writeFile(
     executable,
-    `#!/bin/sh\ncase "$*" in check:database|check:docs) exit 0;; check:structure) exit 23;; *) touch "${marker}"; exit 0;; esac\n`,
+    `#!/bin/sh\ncase "$*" in check:database|check:docs|check:anthropic-skills) exit 0;; check:structure) exit 23;; *) touch "${marker}"; exit 0;; esac\n`,
   );
   await chmod(executable, 0o755);
   const { scripts } = JSON.parse(

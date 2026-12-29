@@ -92,6 +92,68 @@ paths:
           {
             description: Completed research is retained and cannot be overwritten,
           }
+  /glyph/anthropic-skills:
+    get:
+      operationId: listAnthropicSkills
+      summary: List the pinned Anthropic skill library
+      responses:
+        '200':
+          description: Namespaced skill descriptions and the supplied-data capability boundary
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AnthropicSkill' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /glyph/anthropic-skills/runs:
+    get:
+      operationId: listAnthropicSkillRuns
+      summary: List this account's Anthropic skill runs
+      responses:
+        '200':
+          description: Recent private skill runs for this account
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AnthropicSkillRun' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: runAnthropicSkill
+      summary: Run a pinned Anthropic skill using supplied text only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnthropicSkillRunInput' }
+      responses:
+        '201':
+          description: Completed or retryable failed run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnthropicSkillRun' }
+        '400': { description: Invalid skill selection or supplied context }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { description: Per-account skill-run limit reached }
+        '503': { description: Skill-run storage is unavailable }
+  /glyph/anthropic-skills/runs/{runId}:
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getAnthropicSkillRun
+      summary: Get one private Anthropic skill run
+      responses:
+        '200':
+          description: This account's saved skill-run result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnthropicSkillRun' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Run not found for this account }
   /glyph/salesforce/objects:
     get:
       operationId: listSalesforceObjects
@@ -2466,6 +2528,73 @@ components:
             nullable: true,
           }
         completedAt: { type: string, format: date-time, nullable: true }
+    AnthropicSkill:
+      type: object
+      required:
+        [
+          id,
+          plugin,
+          name,
+          description,
+          inputGuide,
+          connectorMentions,
+          sourceFiles,
+          sourceCommit,
+        ]
+      properties:
+        id:
+          {
+            type: string,
+            pattern: '^(sales|marketing|small-business)/[a-z0-9-]+$',
+          }
+        plugin: { type: string, enum: [sales, marketing, small-business] }
+        name: { type: string }
+        description: { type: string }
+        inputGuide: { type: string }
+        connectorMentions:
+          type: array
+          items: { type: string }
+        sourceFiles:
+          type: array
+          items: { type: string }
+        sourceCommit: { type: string, minLength: 40, maxLength: 40 }
+    AnthropicSkillRunInput:
+      type: object
+      required: [plugin, skillId, input]
+      properties:
+        plugin: { type: string, enum: [sales, marketing, small-business] }
+        skillId: { type: string, pattern: '^[a-z0-9-]+$' }
+        input: { type: string, minLength: 1, maxLength: 20000 }
+    AnthropicSkillRun:
+      type: object
+      required:
+        [
+          id,
+          plugin,
+          skillId,
+          skillName,
+          status,
+          result,
+          failureCode,
+          sourceCommit,
+          sourceFiles,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        plugin: { type: string, enum: [sales, marketing, small-business] }
+        skillId: { type: string }
+        skillName: { type: string }
+        status: { type: string, enum: [running, completed, failed] }
+        result: { type: [string, 'null'] }
+        failureCode: { type: [string, 'null'] }
+        sourceCommit: { type: string, minLength: 40, maxLength: 40 }
+        sourceFiles:
+          type: array
+          items: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
     SalesforceObject:
       type: object
       required: [name, label]

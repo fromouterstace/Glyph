@@ -125,6 +125,7 @@ const requiredIntegrityMarkers = [
   'glyph_settings_pkey',
   'glyph_system_events_pkey',
   'glyph_attachments_pkey',
+  'glyph_anthropic_skill_runs_pkey',
   'glyph_message_attachments_pkey',
   'glyph_gmail_connections_pkey',
   'glyph_gmail_oauth_states_pkey',
@@ -164,6 +165,9 @@ const requiredIntegrityMarkers = [
   'glyph_messages_owner_id_unique',
   'glyph_events_message_id_id_unique',
   'glyph_attachments_owner_id_unique',
+  'glyph_anthropic_skill_runs_owner_created_idx',
+  'glyph_anthropic_skill_runs_status_check',
+  'glyph_anthropic_skill_runs_result_check',
   'glyph_message_attachments_active_position_unique',
   'glyph_message_attachments_position_check',
   'glyph_message_attachments_owner_message_fk',
@@ -227,7 +231,7 @@ test('semantic check contracts identify source, behavior cases and read-only pre
     );
     assert.ok(source.includes(contract.name), contract.name);
   }
-  assert.equal(names.size, 72);
+  assert.equal(names.size, 74);
 });
 
 test('fingerprint alternatives are limited to the reviewed booking round-trip pair', () => {
@@ -262,7 +266,7 @@ test('primary-key and index manifests cover all reviewed application tables', as
   );
   assert.deepEqual([...primaryTables].sort(), Object.keys(shape).sort());
   assert.equal(new Set(primaryTables).size, primaryTables.length);
-  assert.equal(databaseIndexContracts.length, 65);
+  assert.equal(databaseIndexContracts.length, 66);
   assert.deepEqual(
     databaseIndexContracts.find(
       (contract) => contract.name === 'glyph_salesforce_crm_company_idx',

@@ -39,6 +39,7 @@ export const pages = [
   '/companies/smoke-company.example',
   '/availability',
   '/library',
+  '/anthropic-sdr',
   `/book/${'A'.repeat(43)}`,
   '/system',
   '/sign-in',
@@ -84,6 +85,8 @@ const protectedReads = [
   '/attachments/00000000-0000-4000-8000-000000000000',
   '/library',
   '/library/00000000-0000-4000-8000-000000000000/content',
+  '/anthropic-skills',
+  '/anthropic-skills/runs',
 ];
 
 function spoofedCredentials() {
@@ -121,6 +124,8 @@ async function checkSpoofedIdentity(read) {
       '/sequences',
       '/sequence-groups',
       '/sequence-groups/candidates',
+      '/anthropic-skills',
+      '/anthropic-skills/runs',
     ]) {
       const result = await read(`/api/glyph${path}`, 401, { headers });
       assert.match(

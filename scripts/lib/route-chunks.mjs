@@ -22,6 +22,7 @@ export const protectedPages = [
   'sequence-group-detail',
   'sequence-detail',
   'library',
+  'anthropic-sdr',
 ].map((page) => `src/pages/${page}.tsx`);
 
 const deferredComposer = 'src/components/compose-dialog.tsx';

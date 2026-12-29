@@ -93,6 +93,7 @@ export const APP_FEATURE_CHUNKS = [
   'sequence-group-detail',
   'sequence-detail',
   'library',
+  'anthropic-sdr',
 ];
 
 export async function checkSmokeAssets(

@@ -11,6 +11,7 @@ import glyphIndividualSequencesRouter from './glyph-individual-sequences';
 import glyphSlackRouter from './glyph-slack';
 import glyphCrmRouter from './glyph-crm';
 import glyphSalesforceRouter from './glyph-salesforce';
+import glyphAnthropicSkillsRouter from './glyph-anthropic-skills';
 
 const router: IRouter = Router();
 
@@ -25,6 +26,7 @@ router.use(glyphIndividualSequencesRouter);
 router.use(glyphSlackRouter);
 router.use(glyphCrmRouter);
 router.use(glyphSalesforceRouter);
+router.use(glyphAnthropicSkillsRouter);
 router.use(glyphRouter);
 
 export default router;

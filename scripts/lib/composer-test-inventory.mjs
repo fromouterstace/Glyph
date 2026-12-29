@@ -35,6 +35,8 @@ export const composerSuites = {
     'artifacts/glyph/tests/library-pdf-render.test.tsx',
     'artifacts/glyph/tests/session-recovery.test.tsx',
     'artifacts/glyph/tests/app-paths.test.tsx',
+    'artifacts/glyph/tests/public-home.test.tsx',
+    'artifacts/glyph/tests/anthropic-sdr.test.tsx',
     'artifacts/glyph/tests/app-session-bridge.test.tsx',
     'artifacts/glyph/tests/directory-search.test.tsx',
     'artifacts/glyph/tests/directory-pagination.test.tsx',
@@ -125,6 +127,7 @@ export const composerSuites = {
     'scripts/tests/owner-context.integration.test.mjs',
     'scripts/tests/library.integration.test.mjs',
     'scripts/tests/connector-failures.integration.test.mjs',
+    'scripts/tests/anthropic-skills.integration.test.mjs',
   ],
 };
 

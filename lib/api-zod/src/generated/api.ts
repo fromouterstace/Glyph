@@ -238,6 +238,113 @@ export const RequestCompanyResearchResponse = zod.object({
 })
 
 
+/**
+ * @summary List the pinned Anthropic skill library
+ */
+export const listAnthropicSkillsResponseIdRegExp = new RegExp('^(sales|marketing|small-business)/[a-z0-9-]+$');
+export const listAnthropicSkillsResponseSourceCommitMin = 40;
+export const listAnthropicSkillsResponseSourceCommitMax = 40;
+
+
+
+export const ListAnthropicSkillsResponseItem = zod.object({
+  "id": zod.string().regex(listAnthropicSkillsResponseIdRegExp),
+  "plugin": zod.enum(['sales', 'marketing', 'small-business']),
+  "name": zod.string(),
+  "description": zod.string(),
+  "inputGuide": zod.string(),
+  "connectorMentions": zod.array(zod.string()),
+  "sourceFiles": zod.array(zod.string()),
+  "sourceCommit": zod.string().min(listAnthropicSkillsResponseSourceCommitMin).max(listAnthropicSkillsResponseSourceCommitMax)
+})
+export const ListAnthropicSkillsResponse = zod.array(ListAnthropicSkillsResponseItem)
+
+
+/**
+ * @summary List this account's Anthropic skill runs
+ */
+export const listAnthropicSkillRunsResponseSourceCommitMin = 40;
+export const listAnthropicSkillRunsResponseSourceCommitMax = 40;
+
+
+
+export const ListAnthropicSkillRunsResponseItem = zod.object({
+  "id": zod.uuid(),
+  "plugin": zod.enum(['sales', 'marketing', 'small-business']),
+  "skillId": zod.string(),
+  "skillName": zod.string(),
+  "status": zod.enum(['running', 'completed', 'failed']),
+  "result": zod.string().nullable(),
+  "failureCode": zod.string().nullable(),
+  "sourceCommit": zod.string().min(listAnthropicSkillRunsResponseSourceCommitMin).max(listAnthropicSkillRunsResponseSourceCommitMax),
+  "sourceFiles": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListAnthropicSkillRunsResponse = zod.array(ListAnthropicSkillRunsResponseItem)
+
+
+/**
+ * @summary Run a pinned Anthropic skill using supplied text only
+ */
+export const runAnthropicSkillBodySkillIdRegExp = new RegExp('^[a-z0-9-]+$');
+export const runAnthropicSkillBodyInputMax = 20000;
+
+
+
+export const RunAnthropicSkillBody = zod.object({
+  "plugin": zod.enum(['sales', 'marketing', 'small-business']),
+  "skillId": zod.string().regex(runAnthropicSkillBodySkillIdRegExp),
+  "input": zod.string().min(1).max(runAnthropicSkillBodyInputMax)
+})
+
+export const runAnthropicSkillResponseSourceCommitMin = 40;
+export const runAnthropicSkillResponseSourceCommitMax = 40;
+
+
+
+export const RunAnthropicSkillResponse = zod.object({
+  "id": zod.uuid(),
+  "plugin": zod.enum(['sales', 'marketing', 'small-business']),
+  "skillId": zod.string(),
+  "skillName": zod.string(),
+  "status": zod.enum(['running', 'completed', 'failed']),
+  "result": zod.string().nullable(),
+  "failureCode": zod.string().nullable(),
+  "sourceCommit": zod.string().min(runAnthropicSkillResponseSourceCommitMin).max(runAnthropicSkillResponseSourceCommitMax),
+  "sourceFiles": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get one private Anthropic skill run
+ */
+export const GetAnthropicSkillRunParams = zod.object({
+  "runId": zod.uuid()
+})
+
+export const getAnthropicSkillRunResponseSourceCommitMin = 40;
+export const getAnthropicSkillRunResponseSourceCommitMax = 40;
+
+
+
+export const GetAnthropicSkillRunResponse = zod.object({
+  "id": zod.uuid(),
+  "plugin": zod.enum(['sales', 'marketing', 'small-business']),
+  "skillId": zod.string(),
+  "skillName": zod.string(),
+  "status": zod.enum(['running', 'completed', 'failed']),
+  "result": zod.string().nullable(),
+  "failureCode": zod.string().nullable(),
+  "sourceCommit": zod.string().min(getAnthropicSkillRunResponseSourceCommitMin).max(getAnthropicSkillRunResponseSourceCommitMax),
+  "sourceFiles": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
 export const ListSalesforceObjectsResponse = zod.object({
   "organizationId": zod.string(),
   "objects": zod.array(zod.object({

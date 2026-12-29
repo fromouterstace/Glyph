@@ -88,6 +88,17 @@ This is not per-account opt-in. Preview never sends, ambiguous webhook outcomes
 are not retried, explicit rate-limit rejections receive bounded retries, and
 queued events become ineligible after 24 hours without being physically deleted.
 
+## Anthropic skills run on supplied text only
+
+The [Anthropic skill library](anthropic-skill-library.md) preserves the full
+reviewed sales, marketing and small-business source tree, but its original
+connector configuration is not enabled in Glyph. A skill receives only the
+selected pinned instructions, their local references and text the signed-in user
+provides. Source instructions, user documents and generated output are untrusted;
+none can grant tool permissions or authorize sending, posting, payment, booking,
+CRM changes, code execution or arbitrary network access. Persisted results remain
+owner-scoped, and supplied input text is not stored.
+
 ## Salesforce activity requires explicit export consent
 
 The [Salesforce contract](salesforce-activity.md) requires owner-specific

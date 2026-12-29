@@ -39,4 +39,5 @@ export * from './glyph-crm';
 export * from './glyph-salesforce';
 export * from './glyph-salesforce-crm';
 export * from './glyph-mcp';
+export * from './glyph-anthropic-skills';
 export * from './glyph-tracking-intelligence';
