@@ -42,6 +42,11 @@ test('browser completes MCP consent, loopback callback, exchange and revocation'
   let callbackResult = null;
   const callbackServer = createServer((request, response) => {
     const returned = new URL(request.url ?? '/', 'http://127.0.0.1');
+    if (returned.pathname !== '/callback') {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
     callbackResult = {
       code: returned.searchParams.get('code'),
       state: returned.searchParams.get('state'),

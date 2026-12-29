@@ -1,16 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  gt,
-  inArray,
-  isNull,
-  lt,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { db, glyphAnthropicSkillRuns } from '@workspace/db';
 import {
   ANTHROPIC_SKILL_SOURCE_COMMIT,
@@ -42,7 +32,7 @@ export async function createAnthropicSkillRun(
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${ownerId}, 0))`,
     );
-    await failStaleRunsInTransaction(tx, ownerId, new Date());
+    await failStaleRunsInTransaction(tx, ownerId, new Date(Date.now()));
     const [pending] = await tx
       .select({ count: sql<number>`count(*)::int` })
       .from(glyphAnthropicSkillRuns)
@@ -58,7 +48,7 @@ export async function createAnthropicSkillRun(
         'Your skill-run queue is full. Wait for a run to finish, then try again.',
         503,
       );
-    const now = new Date();
+    const now = new Date(Date.now());
     const [run] = await tx
       .insert(glyphAnthropicSkillRuns)
       .values({
@@ -89,7 +79,7 @@ export async function startAnthropicSkillRunWhenCapacityIsAvailable(
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${ownerId}, 0))`,
       );
-      const now = new Date();
+      const now = new Date(Date.now());
       await failStaleRunsInTransaction(tx, ownerId, now);
       const [run] = await tx
         .select({
@@ -180,10 +170,7 @@ export async function startAnthropicSkillRunWhenCapacityIsAvailable(
     if (outcome.kind === 'finished') return false;
     if (outcome.kind === 'missing')
       throw new AnthropicSkillRunError('The skill run is unavailable.', 404);
-    const waitMs = Math.max(
-      1,
-      Math.min(outcome.waitMs, deadline - Date.now()),
-    );
+    const waitMs = Math.max(1, Math.min(outcome.waitMs, deadline - Date.now()));
     await delay(waitMs);
   }
 
@@ -202,7 +189,7 @@ export async function completeAnthropicSkillRun(
       status: 'completed',
       result,
       failureCode: null,
-      updatedAt: new Date(),
+      updatedAt: new Date(Date.now()),
     })
     .where(
       and(
@@ -225,10 +212,7 @@ export async function failAnthropicSkillRun(
   ownerId: string,
   runId: string,
   failureCode:
-    | 'provider_unavailable'
-    | 'empty_response'
-    | 'rate_limited'
-    | 'run_expired',
+    'provider_unavailable' | 'empty_response' | 'rate_limited' | 'run_expired',
 ) {
   const [run] = await db
     .update(glyphAnthropicSkillRuns)
@@ -236,7 +220,7 @@ export async function failAnthropicSkillRun(
       status: 'failed',
       result: null,
       failureCode,
-      updatedAt: new Date(),
+      updatedAt: new Date(Date.now()),
     })
     .where(
       and(
@@ -280,7 +264,7 @@ export async function getAnthropicSkillRun(ownerId: string, runId: string) {
 }
 
 async function failStaleRuns(ownerId: string) {
-  const now = new Date();
+  const now = new Date(Date.now());
   await db
     .update(glyphAnthropicSkillRuns)
     .set({

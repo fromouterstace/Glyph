@@ -6,7 +6,7 @@
   "recovery": "The additive timestamp and index can remain if application code is rolled back. Isolated PostgreSQL tests cover queueing, provider retry, status polling and ten-minute expiry. No schema push was run; review the actual Publish diff and readiness before production application.",
   "schema": {
     "lib/db/src/schema/conversations.ts": "e355f331f50c0e2364af2993ea98e0876491186d478693f20583b31932e8cc50",
-    "lib/db/src/schema/glyph-anthropic-skills.ts": "4ed093d824d2639a059e0037c9d880ea110ed4ed495ac9e5b196fc8832e4760b",
+    "lib/db/src/schema/glyph-anthropic-skills.ts": "bd87a0fe9aa5b458d175770f04b4bde0340903a09ef86e8f79be27fda367dcc1",
     "lib/db/src/schema/glyph-attachments.ts": "9f181fbe4566314e4d197eaaa2a1bb07e965526a210664bf18fd1461c0579611",
     "lib/db/src/schema/glyph-calendar-confirmations.ts": "e12075c7588bd5d09f8ba97dd456e36224fd9aa084fee985e7a7a648121955f9",
     "lib/db/src/schema/glyph-calendar-salesforce-conversions.ts": "73957b05c025471110f12b3c9d45470088c7fe66f56472932bc7f94670ac2d38",

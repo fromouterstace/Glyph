@@ -69,11 +69,7 @@ async function processAnthropicSkillRun(
       !process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY ||
       !process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL
     ) {
-      await failAnthropicSkillRun(
-        ownerId,
-        runId,
-        'provider_unavailable',
-      );
+      await failAnthropicSkillRun(ownerId, runId, 'provider_unavailable');
       return;
     }
 
@@ -165,9 +161,9 @@ function retryable(error: unknown) {
 function isRateLimited(error: unknown) {
   return Boolean(
     error &&
-      typeof error === 'object' &&
-      'status' in error &&
-      (error as { status?: unknown }).status === 429,
+    typeof error === 'object' &&
+    'status' in error &&
+    (error as { status?: unknown }).status === 429,
   );
 }
 
@@ -187,16 +183,19 @@ function retryDelay(error: unknown, attempt: number): number | null {
 }
 
 function retryAfterMs(headers?: { get?: (key: string) => string | null }) {
-  const millisecondValue = headers?.get?.('retry-after-ms');
-  const milliseconds = Number(millisecondValue);
-  if (
-    millisecondValue !== null &&
-    millisecondValue !== undefined &&
-    Number.isFinite(milliseconds) &&
-    milliseconds >= 0
-  )
-    return milliseconds;
-  const value = headers?.get?.('retry-after');
+  const milliseconds = parseMilliseconds(headers?.get?.('retry-after-ms'));
+  return milliseconds ?? parseRetryAfter(headers?.get?.('retry-after'));
+}
+
+function parseMilliseconds(value: string | null | undefined) {
+  if (value == null) return null;
+  const milliseconds = Number(value);
+  return Number.isFinite(milliseconds) && milliseconds >= 0
+    ? milliseconds
+    : null;
+}
+
+function parseRetryAfter(value: string | null | undefined) {
   if (!value) return null;
   const seconds = Number(value);
   if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;

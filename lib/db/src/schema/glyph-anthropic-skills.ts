@@ -1,11 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  check,
-  index,
-  pgTable,
-  text,
-  timestamp,
-} from 'drizzle-orm/pg-core';
+import { check, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 export const glyphAnthropicSkillRuns = pgTable(
   'glyph_anthropic_skill_runs',

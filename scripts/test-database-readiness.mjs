@@ -266,7 +266,14 @@ test('primary-key and index manifests cover all reviewed application tables', as
   );
   assert.deepEqual([...primaryTables].sort(), Object.keys(shape).sort());
   assert.equal(new Set(primaryTables).size, primaryTables.length);
-  assert.equal(databaseIndexContracts.length, 66);
+  assert.equal(databaseIndexContracts.length, 67);
+  assert.deepEqual(
+    databaseIndexContracts.find(
+      (contract) =>
+        contract.name === 'glyph_anthropic_skill_runs_owner_started_idx',
+    )?.columns,
+    ['owner_id', 'started_at'],
+  );
   assert.deepEqual(
     databaseIndexContracts.find(
       (contract) => contract.name === 'glyph_salesforce_crm_company_idx',

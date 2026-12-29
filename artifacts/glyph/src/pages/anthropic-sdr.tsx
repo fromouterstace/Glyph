@@ -438,6 +438,7 @@ function SkillWorkspace({
 }) {
   const queryClient = useQueryClient();
   const history = useListAnthropicSkillRuns();
+  const { data: runs, refetch: refetchHistory } = history;
   const [input, setInput] = useState('');
   const [activeRun, setActiveRun] = useState<AnthropicSkillRun | null>(null);
   const runMutation = useRunAnthropicSkill({
@@ -453,25 +454,17 @@ function SkillWorkspace({
   useEffect(() => {
     if (
       !runMutation.isPending &&
-      !history.data?.some((run) => run.status === 'running')
+      !runs?.some((run) => run.status === 'running')
     )
       return;
     const timer = window.setInterval(() => {
-      void history.refetch();
+      void refetchHistory();
     }, 2_000);
     return () => window.clearInterval(timer);
-  }, [history.data, history.refetch, runMutation.isPending]);
-  useEffect(() => {
-    if (!activeRun) return;
-    const latest = history.data?.find((run) => run.id === activeRun.id);
-    if (
-      latest &&
-      (latest.status !== activeRun.status ||
-        latest.startedAt !== activeRun.startedAt ||
-        latest.updatedAt !== activeRun.updatedAt)
-    )
-      setActiveRun(latest);
-  }, [activeRun, history.data]);
+  }, [refetchHistory, runMutation.isPending, runs]);
+  const displayedActiveRun = activeRun
+    ? (runs?.find((run) => run.id === activeRun.id) ?? activeRun)
+    : null;
   const startRun = () => {
     if (!selected || !input.trim() || runMutation.isPending) return;
     setActiveRun(null);
@@ -496,17 +489,17 @@ function SkillWorkspace({
         skillCount={skillCount}
         input={input}
         onInput={setInput}
-        activeRun={activeRun}
+        activeRun={displayedActiveRun}
         isPending={runMutation.isPending}
         error={runMutation.error}
         onRun={startRun}
       />
       <RunHistory
-        runs={history.data ?? []}
+        runs={runs ?? []}
         isLoading={history.isLoading}
         isError={history.isError}
         error={history.error}
-        onRetry={() => void history.refetch()}
+        onRetry={() => void refetchHistory()}
         onSelect={selectHistoryRun}
       />
     </div>

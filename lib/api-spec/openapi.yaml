@@ -135,7 +135,8 @@ paths:
         '400': { description: Invalid skill selection or supplied context }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '503': { description: Skill-run storage is unavailable or queue is full }
+        '503':
+          { description: Skill-run storage is unavailable or queue is full }
   /glyph/anthropic-skills/runs/{runId}:
     parameters:
       - in: path

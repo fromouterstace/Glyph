@@ -218,11 +218,12 @@ test('run history remains private to its owner and survives another request', as
 
 test('a run abandoned by a stopped server becomes a retryable failure', async () => {
   const id = '00000000-0000-4000-8000-000000000123';
+  const staleAt = new Date(edge.now - 11 * 60_000).toISOString();
   await h.sql(
     `INSERT INTO glyph_anthropic_skill_runs
       (id,owner_id,plugin,skill_id,skill_name,status,source_commit,created_at,updated_at)
-      VALUES ($1,$2,'sales','call-prep','Call Prep','running',$3,now()-interval '11 minutes',now()-interval '11 minutes')`,
-    [id, owner, '5e504ae11498f2b8daa30d86b7dab97b2ecd8092'],
+      VALUES ($1,$2,'sales','call-prep','Call Prep','running',$3,$4,$4)`,
+    [id, owner, '5e504ae11498f2b8daa30d86b7dab97b2ecd8092', staleAt],
   );
   const history = await h.request('/anthropic-skills/runs', { user: owner });
   expect(await history.json()).toMatchObject([
