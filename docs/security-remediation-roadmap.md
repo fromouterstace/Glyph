@@ -13,9 +13,10 @@ requests had been admitted. Those signals cannot be reconstructed from the
 database. The reviewed version 34 table was applied to development, so the next
 Publish creates it, and queueing now uses a savepoint.
 
-Express now trusts one proxy hop for client addresses, replacing one shared
-OAuth rate-limit bucket. The real hop count behind the published app is not yet
-verified; OAuth requests log only the number of forwarded entries. The CRM
+Express first trusted one proxy hop. A live check after that publication showed
+four appended forwarded entries, so visitors still shared proxy-keyed OAuth
+rate-limit buckets; Express now trusts four. OAuth requests log only the number
+of forwarded entries. This correction needs publication and a live re-check. The CRM
 mirror is paused unless `GLYPH_SALESFORCE_CRM_SYNC=enabled`. These changes need
 publication and a live re-check.
 

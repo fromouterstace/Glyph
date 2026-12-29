@@ -649,10 +649,13 @@ test('one visitor cannot use up the registration limit for another', async () =>
       body: {},
       headers: { 'x-forwarded-for': forwarded },
     });
+  const proxies = '10.0.0.1, 10.0.0.2, 10.0.0.3';
   let status;
   for (let attempt = 0; attempt < 21; attempt += 1)
-    status = (await register(`198.51.100.${attempt}, 203.0.113.5`)).status;
+    status = (await register(`198.51.100.${attempt}, 203.0.113.5, ${proxies}`))
+      .status;
   // The caller-chosen prefix did not buy a fresh allowance.
   expect(status).toBe(429);
-  expect((await register('203.0.113.6')).status).not.toBe(429);
+  // Another visitor behind the same proxies keeps a separate allowance.
+  expect((await register(`203.0.113.6, ${proxies}`)).status).not.toBe(429);
 });

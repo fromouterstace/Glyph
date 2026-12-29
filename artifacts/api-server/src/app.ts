@@ -21,9 +21,10 @@ import {
 
 const app: Express = express();
 app.disable('x-powered-by');
-// Trust only the nearest proxy hop, so req.ip is an address that hop appended
-// and a caller cannot choose its own rate-limit identity with X-Forwarded-For.
-app.set('trust proxy', 1);
+// The published proxy chain appends four X-Forwarded-For entries, the visitor's
+// address first (observed 2026-12-29). Trusting exactly that many skips the
+// proxies, while anything a caller put in front of them stays ignored.
+app.set('trust proxy', 4);
 
 // pg emits idle-client failures outside request promises. Without this listener,
 // EventEmitter treats a transient disconnected client as a process-fatal error.
