@@ -1,0 +1,33 @@
+/* Self-hosted (OFL) and uniquely named, so no other page picks them up. */
+@font-face {
+  font-family: 'Glyph Home Display';
+  src: url('../assets/fonts/bricolage-grotesque.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glyph Home Body';
+  src: url('../assets/fonts/instrument-sans.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+.public-home {
+  font-family: 'Glyph Home Body', var(--app-font-sans);
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+.public-home :is(h1, h2, h3) {
+  font-family: 'Glyph Home Display', var(--app-font-sans);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.public-home :is(a, button):focus-visible {
+  outline: 3px solid var(--focus, #f6f5f0);
+  outline-offset: 3px;
+}

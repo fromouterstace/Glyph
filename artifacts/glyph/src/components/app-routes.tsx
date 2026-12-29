@@ -5,6 +5,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { ProtectedPage } from '@/components/protected-page';
 import { GlyphMark } from '@/components/bits';
 import { AuthForm } from '@/components/auth-form';
+import { PublicHome } from '@/components/public-home';
 import { basePath } from '@/lib/app-paths';
 import NotFound from '@/pages/not-found';
 
@@ -101,42 +102,9 @@ function HomeRedirect() {
         <Redirect to="/gmail" />
       </Show>
       <Show when="signed-out">
-        <PublicLanding />
+        <PublicHome />
       </Show>
     </>
-  );
-}
-
-function PublicLanding() {
-  return (
-    <AuthFrame>
-      <div className="max-w-md space-y-5">
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-primary">
-          Gmail engagement signals
-        </p>
-        <h1 className="font-display text-4xl font-extrabold leading-tight">
-          Know what happens after you send.
-        </h1>
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Sign in to see your tracked messages and follow the instructions for
-          connecting Glyph to Gmail.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href="/sign-in"
-            className="rounded-sm bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
-          >
-            Sign in
-          </Link>
-          <Link
-            href="/sign-up"
-            className="rounded-sm border border-border px-4 py-2.5 text-sm font-semibold"
-          >
-            Create account
-          </Link>
-        </div>
-      </div>
-    </AuthFrame>
   );
 }
 
