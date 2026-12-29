@@ -43,27 +43,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "quality"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "database-contracts"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "http-contracts"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "release"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "composer"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "mcp"
 
 [[workflows.workflow]]
 name = "quality"

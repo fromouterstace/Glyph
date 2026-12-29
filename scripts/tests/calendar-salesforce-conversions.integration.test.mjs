@@ -127,7 +127,7 @@ async function enqueueConversion(owner, email = 'stacy@example.invalid') {
       (id, owner_id, token_hash, timezone, duration_minutes, offered_slots, state,
        expires_at, booked_start, booked_end, guest_email_hash, google_event_id, booked_at)
      VALUES ($1,$2,$3,'America/Los_Angeles',30,$4::jsonb,'booked',
-       '2026-12-20T00:00:00Z',$5,$6,$7,'google-event-fixture',now())`,
+       now() + interval '1 day',$5,$6,$7,'google-event-fixture',now())`,
     [
       offerId,
       owner,

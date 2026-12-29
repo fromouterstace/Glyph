@@ -20,6 +20,19 @@ test('release runs quality checks before production-only artifact builds', () =>
     fileURLToPath(new URL('../.replit', import.meta.url)),
     'utf8',
   );
+  const project = replitConfig
+    .split('[[workflows.workflow]]')
+    .find((section) => section.includes('name = "Project"'));
+  assert.ok(project, 'The Project run workflow must exist.');
+  const projectTasks = [
+    ...project.matchAll(/task = "workflow\.run"\s*\nargs = "([^"]+)"/g),
+  ].map(([, name]) => name);
+  assert.deepEqual(
+    projectTasks,
+    ['release'],
+    'Project must run one complete release chain instead of launching duplicate validation suites in parallel.',
+  );
+
   const release = replitConfig
     .split('[[workflows.workflow]]')
     .find((section) => section.includes('name = "release"'));
