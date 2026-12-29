@@ -3082,7 +3082,7 @@ components:
           omittedFields,
         ]
       properties:
-        phase: { type: string, enum: [queued, syncing, ready, error] }
+        phase: { type: string, enum: [queued, syncing, ready, error, paused] }
         processed: { type: integer }
         expected: { type: [integer, 'null'] }
         lastSuccessAt: { type: [string, 'null'] }

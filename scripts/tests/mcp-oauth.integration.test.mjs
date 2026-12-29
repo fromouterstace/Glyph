@@ -641,3 +641,18 @@ test('new grants expose draft tools; legacy grants cannot acquire them by refres
   });
   expect(escalation.status).toBe(400);
 });
+
+test('one visitor cannot use up the registration limit for another', async () => {
+  const register = (forwarded) =>
+    appRequest('/register', {
+      method: 'POST',
+      body: {},
+      headers: { 'x-forwarded-for': forwarded },
+    });
+  let status;
+  for (let attempt = 0; attempt < 21; attempt += 1)
+    status = (await register(`198.51.100.${attempt}, 203.0.113.5`)).status;
+  // The caller-chosen prefix did not buy a fresh allowance.
+  expect(status).toBe(429);
+  expect((await register('203.0.113.6')).status).not.toBe(429);
+});

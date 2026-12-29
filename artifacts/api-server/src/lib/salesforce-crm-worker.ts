@@ -11,6 +11,7 @@ import {
   commitCrmPage,
   failCrmSync,
   renewCrmLease,
+  isCrmSyncPaused,
 } from './salesforce-crm-store';
 import { logger } from './logger';
 import { contactEmailedLeads } from './salesforce-lead-status';
@@ -108,7 +109,8 @@ async function assertSalesforceIdentity(
     throw new SalesforceError('connection_changed');
 }
 export function startSalesforceCrmWorker() {
-  if (process.env.NODE_ENV !== 'production') return () => {};
+  if (process.env.NODE_ENV !== 'production' || isCrmSyncPaused())
+    return () => {};
   let stopped = false;
   let running = false;
   const run = () => {

@@ -40,6 +40,18 @@ export async function installGlyphMcp(app: Express) {
   } = await import('./mcp-oauth');
   const { default: router } = await import('../routes/glyph-mcp');
 
+  app.use(
+    ['/authorize', '/token', '/register', '/revoke'],
+    (req, _res, next) => {
+      // A count only, never addresses: confirms how many proxies precede Glyph.
+      const forwarded = req.get('x-forwarded-for');
+      req.log.info(
+        { forwardedEntries: forwarded ? forwarded.split(',').length : 0 },
+        'OAuth proxy chain',
+      );
+      next();
+    },
+  );
   app.use('/authorize', (req, res, next) => {
     if (req.method !== 'GET') return next();
     if (req.originalUrl.length > 5_000) {

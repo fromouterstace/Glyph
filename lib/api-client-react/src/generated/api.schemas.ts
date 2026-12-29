@@ -1151,6 +1151,7 @@ export const SalesforceCrmSyncStatusPhase = {
   syncing: 'syncing',
   ready: 'ready',
   error: 'error',
+  paused: 'paused',
 } as const;
 
 export interface SalesforceCrmSyncStatus {

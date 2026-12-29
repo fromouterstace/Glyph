@@ -15,6 +15,7 @@ const PHASE: Record<SalesforceCrmSyncStatus['phase'], string> = {
   syncing: 'Syncing',
   ready: 'Synced',
   error: 'Sync failed',
+  paused: 'Sync paused',
 };
 
 const TONE: Record<SalesforceCrmSyncStatus['phase'], string> = {
@@ -22,6 +23,7 @@ const TONE: Record<SalesforceCrmSyncStatus['phase'], string> = {
   syncing: 'bg-chart-2',
   ready: 'bg-chart-2',
   error: 'bg-destructive',
+  paused: 'bg-chart-4',
 };
 
 function useSalesforceSyncStatus(sync: SalesforceCrmSyncStatus) {
@@ -55,7 +57,8 @@ function useSalesforceSyncStatus(sync: SalesforceCrmSyncStatus) {
   const phaseLabel = import.meta.env.DEV
     ? 'Preview: automatic sync paused'
     : PHASE[sync.phase];
-  const refreshDisabled = request.isPending || import.meta.env.DEV;
+  const refreshDisabled =
+    request.isPending || import.meta.env.DEV || sync.phase === 'paused';
   return {
     access,
     isAdmin,

@@ -6,6 +6,7 @@ import {
   glyphMessages as messages,
 } from '@workspace/db';
 import { discordWebhookUrl } from './discord-provider';
+import { logger, logSafeError } from './logger';
 
 const activityTypes = ['open', 'click', 'reply'] as const;
 const eventLifetimeMs = 24 * 60 * 60 * 1000;
@@ -33,6 +34,22 @@ function claimDecision(
   if (row.message.status !== 'sent' || row.delivery.attempts >= 3)
     return 'suppress';
   return 'ready';
+}
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** A savepoint keeps a queue failure from rolling back the recorded signal. */
+export async function queueDiscordActivity(tx: Transaction, eventId: string) {
+  try {
+    await tx.transaction(async (savepoint) => {
+      await savepoint
+        .insert(deliveries)
+        .values({ eventId })
+        .onConflictDoNothing();
+    });
+  } catch (error) {
+    logSafeError(logger, error, 'Discord activity was not queued', 'warn');
+  }
 }
 
 export async function pendingDiscordActivity() {

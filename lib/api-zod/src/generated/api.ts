@@ -1698,7 +1698,7 @@ export const ListSalesforceCrmRecordsResponse = zod.object({
   "limit": zod.int(),
   "stages": zod.array(zod.string()),
   "sync": zod.object({
-  "phase": zod.enum(['queued', 'syncing', 'ready', 'error']),
+  "phase": zod.enum(['queued', 'syncing', 'ready', 'error', 'paused']),
   "processed": zod.int(),
   "expected": zod.int().nullable(),
   "lastSuccessAt": zod.string().nullable(),

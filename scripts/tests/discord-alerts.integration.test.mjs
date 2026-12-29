@@ -222,3 +222,18 @@ test('invalid webhook configuration fails closed without exposing its value', as
   expect(provider.discordWebhookUrl()).toBeNull();
   process.env.DISCORD_GLYPH_CHANNEL_WEBHOOK = webhook;
 });
+
+test('a failing Discord queue never discards the recorded signal', async () => {
+  const message = await eventMessage(h.identity());
+  await h.sql('ALTER TABLE glyph_discord_deliveries RENAME TO discord_gone');
+  try {
+    expect(await recordSignal(message.id, 'open', 'browser', null)).toBe(true);
+    const events = await h.sql(
+      'SELECT type FROM glyph_events WHERE message_id=$1',
+      [message.id],
+    );
+    expect(events.rows).toEqual([{ type: 'open' }]);
+  } finally {
+    await h.sql('ALTER TABLE discord_gone RENAME TO glyph_discord_deliveries');
+  }
+});

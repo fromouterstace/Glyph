@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, afterAll, test, expect } from 'vitest';
+import { beforeAll, beforeEach, afterAll, test, expect, vi } from 'vitest';
 import {
   serviceHarness,
   edge,
@@ -160,6 +160,7 @@ function describe(object) {
 }
 beforeAll(async () => {
   process.env.GLYPH_ADMIN_EMAILS = 'admin@example.invalid';
+  process.env.GLYPH_SALESFORCE_CRM_SYNC = 'enabled';
   h = await serviceHarness();
   ({ runSalesforceCrmBatch: run } =
     await import('../../artifacts/api-server/src/lib/salesforce-crm-worker.ts'));
@@ -698,4 +699,21 @@ test('a connector identity change fences other object leases and hides previous-
         .count,
     ),
   ).toBe(57);
+});
+
+test('a paused mirror says so, keeps records and refuses a manual refresh', async () => {
+  await complete();
+  vi.stubEnv('GLYPH_SALESFORCE_CRM_SYNC', '');
+  try {
+    const page = await list();
+    expect(page.sync).toMatchObject({ phase: 'paused', nextSyncAt: null });
+    expect(page.total).toBeGreaterThan(0);
+    const result = await h.request('/crm/salesforce/sync', {
+      user: 'admin',
+      method: 'POST',
+    });
+    expect(result.status).toBe(403);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

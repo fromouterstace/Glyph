@@ -5,6 +5,7 @@ import {
 } from '@workspace/db';
 import { withSharedReadTransaction } from './shared-read-database';
 import { isSalesforceQuotaCode } from './salesforce-quota';
+import { isCrmSyncPaused } from './salesforce-crm-store';
 
 const errors: Record<string, string> = {
   lead_status_permission_required:
@@ -95,7 +96,9 @@ export async function listSalesforceCrmRecords(
       offset: filters.offset ?? 0,
       limit: 50,
       stages: stages.flatMap(({ stage }) => (stage ? [stage] : [])),
-      sync: presentSync(state),
+      sync: isCrmSyncPaused()
+        ? pausedSync(presentSync(state))
+        : presentSync(state),
     };
   });
 }
@@ -127,6 +130,9 @@ function presentSync(state: typeof sync.$inferSelect | undefined) {
       : null,
     omittedFields: state.omittedFields,
   };
+}
+function pausedSync(state: ReturnType<typeof presentSync>) {
+  return { ...state, phase: 'paused', nextSyncAt: null, error: null };
 }
 function syncPhase(state: typeof sync.$inferSelect) {
   if (state.errorCode) return 'error';

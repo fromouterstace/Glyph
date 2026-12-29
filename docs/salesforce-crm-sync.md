@@ -1,5 +1,11 @@
 # Automatic Salesforce CRM import
 
+**Currently paused.** The automatic Lead and Opportunity mirror, including its
+Contacted status updates, does not run unless `GLYPH_SALESFORCE_CRM_SYNC` is set
+to `enabled` and the app is republished. Mirrored records stay readable and
+manual refresh is refused. Activity delivery and calendar conversions are
+separate workers and are not covered by this switch.
+
 Glyph automatically mirrors every accessible Salesforce **Lead** and
 **Opportunity** into the Salesforce view on `/leads` and `/opportunities`.
 The product owner explicitly chose automatic sync and signed-in sharing of

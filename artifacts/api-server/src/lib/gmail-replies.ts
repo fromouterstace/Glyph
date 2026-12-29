@@ -1,11 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, ne } from 'drizzle-orm';
-import {
-  db,
-  glyphDiscordDeliveries,
-  glyphMessages,
-  glyphEvents,
-} from '@workspace/db';
+import { db, glyphMessages, glyphEvents } from '@workspace/db';
 import {
   userGmailRequest,
   requireMailboxOwner,
@@ -22,6 +17,7 @@ import type { LabelMessage } from './gmail-label-parser';
 import { storeConversationHeaders } from './conversation-storage';
 import { syncConversationHeaders } from './conversation-sync';
 import { isDiscordWebhookConfigured } from './discord-provider';
+import { queueDiscordActivity } from './discord-alert-store';
 import {
   headerValue,
   matchReply,
@@ -344,10 +340,7 @@ export async function recordReplies(
         process.env.NODE_ENV === 'production' &&
         isDiscordWebhookConfigured()
       ) {
-        await tx
-          .insert(glyphDiscordDeliveries)
-          .values({ eventId: inserted[0].id })
-          .onConflictDoNothing();
+        await queueDiscordActivity(tx, inserted[0].id);
       }
       detected += inserted.length;
     });

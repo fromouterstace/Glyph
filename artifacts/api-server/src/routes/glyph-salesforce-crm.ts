@@ -7,7 +7,7 @@ import {
 } from '@workspace/api-zod';
 import { hasSalesforceAdminAccess } from '../lib/salesforce-access';
 import { listSalesforceCrmRecords } from '../lib/salesforce-crm-read';
-import { queueCrmSync } from '../lib/salesforce-crm-store';
+import { isCrmSyncPaused, queueCrmSync } from '../lib/salesforce-crm-store';
 
 // Mounted INSIDE the CRM router, after its sign-in and same-origin boundaries.
 const router = Router();
@@ -38,6 +38,10 @@ router.post('/sync', async (req, res): Promise<void> => {
       error:
         'Only a Glyph administrator may request a Salesforce source refresh.',
     });
+    return;
+  }
+  if (isCrmSyncPaused()) {
+    res.status(403).json({ error: 'Salesforce syncing is paused.' });
     return;
   }
   res

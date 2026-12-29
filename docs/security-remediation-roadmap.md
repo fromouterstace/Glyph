@@ -2,6 +2,23 @@
 
 ## Evidence boundary
 
+### 2026-12-29 live follow-up: lost signals, proxy trust, CRM pause
+
+After publication the live site served the new font policy and private routes
+rejected anonymous requests. Readiness returned 503 because
+`glyph_discord_deliveries` existed in neither development nor production. Each
+open, click or reply was saved in one transaction with its Discord queue row, so
+production held no such events after 2026-12-17 14:00 UTC although tracking
+requests had been admitted. Those signals cannot be reconstructed from the
+database. The reviewed version 34 table was applied to development, so the next
+Publish creates it, and queueing now uses a savepoint.
+
+Express now trusts one proxy hop for client addresses, replacing one shared
+OAuth rate-limit bucket. The real hop count behind the published app is not yet
+verified; OAuth requests log only the number of forwarded entries. The CRM
+mirror is paused unless `GLYPH_SALESFORCE_CRM_SYNC=enabled`. These changes need
+publication and a live re-check.
+
 ### 2026-12-29 app-wide network boundary review
 
 The deployment metadata still reports public Autoscale. This audit did not

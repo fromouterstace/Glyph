@@ -148,7 +148,9 @@ request duration and per-account request volume. Current MCP request budgets
 are process-local; availability guarantees must account for deployment
 replicas. The MCP SDK's dynamic-registration handler applies a default limit of
 20 requests per hour per IP; verify forwarded client-IP handling in production
-and consider shared limits for the other public OAuth endpoints.
+and consider shared limits for the other public OAuth endpoints. Express trusts
+exactly one proxy hop; never widen this without evidence of the published proxy
+chain, or callers could choose their own rate-limit identity.
 
 ### Elevation of Privilege
 

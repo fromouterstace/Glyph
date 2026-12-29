@@ -6,7 +6,6 @@ import {
   glyphDeliveries,
   glyphSettings,
   glyphEvents,
-  glyphDiscordDeliveries,
   glyphLinks,
   glyphMessages,
 } from '@workspace/db';
@@ -16,6 +15,7 @@ import { logSafeError } from '../lib/logger';
 import { consumeTrackingBudget } from '../lib/tracking-budget';
 import { wantsEmailAlert } from '../lib/alert-policy';
 import { isDiscordWebhookConfigured } from '../lib/discord-provider';
+import { queueDiscordActivity } from '../lib/discord-alert-store';
 
 const router = Router();
 
@@ -60,10 +60,7 @@ export async function recordSignal(
       !automated &&
       (type === 'open' || type === 'click')
     ) {
-      await tx
-        .insert(glyphDiscordDeliveries)
-        .values({ eventId: event.id })
-        .onConflictDoNothing();
+      await queueDiscordActivity(tx, event.id);
     }
     const [settings] = await tx
       .select()

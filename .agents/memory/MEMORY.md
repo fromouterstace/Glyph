@@ -39,3 +39,4 @@
 - [Glyph-owned Claude MCP](claude-mcp-scope.md) — Glyph-hosted, separate from MCP-Rib; the user explicitly forbids MCP deletion of records or files.
 - [Salesforce mis-encoded text](salesforce-text-encoding.md) — CSV mojibake control chars block enrollment; list all affected records, never auto-strip.
 - [Gmail compose helper editors](gmail-compose-helper-editors.md) — Gemini prompt boxes hid Glyph controls; identify the g_editable body, not "one editor".
+- [Schema before Publish](schema-before-publish.md) — apply to development and check readiness, or production silently lacks tables; isolate optional writes.

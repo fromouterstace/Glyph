@@ -260,6 +260,10 @@ export async function renewCrmLease(state: CrmCheckpoint) {
     return rows.length === 1;
   });
 }
+/** Paused unless explicitly enabled; mirrored records remain readable. */
+export const isCrmSyncPaused = () =>
+  process.env.GLYPH_SALESFORCE_CRM_SYNC !== 'enabled';
+
 export async function queueCrmSync() {
   return withCrmSyncTransaction(async (tx) => {
     await tx
