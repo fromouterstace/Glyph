@@ -33,6 +33,12 @@ Decide one before relying on this for a storage-limitation commitment.
   address. Event counts and verdicts remain, so it may not satisfy every
   erasure request.
 
+## Discord copies
+
+Open, click and reply cards in Discord include recipients, subject and, where
+stored and unexpired, the IP address and device, for every account. Retention,
+contact erasure and view logging do not reach those copies.
+
 ## Classification limits
 
 Network lookup uses the public-domain [IPtoASN](https://iptoasn.com/) table,

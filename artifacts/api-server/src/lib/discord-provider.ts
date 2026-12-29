@@ -8,8 +8,10 @@ export type DiscordPostResult =
 
 const webhookPattern = /^\/api\/webhooks\/\d+\/[A-Za-z0-9._-]+$/;
 
-export function discordWebhookUrl(): string | null {
-  const configured = process.env.DISCORD_GLYPH_CHANNEL_WEBHOOK;
+export function discordWebhookUrl(
+  variable = 'DISCORD_GLYPH_CHANNEL_WEBHOOK',
+): string | null {
+  const configured = process.env[variable];
   if (!configured) return null;
   try {
     const url = new URL(configured);
@@ -50,7 +52,7 @@ export function discordActivityText(event: {
 
 export async function postDiscordActivity(
   webhookUrl: string,
-  text: string,
+  message: string | object,
 ): Promise<DiscordPostResult> {
   try {
     const response = await fetch(webhookUrl, {
@@ -59,7 +61,7 @@ export async function postDiscordActivity(
       signal: AbortSignal.timeout(10_000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        content: text,
+        ...(typeof message === 'string' ? { content: message } : message),
         allowed_mentions: { parse: [] },
       }),
     });

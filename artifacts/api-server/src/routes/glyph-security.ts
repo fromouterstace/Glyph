@@ -25,6 +25,7 @@ import {
   getTrustedRequestOrigin,
   isSameTrustedOrigin,
 } from '../middlewares/clerkProxyMiddleware';
+import { announceSession } from '../lib/session-notices';
 
 const router = Router();
 
@@ -198,6 +199,7 @@ router.post(
       const revoked = await clerkClient.sessions.revokeSession(current.id);
       if (!confirmedRevocation(revoked, current.id, userId))
         throw new Error('Session revocation was not confirmed.');
+      void announceSession('LOGOUT', userId, current.id, req);
       res.json(RevokeAccountSessionResponse.parse({ ok: true }));
     } catch {
       // A provider failure can be ambiguous. Do not retry or expose its response.

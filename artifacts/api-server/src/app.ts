@@ -13,6 +13,7 @@ import { serializeRequestLog, serializeResponseLog } from './lib/request-log';
 import { clerkMiddleware } from '@clerk/express';
 import { publishableKeyFromHost } from '@clerk/shared/keys';
 import { installGlyphMcp } from './lib/mcp-setup';
+import { securityMonitor } from './lib/security-monitor';
 import {
   CLERK_PROXY_PATH,
   clerkProxyMiddleware,
@@ -45,6 +46,7 @@ app.use(
     },
   }),
 );
+app.use(securityMonitor);
 app.use((_req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',

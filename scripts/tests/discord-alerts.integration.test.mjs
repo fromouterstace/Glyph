@@ -71,7 +71,7 @@ test('new pixel, link, and matched-reply events queue and post for every account
     messageA.id,
     'click',
     'browser',
-    'https://private.invalid/path',
+    'https://private.invalid/path?code=query-secret',
   );
   const storedReply = await eventMessage(ownerB);
   await h.sql('UPDATE glyph_messages SET gmail_id=$2 WHERE id=$1', [
@@ -115,23 +115,24 @@ test('new pixel, link, and matched-reply events queue and post for every account
   ).toBe(1);
   await Promise.all([worker.runDiscordBatch(), worker.runDiscordBatch()]);
   expect(posts).toHaveLength(3);
-  expect(posts.map(({ body }) => body.content).join('\n')).toMatch(
+  const described = posts.map(({ body }) => body.embeds[0].description);
+  expect(described.join('\n')).toMatch(
     /pixel-load signal|tracked-link request|matched a reply/,
   );
+  // The app owner asked for recipients, subject and link destination.
+  for (const description of described) {
+    expect(description).toContain('recipient@example.invalid');
+    expect(description).toContain('Fixture subject');
+  }
+  expect(described.join('\n')).toContain('https://private.invalid/path');
   expect(
     posts.every(({ body }) => body.allowed_mentions.parse.length === 0),
   ).toBe(true);
   const payloads = JSON.stringify(posts.map(({ body }) => body));
   for (const privateValue of [
-    ownerA,
-    ownerB,
-    messageA.id,
-    messageB.id,
-    'recipient@example.invalid',
-    'sender@example.invalid',
-    'Fixture subject',
     'Fixture body',
-    'https://private.invalid/path',
+    'query-secret',
+    messageA.token,
     'fixture_token',
   ])
     expect(payloads).not.toContain(privateValue);

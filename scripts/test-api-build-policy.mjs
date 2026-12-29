@@ -45,7 +45,8 @@ test('release runs quality checks before production-only artifact builds', () =>
   ].map(([, name]) => name);
   assert.deepEqual(
     projectTasks,
-    ['release'],
+    // Change monitors are long-running notifiers, not a validation suite.
+    ['release', 'monitors'],
     'Project must run one complete release chain instead of launching duplicate validation suites in parallel.',
   );
 

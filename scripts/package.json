@@ -21,7 +21,8 @@
     "test:runtime": "GLYPH_DATABASE_TESTS=1 tsx runtime-check.mjs",
     "test:gmail-extension": "tsx --test test-gmail-extension.mjs test-gmail-background.mjs",
     "hello": "tsx ./src/hello.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "monitors": "tsx monitor-files.mjs & tsx monitor-backend.mjs & wait"
   },
   "devDependencies": {
     "@sinonjs/fake-timers": "^15.4.0",

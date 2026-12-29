@@ -1,5 +1,6 @@
 import { and, lt, ne, or, sql } from 'drizzle-orm';
 import { db, glyphTrackingBudgets } from '@workspace/db';
+import { notify } from './operator-notices';
 
 export const TRACKING_BUDGETS = {
   open: { windowSeconds: 60, windowLimit: 120, dayLimit: 2000 },
@@ -57,5 +58,8 @@ export async function consumeTrackingBudget(
     })
     .returning({ messageId: glyphTrackingBudgets.messageId });
 
+  // Reconciliation has a deliberately tiny window and is not an attack signal.
+  if (!admitted && kind !== 'reconcile')
+    notify('security', `Tracking flood blocked: too many ${kind} requests`);
   return Boolean(admitted);
 }

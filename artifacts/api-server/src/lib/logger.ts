@@ -1,10 +1,24 @@
 import pino, { type Logger } from 'pino';
+import { observeLog } from './operator-notices';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
 export const logger = pino({
   base: { pid: process.pid, service: 'api' },
   level: process.env.LOG_LEVEL ?? 'info',
+  hooks: {
+    logMethod(args, method, level) {
+      const [first, second] = args as unknown[];
+      observeLog(
+        level,
+        typeof first === 'string' ? first : second,
+        typeof first === 'string'
+          ? this.bindings()
+          : { ...this.bindings(), ...(first as object) },
+      );
+      method.apply(this, args);
+    },
+  },
   redact: [
     'req.headers.authorization',
     'req.headers.cookie',

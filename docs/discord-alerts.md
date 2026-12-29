@@ -6,7 +6,7 @@ Glyph can forward newly recorded email activity to the project-configured
 Discord webhook in `DISCORD_GLYPH_CHANNEL_WEBHOOK`. The app owner explicitly
 authorized forwarding for **all accounts**. This is an app-wide destination,
 not an account-level opt-in; anyone who can read that Discord channel can
-observe the signal type and recorded time for these events.
+see the details listed below for these events.
 
 The webhook URL is a server-only secret. Glyph accepts HTTPS Discord webhook
 URLs on `discord.com` or `discordapp.com` only. The browser never receives the
@@ -21,12 +21,17 @@ uncertain wait for confirmation; failed or otherwise ineligible events are
 suppressed. The system does not backfill activity that predates this forwarding
 flow.
 
-Posts contain only the event category, UTC recorded time and an interpretation
-caveat. They do not include owner IDs, recipient addresses, subjects, message
-content, tracked URLs, event IDs, pixel/link tokens, IP addresses or user-agent
-strings. Pixel-load and tracked-link notifications are approximate requests,
-not evidence that a person read or intentionally clicked an email. A matched
-reply can come from any conversation participant.
+At the app owner's request, each card names the recipients, recipient name,
+subject, sender, sending account, email ID, send time, link destination without
+its query string, signal source and, when captured and unexpired, IP address,
+network, device, seconds after send and classification. It never includes the
+message body, pixel or link tokens, or secrets. Anyone who can read the channel
+sees these details for every account. Glyph's expiry, contact erasure and view
+logging do not reach messages already in Discord.
+
+Pixel-load and tracked-link notifications are approximate requests, not evidence
+that a person read or intentionally clicked an email. A matched reply can come
+from any conversation participant.
 
 ## Delivery behavior
 
@@ -47,7 +52,7 @@ and conditional state transition.
 ## Verification and deployment boundary
 
 The mandatory isolated PostgreSQL integration suite mocks the webhook. It
-verifies cross-account queueing, event eligibility, payload minimization,
+verifies cross-account queueing, event eligibility, payload exclusions,
 concurrent worker calls, explicit rate-limit retries and no retry after
 uncertain outcomes. It never contacts the live Discord webhook.
 

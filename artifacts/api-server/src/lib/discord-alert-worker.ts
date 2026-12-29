@@ -6,11 +6,8 @@ import {
   holdInterruptedDiscordActivity,
   pendingDiscordActivity,
 } from './discord-alert-store';
-import {
-  discordActivityText,
-  discordWebhookUrl,
-  postDiscordActivity,
-} from './discord-provider';
+import { discordActivityCard } from './discord-activity-card';
+import { discordWebhookUrl, postDiscordActivity } from './discord-provider';
 
 let running = false;
 
@@ -26,7 +23,7 @@ export async function runDiscordBatch(stopping: () => boolean = () => false) {
       if (!(await claimDiscordActivity(row.delivery.eventId))) continue;
       const result = await postDiscordActivity(
         webhookUrl,
-        discordActivityText(row.event),
+        await discordActivityCard(row.event, row.message),
       );
       if (result.kind === 'rate_limited') {
         await finishDiscordActivity(row.delivery.eventId, {

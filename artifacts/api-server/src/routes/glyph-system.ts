@@ -1,4 +1,5 @@
-import { Router } from 'express';
+import { announceSession } from '../lib/session-notices';
+import { Router, type Request } from 'express';
 import { clerkClient, getAuth } from '@clerk/express';
 import { and, count, desc, eq, gte } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
@@ -40,8 +41,9 @@ async function recordSessionEvent(
   ownerId: string,
   sessionId: string,
   eventType: 'login_observed' | 'admin_access_denied',
+  req: Request,
 ) {
-  await db
+  const added = await db
     .insert(glyphSystemEvents)
     .values({
       id: randomUUID(),
@@ -49,7 +51,16 @@ async function recordSessionEvent(
       eventType,
       sessionFingerprint: sessionFingerprint(sessionId),
     })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ id: glyphSystemEvents.id });
+  // Announce each session once; a retried request adds nothing.
+  if (added.length)
+    void announceSession(
+      eventType === 'login_observed' ? 'LOGIN' : 'ADMIN DENIED',
+      ownerId,
+      sessionId,
+      req,
+    );
 }
 
 router.get('/glyph/system/access', async (req, res): Promise<void> => {
@@ -77,7 +88,7 @@ router.post('/glyph/system/session', async (req, res): Promise<void> => {
       .json({ error: 'A same-origin browser request is required.' });
     return;
   }
-  await recordSessionEvent(userId, sessionId, 'login_observed');
+  await recordSessionEvent(userId, sessionId, 'login_observed', req);
   res.json({ ok: true });
 });
 
@@ -89,7 +100,7 @@ router.get('/glyph/system/summary', async (req, res): Promise<void> => {
   }
   if (!(await adminCheck(userId))) {
     if (sessionId)
-      await recordSessionEvent(userId, sessionId, 'admin_access_denied');
+      await recordSessionEvent(userId, sessionId, 'admin_access_denied', req);
     res.status(403).json({ error: 'System access is restricted.' });
     return;
   }

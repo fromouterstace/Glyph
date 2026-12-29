@@ -9,6 +9,7 @@ import { startSalesforceWorker } from './salesforce-worker';
 import { startSalesforceCrmWorker } from './salesforce-crm-worker';
 import { startCalendarSalesforceConversionWorker } from './calendar-salesforce-conversions';
 import { startCompanyResearchWorker } from './company-research-worker';
+import { startDatabaseChangeWorker } from './database-change-worker';
 
 export const productionWorkerNames = [
   'alerts',
@@ -22,6 +23,7 @@ export const productionWorkerNames = [
   'salesforce-crm',
   'calendar-salesforce-conversions',
   'company-research',
+  'database-changes',
 ] as const;
 
 export type ProductionWorkerName = (typeof productionWorkerNames)[number];
@@ -45,6 +47,7 @@ const productionStarts: Record<ProductionWorkerName, WorkerStart> = {
   'salesforce-crm': startSalesforceCrmWorker,
   'calendar-salesforce-conversions': startCalendarSalesforceConversionWorker,
   'company-research': startCompanyResearchWorker,
+  'database-changes': () => startDatabaseChangeWorker(),
 };
 
 export function createWorkerLifecycle(

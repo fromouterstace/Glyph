@@ -28,6 +28,9 @@ jobs:
       DATABASE_URL: postgresql://glyph_test:local_ci_fixture_only@localhost:5432/glyph_test
       PORT: '3000'
       BASE_PATH: /
+      # Placeholders for the throwaway CI database and server, not real secrets.
+      SESSION_SECRET: local-ci-fixture-only-session-secret-0000
+      GLYPH_MCP_PUBLIC_ORIGIN: https://ci.example.invalid
     steps:
       - uses: actions/checkout@v4
         with:
