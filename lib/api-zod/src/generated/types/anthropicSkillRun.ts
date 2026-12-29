@@ -25,5 +25,7 @@ export interface AnthropicSkillRun {
   sourceCommit: string;
   sourceFiles: string[];
   createdAt: Date;
+  /** @nullable */
+  startedAt: Date | null;
   updatedAt: Date;
 }

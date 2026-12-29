@@ -111,10 +111,54 @@ test('restores a saved result from the private run history', () => {
       sourceCommit: '5e504ae11498f2b8daa30d86b7dab97b2ecd8092',
       sourceFiles: ['sales/skills/lead-triage/SKILL.md'],
       createdAt: '2026-12-29T08:00:00.000Z',
+      startedAt: null,
       updatedAt: '2026-12-29T08:00:00.000Z',
     },
   ];
   renderPage();
   fireEvent.click(screen.getByTestId(`button-run-history-${id}`));
   expect(screen.getByText('Saved result after refresh.')).toBeTruthy();
+});
+
+test('distinguishes queued runs from runs being processed', () => {
+  const sourceCommit = '5e504ae11498f2b8daa30d86b7dab97b2ecd8092';
+  h.runs = [
+    {
+      id: 'queued-run',
+      plugin: 'sales',
+      skillId: 'lead-triage',
+      skillName: 'Lead Triage',
+      status: 'running',
+      result: null,
+      failureCode: null,
+      sourceCommit,
+      sourceFiles: ['sales/skills/lead-triage/SKILL.md'],
+      createdAt: '2026-12-29T08:00:00.000Z',
+      startedAt: null,
+      updatedAt: '2026-12-29T08:00:00.000Z',
+    },
+    {
+      id: 'active-run',
+      plugin: 'sales',
+      skillId: 'lead-triage',
+      skillName: 'Lead Triage',
+      status: 'running',
+      result: null,
+      failureCode: null,
+      sourceCommit,
+      sourceFiles: ['sales/skills/lead-triage/SKILL.md'],
+      createdAt: '2026-12-29T08:00:00.000Z',
+      startedAt: '2026-12-29T08:00:01.000Z',
+      updatedAt: '2026-12-29T08:00:01.000Z',
+    },
+  ];
+  renderPage();
+  fireEvent.click(screen.getByTestId('button-run-history-queued-run'));
+  expect(
+    screen.getByText(/Waiting for your account’s next run slot/),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByTestId('button-run-history-active-run'));
+  expect(
+    screen.getByText(/Anthropic is processing your supplied text/),
+  ).toBeTruthy();
 });

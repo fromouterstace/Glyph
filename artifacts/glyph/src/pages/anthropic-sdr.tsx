@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   getListAnthropicSkillRunsQueryKey,
   useListAnthropicSkillRuns,
@@ -20,6 +20,10 @@ const PLUGINS = [
 
 function pluginLabel(plugin: string) {
   return PLUGINS.find((item) => item.id === plugin)?.label ?? plugin;
+}
+
+function runStatusLabel(run: AnthropicSkillRun) {
+  return run.status === 'running' && !run.startedAt ? 'Queued' : run.status;
 }
 
 function SkillDirectory({
@@ -176,7 +180,8 @@ function RunResult({
         <div>
           <h3 className="font-medium">{run.skillName}</h3>
           <p className="mt-1 font-mono text-[10px] text-muted-foreground">
-            {pluginLabel(run.plugin)} · {stamp(run.createdAt)} · {run.status}
+            {pluginLabel(run.plugin)} · {stamp(run.createdAt)} ·{' '}
+            {runStatusLabel(run)}
           </p>
         </div>
         {run.status === 'failed' && (
@@ -197,12 +202,19 @@ function RunResult({
         </pre>
       ) : run.status === 'failed' ? (
         <p className="mt-4 border-t border-border pt-4 text-sm text-destructive">
-          The model did not return a usable result. No external action was
-          performed. You can retry with the text still in the form.
+          {run.failureCode === 'rate_limited'
+            ? 'Anthropic is still rate-limiting this request after a safe retry. Wait briefly, then retry with the text still in the form.'
+            : run.failureCode === 'run_expired'
+              ? 'This run was still queued or running after ten minutes and expired. The server may have restarted. Re-paste the text to retry; Glyph does not save it.'
+              : run.failureCode === 'empty_response'
+                ? 'The model returned no usable text. No external action was performed. You can retry with the text still in the form.'
+                : 'The model service did not return a usable result. No external action was performed. You can retry with the text still in the form.'}
         </p>
       ) : (
         <p className="mt-4 text-sm text-muted-foreground" role="status">
-          Applying the selected workflow to your supplied text…
+          {run.startedAt
+            ? 'Anthropic is processing your supplied text…'
+            : 'Waiting for your account’s next run slot…'}
         </p>
       )}
       <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
@@ -317,7 +329,7 @@ function SkillEditor({
             className="bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="button-run-skill"
           >
-            {isPending ? 'Running…' : 'Run this skill'}
+            {isPending ? 'Submitting…' : 'Run this skill'}
           </button>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -394,10 +406,12 @@ function RunHistory({
                   className={
                     run.status === 'completed'
                       ? 'text-xs text-primary'
-                      : 'text-xs text-destructive'
+                      : run.status === 'failed'
+                        ? 'text-xs text-destructive'
+                        : 'text-xs text-muted-foreground'
                   }
                 >
-                  {run.status}
+                  {runStatusLabel(run)}
                 </span>
               </button>
             </li>
@@ -405,8 +419,8 @@ function RunHistory({
         </ul>
       ) : (
         <p className="px-4 py-5 text-sm text-muted-foreground">
-          Your completed and failed runs will appear here and remain private to
-          this account.
+          Your queued, running, completed, and failed runs will appear here and
+          remain private to this account.
         </p>
       )}
     </section>
@@ -436,6 +450,28 @@ function SkillWorkspace({
       },
     },
   });
+  useEffect(() => {
+    if (
+      !runMutation.isPending &&
+      !history.data?.some((run) => run.status === 'running')
+    )
+      return;
+    const timer = window.setInterval(() => {
+      void history.refetch();
+    }, 2_000);
+    return () => window.clearInterval(timer);
+  }, [history.data, history.refetch, runMutation.isPending]);
+  useEffect(() => {
+    if (!activeRun) return;
+    const latest = history.data?.find((run) => run.id === activeRun.id);
+    if (
+      latest &&
+      (latest.status !== activeRun.status ||
+        latest.startedAt !== activeRun.startedAt ||
+        latest.updatedAt !== activeRun.updatedAt)
+    )
+      setActiveRun(latest);
+  }, [activeRun, history.data]);
   const startRun = () => {
     if (!selected || !input.trim() || runMutation.isPending) return;
     setActiveRun(null);

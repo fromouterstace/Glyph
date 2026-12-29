@@ -455,6 +455,8 @@ export interface AnthropicSkillRun {
   sourceCommit: string;
   sourceFiles: string[];
   createdAt: string;
+  /** @nullable */
+  startedAt: string | null;
   updatedAt: string;
 }
 

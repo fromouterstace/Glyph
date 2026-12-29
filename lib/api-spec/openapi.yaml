@@ -127,16 +127,15 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/AnthropicSkillRunInput' }
       responses:
-        '201':
-          description: Completed or retryable failed run
+        '202':
+          description: Queued run; poll its status in run history
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AnthropicSkillRun' }
         '400': { description: Invalid skill selection or supplied context }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '429': { description: Per-account skill-run limit reached }
-        '503': { description: Skill-run storage is unavailable }
+        '503': { description: Skill-run storage is unavailable or queue is full }
   /glyph/anthropic-skills/runs/{runId}:
     parameters:
       - in: path
@@ -2579,6 +2578,7 @@ components:
           sourceCommit,
           sourceFiles,
           createdAt,
+          startedAt,
           updatedAt,
         ]
       properties:
@@ -2594,6 +2594,7 @@ components:
           type: array
           items: { type: string }
         createdAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
         updatedAt: { type: string, format: date-time }
     SalesforceObject:
       type: object

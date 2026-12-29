@@ -1,5 +1,11 @@
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  check,
+  index,
+  pgTable,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 
 export const glyphAnthropicSkillRuns = pgTable(
   'glyph_anthropic_skill_runs',
@@ -20,6 +26,7 @@ export const glyphAnthropicSkillRuns = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -28,6 +35,10 @@ export const glyphAnthropicSkillRuns = pgTable(
     index('glyph_anthropic_skill_runs_owner_created_idx').on(
       t.ownerId,
       t.createdAt,
+    ),
+    index('glyph_anthropic_skill_runs_owner_started_idx').on(
+      t.ownerId,
+      t.startedAt,
     ),
     check(
       'glyph_anthropic_skill_runs_status_check',

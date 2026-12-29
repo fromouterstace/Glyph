@@ -611,6 +611,11 @@ export const databaseIndexContracts: readonly DatabaseIndexContract[] = [
     ['owner_id', 'created_at'],
   ),
   index(
+    'glyph_anthropic_skill_runs_owner_started_idx',
+    'glyph_anthropic_skill_runs',
+    ['owner_id', 'started_at'],
+  ),
+  index(
     'glyph_attachments_owner_id_unique',
     'glyph_attachments',
     ['owner_id', 'id'],

@@ -279,6 +279,7 @@ export const ListAnthropicSkillRunsResponseItem = zod.object({
   "sourceCommit": zod.string().min(listAnthropicSkillRunsResponseSourceCommitMin).max(listAnthropicSkillRunsResponseSourceCommitMax),
   "sourceFiles": zod.array(zod.string()),
   "createdAt": zod.coerce.date(),
+  "startedAt": zod.coerce.date().nullable(),
   "updatedAt": zod.coerce.date()
 })
 export const ListAnthropicSkillRunsResponse = zod.array(ListAnthropicSkillRunsResponseItem)
@@ -314,6 +315,7 @@ export const RunAnthropicSkillResponse = zod.object({
   "sourceCommit": zod.string().min(runAnthropicSkillResponseSourceCommitMin).max(runAnthropicSkillResponseSourceCommitMax),
   "sourceFiles": zod.array(zod.string()),
   "createdAt": zod.coerce.date(),
+  "startedAt": zod.coerce.date().nullable(),
   "updatedAt": zod.coerce.date()
 })
 
@@ -341,6 +343,7 @@ export const GetAnthropicSkillRunResponse = zod.object({
   "sourceCommit": zod.string().min(getAnthropicSkillRunResponseSourceCommitMin).max(getAnthropicSkillRunResponseSourceCommitMax),
   "sourceFiles": zod.array(zod.string()),
   "createdAt": zod.coerce.date(),
+  "startedAt": zod.coerce.date().nullable(),
   "updatedAt": zod.coerce.date()
 })
 

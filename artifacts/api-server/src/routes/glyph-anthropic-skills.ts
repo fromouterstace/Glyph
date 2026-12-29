@@ -62,6 +62,7 @@ function serializeRun(run: Awaited<ReturnType<typeof getAnthropicSkillRun>>) {
     sourceCommit: run.sourceCommit,
     sourceFiles: run.sourceFiles,
     createdAt: run.createdAt.toISOString(),
+    startedAt: run.startedAt?.toISOString() ?? null,
     updatedAt: run.updatedAt.toISOString(),
   };
 }
@@ -111,7 +112,7 @@ router.post('/glyph/anthropic-skills/runs', async (req, res) => {
   }
   try {
     const run = await runAnthropicSkill(getAuth(req).userId!, parsed.data);
-    res.status(201).json(RunAnthropicSkillResponse.parse(serializeRun(run)));
+    res.status(202).json(RunAnthropicSkillResponse.parse(serializeRun(run)));
   } catch (error) {
     sendError(error, res);
   }
