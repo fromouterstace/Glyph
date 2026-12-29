@@ -76,6 +76,14 @@ test('repeated imports create one owner message/contact with no tracking or fals
     await h.sql('SELECT * FROM glyph_messages WHERE owner_id=$1', [user])
   ).rows;
   expect(messages).toHaveLength(1);
+  expect(
+    (
+      await h.sql(
+        'SELECT message_id, headers_checked FROM glyph_message_threads WHERE message_id=$1',
+        [messages[0].id],
+      )
+    ).rows,
+  ).toEqual([{ message_id: messages[0].id, headers_checked: true }]);
   expect(messages[0]).toMatchObject({
     delivery_source: 'import',
     track_opens: false,

@@ -13,11 +13,12 @@ export async function storeConversationHeaders(
   headers: MessageHeaders,
 ) {
   return withOwnerTransaction(ownerId, (tx) =>
-    linkConversation(tx, ownerId, messageId, headers),
+    storeConversationHeadersInTransaction(tx, ownerId, messageId, headers),
   );
 }
 
-async function linkConversation(
+/** Link mailbox-sourced headers inside the caller's owner-scoped transaction. */
+export async function storeConversationHeadersInTransaction(
   tx: Transaction,
   ownerId: string,
   messageId: string,

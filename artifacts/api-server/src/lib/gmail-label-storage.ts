@@ -4,7 +4,7 @@ import { glyphContacts, glyphMessages } from '@workspace/db';
 import { withOwnerTransaction } from './owner-database';
 import { newToken, type MailboxContext } from './gmail';
 import { parseLabelMessage, type LabelMessage } from './gmail-label-parser';
-import { storeConversationHeaders } from './conversation-storage';
+import { storeConversationHeadersInTransaction } from './conversation-storage';
 
 export async function storeLabelMessage(
   ownerId: string,
@@ -81,10 +81,11 @@ export async function storeLabelMessage(
             lastName: sql`case when ${glyphContacts.lastName} = '' then excluded.last_name else ${glyphContacts.lastName} end`,
           },
         });
+    await storeConversationHeadersInTransaction(
+      tx,
+      ownerId,
+      messageId,
+      message.payload?.headers ?? [],
+    );
   });
-  await storeConversationHeaders(
-    ownerId,
-    messageId,
-    message.payload?.headers ?? [],
-  );
 }
