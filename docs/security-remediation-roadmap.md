@@ -18,18 +18,17 @@ origins and rejects redirects; Discord webhook sends require the approved HTTPS
 hosts, path shape and default port. Browser uploads for Library and email
 attachments validate Google Storage signed-URL origins, omit ambient cookies,
 and reject redirects. Remote Google Fonts were removed and the enforced font
-policy allows only same-origin fonts. The MCP sign-in return is an absolute URL
-on Glyph's configured public origin, independent of the request Host header.
+policy allows only same-origin fonts. The MCP sign-in return stays a relative
+same-origin path, so the request Host header cannot choose its destination.
 The HTML parser and sanitizer fixes were applied, along with compatible
 transitive dependency updates.
 
 Verification: the dependency audit reported zero known vulnerabilities, SAST
 reported no findings, and HoundDog reported no vulnerabilities. `pnpm check`,
 the isolated HTTP contract gate (576 tests), the Glyph suite (427 tests), the
-MCP OAuth service tests (9 tests), the Discord alert tests (5 tests), and the
-production artifact build passed. The complete MCP check had one browser E2E
-that failed before loading the local loopback authorization URL with
-`net::ERR_NAME_NOT_RESOLVED`; the MCP service-level test passed independently.
+complete MCP check, the Discord alert tests (5 tests), and the production
+artifact build passed. An intermediate absolute sign-in redirect broke the MCP
+browser test and was reverted before the final MCP run.
 Preview rendering showed the sign-in page with local system fonts. Production
 sign-in/browser compatibility remains unverified, and none of these workspace
 results proves the changes are deployed.

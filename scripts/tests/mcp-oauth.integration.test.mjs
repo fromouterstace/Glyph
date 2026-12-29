@@ -207,14 +207,14 @@ test('MCP sign-in return stays same-origin and rejects an unregistered callback 
     headers: { host: 'attacker.example' },
   });
   expect(anonymous.status).toBe(302);
-  const location = new URL(anonymous.headers.get('location'));
+  expect(anonymous.headers.get('location')).toMatch(/^\/sign-in\?/);
+  expect(anonymous.headers.get('location')).not.toContain('attacker.example');
+  const location = new URL(
+    anonymous.headers.get('location'),
+    'https://glyph.example',
+  );
   expect(location.origin).toBe('https://glyph.example');
   expect(location.pathname).toBe('/sign-in');
-  expect(location.searchParams.get('redirect_url')).toContain('/authorize?');
-  expect(location.searchParams.get('redirect_url')).not.toContain(
-    'attacker.example',
-  );
-  expect(anonymous.headers.get('location')).not.toContain('attacker.example');
   const returnPath = location.searchParams.get('redirect_url');
   expect(returnPath).toContain('/authorize?');
   expect(

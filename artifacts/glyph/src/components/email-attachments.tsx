@@ -209,8 +209,7 @@ export function EmailAttachments({
 
 async function transferAttachment(url: URL, file: File, signal: AbortSignal) {
   const target = trustedStorageUploadUrl(url);
-  if (!target)
-    throw new Error('The upload destination is not trusted.');
+  if (!target) throw new Error('The upload destination is not trusted.');
   const response = await fetch(target, {
     method: 'PUT',
     body: file,
