@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { runUpload, type QueueItem } from '@/lib/library-upload';
+import { putToStorage, runUpload, type QueueItem } from '@/lib/library-upload';
 
 const reservation = {
   attachment: {
@@ -8,7 +8,7 @@ const reservation = {
     size: 4,
     contentType: 'application/pdf',
   },
-  uploadUrl: 'https://storage.example/put',
+  uploadUrl: 'https://storage.googleapis.com/put',
 };
 const item = (): QueueItem => ({
   key: 'k',
@@ -86,6 +86,23 @@ it('rejects oversized files before reserving', async () => {
   const out = await runUpload(big, deps, errText, () => {});
   expect(out.failedAt).toBe('invalid');
   expect(deps.request).not.toHaveBeenCalled();
+});
+
+it('does not send Library bytes to an untrusted upload destination', async () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  try {
+    await expect(
+      putToStorage(
+        'https://attacker.invalid/put',
+        new File(['abcd'], 'deck.pdf'),
+        'application/pdf',
+      ),
+    ).rejects.toThrow('The upload destination is not trusted.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('preserves each selected Library cohort through reservation', async () => {

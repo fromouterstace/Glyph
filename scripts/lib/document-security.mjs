@@ -7,6 +7,7 @@ export function assertDocumentSecurity(headers, path) {
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",
+    "font-src 'self'",
   ]) {
     const name = directive.split(' ')[0];
     const matches = policy

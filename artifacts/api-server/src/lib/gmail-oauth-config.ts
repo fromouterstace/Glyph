@@ -27,6 +27,26 @@ export const calendarEventsOwnedScope =
 export const hashOAuthValue = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 
+const googleApiOrigins = new Set([
+  'https://gmail.googleapis.com',
+  'https://oauth2.googleapis.com',
+  'https://www.googleapis.com',
+]);
+
+export function isAllowedGoogleApiUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return (
+      googleApiOrigins.has(url.origin) &&
+      !url.username &&
+      !url.password &&
+      !url.hash
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function gmailOAuthConfig() {
   const clientId = process.env.GOOGLE_GMAIL_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_GMAIL_CLIENT_SECRET;
@@ -102,6 +122,11 @@ export function openGmailSecret(value: string, ownerId: string) {
 }
 
 export async function googleOAuthFetch(url: string, init: RequestInit) {
+  if (!isAllowedGoogleApiUrl(url))
+    throw new GmailAuthorizationError(
+      'The Google API request target is not allowed.',
+      503,
+    );
   try {
     return await fetch(url, {
       ...init,

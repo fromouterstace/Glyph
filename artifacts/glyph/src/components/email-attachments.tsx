@@ -8,6 +8,7 @@ import {
 } from '@workspace/api-client-react';
 import { errorText } from '@/lib/glyph';
 import { releaseUnusedAttachment } from '@/lib/attachment-lifecycle';
+import { trustedStorageUploadUrl } from '@/lib/storage-upload-policy';
 
 export { releaseUnusedAttachment } from '@/lib/attachment-lifecycle';
 
@@ -207,12 +208,14 @@ export function EmailAttachments({
 }
 
 async function transferAttachment(url: URL, file: File, signal: AbortSignal) {
-  if (url.protocol !== 'https:' || url.hostname !== 'storage.googleapis.com')
+  const target = trustedStorageUploadUrl(url);
+  if (!target)
     throw new Error('The upload destination is not trusted.');
-  const response = await fetch(url, {
+  const response = await fetch(target, {
     method: 'PUT',
     body: file,
     credentials: 'omit',
+    redirect: 'error',
     signal,
     headers: { 'Content-Type': file.type || 'application/octet-stream' },
   });

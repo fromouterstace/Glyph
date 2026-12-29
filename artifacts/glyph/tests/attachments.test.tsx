@@ -73,6 +73,7 @@ it('uploads bytes directly without cookies and only adds a server-verified file'
     expect.objectContaining({
       method: 'PUT',
       credentials: 'omit',
+      redirect: 'error',
       body: expect.any(File),
     }),
   );

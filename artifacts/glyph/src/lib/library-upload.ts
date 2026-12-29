@@ -4,6 +4,7 @@ import type {
   LibraryUploadInput,
   LibraryDocumentCategory,
 } from '@workspace/api-client-react';
+import { trustedStorageUploadUrl } from './storage-upload-policy';
 
 export const LIBRARY_MAX_BYTES = 10 * 1024 * 1024;
 export const LIBRARY_NAME_MAX_BYTES = 180;
@@ -49,13 +50,16 @@ export async function putToStorage(
   file: File,
   contentType: string,
 ) {
+  const target = trustedStorageUploadUrl(url);
+  if (!target) throw new Error('The upload destination is not trusted.');
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await fetch(target, {
       method: 'PUT',
       body: file,
       headers: { 'Content-Type': contentType },
       credentials: 'omit',
+      redirect: 'error',
     });
   } catch {
     throw new Error('Network error while sending the file to storage.');

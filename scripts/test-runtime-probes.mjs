@@ -35,7 +35,7 @@ function fixture() {
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'content-security-policy':
-        "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+        "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; font-src 'self'",
       'x-frame-options': 'DENY',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'strict-origin-when-cross-origin',

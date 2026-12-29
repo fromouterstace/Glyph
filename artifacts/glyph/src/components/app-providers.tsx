@@ -38,7 +38,8 @@ const clerkAppearance = {
     colorInput: 'hsl(40 33% 96%)',
     colorInputForeground: INK,
     colorNeutral: INK,
-    fontFamily: "'Instrument Sans', system-ui, sans-serif",
+    fontFamily:
+      "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     borderRadius: '0.375rem',
   },
   elements: {

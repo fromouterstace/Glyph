@@ -9,7 +9,7 @@ import { runSmoke } from './lib/smoke-checks.mjs';
 
 const valid = {
   'content-security-policy':
-    "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+    "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; font-src 'self'",
   'x-frame-options': 'DENY',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
@@ -189,7 +189,7 @@ test('production HTTPS smoke rejects missing no-sniff headers on API data respon
 });
 
 test('conflicting CSP duplicates cannot hide behind a valid directive in either order', () => {
-  for (const name of ['frame-ancestors', 'object-src', 'base-uri'])
+  for (const name of ['frame-ancestors', 'object-src', 'base-uri', 'font-src'])
     for (const first of [true, false]) {
       const unsafe = `${name} *`;
       const policy = valid['content-security-policy'];

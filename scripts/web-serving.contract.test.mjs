@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createProductionApp } from '../artifacts/glyph/server/app.mjs';
+import {
+  createProductionApp,
+  documentHeaders,
+} from '../artifacts/glyph/server/app.mjs';
 import { productionWebFixture } from './tests/helpers/production-web.mjs';
 import { assertDocumentSecurity } from './lib/document-security.mjs';
 import { assertExtensionArchive } from './lib/extension-archive.mjs';
@@ -21,13 +24,13 @@ test('production blocks inline handlers and stages a no-eval script policy witho
       );
       assert.equal(
         response.headers.get('content-security-policy'),
-        "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; script-src-attr 'none'",
+        "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; script-src-attr 'none'; font-src 'self'",
       );
       for (const directive of [
         "default-src 'self'",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: https:",
-        "font-src 'self' https://fonts.gstatic.com",
+        "font-src 'self'",
         "frame-src 'self' https://challenges.cloudflare.com",
         "worker-src 'self' blob:",
         "form-action 'self'",
@@ -51,6 +54,19 @@ test('production blocks inline handlers and stages a no-eval script policy witho
       );
     }
   }
+});
+
+test('production styles do not request third-party font providers', async () => {
+  const css = await readFile(
+    new URL('../artifacts/glyph/src/index.css', import.meta.url),
+    'utf8',
+  );
+  assert.doesNotMatch(css, /@import\s+url\(\s*['"]https?:/i);
+  assert.match(documentHeaders['Content-Security-Policy'], /font-src 'self'/);
+  assert.doesNotMatch(
+    documentHeaders['Content-Security-Policy-Report-Only'],
+    /fonts\.(?:googleapis|gstatic)\.com/,
+  );
 });
 
 test('web startup probe is JSON, uncached and independent of SPA routing', async (t) => {

@@ -217,5 +217,8 @@ test('invalid webhook configuration fails closed without exposing its value', as
   expect(provider.discordWebhookUrl()).toBeNull();
   await worker.runDiscordBatch();
   expect(posts).toHaveLength(0);
+  process.env.DISCORD_GLYPH_CHANNEL_WEBHOOK =
+    'https://discord.com:8443/api/webhooks/1234567890/fixture_token';
+  expect(provider.discordWebhookUrl()).toBeNull();
   process.env.DISCORD_GLYPH_CHANNEL_WEBHOOK = webhook;
 });

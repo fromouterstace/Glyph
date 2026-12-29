@@ -71,6 +71,7 @@ export const requiredUnitSuites = [
   'test-email-content.mjs',
   'test-extension-archive.mjs',
   'test-gmail-rate-limit.mjs',
+  'test-gmail-egress.mjs',
   'test-gmail-label-parser.mjs',
   'test-health-probe.mjs',
   'test-message-presentation.mjs',

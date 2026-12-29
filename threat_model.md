@@ -9,6 +9,12 @@ separately approved scopes, stage sequence drafts or submit company research.
 External clients such as Frevana perform research; Glyph authenticates them,
 queues work and stores the submitted findings.
 
+The published app is intentionally internet-reachable so recipient mail clients,
+public booking links and authorized OAuth clients can reach their required
+endpoints. Internet reachability is not authorization: private account APIs
+must require a validated Clerk identity and owner scope. Production deployment
+privacy and network exposure are separate from these workspace controls.
+
 ## Assets
 
 - **OAuth grants and signing material** — bearer and refresh tokens authorize
@@ -26,6 +32,9 @@ queues work and stores the submitted findings.
   verified.
 - **Application and database integrity** — a compromised API or authorization
   boundary could expose or change retained business records across accounts.
+- **Public recipient capabilities** — opaque tracking and booking tokens grant
+  narrowly scoped access to the associated recipient flow; they are not proof
+  of a person's identity and must not disclose mailbox or account data.
 
 ## Trust Boundaries
 
@@ -44,6 +53,21 @@ queues work and stores the submitted findings.
 - **Frevana to research records** — external findings are untrusted input.
   Glyph validates their shape and claim ownership but cannot attest that the
   external research is accurate.
+- **Internet client to public deployment** — untrusted clients can reach the
+  public site, health/readiness, Clerk bootstrap/proxy, recipient tracking and
+  booking, and MCP OAuth protocol endpoints. Private dashboard and account APIs
+  must independently enforce Clerk authentication, owner scoping, and
+  same-origin protections for browser writes. These product-required public
+  endpoints must return only the data needed for their specific flow.
+- **Glyph server to external providers** — Gmail and Calendar use Google APIs;
+  Clerk proxying uses its fixed provider host; Salesforce and Slack use Replit's
+  managed connectors; object storage uses the Replit sidecar and provider-signed
+  storage URLs; optional Discord delivery uses a configured HTTPS webhook. These
+  are required integrations, not permission for arbitrary URL fetching.
+- **Browser to external providers** — sign-in and explicitly selected file
+  transfers require provider traffic. Glyph no longer downloads web fonts from
+  Google; browser uploads must use server-generated signed storage URLs without
+  ambient credentials.
 - **Development/Preview to Production** — Preview schemas and data do not
   establish production readiness. Production changes must follow the reviewed
   Publish path.
@@ -51,6 +75,19 @@ queues work and stores the submitted findings.
 ## Scan Anchors
 
 - Production MCP setup: `artifacts/api-server/src/lib/mcp-setup.ts`
+- Inbound route inventory and middleware order:
+  `artifacts/api-server/src/app.ts`
+- Private route authentication and same-origin guards:
+  `artifacts/api-server/src/routes/glyph.ts` and its mounted child routers
+- Public recipient token handlers:
+  `artifacts/api-server/src/routes/glyph-tracking.ts` and
+  `artifacts/api-server/src/routes/calendar-booking.ts`
+- Provider egress boundaries: `artifacts/api-server/src/lib/gmail-oauth-config.ts`,
+  `artifacts/api-server/src/lib/clerkProxyMiddleware.ts`,
+  `artifacts/api-server/src/lib/discord-provider.ts`, and the managed
+  Salesforce/Slack connector providers
+- Browser response policy and local-only fonts:
+  `artifacts/glyph/server/app.mjs` and `artifacts/glyph/src/index.css`
 - OAuth provider, consent, scope normalization and token storage:
   `artifacts/api-server/src/lib/mcp-oauth.ts`
 - MCP bearer handling and HTTP methods:

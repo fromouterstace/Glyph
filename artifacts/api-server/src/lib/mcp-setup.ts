@@ -48,10 +48,9 @@ export async function installGlyphMcp(app: Express) {
     }
     const { userId, sessionId } = getAuth(req);
     if (!userId || !sessionId) {
-      res.redirect(
-        302,
-        `/sign-in?redirect_url=${encodeURIComponent(req.originalUrl)}`,
-      );
+      const signInUrl = new URL('/sign-in', MCP_PUBLIC_ORIGIN);
+      signInUrl.searchParams.set('redirect_url', req.originalUrl);
+      res.redirect(302, signInUrl.href);
       return;
     }
     res.locals.mcpOAuthUserId = userId;

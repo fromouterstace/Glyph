@@ -2,6 +2,38 @@
 
 ## Evidence boundary
 
+### 2026-12-29 app-wide network boundary review
+
+The deployment metadata still reports public Autoscale. This audit did not
+change deployment access, publish the workspace, alter production data or test
+with real provider credentials. Recipient pixels/links, tokenized booking,
+sign-in bootstrap and MCP OAuth discovery/authorization must remain reachable
+from external clients for the current product to work. Private account routes
+continue to require Clerk identity and owner checks; browser writes retain their
+same-origin protections. Replit documents no published-deployment inbound IP
+allowlist or per-host deployment egress firewall.
+
+Workspace hardening now pins Google API fetches to the OAuth, Gmail and Calendar
+origins and rejects redirects; Discord webhook sends require the approved HTTPS
+hosts, path shape and default port. Browser uploads for Library and email
+attachments validate Google Storage signed-URL origins, omit ambient cookies,
+and reject redirects. Remote Google Fonts were removed and the enforced font
+policy allows only same-origin fonts. The MCP sign-in return is an absolute URL
+on Glyph's configured public origin, independent of the request Host header.
+The HTML parser and sanitizer fixes were applied, along with compatible
+transitive dependency updates.
+
+Verification: the dependency audit reported zero known vulnerabilities, SAST
+reported no findings, and HoundDog reported no vulnerabilities. `pnpm check`,
+the isolated HTTP contract gate (576 tests), the Glyph suite (427 tests), the
+MCP OAuth service tests (9 tests), the Discord alert tests (5 tests), and the
+production artifact build passed. The complete MCP check had one browser E2E
+that failed before loading the local loopback authorization URL with
+`net::ERR_NAME_NOT_RESOLVED`; the MCP service-level test passed independently.
+Preview rendering showed the sign-in page with local system fonts. Production
+sign-in/browser compatibility remains unverified, and none of these workspace
+results proves the changes are deployed.
+
 ### 2026-12-05 CSP, OAuth return, and HTTP edge re-check
 
 The live published sign-in page was rendered with headless Chromium. Its current

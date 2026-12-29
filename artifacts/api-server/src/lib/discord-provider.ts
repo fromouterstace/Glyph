@@ -16,6 +16,7 @@ export function discordWebhookUrl(): string | null {
     if (
       url.protocol !== 'https:' ||
       !['discord.com', 'discordapp.com'].includes(url.hostname) ||
+      url.port !== '' ||
       url.username ||
       url.password ||
       url.search ||
